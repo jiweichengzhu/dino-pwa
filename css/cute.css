@@ -1,0 +1,36 @@
+/* ===== Q 版可爱形象与阶段差异（v30）=====
+ * 玩家侧全部恐龙使用 Q 版可爱画风；每个物种每个阶段优先用专属新立绘：
+ *   cute_sp_<id>_juvenile / _mecha / _ultimate + cute_sp_<id>（成年）+ cute_egg
+ * 若某阶段暂时缺专属图，用成年 Q 版图 + 下列 CSS 做阶段差异回退。
+ */
+.rdino-cute .rdino-card{background:radial-gradient(90% 90% at 50% 20%,rgba(255,255,255,.06),transparent 70%)}
+.rdino-cute .rdino-img{animation:cuteBreath 3.6s ease-in-out infinite}
+@keyframes cuteBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+
+/* 幼年回退：缩小一点、更嫩 */
+.rdino-cute-derived-1 .rdino-zoom{transform:scale(.74) translateY(4%)}
+.rdino-cute-derived-1 .rdino-card::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 30px rgba(180,255,190,.18);pointer-events:none;border-radius:18px;z-index:2}
+
+/* 机甲回退：青蓝金属扫描线 */
+.rdino-cute-derived-3 .rdino-card::before{
+  content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(0deg,rgba(120,220,255,.12) 0 2px,transparent 2px 7px);
+  mix-blend-mode:screen;animation:cuteScan 4s linear infinite
+}
+.rdino-cute-derived-3 .rdino-card::after{
+  content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:2;
+  box-shadow:inset 0 0 40px rgba(90,200,255,.32),0 0 26px rgba(90,200,255,.3)
+}
+@keyframes cuteScan{0%{background-position:0 0}100%{background-position:0 70px}}
+
+/* 究极回退：黑金呼吸光环 */
+.rdino-cute-derived-4 .rdino-card::before{
+  content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:2;
+  background:radial-gradient(circle at 50% 42%,rgba(255,214,120,.28),transparent 70%);
+  animation:cuteGoldPulse 3s ease-in-out infinite
+}
+.rdino-cute-derived-4 .rdino-card::after{
+  content:"";position:absolute;inset:0;border-radius:18px;pointer-events:none;z-index:2;
+  box-shadow:inset 0 0 46px rgba(255,190,80,.35),0 0 32px rgba(255,190,80,.4)
+}
+@keyframes cuteGoldPulse{0%,100%{opacity:.5}50%{opacity:1}}

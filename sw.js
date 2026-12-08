@@ -1,0 +1,94 @@
+/* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
+var CACHE = "dino-pinyin-v47";
+var ASSETS = [
+  "./index.html",
+  "./css/style.css",
+  "./css/dungeon.css",
+  "./css/battlefx.css",
+  "./css/island.css",
+  "./css/cute.css",
+  "./js/poems-75.js",
+  "./js/poems-extra.js",
+  "./js/char-data.js",
+  "./js/reading-data.js",
+  "./js/data.js",
+  "./js/species-info.js",
+  "./js/store.js",
+  "./js/audio.js",
+  "./js/speech.js",
+  "./js/art-config.js",
+  "./js/render2.js",
+  "./js/sprite-anchors.js",
+  "./js/render6.js",
+  "./js/sprite-data-a.js",
+  "./js/sprite-data-b.js",
+  "./js/sprite-data-c.js",
+  "./js/quiz.js",
+  "./js/riddles.js",
+  "./js/moves.js",
+  "./js/battlesfx.js",
+  "./js/dungeon.js",
+  "./js/island.js",
+  "./js/paint.js",
+  "./js/codemaze.js",
+  "./js/olympic-stats.js",
+  "./js/olympic.js",
+  "./js/foodweb.js",
+  "./js/species.js",
+  "./js/learn.js",
+  "./js/library.js",
+  "./js/gacha.js",
+  "./js/battle.js",
+  "./js/parent.js",
+  "./js/app.js",
+  "./sw.js",
+  "./manifest.webmanifest",
+  "./icons/icon.svg",
+  "./icons/icon-192.svg",
+  "./icons/icon-512.svg"
+];
+
+self.addEventListener("install", function (ev) {
+  ev.waitUntil(
+    caches.open(CACHE).then(function (c) {
+      /* 逐文件缓存：个别文件不存在不导致安装失败 */
+      return Promise.all(ASSETS.map(function (a) {
+        return c.add(a).catch(function () { return null; });
+      }));
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
+});
+
+self.addEventListener("activate", function (ev) {
+  ev.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) {
+        return caches.delete(k);
+      }));
+    }).then(function () { return self.clients.claim(); })
+  );
+});
+
+self.addEventListener("fetch", function (ev) {
+  var req = ev.request;
+  if (req.method !== "GET") return;
+  var url = new URL(req.url);
+  if (url.origin !== location.origin) return; // 跨域请求不缓存
+  ev.respondWith(
+    caches.match(req).then(function (hit) {
+      if (hit) return hit;
+      return fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function () {
+        if (req.mode === "navigate") return caches.match("./index.html");
+        return new Response("", { status: 503, statusText: "offline" });
+      });
+    })
+  );
+});

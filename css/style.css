@@ -1,0 +1,954 @@
+/* ===== 恐龙拼音大冒险 · 深色机甲风 ===== */
+:root{
+  --bg:#0a0f1e; --bg2:#0e1730; --card:#141b30; --card2:#1a2340;
+  --line:#2a3760; --txt:#e8edf8; --sub:#9aa7c7;
+  --gold:#ffc94d; --gold2:#ff9d2e; --green:#5edb8a; --red:#ff5f6b;
+  --blue:#5aa7ff; --purple:#b06bff;
+  --r:20px;
+  --shadow:0 8px 24px rgba(0,0,0,.45);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:
+    radial-gradient(1200px 600px at 50% -10%,#1b2a55 0%,transparent 60%),
+    radial-gradient(800px 500px at 110% 110%,#17213f 0%,transparent 55%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+  background-attachment:fixed;
+  color:var(--txt); min-height:100%;
+  user-select:none; -webkit-user-select:none;
+  touch-action:manipulation;
+}
+#app{display:flex;flex-direction:column;min-height:100vh;max-width:640px;margin:0 auto}
+
+/* ===== 顶栏 ===== */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;
+  background:linear-gradient(180deg,rgba(10,15,30,.96),rgba(10,15,30,.82));
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-emoji{font-size:30px;animation:floaty 3s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.brand-text{display:flex;flex-direction:column;line-height:1.15}
+.brand-text b{font-size:17px;letter-spacing:.5px}
+.brand-text small{font-size:11px;color:var(--sub)}
+.topstats{display:flex;gap:8px;flex-shrink:0}
+.pill{
+  border:none;border-radius:999px;padding:7px 12px;font-size:14px;font-weight:700;
+  color:var(--txt);cursor:pointer;line-height:1;
+  display:flex;align-items:center;gap:4px;
+}
+.pill-star{background:linear-gradient(135deg,#4a3610,#2b2108);border:1px solid #6b5320}
+.pill-layer{background:linear-gradient(135deg,#10303f,#0a1c26);border:1px solid #1d5a70}
+.pill.bump{animation:bump .5s ease}
+
+/* ===== 主区 ===== */
+#view{flex:1;padding:14px 14px calc(86px + var(--safe-b));overflow-y:auto;-webkit-overflow-scrolling:touch}
+.view{animation:fadeUp .28s ease}
+.fade-in{animation:fadeUp .28s ease}
+
+/* ===== 底栏 ===== */
+.tabbar{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:40;
+  width:100%;max-width:640px;
+  display:flex;justify-content:space-around;
+  background:rgba(12,17,34,.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  padding:6px 4px calc(6px + var(--safe-b));
+}
+.tab{
+  background:none;border:none;color:var(--sub);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:5px 10px;border-radius:14px;font-size:11px;font-weight:600;
+  transition:all .15s ease;min-width:56px;
+}
+.tab .tab-ico{font-size:22px;filter:grayscale(.4);transition:all .15s}
+.tab.active{color:var(--gold)}
+.tab.active .tab-ico{filter:none;transform:translateY(-2px) scale(1.12)}
+
+/* ===== 通用卡片/按钮 ===== */
+.card{
+  background:linear-gradient(160deg,var(--card),var(--card2));
+  border:1px solid var(--line);border-radius:var(--r);
+  padding:16px;margin-bottom:14px;box-shadow:var(--shadow);
+}
+.card h2{margin:0 0 4px;font-size:17px}
+.card .sub{color:var(--sub);font-size:12px;margin-bottom:10px}
+.section-title{font-size:15px;font-weight:800;margin:18px 2px 10px;display:flex;align-items:center;gap:8px}
+.section-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:none;border-radius:16px;padding:13px 20px;font-size:16px;font-weight:800;
+  cursor:pointer;color:#20160a;letter-spacing:1px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  box-shadow:0 6px 0 #a86a10,0 10px 18px rgba(0,0,0,.4);
+  transition:transform .08s ease,box-shadow .08s ease,filter .15s;
+}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #a86a10,0 4px 8px rgba(0,0,0,.4)}
+.btn:disabled{filter:grayscale(.8) brightness(.7);pointer-events:none}
+.btn.blue{background:linear-gradient(135deg,#5aa7ff,#3d7ae0);box-shadow:0 6px 0 #2b56a0,0 10px 18px rgba(0,0,0,.4);color:#fff}
+.btn.blue:active{box-shadow:0 2px 0 #2b56a0,0 4px 8px rgba(0,0,0,.4)}
+.btn.green{background:linear-gradient(135deg,#5edb8a,#2fb968);box-shadow:0 6px 0 #1d7a44,0 10px 18px rgba(0,0,0,.4);color:#05240f}
+.btn.green:active{box-shadow:0 2px 0 #1d7a44,0 4px 8px rgba(0,0,0,.4)}
+.btn.red{background:linear-gradient(135deg,#ff6b76,#e03a48);box-shadow:0 6px 0 #93222e,0 10px 18px rgba(0,0,0,.4);color:#fff}
+.btn.red:active{box-shadow:0 2px 0 #93222e,0 4px 8px rgba(0,0,0,.4)}
+.btn.purple{background:linear-gradient(135deg,#b06bff,#8a3fe0);box-shadow:0 6px 0 #5c269c,0 10px 18px rgba(0,0,0,.4);color:#fff}
+.btn.purple:active{box-shadow:0 2px 0 #5c269c,0 4px 8px rgba(0,0,0,.4)}
+.btn.ghost{
+  background:var(--card2);color:var(--txt);box-shadow:0 4px 0 #0c1226,0 8px 14px rgba(0,0,0,.35);
+  border:1px solid var(--line);
+}
+.btn.ghost:active{box-shadow:0 1px 0 #0c1226}
+.btn.sm{padding:9px 14px;font-size:14px;border-radius:12px}
+.btn.block{display:flex;width:100%}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+.btn-row .btn{flex:1;min-width:110px}
+
+/* ===== 进度条 ===== */
+.bar{height:12px;border-radius:999px;background:#0c1226;border:1px solid var(--line);overflow:hidden;position:relative}
+.bar > i{display:block;height:100%;border-radius:999px;transition:width .5s cubic-bezier(.2,.9,.3,1.2);
+  background:linear-gradient(90deg,#ffc94d,#ff9d2e);box-shadow:0 0 10px rgba(255,201,77,.7)}
+.bar.green > i{background:linear-gradient(90deg,#5edb8a,#2fb968);box-shadow:0 0 10px rgba(94,219,138,.7)}
+.bar.blue > i{background:linear-gradient(90deg,#5aa7ff,#3d7ae0);box-shadow:0 0 10px rgba(90,167,255,.7)}
+.bar.hp > i{background:linear-gradient(90deg,#ff5f6b,#e03a48)}
+.bar-label{display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin:6px 2px 4px}
+
+/* ===== 弹窗 ===== */
+.overlay{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  background:rgba(4,7,16,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  padding:20px;animation:fadeUp .2s ease;
+}
+.sheet{
+  width:100%;max-width:420px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:linear-gradient(165deg,#18223f,#10172e);border:1px solid var(--line);
+  border-radius:24px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.7);
+  animation:popIn .3s cubic-bezier(.2,1.4,.4,1);
+  text-align:center;
+}
+.sheet h3{margin:4px 0 10px;font-size:20px}
+.sheet .close-x{position:sticky;top:0;float:right;margin:-6px -6px 0 0}
+.close-x{
+  border:none;background:var(--card2);color:var(--sub);width:34px;height:34px;border-radius:50%;
+  font-size:16px;cursor:pointer;border:1px solid var(--line);
+}
+.close-x:active{color:var(--txt)}
+
+/* ===== 战斗 ===== */
+.stage{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);
+  background:
+    radial-gradient(600px 200px at 50% 118%,rgba(90,167,255,.14),transparent 60%),
+    linear-gradient(180deg,#0c1428,#0a1020);
+}
+.stage.shake{animation:shakeX .4s ease}
+.stage.flash::after{
+  content:"";position:absolute;inset:0;background:#fff;opacity:.85;z-index:60;
+  animation:flashOut .18s ease forwards;pointer-events:none;
+}
+.dino-box,.enemy-box{display:flex;flex-direction:column;align-items:center;padding:8px 10px 4px}
+.dino-box svg,.enemy-box svg{width:min(64vw,300px);height:auto}
+.enemy-box svg{width:min(52vw,240px)}
+.hit-target.hitflash{animation:hitFlash .22s ease}
+.hp-pill{width:min(60vw,220px);margin-top:2px}
+.float-dmg{
+  position:absolute;z-index:70;font-weight:900;font-size:30px;color:#fff;pointer-events:none;
+  text-shadow:0 0 8px #ff5f6b,0 2px 0 #701020;animation:dmgUp .8s ease-out forwards;
+}
+.float-dmg.crit{font-size:38px;color:var(--gold);text-shadow:0 0 10px #ff9d2e,0 2px 0 #703010}
+.float-dmg.heal{color:var(--green);text-shadow:0 0 8px #2fb968}
+.q-card{
+  background:linear-gradient(160deg,#1b2546,#131b36);border:1px solid var(--line);border-radius:18px;
+  padding:14px;margin:10px 0;text-align:center;
+}
+.opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{
+  border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 8px;
+  font-size:19px;font-weight:800;color:var(--txt);cursor:pointer;letter-spacing:1px;
+  transition:transform .1s;
+}
+.opt:active{transform:scale(.96)}
+.opt.right{background:#123c26;border-color:var(--green);color:var(--green);animation:pop .3s}
+.opt.wrong{background:#3c1420;border-color:var(--red);color:var(--red);animation:shakeX .35s}
+
+/* ===== 拼音展示 ===== */
+.syl-big{font-size:64px;font-weight:900;letter-spacing:2px;line-height:1.2;
+  background:linear-gradient(180deg,#fff,#ffd86a);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 rgba(0,0,0,.35));}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:10px;padding:5px 10px;font-size:15px;font-weight:800}
+.chip.ini{background:#0d2b20;color:#5edb8a;border:1px solid #1d5a40}
+.chip.fin{background:#0d2038;color:#5aa7ff;border:1px solid #1d4a70}
+.tone1{color:#5edb8a}.tone2{color:#5aa7ff}.tone3{color:#ffc94d}.tone4{color:#ff6b76}
+.char-big{font-size:52px;font-weight:900;margin:2px 4px}
+.word-big{font-size:26px;color:var(--sub);letter-spacing:4px}
+
+/* ===== 古诗 ===== */
+.poem-lines{margin:14px 0;text-align:center}
+.poem-line{margin:10px 0;font-size:22px;font-weight:700;letter-spacing:2px;animation:poemIn .6s ease backwards}
+.poem-line .py{display:block;font-size:11px;color:var(--sub);font-weight:600;letter-spacing:3px;line-height:1.2}
+.poem-line .hz{display:inline-block}
+.py-char{display:inline-flex;flex-direction:column;margin:0 3px}
+.py-char .py{font-size:11px;color:var(--sub);font-weight:600;line-height:1.15}
+.py-char .hz{font-size:23px;font-weight:800}
+
+/* ===== 盲盒 ===== */
+.gacha-panel{text-align:center}
+.tier-common{color:#9db099;border-color:#4c5a52}
+.tier-rare{color:#8ba0d6;border-color:#4c5d8a}
+.tier-epic{color:#ffd86a;border-color:#8a6430}
+.tier-legend{color:#ff9d6a;border-color:#6e2f38}
+.tier-tag{display:inline-block;font-size:12px;font-weight:800;padding:3px 12px;border-radius:999px;border:1px solid;margin-top:8px;letter-spacing:2px}
+
+/* ===== 列表 ===== */
+.list-item{
+  display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+  border-radius:16px;padding:10px 12px;margin-bottom:10px;cursor:pointer;transition:transform .1s;
+}
+.list-item:active{transform:scale(.985)}
+.list-item svg{width:64px;height:52px;flex-shrink:0}
+.list-item .info{flex:1;min-width:0}
+.list-item .name{font-weight:800;font-size:15px}
+.list-item .desc{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== 表单 ===== */
+label.f{display:block;font-size:13px;color:var(--sub);margin:10px 2px 4px}
+input[type=text],input[type=number],input[type=password],select{
+  width:100%;background:#0c1226;border:1px solid var(--line);border-radius:12px;
+  color:var(--txt);font-size:17px;padding:12px;outline:none;
+}
+input:focus{border-color:var(--gold)}
+input[type=number]{font-weight:800}
+.switch{display:flex;align-items:center;justify-content:space-between;background:var(--card);
+  border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.switch .t{font-weight:700;font-size:15px}
+.switch .d{font-size:12px;color:var(--sub)}
+.toggle{position:relative;width:52px;height:30px;flex-shrink:0;border-radius:999px;border:1px solid var(--line);background:#0c1226;cursor:pointer;transition:background .2s}
+.toggle::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:var(--sub);transition:all .2s}
+.toggle.on{background:#1d5a40;border-color:var(--green)}
+.toggle.on::after{left:24px;background:var(--green)}
+
+/* ===== 数字键盘 ===== */
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.numpad .btn{font-size:22px;padding:12px}
+
+/* ===== 特效层 ===== */
+#fxLayer{position:fixed;inset:0;pointer-events:none;z-index:200}
+.fx-star{
+  position:absolute;font-size:26px;animation:starFly 1s cubic-bezier(.2,.8,.4,1) forwards;
+  filter:drop-shadow(0 0 8px rgba(255,201,77,.8));
+}
+.fx-confetti{position:absolute;width:9px;height:13px;border-radius:2px;animation:confetti 1.6s ease-in forwards}
+.toast{
+  position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%) translateY(-80px);
+  z-index:300;background:linear-gradient(135deg,#22305c,#141c3a);border:1px solid var(--line);
+  color:var(--txt);border-radius:999px;padding:10px 20px;font-size:14px;font-weight:700;
+  box-shadow:var(--shadow);transition:transform .3s cubic-bezier(.2,1.2,.4,1);max-width:86vw;text-align:center;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ===== 安装提示 ===== */
+.install-hint{
+  background:linear-gradient(135deg,#3a2c10,#241b06);border:1px solid #6b5320;border-radius:16px;
+  padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px;font-size:13px;
+}
+.install-hint .x{margin-left:auto;flex-shrink:0}
+
+/* ===== 装扮栏（穿戴/脱下） ===== */
+.gear-row{display:flex;flex-wrap:wrap;gap:8px}
+.gear-chip{
+  border-radius:12px;padding:9px 12px;font-size:13px;font-weight:800;cursor:pointer;
+  background:var(--card2);border:1px solid var(--line);color:var(--txt);
+}
+.gear-chip:active{transform:scale(.95)}
+.gear-chip.tier-common{border-color:#4c5a52;color:#a9c0a4}
+.gear-chip.tier-rare{border-color:#4c5d8a;color:#9db6e6}
+.gear-chip.tier-epic{border-color:#8a6430;color:#ffd86a}
+.gear-chip.tier-legend{border-color:#6e2f38;color:#ff9d6a}
+.gear-chip.equipped{
+  background:linear-gradient(135deg,#4a3610,#2b2108);border-color:var(--gold);color:var(--gold);
+  box-shadow:0 0 10px rgba(255,201,77,.35);
+}
+
+/* ===== 恐龙图鉴 ===== */
+.album-sheet{max-width:560px}
+.album-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.album-cell{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:6px 4px 8px;cursor:pointer;text-align:center;transition:transform .12s;
+}
+.album-cell:active{transform:scale(.95)}
+.album-cell .album-svg{width:100%;max-width:96px;margin:0 auto}
+.album-cell .album-name{font-size:11px;font-weight:800;margin-top:2px;line-height:1.2}
+.album-cell .tier-tag{font-size:10px;margin-top:4px;padding:2px 8px}
+.album-cell.locked{filter:none;opacity:.92}
+.album-cell.locked .album-svg svg{filter:grayscale(1) brightness(.32)}
+.album-cell.locked .album-name{color:var(--sub)}
+.album-cell.owned.tier-common{box-shadow:0 0 0 1px #4c5a52,0 4px 12px rgba(0,0,0,.35)}
+.album-cell.owned.tier-rare{box-shadow:0 0 0 1px #4c5d8a,0 0 14px rgba(127,208,240,.25)}
+.album-cell.owned.tier-epic{box-shadow:0 0 0 1px #8a6430,0 0 16px rgba(255,216,106,.3)}
+.album-cell.owned.tier-legend{box-shadow:0 0 0 1px #6e2f38,0 0 18px rgba(255,157,106,.35)}
+
+/* ===== 图鉴：8 大类分组 + 筛选 + 滚动懒挂载 ===== */
+.album-sheet{display:flex;flex-direction:column;max-height:88vh;overflow:hidden}
+.album-tabs{display:flex;gap:6px;margin:10px 0 6px}
+.album-tab{
+  flex:1;padding:7px 4px;border-radius:999px;border:1px solid var(--line);
+  background:#131a26;color:var(--sub);font-size:12px;font-weight:800;cursor:pointer;
+}
+.album-tab.is-on{background:linear-gradient(135deg,#2a4a7a,#17304f);color:#fff;border-color:#3d6aa8}
+.album-body{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0;padding-right:2px}
+.album-group{margin-top:10px}
+.album-group-head{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:13px;font-weight:900;color:#cfe0ff;
+  padding:6px 2px;border-bottom:1px solid var(--line);margin-bottom:8px;
+}
+.album-group-head b{font-size:12px;color:var(--gold)}
+.album-group-head b.done{color:var(--green)}
+.album-cell.is-hidden,.album-group.is-hidden{display:none}
+
+/* ===== 连击徽章 ===== */
+.combo-badge{
+  display:inline-block;margin:4px 0;padding:4px 14px;border-radius:999px;
+  background:linear-gradient(135deg,#4a2c10,#2b1808);border:1px solid #a86a10;
+  color:var(--gold);font-weight:900;font-size:15px;letter-spacing:1px;
+  animation:pop .35s ease;box-shadow:0 0 12px rgba(255,157,46,.4);
+}
+
+/* ===== 爱心飘浮 ===== */
+.fx-heart{
+  position:absolute;font-size:26px;pointer-events:none;
+  animation:heartUp 1.4s ease-out forwards;
+  filter:drop-shadow(0 0 6px rgba(255,120,150,.7));
+}
+@keyframes heartUp{
+  0%{opacity:0;transform:translateY(16px) scale(.5)}
+  20%{opacity:1;transform:translateY(0) scale(1.15)}
+  100%{opacity:0;transform:translateY(-90px) scale(1) rotate(10deg)}
+}
+
+/* ===== Canvas 位图渲染尺寸适配 ===== */
+.dino-box canvas{width:min(64vw,300px);height:auto;display:block}
+.enemy-box canvas{width:min(52vw,240px);height:auto;display:block}
+#homeDino canvas,#popDino canvas,#winDino canvas{width:100%;height:auto;display:block}
+.mini-dino{width:64px;height:52px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mini-dino canvas{width:100%;height:auto;display:block}
+.album-svg{width:100%;max-width:96px;margin:0 auto}
+.album-svg canvas{width:100%;height:auto;display:block}
+.album-cell.locked .album-svg canvas{filter:grayscale(1) brightness(.32)}
+
+/* ===== 渲染引擎指示灯 / 装备大图标 ===== */
+.render-tag{
+  display:inline-block;margin:4px auto 0;padding:3px 12px;border-radius:999px;
+  font-size:11px;font-weight:700;background:#0f1a33;border:1px solid var(--line);color:var(--sub);
+  text-align:center;
+}
+.render-tag.ok{border-color:#1d5a40;color:var(--green)}
+.render-tag.warn{border-color:#6e2f38;color:var(--red);animation:pop .4s}
+.gear-icon-big{font-size:72px;line-height:1.1;filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+
+/* ===== 写实恐龙卡面（render6：AI 写实立绘 + 电影感暗色舞台） ===== */
+.rdino{position:relative;width:100%;max-width:100%}
+.rdino-card{
+  position:relative;width:100%;aspect-ratio:448/319;border-radius:18px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 30%,#13203c 0%,#0a1020 70%);
+  border:1px solid rgba(120,150,210,.22);
+  box-shadow:inset 0 0 46px rgba(0,0,0,.72),0 10px 26px rgba(0,0,0,.5);
+  transform-origin:50% 92%;
+}
+.rdino-flip{position:absolute;inset:0;transform-origin:50% 60%}
+.rdino-flip.is-flip{transform:scaleX(-1)}
+.rdino-img{
+  position:absolute;left:0;top:0;width:100%;height:105.5%;
+  object-fit:cover;object-position:center top;display:block;
+  transform-origin:50% 88%;will-change:transform;
+}
+/* 贴图在打包时已裁掉底部水印：无需再裁，完整显示画面 */
+.rdino.is-cropped .rdino-img{height:100%}
+.rdino-fog{
+  position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:screen;
+  background:
+    radial-gradient(60% 40% at 20% 88%,rgba(120,160,255,.10),transparent 70%),
+    radial-gradient(50% 34% at 82% 92%,rgba(255,140,60,.08),transparent 70%);
+  animation:rdinoFog 9s ease-in-out infinite alternate;
+}
+.rdino-vignette{
+  position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(120% 82% at 50% 34%,transparent 42%,rgba(4,7,14,.32) 72%,rgba(4,7,14,.82) 100%),
+    linear-gradient(180deg,rgba(4,7,14,0) 62%,rgba(4,7,14,.55) 100%);
+}
+.rdino-stagelight{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
+.rdino-mecha-live .rdino-stagelight{
+  opacity:1;
+  background:
+    linear-gradient(115deg,transparent 42%,rgba(255,150,50,.10) 50%,transparent 58%),
+    radial-gradient(70% 55% at 50% 80%,rgba(255,140,40,.16),transparent 70%);
+  background-size:260% 100%,100% 100%;
+  animation:rdinoEnergy 5.5s linear infinite;
+}
+.rdino-tier-3 .rdino-card{border-color:rgba(255,190,90,.5);box-shadow:inset 0 0 46px rgba(0,0,0,.7),0 0 22px rgba(255,170,60,.22),0 10px 26px rgba(0,0,0,.5)}
+.rdino-tier-4 .rdino-card{border-color:rgba(255,140,80,.65);box-shadow:inset 0 0 46px rgba(0,0,0,.7),0 0 30px rgba(255,120,70,.32),0 10px 26px rgba(0,0,0,.5)}
+.rdino-tier-4 .rdino-card::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:radial-gradient(60% 60% at 50% 46%,transparent 55%,rgba(255,130,60,.14) 100%);
+  animation:rdinoAura 3.6s ease-in-out infinite;
+}
+/* 装备挂载：写实装备图 → screen 混合发光；无图时用 CSS 全息能量件（v13 精简素材版） */
+.rdino-gears{position:absolute;inset:0;pointer-events:none}
+.rdino-gear{
+  position:absolute;transform:translate(-50%,-50%);mix-blend-mode:screen;
+  filter:drop-shadow(0 0 6px rgba(255,150,60,.55)) saturate(1.05);
+  animation:rdinoGearFloat 4.2s ease-in-out infinite;
+  pointer-events:none;
+}
+.rdino-holo{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:none;
+  mix-blend-mode:screen;filter:drop-shadow(0 0 9px rgba(255,150,60,.85));
+  animation:rdinoGearFloat 4.2s ease-in-out infinite;
+}
+.rdino-holo::after{content:"";display:block;width:100%;height:100%}
+.rdino-holo-headwear{aspect-ratio:1/1.05}
+.rdino-holo-headwear::after{
+  clip-path:polygon(50% 0,68% 30%,100% 52%,72% 60%,58% 100%,42% 100%,28% 60%,0 52%,32% 30%);
+  background:linear-gradient(160deg,#fff9e8,#ffd08a 35%,#ff9d2e 62%,#8a4a10);
+}
+.rdino-holo-weapon{aspect-ratio:1/1.5}
+.rdino-holo-weapon::after{
+  clip-path:polygon(55% 0,82% 42%,70% 76%,55% 100%,45% 100%,30% 76%,18% 42%);
+  background:linear-gradient(180deg,#ffd98a,#ff9d2e 55%,#7a3d0a);
+}
+.rdino-holo-back{aspect-ratio:1.5/1}
+.rdino-holo-back::after{
+  clip-path:polygon(50% 100%,0 52%,18% 38%,6% 8%,36% 32%,50% 0,64% 32%,94% 8%,82% 38%,100% 52%);
+  background:linear-gradient(180deg,#dfe7f5,#9fb4d6 45%,#ff9d2e);
+}
+.rdino-holo-tail{aspect-ratio:1/1;border-radius:50%;border:2px solid rgba(255,170,80,.85);
+  box-shadow:0 0 18px rgba(255,150,60,.75),inset 0 0 18px rgba(255,150,60,.5)}
+.rdino-holo-aura{aspect-ratio:4/3;border-radius:50%;
+  border:2px solid rgba(255,175,90,.55);
+  box-shadow:0 0 30px rgba(255,150,60,.5),inset 0 0 34px rgba(255,150,60,.4);
+  animation:rdinoAura 3.4s ease-in-out infinite,rdinoGearFloat 5.2s ease-in-out infinite}
+.rdino-holo-badge{aspect-ratio:1/1;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%,#fff6d8,#ffd08a 30%,#ff9d2e 60%,#7a3d0a 100%);
+  box-shadow:0 0 16px rgba(255,160,70,.9),inset 0 0 10px rgba(255,255,255,.7)}
+.rdino-holo-handheld{aspect-ratio:1/1.2}
+.rdino-holo-handheld::after{
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+  background:linear-gradient(160deg,#fff3c4,#ffb347 45%,#b35a12);
+  animation:rdinoAura 2.4s ease-in-out infinite;
+}
+/* 五部位热区（不可见，点击时高亮） */
+.rdino-zones{position:absolute;inset:0}
+.rdino-zone{
+  position:absolute;background:none;border:none;padding:0;margin:0;border-radius:50%;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;opacity:0;
+  transition:opacity .12s;
+}
+.rdino-zone:active{opacity:.22;background:radial-gradient(circle,rgba(255,220,130,.9),transparent 70%)}
+/* 取景缩放层：幼年缺专属图时用成年图缩小取景，视觉上仍能看出"长大" */
+.rdino-zoom{position:absolute;inset:0;transition:transform .45s ease}
+.rdino-stage-fallback-1 .rdino-zoom{transform:scale(.74) translateY(7%);transform-origin:50% 96%}
+/* 机甲完全体：无专属贴图时用成年图 + 能量化处理 */
+.rdino-stage-3 .rdino-card{border-color:rgba(255,150,60,.62);box-shadow:inset 0 0 44px rgba(0,0,0,.66),0 0 24px rgba(255,140,50,.35),0 10px 26px rgba(0,0,0,.5)}
+.rdino-stage-3 .rdino-stagelight{
+  opacity:1;
+  background:
+    repeating-linear-gradient(115deg,transparent 0 9px,rgba(255,150,50,.17) 9px 10px,transparent 10px 20px),
+    radial-gradient(70% 55% at 50% 82%,rgba(255,140,40,.20),transparent 72%);
+  background-size:200% 100%,100% 100%;
+  animation:rdinoEnergy 4.6s linear infinite;
+}
+.rdino-stage-3 .rdino-fog{opacity:.7}
+.rdino-enemy-rock .rdino-card{border-color:rgba(140,150,170,.4);box-shadow:inset 0 0 50px rgba(0,0,0,.82),0 0 22px rgba(140,150,170,.2),0 10px 26px rgba(0,0,0,.5)}
+.rdino-enemy-flame .rdino-card{border-color:rgba(200,90,40,.45);box-shadow:inset 0 0 50px rgba(0,0,0,.82),0 0 24px rgba(255,100,30,.28),0 10px 26px rgba(0,0,0,.5)}
+.rdino-enemy-shadow .rdino-card{border-color:rgba(120,80,200,.45);box-shadow:inset 0 0 50px rgba(0,0,0,.85),0 0 26px rgba(150,90,255,.3),0 10px 26px rgba(0,0,0,.5)}
+#homeDino .rdino,#popDino .rdino,#winDino .rdino{width:100%}
+.dino-box .rdino{width:min(64vw,300px)}
+.enemy-box .rdino{width:min(52vw,240px)}
+.enemy-box .rdino-card{border-color:rgba(160,80,80,.35);box-shadow:inset 0 0 50px rgba(0,0,0,.8),0 0 24px rgba(180,60,70,.18),0 10px 26px rgba(0,0,0,.5)}
+.mini-dino .rdino{width:100%}
+.mini-dino .rdino-card{border-radius:10px;aspect-ratio:448/319}
+.mini-dino .rdino-vignette,.mini-dino .rdino-fog{display:none}
+.album-svg .rdino{width:100%}
+.album-cell.locked .rdino-card{filter:grayscale(1) brightness(.3) contrast(.9)}
+.album-cell.locked .rdino-card::after{
+  content:"?";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:26px;font-weight:900;color:rgba(200,215,255,.5);z-index:5;pointer-events:none;
+}
+.rdino-imgfail{opacity:.25}
+/* 动画 */
+.rdino-alive .rdino-img{animation:rdinoBreathe 5s ease-in-out infinite}
+.rdino-anim-jump{animation:rdinoJump .46s cubic-bezier(.2,.7,.35,1)}
+.rdino-anim-dance{animation:rdinoDance 1.9s ease-in-out}
+.rdino-anim-wobble .rdino-img{animation:rdinoWobble .7s ease-in-out}
+.rdino-happy .rdino-card::before{
+  content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:radial-gradient(60% 55% at 50% 40%,rgba(255,230,140,.18),transparent 70%);
+  animation:rdinoHappyFlash 1.6s ease-out;
+}
+.rdino-react-head .rdino-card{animation:rdinoNod .42s ease}
+.rdino-react-tail .rdino-card{animation:rdinoTailShake .42s ease}
+.rdino-react-legs .rdino{animation:rdinoStomp .42s ease}
+.rdino-react-arms .rdino-card{animation:rdinoNod .36s ease}
+.rdino-react-body .rdino-card{animation:rdinoNod .38s ease}
+/* 战斗前扑：玩家恐龙向右冲、敌人向左冲 */
+#dinoHit.rdino-attack{animation:rdinoLungeRight .34s cubic-bezier(.2,.8,.4,1)}
+#enemyHit.rdino-attack-enemy{animation:rdinoLungeLeft .34s cubic-bezier(.2,.8,.4,1)}
+@keyframes rdinoLungeRight{0%{transform:translateX(0)}35%{transform:translateX(7%) scale(1.02)}100%{transform:translateX(0)}}
+@keyframes rdinoLungeLeft{0%{transform:translateX(0)}35%{transform:translateX(-7%) scale(1.02)}100%{transform:translateX(0)}}
+@keyframes rdinoIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes rdinoBreathe{0%,100%{transform:scale(1) translateY(0)}50%{transform:scale(1.012) translateY(-.7%)}}
+@keyframes rdinoFog{0%{opacity:.32;transform:translateX(-1.5%)}100%{opacity:.6;transform:translateX(1.5%)}}
+@keyframes rdinoEnergy{0%{background-position:200% 0,0 0}100%{background-position:-60% 0,0 0}}
+@keyframes rdinoAura{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes rdinoGearFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-2%)}}
+@keyframes rdinoJump{0%{transform:translateY(0)}32%{transform:translateY(-9%) scale(1.015)}66%{transform:translateY(-2.5%)}100%{transform:translateY(0)}}
+@keyframes rdinoDance{0%,100%{transform:rotate(0)}15%{transform:rotate(-2.2deg) translateY(-2%)}35%{transform:rotate(2.2deg) translateY(-4%)}55%{transform:rotate(-1.8deg) translateY(-2%)}75%{transform:rotate(1.8deg) translateY(-3%)}}
+@keyframes rdinoWobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}55%{transform:rotate(3deg)}80%{transform:rotate(-1.5deg)}}
+@keyframes rdinoNod{0%{transform:translateY(0) rotate(0)}35%{transform:translateY(-2%) rotate(-.7deg)}70%{transform:translateY(0) rotate(.5deg)}100%{transform:none}}
+@keyframes rdinoTailShake{0%{transform:translateX(0)}30%{transform:translateX(2.2%)}60%{transform:translateX(-1.6%)}100%{transform:translateX(0)}}
+@keyframes rdinoStomp{0%,100%{transform:translateY(0)}30%{transform:translateY(1.5%)}60%{transform:translateY(0)}80%{transform:translateY(.8%)}}
+@keyframes rdinoHappyFlash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+
+/* ===== 动画 ===== */
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes bump{0%,100%{transform:scale(1)}40%{transform:scale(1.25)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes shakeX{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@keyframes shakeBig{0%,100%{transform:translate(0)}15%{transform:translate(-10px,3px)}35%{transform:translate(9px,-4px)}55%{transform:translate(-7px,3px)}75%{transform:translate(5px,-2px)}}
+@keyframes hitFlash{0%{filter:brightness(1)}30%{filter:brightness(4) saturate(.2)}100%{filter:brightness(1)}}
+@keyframes flashOut{from{opacity:.9}to{opacity:0}}
+@keyframes dmgUp{0%{opacity:0;transform:translateY(10px) scale(.6)}15%{opacity:1;transform:translateY(0) scale(1.15)}30%{transform:scale(1)}100%{opacity:0;transform:translateY(-70px) scale(1)}}
+@keyframes starFly{0%{opacity:0;transform:translateY(20px) scale(.4) rotate(-20deg)}25%{opacity:1}100%{opacity:0;transform:translateY(-120px) scale(1.3) rotate(20deg)}}
+@keyframes confetti{0%{transform:translateY(-20px) rotate(0)}100%{transform:translateY(78vh) rotate(720deg);opacity:0}}
+@keyframes poemIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes glowPulse{0%,100%{opacity:.7}50%{opacity:1}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}
+@keyframes eggWobble{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+
+@media (max-width:380px){
+  .syl-big{font-size:52px}
+  .tab{padding:5px 6px;min-width:46px}
+  .brand-text b{font-size:15px}
+}
+
+/* ================= v14：五阶段成长 / 装备稀有度 / 蒙氏成长反馈 / 战斗热血化 ================= */
+
+/* ---------- 装备稀有度：全息件按稀有度换色 + 神话级持续流光 ---------- */
+.rdino-holo.rarity-1{filter:grayscale(.75) brightness(.9) drop-shadow(0 0 5px rgba(200,220,200,.4))}
+.rdino-holo.rarity-2{filter:hue-rotate(170deg) saturate(1.25) drop-shadow(0 0 8px rgba(120,200,255,.8))}
+.rdino-holo.rarity-3{filter:hue-rotate(245deg) saturate(1.35) drop-shadow(0 0 10px rgba(180,120,255,.9))}
+.rdino-holo.rarity-4{filter:saturate(1.25) brightness(1.12) drop-shadow(0 0 12px rgba(255,200,90,.95))}
+.rdino-holo.rarity-5{filter:saturate(1.5) brightness(1.2) drop-shadow(0 0 16px rgba(255,120,230,1));
+  animation:rdinoGearFloat 4.2s ease-in-out infinite, mythicHue 3.2s linear infinite}
+.rdino-gear.rarity-5{animation:rdinoGearFloat 4.2s ease-in-out infinite, mythicHue 3.2s linear infinite}
+@keyframes mythicHue{0%{filter:hue-rotate(0deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(255,120,230,.95))}
+  25%{filter:hue-rotate(70deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(120,255,210,.95))}
+  50%{filter:hue-rotate(150deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(140,160,255,.95))}
+  75%{filter:hue-rotate(230deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(255,150,120,.95))}
+  100%{filter:hue-rotate(360deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(255,120,230,.95))}}
+.rdino-gear-legend .rdino-card{border-color:rgba(255,216,106,.85);box-shadow:inset 0 0 44px rgba(0,0,0,.62),0 0 26px rgba(255,190,70,.45),0 10px 26px rgba(0,0,0,.5)}
+.rdino-gear-mythic .rdino-card{border-color:rgba(255,138,226,.95);box-shadow:inset 0 0 44px rgba(0,0,0,.6),0 0 34px rgba(255,95,210,.55),0 0 60px rgba(120,160,255,.25),0 10px 26px rgba(0,0,0,.5)}
+/* 神话装备的流光：只做边缘一圈，别整块盖在立绘上（旋转的整幅锥形渐变会把卡面糊掉） */
+.rdino-mythic-gear .rdino-card::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;border-radius:18px;
+  padding:2px;
+  background:conic-gradient(from 0deg,rgba(255,120,230,.55),rgba(120,255,210,.45),rgba(120,160,255,.55),rgba(255,220,120,.5),rgba(255,120,230,.55));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  animation:mythicSpin 6s linear infinite;
+}
+@keyframes mythicSpin{to{transform:rotate(360deg)}}
+
+/* ---------- 机甲 / 究极进化阶段特效 ---------- */
+.rdino-stage-4 .rdino-card{border-color:rgba(255,215,130,.85);box-shadow:inset 0 0 42px rgba(0,0,0,.58),0 0 30px rgba(255,190,80,.45),0 0 60px rgba(255,120,60,.22),0 10px 26px rgba(0,0,0,.5)}
+.rdino-ultimate-live .rdino-stagelight{
+  opacity:1;
+  background:
+    conic-gradient(from 90deg,transparent 0 40%,rgba(255,220,140,.18) 46%,transparent 52% 100%),
+    repeating-linear-gradient(115deg,transparent 0 12px,rgba(255,200,110,.14) 12px 13px,transparent 13px 26px),
+    radial-gradient(70% 60% at 50% 80%,rgba(255,170,60,.22),transparent 72%);
+  background-size:180% 180%,200% 100%,100% 100%;
+  animation:rdinoEnergy 5s linear infinite, rdinoAura 3.2s ease-in-out infinite;
+}
+.rdino-stage-4 .rdino-fog{opacity:.85}
+.rdino-stage-4 .rdino-vignette{background:
+  radial-gradient(120% 82% at 50% 34%,transparent 42%,rgba(10,6,2,.32) 72%,rgba(10,6,2,.82) 100%),
+  linear-gradient(180deg,rgba(20,10,2,.18),rgba(10,6,2,.6) 100%)}
+.rdino-stage-3 .rdino-card::after,.rdino-stage-4 .rdino-card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:linear-gradient(115deg,transparent 46%,rgba(255,255,255,.14) 50%,transparent 54%);
+  background-size:300% 100%;animation:rdinoEnergy 6s linear infinite;
+}
+.rdino-stage-4 .rdino-card::after{background:linear-gradient(115deg,transparent 44%,rgba(255,235,180,.22) 50%,transparent 56%);background-size:300% 100%}
+
+/* ---------- 成长阶段之路（首页） ---------- */
+.growth-panel{margin-top:10px;background:rgba(10,16,34,.55);border:1px solid var(--line);border-radius:16px;padding:10px 10px 6px}
+.growth-road{display:flex;gap:4px}
+.growth-stage{flex:1;min-width:0;text-align:center;padding:6px 1px;border-radius:12px;border:1px solid var(--line);background:#0c1226;color:var(--sub);font-size:10px;font-weight:700;position:relative;transition:all .25s}
+.growth-stage .gs-ico{display:block;font-size:17px;line-height:1.2;filter:grayscale(.6) opacity(.75)}
+.growth-stage.done{border-color:#1d5a40;color:#7fd6a4}
+.growth-stage.done .gs-ico{filter:none}
+.growth-stage.current{border-color:var(--gold);color:var(--gold);background:linear-gradient(160deg,#3a2c10,#1a1408);box-shadow:0 0 14px rgba(255,201,77,.35)}
+.growth-stage.current .gs-ico{filter:none;animation:bump 1.4s ease-in-out infinite}
+.growth-stage.future .gs-ico{filter:grayscale(1) opacity(.4)}
+.growth-xp{display:flex;align-items:center;gap:8px;margin-top:6px}
+.growth-xp .bar{flex:1;height:10px}
+.growth-xp small{font-size:11px;color:var(--sub);white-space:nowrap}
+.xp-float{position:fixed;z-index:210;font-weight:900;font-size:16px;color:#ffd86a;pointer-events:none;text-shadow:0 0 8px rgba(255,180,60,.9);animation:xpUp 1s ease-out forwards}
+@keyframes xpUp{0%{opacity:0;transform:translateY(8px) scale(.7)}20%{opacity:1;transform:translateY(0) scale(1.1)}100%{opacity:0;transform:translateY(-46px) scale(1)}}
+
+/* ---------- 成长中心（蒙台梭利式自主选择 + 即时反馈） ---------- */
+.dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.dash-cell{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 6px;text-align:center}
+.dash-cell .di{font-size:18px}
+.dash-cell b{display:block;font-size:16px;color:var(--gold);line-height:1.25}
+.dash-cell span{font-size:10px;color:var(--sub)}
+.mastery-list{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.mastery-row{display:flex;align-items:center;gap:8px;font-size:12px}
+.mastery-row .mn{width:56px;color:var(--sub);flex-shrink:0}
+.mastery-row .bar{flex:1;height:8px}
+.mastery-row .mv{width:34px;text-align:right;color:var(--txt);font-weight:700}
+.suggest{border:1px dashed rgba(124,160,255,.45);background:rgba(20,32,64,.55);border-radius:14px;padding:10px 12px;margin-top:10px;font-size:13px;line-height:1.6;text-align:left}
+.suggest b{color:var(--gold)}
+.growth-feed{margin-top:8px;max-height:110px;overflow:auto}
+.feed-item{display:flex;gap:6px;align-items:flex-start;font-size:12px;color:var(--sub);padding:3px 0}
+.feed-item .fi{flex-shrink:0}
+.feed-item em{color:var(--txt);font-style:normal}
+.stage-badge{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:1px;border:1px solid var(--line);background:#0d1730;color:var(--gold)}
+.stage-badge.s0{border-color:#6b5320;color:var(--gold)}
+.stage-badge.s3{border-color:#a85a1e;color:#ffb066}
+.stage-badge.s4{border-color:#ff8ae2;color:#ff8ae2;box-shadow:0 0 12px rgba(255,95,210,.4)}
+
+/* ---------- 进化庆祝 ---------- */
+.evo-overlay{position:fixed;inset:0;z-index:250;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:radial-gradient(circle at 50% 42%,rgba(255,190,80,.25),rgba(4,7,16,.88) 70%);animation:fadeUp .25s ease}
+.evo-card{width:100%;max-width:380px;text-align:center;background:linear-gradient(165deg,#2a2312,#121833);border:1px solid rgba(255,214,120,.6);
+  border-radius:24px;padding:22px 18px;box-shadow:0 0 40px rgba(255,190,80,.35),0 24px 60px rgba(0,0,0,.7);animation:popIn .35s cubic-bezier(.2,1.4,.4,1)}
+.evo-card .evo-ico{font-size:46px}
+.evo-card h2{margin:6px 0 4px;font-size:22px;color:var(--gold)}
+.evo-card .evo-sub{color:var(--sub);font-size:13px;line-height:1.6}
+.evo-card .evo-path{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0;font-size:13px;font-weight:800}
+.evo-card .evo-path .old{color:var(--sub);text-decoration:line-through}
+.evo-card .evo-path .arrow{color:var(--gold)}
+.evo-card .evo-path .new{color:#ffd86a}
+.evo-reward{font-size:13px;color:#7fd6a4;margin-top:6px}
+.evo-flash{position:fixed;inset:0;z-index:260;background:#fff;opacity:.85;pointer-events:none;animation:flashOut .7s ease forwards}
+.evo-close{margin-top:14px}
+
+/* ---------- 战斗热血化：怒气 / 必杀 / 战斗字幕 ---------- */
+.rage{display:flex;align-items:center;gap:8px;margin:6px 2px}
+.rage .bar{flex:1;height:10px;border-color:#5a2020}
+.rage .bar > i{background:linear-gradient(90deg,#ff5f6b,#ffc94d);box-shadow:0 0 12px rgba(255,120,80,.9)}
+.rage.full .bar > i{animation:glowPulse .7s ease-in-out infinite}
+.rage .rt{font-size:12px;font-weight:800;color:var(--red);white-space:nowrap}
+.rage.full .rt{color:var(--gold);animation:bump 1s infinite}
+.battle-line{min-height:20px;font-size:12px;color:var(--sub);text-align:center;margin:4px 0}
+.battle-line b{color:var(--gold)}
+.ultimate-burst{position:absolute;inset:0;z-index:80;pointer-events:none;
+  background:radial-gradient(circle at 30% 35%,rgba(255,220,120,.9),rgba(255,120,60,.45) 35%,transparent 70%);
+  animation:burstOut .7s ease-out forwards}
+@keyframes burstOut{0%{opacity:0;transform:scale(.4)}20%{opacity:1}100%{opacity:0;transform:scale(1.6)}}
+.q-show{font-size:40px;font-weight:900;line-height:1.2;margin:4px 0;color:var(--gold);text-shadow:0 0 18px rgba(255,190,70,.35)}
+.q-prompt{font-size:15px;font-weight:700;margin:2px 0 6px}
+.passage{background:#0d1730;border:1px solid var(--line);border-radius:14px;padding:10px 12px;
+  font-size:14px;line-height:1.75;text-align:left;max-height:180px;overflow:auto;color:#cfd9f2;margin:8px 0}
+.passage .pt{font-weight:800;color:var(--gold);font-size:13px;margin-bottom:4px}
+.choice-note{font-size:11px;color:var(--sub);margin-top:6px}
+.opt.big{font-size:17px}
+.feedback{font-size:13px;line-height:1.6;margin-top:8px;padding:8px 10px;border-radius:12px;text-align:left}
+.feedback.ok{background:rgba(24,74,46,.55);border:1px solid #1d5a40;color:#9fe8bb}
+.feedback.no{background:rgba(70,20,32,.5);border:1px solid #6e2f38;color:#ffb3ba}
+
+/* ---------- 识字 / 阅读 / 学院入口 ---------- */
+.academy-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode-card{background:linear-gradient(160deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:14px 10px;text-align:center;cursor:pointer}
+.mode-card .mi{font-size:30px}
+.mode-card b{display:block;font-size:15px;margin-top:2px}
+.mode-card span{font-size:11px;color:var(--sub)}
+.char-big{font-size:64px;font-weight:900;color:var(--gold);line-height:1.1}
+.poem-pick{max-height:56vh;overflow:auto;text-align:left}
+.poem-pick .pp{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid rgba(42,55,96,.5);font-size:13px;cursor:pointer}
+.poem-pick .pp b{color:var(--txt)}
+.poem-pick .pp span{color:var(--sub);font-size:11px}
+.chip-read{font-size:10px;padding:2px 8px}
+
+/* ---------- 稀有度标签（5 档） ---------- */
+.tier-common{color:#9db099;border-color:#4c5a52}
+.tier-rare{color:#8ba0d6;border-color:#4c5d8a}
+.tier-epic{color:#c99bff;border-color:#6b3fa0}
+.tier-legend{color:#ffd86a;border-color:#8a6430}
+.tier-myth{color:#ff8ae2;border-color:#a03a8a;box-shadow:0 0 10px rgba(255,95,210,.25)}
+.gear-chip.tier-myth{border-color:#a03a8a;color:#ff8ae2}
+.gear-chip.tier-legend{border-color:#8a6430;color:#ffd86a}
+.rarity-tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 10px;border-radius:999px;border:1px solid;letter-spacing:1px}
+.rarity-tag.tier-myth{animation:glowPulse 1.6s infinite}
+
+/* ---------- 家长面板：设置年级 / 超前许可 / 学习统计 ---------- */
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.settings-row .sl{font-weight:700;font-size:14px}
+.settings-row .sd{font-size:11px;color:var(--sub)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.stat-cell{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px;font-size:12px;color:var(--sub)}
+.stat-cell b{display:block;font-size:15px;color:var(--gold)}
+
+/* ---------- 恐龙档案页（可点击朗读） ---------- */
+.info-row{
+  display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;
+  background:rgba(20,30,55,.6);border:1px solid var(--line);border-radius:12px;
+  padding:9px 10px;margin-bottom:6px;color:var(--txt);font-size:13px;line-height:1.55;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;transition:background .15s;
+}
+.info-row:active{background:rgba(46,64,110,.8)}
+.info-row .ii{flex-shrink:0;font-size:15px}
+.info-row .il{flex-shrink:0;width:66px;color:var(--gold);font-weight:800}
+.info-row .iv{flex:1;color:#d6dff2;word-break:break-word}
+.info-row .iw{flex-shrink:0;opacity:.75;font-size:12px}
+
+
+/* ---------- 装备「战甲形态」与穿戴栏（v14.1：与写实恐龙同画风） ---------- */
+.rdino-armored .rdino-card{
+  border-color:rgba(255,200,110,.8);
+  box-shadow:inset 0 0 44px rgba(0,0,0,.55),0 0 30px rgba(255,180,70,.38),0 10px 26px rgba(0,0,0,.5);
+}
+.rdino-armored .rdino-card::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:linear-gradient(115deg,transparent 44%,rgba(255,230,160,.16) 50%,transparent 56%);
+  background-size:280% 100%;animation:rdinoEnergy 6.5s linear infinite;
+}
+.rdino-loadout{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:7px auto 0;max-width:100%}
+.rdino-loaditem{
+  width:44px;height:44px;border-radius:13px;overflow:hidden;flex-shrink:0;
+  border:1px solid var(--line);background:radial-gradient(circle at 50% 40%,#13203c,#080d18 78%);
+  display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.45);
+}
+.rdino-loadimg{width:100%;height:100%;object-fit:cover;mix-blend-mode:screen;display:block}
+.rdino-loaditem.rarity-1{border-color:#4c5a52}
+.rdino-loaditem.rarity-2{border-color:#4c5d8a;box-shadow:0 0 10px rgba(127,208,240,.25)}
+.rdino-loaditem.rarity-3{border-color:#6b3fa0;box-shadow:0 0 12px rgba(176,107,255,.3)}
+.rdino-loaditem.rarity-4{border-color:#8a6430;box-shadow:0 0 14px rgba(255,201,77,.35)}
+.rdino-loaditem.rarity-5{
+  border-color:#a03a8a;box-shadow:0 0 16px rgba(255,95,210,.5);
+  animation:mythicHue 3.2s linear infinite;
+}
+.rdino-loaditem.rarity-4,.rdino-loaditem.rarity-5{background:radial-gradient(circle at 50% 40%,#241a2e,#0b0a16 78%)}
+/* 没有专属装备图时，用同色系文字小徽章（仍是 UI 质感，不是矢量插画） */
+.rdino-loaditem.is-text{
+  font-size:10px;font-weight:800;letter-spacing:0;color:#dfe7f5;line-height:1.05;
+  padding:2px;text-align:center;word-break:break-all;
+  background:linear-gradient(160deg,rgba(40,50,80,.9),rgba(10,14,26,.95));
+}
+.rdino-loaditem.is-text.rarity-4{color:#ffd86a}
+.rdino-loaditem.is-text.rarity-5{color:#ff8ae2}
+/* 缺专属战甲图时，用机甲形态立绘 + 青铜/金色调统一成「战甲」观感 */
+.rdino-armored-proxy .rdino-img{filter:saturate(.85) sepia(.28) contrast(1.1) brightness(1.02) !important}
+.rdino-armored-proxy .rdino-card{border-color:rgba(214,170,96,.75);box-shadow:inset 0 0 44px rgba(0,0,0,.55),0 0 30px rgba(214,170,96,.35),0 10px 26px rgba(0,0,0,.5)}
+/* 装备栏缩略图在窄卡面里自动变小 */
+.mini-dino .rdino-loadout,.album-svg .rdino-loadout{display:none}
+.dino-box .rdino-loaditem,.enemy-box .rdino-loaditem{width:34px;height:34px;border-radius:9px}
+#popDino .rdino-loaditem{width:36px;height:36px}
+/* 装备「真正穿戴」层：绿幕抠像后的装备贴在恐龙身上 */
+.rdino-wears{position:absolute;inset:0;pointer-events:none;opacity:.92}
+/* 光环装备：做成卡面光晕，不遮挡恐龙本体 */
+.rdino-aura .rdino-card::after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;border-radius:18px;
+  box-shadow:inset 0 0 40px rgba(255,200,90,.28);
+  animation:rdinoAura 3.4s ease-in-out infinite;
+}
+.rdino-aura-4 .rdino-card::after{box-shadow:inset 0 0 46px rgba(255,200,90,.4),0 0 22px rgba(255,190,80,.35)}
+.rdino-aura-5 .rdino-card::after{box-shadow:inset 0 0 50px rgba(255,140,230,.4),0 0 26px rgba(255,120,230,.4);animation:rdinoAura 2.6s ease-in-out infinite}
+.rdino-aura-2 .rdino-card::after{box-shadow:inset 0 0 40px rgba(127,208,240,.28)}
+.rdino-aura-3 .rdino-card::after{box-shadow:inset 0 0 42px rgba(176,107,255,.32)}
+.rdino-wear{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:none;height:auto;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(255,170,80,.45));
+  animation:rdinoWearFloat 4.8s ease-in-out infinite;
+}
+.rdino-wear.rarity-1{filter:grayscale(.5) brightness(.92) drop-shadow(0 2px 5px rgba(0,0,0,.5))}
+.rdino-wear.rarity-2{filter:saturate(1.1) drop-shadow(0 0 8px rgba(120,200,255,.6)) drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.rdino-wear.rarity-3{filter:saturate(1.2) drop-shadow(0 0 10px rgba(190,130,255,.7)) drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.rdino-wear.rarity-4{filter:saturate(1.25) brightness(1.08) drop-shadow(0 0 12px rgba(255,200,90,.85)) drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.rdino-wear.rarity-5{animation:rdinoWearFloat 4.8s ease-in-out infinite, mythicHue 3.4s linear infinite}
+@keyframes rdinoWearFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-1.2%)}}
+
+
+
+/* ---------- v35：装备真穿（SVG）与阶段战甲 ---------- */
+/* 装备穿戴层：背饰/尾饰在恐龙身后（z-index 1），其余在身前（z-index 7） */
+.rdino-gearwear{position:absolute;inset:0;pointer-events:none}
+.rdino-gearwear-back{z-index:1}
+.rdino-gearwear-front{z-index:7}
+.rdino-zoom .rdino-img{z-index:2}
+.rdino-gw{
+  position:absolute;transform:translate(-50%,-50%);
+  /* 影棚光从右上来：投影朝左下，装备才会像贴在同一束光里 */
+  filter:drop-shadow(-1.5px 2.5px 2.5px rgba(0,0,0,.5)) saturate(.94) brightness(.98);
+}
+.rdino-gw svg{display:block;width:100%;height:auto;overflow:visible}
+.rdino-gw-aura{z-index:1;animation:rdinoAuraPulse 3s ease-in-out infinite}
+.rdino-gw-back{z-index:2}
+/* 身后那层整体压暗一点，模拟被身体遮挡的环境光 */
+.rdino-gearwear-back .rdino-gw{filter:drop-shadow(-1px 2px 2px rgba(0,0,0,.45)) brightness(.86) saturate(.9)}
+.rdino-gw-weapon,.rdino-gw-handheld{z-index:8}
+.rdino-gw.rarity-4 svg{filter:drop-shadow(0 0 6px rgba(255,194,90,.75))}
+.rdino-gw.rarity-5 svg{filter:drop-shadow(0 0 9px rgba(255,107,214,.8))}
+.rdino-stagearmor{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:.95}
+.rdino-stagearmor svg{display:block;width:100%;height:100%;overflow:visible}
+.rdino-stagearmor.stage-4 svg{filter:drop-shadow(0 0 12px rgba(255,220,140,.55))}
+@keyframes rdinoAuraPulse{
+  0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.96)}
+  50%{opacity:.95;transform:translate(-50%,-50%) scale(1.05)}
+}
+
+/* ===== 涂装工坊 ===== */
+.paint-sheet{max-height:90vh;overflow-y:auto}
+.paint-preview{width:min(62vw,240px);margin:6px auto 4px}
+.paint-sliders{margin-top:6px}
+.paint-row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.paint-row label{width:38px;font-size:12px;color:var(--sub);flex:0 0 auto}
+.paint-row input[type=range]{flex:1;accent-color:#7fb3ff}
+.paint-val{width:52px;text-align:right;font-size:11px;color:var(--gold);font-weight:800;flex:0 0 auto}
+.paint-actions{display:flex;gap:8px;margin-top:10px}
+.paint-actions .btn{flex:1;padding:10px 6px;font-size:13px}
+.paint-palettes{margin-top:10px}
+.paint-swatches{display:flex;flex-wrap:wrap;gap:8px}
+.paint-swatch{
+  position:relative;width:42px;height:42px;border-radius:12px;cursor:pointer;
+  border:1px solid var(--line);background:#131a26;
+  display:flex;align-items:center;justify-content:center;
+}
+.sw-dot{width:24px;height:24px;border-radius:999px;display:block;box-shadow:0 0 10px rgba(0,0,0,.4)}
+.sw-del{
+  position:absolute;top:-5px;right:-5px;width:16px;height:16px;border-radius:999px;
+  border:1px solid var(--line);background:#1b2333;color:#9fb0cc;font-size:9px;
+  line-height:1;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;
+}
+
+/* ===== 起名字 ===== */
+.nick-row{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:8px}
+.nick-input{
+  flex:1;max-width:190px;padding:8px 12px;border-radius:10px;
+  border:1px solid var(--line);background:#101827;color:var(--ink,#e8f0ff);
+  font-size:14px;font-weight:700;text-align:center;
+}
+.nick-input::placeholder{color:#5f6f8a;font-weight:600}
+.nick-input:focus{outline:none;border-color:#4d7fc4;box-shadow:0 0 0 2px rgba(80,140,220,.25)}
+.nick-input{color:#e8f0ff}
+.partner-name{font-size:12px;color:var(--sub)}
+.partner-nick{color:var(--gold);font-weight:900}
+
+/* ===== 装扮面板（首页直达） ===== */
+.wardrobe-sheet{max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+.wardrobe-preview{width:min(46vw,170px);margin:4px auto 2px;flex:0 0 auto}
+.wardrobe-list{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1}
+
+/* ===== 恐龙迷宫编程 ===== */
+.cm-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cm-level{
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:10px 6px;border-radius:12px;border:1px solid var(--line);
+  background:#131a26;color:var(--ink,#e8f0ff);cursor:pointer;
+}
+.cm-level b{font-size:16px;color:var(--blue)}
+.cm-level span{font-size:11px;color:var(--sub)}
+.cm-level.done{border-color:#3f7a5c;background:#12251c}
+.cm-level.done b{color:var(--green)}
+
+.cm-board-wrap{display:flex;justify-content:center;margin:10px 0}
+.cm-board{
+  position:relative;display:grid;gap:2px;width:min(88vw,360px);
+  aspect-ratio:1;background:#0c1320;padding:6px;border-radius:14px;
+  border:1px solid var(--line);
+}
+.cm-cell{border-radius:6px}
+.cm-cell.ground{background:#17233a}
+.cm-cell.wall{background:#2b3a55;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.cm-cell.goal{background:#1d3a2a;display:flex;align-items:center;justify-content:center;font-size:14px}
+.cm-dino{
+  position:absolute;font-size:22px;line-height:1;
+  transition:left .12s linear,top .12s linear,transform .12s linear;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));
+}
+.cm-prog-label{font-size:11px;color:var(--sub);margin:6px 2px 4px}
+.cm-program{
+  display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px;
+  border:1px dashed var(--line);border-radius:12px;background:#0e1626;
+}
+.cm-empty{font-size:11px;color:var(--sub);align-self:center}
+.cm-blk{
+  display:inline-flex;align-items:center;gap:2px;padding:6px 8px;border-radius:10px;
+  background:linear-gradient(135deg,#24406b,#16283f);border:1px solid #3d6aa8;
+  font-size:15px;color:#dbeaff;
+}
+.cm-n,.cm-x{
+  border:none;background:rgba(0,0,0,.28);color:#cfe0ff;border-radius:6px;
+  font-size:10px;padding:2px 4px;cursor:pointer;line-height:1;
+}
+.cm-x{background:rgba(255,80,80,.22);color:#ffb3b3}
+.cm-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.cm-pad .btn{padding:12px 4px;font-size:14px}
+.cm-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
+.cm-fb{text-align:center;font-size:13px;margin-top:10px;min-height:20px;font-weight:800}
+.cm-fb.ok{color:var(--green)}
+.cm-fb.warn{color:var(--gold)}
+
+/* ===== 食物链沙盘 ===== */
+.fw-row{margin:10px 0}
+.fw-head{display:flex;justify-content:space-between;font-size:13px;font-weight:800;margin-bottom:4px}
+.fw-head b{color:var(--gold)}
+.fw-bar{height:10px;border-radius:999px;background:#0d1524;overflow:hidden;border:1px solid var(--line)}
+.fw-bar i{display:block;height:100%;border-radius:999px;transition:width .35s ease}
+.fw-ctrl{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.fw-btn{
+  width:34px;height:30px;border-radius:9px;border:1px solid var(--line);
+  background:#151a26;color:#cfe0ff;font-size:16px;font-weight:900;cursor:pointer;
+}
+.fw-btn:active{transform:scale(.94)}
+.fw-chart{margin:10px 0;padding:8px;border-radius:12px;background:#0d1524;border:1px solid var(--line);min-height:78px}
+.fw-bars{display:flex;gap:4px;align-items:flex-end;height:64px}
+.fw-col{flex:1;display:flex;align-items:flex-end;gap:1px;height:100%}
+.fw-col i{flex:1;border-radius:3px 3px 0 0;min-height:1px}
+.fw-p{background:#5ec27a}.fw-h{background:#6fb3ff}.fw-c{background:#ff8a6b}
+.fw-actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
+.fw-events{margin-top:10px}
+.fw-ev{font-size:12px;padding:4px 8px;border-radius:8px;background:#101a2b;margin-top:4px;border:1px solid var(--line)}
+
+/* ===== 恐龙运动会（v47）===== */
+.ol-event{text-align:center}
+.ol-ev-title{font-size:15px;font-weight:900;letter-spacing:.5px}
+.ol-rule{font-size:12px;color:var(--ink2,#9fb0c8);margin-top:4px;line-height:1.5}
+.ol-arena{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:start;margin:10px 0}
+.ol-side{background:#101a2b;border:1px solid var(--line);border-radius:14px;padding:6px 6px 8px;text-align:center}
+.ol-dino{width:100%;overflow:hidden;border-radius:12px}
+.ol-dino .rdino{width:100%}
+.ol-dino .rdino-card{border-radius:12px}
+.ol-name{font-size:13px;font-weight:900;margin:2px 0 4px;line-height:1.2}
+.ol-stats{font-size:11px;display:grid;gap:2px}
+.ol-stats>div{display:flex;justify-content:space-between;gap:4px;padding:1px 2px}
+.ol-stats span{color:#8e9db4}
+.ol-stats b{color:var(--gold)}
+.ol-vs{align-self:center;font-size:12px;font-weight:900;color:#6b7c95;padding:0 2px}
+.ol-track{margin:6px 0 2px}
+.ol-lane{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px}
+.ol-lane>b{width:74px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
+.ol-lane>span{flex:1;height:12px;background:#0d1524;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.ol-lane i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4a8cff,#7ad6ff);transition:width .8s cubic-bezier(.2,.9,.2,1)}
+.ol-guess{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ol-result{margin-top:10px;text-align:center}
+.ol-result.ol-right{border-color:#2f7a4d;box-shadow:0 0 0 1px #2f7a4d inset}
+.ol-result.ol-wrong{border-color:#7a5a2f}
+.ol-win-title{font-size:16px;font-weight:900}
+.ol-win-sub{font-size:13px;font-weight:800;color:var(--gold);margin-top:2px}
+.ol-why{font-size:12px;line-height:1.6;text-align:left;margin-top:8px;background:#0d1524;border:1px solid var(--line);border-radius:10px;padding:8px}
+.ol-note{font-size:11px;color:#9fb0c8;margin-top:6px;line-height:1.5}
+.ol-award{font-size:12px;font-weight:800;color:var(--green);margin-top:8px;line-height:1.6}

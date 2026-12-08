@@ -1,0 +1,492 @@
+/* ===== 应用主控：路由 / 首页成长中心 / 顶栏 / 特效 / 进化庆祝 / PWA 安装提示 =====
+ * 设计原则（蒙台梭利 + 游戏化）：
+ *  1. 孩子自主选择（今天想做什么 / 推荐下一步）
+ *  2. 每一次学习都有即时反馈（+XP 飘字 / 成长条 / 恐龙反应）
+ *  3. 一点点进步 → 恐龙变强 → 外观进化（蛋→幼年→成年→机甲→究极）
+ */
+(function (root) {
+  "use strict";
+  var D = window.DATA, S = window.Store, SFX = window.SFX,
+      Dino = window.Dino, Academy = window.Academy, Library = window.Library,
+      Gacha = window.Gacha, Battle = window.Battle, Parent = window.Parent;
+
+  var TABS = ["home", "academy", "battle", "gacha", "library", "parent"];
+  var curTab = "home";
+  var toastTimer = 0;
+  /* 进化庆祝是全局覆盖层：任何其它弹窗（宝箱/盲盒/家长面板）正开着时不能直接写，
+     否则会把那个弹窗冲掉、按钮消失、游戏卡在弹窗状态。先排队，等弹窗关掉再补播。 */
+  var pendingEvo = null;
+
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function stageInfo(stage) { return D.STAGES[stage] || D.STAGES[0]; }
+  function pct(a, b) { return b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0; }
+
+  var App = {
+    go: function (tab) {
+      if (TABS.indexOf(tab) === -1) return;
+      curTab = tab;
+      Battle.cleanup();
+      Dino.stopAll();
+      // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
+      var tabForBar = tab === "library" ? "academy" : tab;
+      document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
+        b.classList.toggle("active", b.getAttribute("data-tab") === tabForBar);
+      });
+      var fn = {
+        home: renderHome, academy: Academy.render, battle: Battle.render,
+        gacha: Gacha.render, library: Library.render, parent: Parent.render
+      }[tab];
+      fn();
+      window.scrollTo(0, 0);
+    },
+
+    toast: function (msg) {
+      var t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
+    },
+
+    refreshHeader: function () {
+      var st = S.state;
+      document.getElementById("hdrStarsNum").textContent = st.stars;
+      document.getElementById("hdrLayerNum").textContent = st.layer;
+      var a = S.getActive();
+      var icons = ["🥚", "🐣", "🦖", "🤖", "🌟"];
+      document.getElementById("brandEmoji").textContent = a ? (icons[a.stage] || "🦖") : "🥚";
+      var sub = document.querySelector(".brand-text small");
+      if (sub) sub.textContent = "写实恐龙 · 认字阅读 · 成长进化" + (st.godMode ? " · 🧪调试" : "");
+    },
+
+    starBurst: function () {
+      var fx = document.getElementById("fxLayer");
+      var star = document.createElement("div");
+      star.className = "fx-star";
+      star.textContent = "⭐";
+      star.style.left = (30 + Math.random() * 40) + "vw";
+      star.style.top = (40 + Math.random() * 20) + "vh";
+      fx.appendChild(star);
+      setTimeout(function () { if (star.parentNode) star.parentNode.removeChild(star); }, 1100);
+      var pill = document.getElementById("hdrStars");
+      pill.classList.remove("bump");
+      void pill.offsetWidth;
+      pill.classList.add("bump");
+      this.refreshHeader();
+    },
+
+    /** 即时反馈：在学习位置飘出 +XP */
+    floatXP: function (text, el) {
+      try {
+        var host = el || document.getElementById("homeDino") || document.getElementById("dinoHit") || document.body;
+        var r = host.getBoundingClientRect ? host.getBoundingClientRect() : { left: window.innerWidth / 2, top: 200, width: 0 };
+        var fx = document.getElementById("fxLayer");
+        var d = document.createElement("div");
+        d.className = "xp-float";
+        d.textContent = text;
+        d.style.left = (r.left + (r.width || 120) / 2 - 20 + (Math.random() * 30 - 15)) + "px";
+        d.style.top = (r.top + 12) + "px";
+        fx.appendChild(d);
+        setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1000);
+      } catch (e) {}
+    },
+
+    /** 进化庆祝（全局覆盖层）：阶段升级时调用 */
+    evoCelebrate: function (dino, fromStage, toStage) {
+      var to = stageInfo(toStage), from = stageInfo(fromStage);
+      var ov = document.getElementById("overlayRoot");
+      // 已经有别的弹窗开着：排队，别覆盖它（否则那个弹窗的按钮会消失，孩子被卡住）
+      if (ov && String(ov.innerHTML || "").trim()) { pendingEvo = [dino, fromStage, toStage]; return; }
+      var praise = [
+        "每一道题的努力，都在让 {n} 变强！",
+        "{n} 听见了你的读书声，长大了一点点！",
+        "你坚持思考，{n} 也进化了！",
+        "小小的进步累积起来，就是了不起的成长！"
+      ];
+      var name = dino && dino.name ? dino.name : "你的恐龙";
+      var line = praise[Math.min(praise.length - 1, toStage % praise.length)].replace("{n}", name);
+      ov.innerHTML =
+        '<div class="evo-overlay"><div class="evo-card">' +
+          '<div class="evo-ico">' + (to.icon || "🌟") + "</div>" +
+          "<h2>🎉 进化成功！</h2>" +
+          '<div class="evo-path"><span class="old">' + (from.icon || "") + " " + from.name + '</span><span class="arrow">→</span><span class="new">' + (to.icon || "") + " " + to.name + "</span></div>" +
+          '<div class="evo-sub">' + esc(line) + "</div>" +
+          '<div class="evo-reward">' + (S.stageNeed(toStage) == null ? "🌈 已到达最终形态：究极进化体！" : "下一形态需累计 " + S.stageNeed(toStage) + " XP") + "</div>" +
+          '<button class="btn block evo-close" id="evoOk">太棒了！</button>' +
+        "</div></div>";
+      var flash = document.createElement("div");
+      flash.className = "evo-flash";
+      document.getElementById("fxLayer").appendChild(flash);
+      setTimeout(function () { if (flash.parentNode) flash.parentNode.removeChild(flash); }, 700);
+      App.confetti();
+      try { SFX.win(); } catch (e) {}
+      var close = function () { document.getElementById("overlayRoot").innerHTML = ""; if (curTab === "home") renderHome(); };
+      var b = document.getElementById("evoOk");
+      if (b) b.addEventListener("click", close);
+      setTimeout(function () { if (document.getElementById("evoOk")) close(); }, 6000);
+    },
+
+    /** 弹窗关闭后补播排队的进化庆祝（宝箱/盲盒关闭时调用） */
+    flushPendingOverlay: function () {
+      if (!pendingEvo) return;
+      var a = pendingEvo;
+      pendingEvo = null;
+      App.evoCelebrate(a[0], a[1], a[2]);
+    },
+
+    hearts: function () {
+      var fx = document.getElementById("fxLayer");
+      var icons = ["❤️", "💛", "💚", "💙", "💜"];
+      for (var i = 0; i < 6; i++) {
+        var h = document.createElement("div");
+        h.className = "fx-heart";
+        h.textContent = icons[i % icons.length];
+        h.style.left = (28 + Math.random() * 44) + "vw";
+        h.style.top = (28 + Math.random() * 28) + "vh";
+        fx.appendChild(h);
+        (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1500); })(h);
+      }
+    },
+
+    confetti: function () {
+      var fx = document.getElementById("fxLayer");
+      var colors = ["#ffc94d", "#5edb8a", "#5aa7ff", "#ff6b76", "#b06bff", "#ff9d2e", "#ff8ae2"];
+      for (var i = 0; i < 26; i++) {
+        var c = document.createElement("div");
+        c.className = "fx-confetti";
+        c.style.left = (Math.random() * 100) + "vw";
+        c.style.top = "-20px";
+        c.style.background = colors[i % colors.length];
+        c.style.animationDelay = (Math.random() * 0.5) + "s";
+        fx.appendChild(c);
+        (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2600); })(c);
+      }
+    }
+  };
+
+  /* ---------- 首页成长中心 ---------- */
+  function growthRoad(stage, xp) {
+    var html = '<div class="growth-road">';
+    D.STAGES.forEach(function (s, i) {
+      var cls = i < stage ? "done" : (i === stage ? "current" : "future");
+      html += '<div class="growth-stage ' + cls + '"><span class="gs-ico">' + s.icon + "</span>" + s.name + "</div>";
+    });
+    html += "</div>";
+    var cur = stageInfo(stage), need = S.stageNeed(stage);
+    var prev = stage > 0 ? (S.stageNeed(stage - 1) || 0) : 0;
+    var p = need ? pct(Math.max(0, xp - prev), Math.max(1, need - prev)) : 100;
+    html += '<div class="growth-xp"><div class="bar"><i style="width:' + p + '%"></i></div><small>' +
+      (need ? "进化还需 " + Math.max(0, need - xp) + " XP" : "最终形态 ✨") + "</small></div>";
+    return html;
+  }
+
+  function domainRows() {
+    var defs = [
+      { k: "pinyin", n: "拼音", ic: "🔊" },
+      { k: "char", n: "识字", ic: "🈶" },
+      { k: "poem", n: "古诗", ic: "📜" },
+      { k: "reading", n: "阅读", ic: "📖" },
+      { k: "math", n: "数学", ic: "🔢" }
+    ];
+    return defs.map(function (d) {
+      var st = (S.state.stats || {})[d.k] || { ok: 0, no: 0 };
+      var n = st.ok + st.no;
+      var p = n ? Math.round(st.ok / n * 100) : 0;
+      return '<div class="mastery-row"><span class="mn">' + d.ic + " " + d.n + '</span><div class="bar ' +
+        (p >= 80 ? "green" : p >= 50 ? "blue" : "") + '"><i style="width:' + p + '%"></i></div><span class="mv">' + (n ? p + "%" : "—") + "</span></div>";
+    }).join("");
+  }
+
+  function suggestNext() {
+    var st = S.state;
+    var total = S.totalAnswers();
+    if (total < 6) return '先从 <b>学院 · 拼音拼读</b> 开始吧——每读对一个音，恐龙就会长大一点点。';
+    var defs = [
+      { k: "char", n: "识字", tab: "academy" },
+      { k: "reading", n: "阅读", tab: "library" },
+      { k: "poem", n: "古诗", tab: "library" },
+      { k: "pinyin", n: "拼音", tab: "academy" },
+      { k: "math", n: "数学", tab: "academy" }
+    ];
+    var worst = null, worstP = 101;
+    defs.forEach(function (d) {
+      var s = (st.stats || {})[d.k] || { ok: 0, no: 0 };
+      var n = s.ok + s.no;
+      if (n < 3) return;
+      var p = Math.round(s.ok / n * 100);
+      if (p < worstP) { worstP = p; worst = d; }
+    });
+    if (!worst) return "保持好奇，自由选择想学的：<b>拼音、识字、古诗、阅读、数学</b>都可以。";
+    return "你今天" + worst.n + "的正确率是 <b>" + worstP + "%</b>，再练一小会儿，恐龙会更强大。";
+  }
+
+  function renderHome() {
+    var st = S.state;
+    var d = S.getActive();
+    var spec = D.SPECIES[d.id];
+    var stage = d.stage;
+    var childGrade = st.gradeLevel || 1;
+    var stageBadge = '<span class="stage-badge s' + stage + '">' + stageInfo(stage).icon + " " + stageInfo(stage).name + "</span>";
+    // 装备够多 → 战甲形态标记（外观确实变了）
+    var eqCount = Object.keys(d.equip || {}).length;
+    var topRarity = 0;
+    Object.keys(d.equip || {}).forEach(function (slot) {
+      var it = D.gearById && D.gearById(d.equip[slot]);
+      if (it && it.tier > topRarity) topRarity = it.tier;
+    });
+    if (eqCount >= 2 || topRarity >= 3) {
+      stageBadge += ' <span class="stage-badge s3" style="border-color:#a87a2e;color:#ffd08a">🛡 战甲形态</span>';
+    }
+    var charCount = S.charMasteryCount(), poemCount = S.poemCount(), readCount = S.readingCount();
+
+    var view = document.getElementById("view");
+    view.innerHTML =
+      '<div class="view">' +
+      installHint() +
+      '<div class="card" style="text-align:center">' +
+        '<div class="sub">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
+        '<div class="hit-target" id="homeDino" style="max-width:330px;margin:0 auto"></div>' +
+        '<div class="sub" style="margin-top:2px">👆 点头、身体、尾巴、腿和手臂，摸摸它！</div>' +
+        stageBadge +
+        growthRoad(stage, d.xp) +
+        '<div class="sub" style="font-size:11px;margin-top:4px">' + esc(stageInfo(stage).desc) + "</div>" +
+        '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
+        '<button class="btn green sm" id="btnIsland" style="margin-top:8px">🏝️ 小岛漫游 · 自由行走/随机战斗</button>' +
+        '<button class="btn blue sm" id="btnWardrobe" style="margin-top:8px">🧰 装扮 · 已穿 ' + eqCount + ' / 7 件（点这里换）</button>' +
+        '<button class="btn purple sm" id="btnMaze" style="margin-top:8px">🧩 迷宫编程 · 给恐龙排指令</button>' +
+        '<button class="btn ghost sm" id="btnFoodWeb" style="margin-top:8px">🔗 食物链沙盘 · 自己做实验</button>' +
+        '<button class="btn orange sm" id="btnOlympic" style="margin-top:8px">🏆 恐龙运动会 · 先猜谁会赢</button>' +
+        renderTag() +
+        '</div>' +
+
+      '<div class="section-title">🌱 今日成长</div>' +
+      '<div class="card" style="padding:12px">' +
+        '<div class="dash-grid">' +
+          dashCell("✏️", S.totalAnswers() + " 题", "累计练习") +
+          dashCell("🎯", st.today.ok + " 次", "今日答对") +
+          dashCell("🔥", "第 " + st.layer + " 层", "冒险进度") +
+        "</div>" +
+        '<div class="mastery-list">' + domainRows() + "</div>" +
+        '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
+      "</div>" +
+
+      '<div class="section-title">🏫 今天想做什么？</div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+        bigBtn("📖 学院学习", "拼音 · 识字 · 数学", "academy", "blue") +
+        bigBtn("⚔️ 热血战斗", "答题让恐龙变强", "battle", "red") +
+        bigBtn("🎁 抽盲盒", "恐龙与稀有装备", "gacha", "") +
+        bigBtn("🏛️ 图书馆", "古诗 · 阅读闯关", "library", "purple") +
+      "</div>" +
+
+      '<div class="section-title">📚 我的收藏</div>' +
+      '<div class="dash-grid">' +
+        dashCell("🦕", st.dinos.length + " / " + D.SPECIES_LIST.length, "恐龙图鉴") +
+        dashCell("🈶", charCount + " 字", "已掌握汉字") +
+        dashCell("📜", poemCount + " 首", "读过的古诗") +
+        dashCell("📖", readCount + " 篇", "读过的短文") +
+        dashCell("🎽", Object.keys(d.equip || {}).length + " / 7", "装备槽位") +
+        dashCell("📈", "Lv." + (stage + 1) + " / 5", "成长阶段") +
+      "</div>" +
+      '<div class="growth-feed">' + feedHTML() + "</div>" +
+      '<button class="btn ghost block" id="btnAlbum" style="margin-top:12px">🦕 恐龙图鉴 · 已集 ' + st.dinos.length + " / " + D.SPECIES_LIST.length + " 只</button>" +
+      "</div>";
+
+    view.querySelector("#btnAlbum").addEventListener("click", function () {
+      SFX.click();
+      Gacha.album();
+    });
+    var islBtn = view.querySelector("#btnIsland");
+    if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
+    var fwBtn2 = view.querySelector("#btnFoodWeb");
+    if (fwBtn2) fwBtn2.addEventListener("click", function () {
+      SFX.click();
+      if (window.FoodWeb) window.FoodWeb.render();
+    });
+    var olBtn = view.querySelector("#btnOlympic");
+    if (olBtn) olBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Olympic) window.Olympic.render();
+    });
+    var mzBtn = view.querySelector("#btnMaze");
+    if (mzBtn) mzBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.CodeMaze) window.CodeMaze.render();
+    });
+    var wbBtn = view.querySelector("#btnWardrobe");
+    if (wbBtn) wbBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe();
+    });
+    var profBtn = view.querySelector("#btnProfile");
+    if (profBtn) profBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "home" });
+    });
+
+    // 五部位互动 + 抚摸（快速连点 = 开心跳跃 + 爱心）
+    var box = view.querySelector("#homeDino");
+    var lastTap = 0;
+    var homeMount = Dino.mount(box, {
+      spec: d.id, tier: d.tier, stage: d.stage, equip: d.equip, interactive: true,
+      onPart: function (part) {
+        var now = Date.now();
+        var msgs = { head: "嗷呜～", body: "咚咚！", tail: "啪！", legs: "咚！咚！", arms: "咔嚓！", egg: "笃笃笃…" };
+        if (stage === 0) {
+          App.toast("🥚 蛋里传来声音：再答对几道题，我就要破壳啦！");
+          return;
+        }
+        if (now - lastTap < 400) {
+          var praise = ["好开心！", "再摸一下～", "嘻嘻！", "最喜欢你啦！", "摸摸头，真乖～"];
+          App.toast(praise[D.rnd(0, praise.length - 1)]);
+          Dino.jump(homeMount);
+          App.hearts();
+          lastTap = 0;
+        } else {
+          App.toast(msgs[part] || "～");
+          lastTap = now;
+        }
+      }
+    });
+    updateRenderTag();
+
+    view.querySelectorAll("[data-go]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        SFX.click();
+        App.go(b.getAttribute("data-go"));
+      });
+    });
+    App.refreshHeader();
+  }
+
+  function dashCell(ico, big, small) {
+    return '<div class="dash-cell"><div class="di">' + ico + "</div><b>" + big + "</b><span>" + small + "</span></div>";
+  }
+  function feedHTML() {
+    var g = S.state.growth || [];
+    if (!g.length) return '<div class="sub" style="font-size:11px">这里会记录你的每一次小进步 ✨</div>';
+    return g.slice(0, 5).map(function (x) {
+      return '<div class="feed-item"><span class="fi">' + x.icon + "</span><em>" + esc(x.t) + "</em></div>";
+    }).join("");
+  }
+
+  /* 渲染引擎指示灯 */
+  function renderTag() {
+    return '<div class="render-tag" id="renderTag">🎨 渲染中…</div>';
+  }
+  function updateRenderTag() {
+    var el = document.getElementById("renderTag");
+    if (!el) return;
+    var eng = (typeof window !== "undefined" && window.__RENDER_ENGINE) || "unknown";
+    var stats = (typeof window !== "undefined" && window.__RENDER_STATS) || null;
+    var fails = stats ? ((stats.fails.realistic || 0) + (stats.fails.bitmap || 0)) : 0;
+    var txt, cls;
+    if (eng === "realistic") { txt = "🦖 写实恐龙立绘"; cls = "render-tag ok"; }
+    else if (eng === "bitmap") { txt = "🖌️ 兜底位图渲染"; cls = "render-tag warn"; }
+    else { txt = "🎨 渲染中…"; cls = "render-tag"; }
+    try { el.className = cls; } catch (e) {}
+    el.innerHTML = txt + (fails > 0 ? "（渲染层降级 " + fails + " 次）" : "");
+  }
+  function bigBtn(title, sub, tab, cls) {
+    return '<button class="btn ' + cls + '" data-go="' + tab + '" style="flex-direction:column;padding:14px 10px;gap:2px">' +
+      '<span style="font-size:18px">' + title + "</span>" +
+      '<span style="font-size:11px;font-weight:600;opacity:.75">' + sub + "</span></button>";
+  }
+
+  /* ---------- 安装提示 ---------- */
+  function installHint() {
+    var isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+    var safari = /safari/i.test(navigator.userAgent) && !/chrome|crios/i.test(navigator.userAgent);
+    var hidden = false;
+    try { hidden = localStorage.getItem("dino-install-hint-hide") === "1"; } catch (e) {}
+    if (isStandalone || hidden) return "";
+    if (isIOS && !safari) return "";
+    var tip = isIOS
+      ? "点分享按钮 <b>「添加到主屏幕」</b>，就像真正的 App 一样离线也能玩！"
+      : "点右上角菜单 <b>「安装应用 / 添加到主屏幕」</b>，离线也能玩！";
+    return '<div class="install-hint"><span style="font-size:22px">📲</span><span>' + tip +
+      '</span><button class="close-x x" id="hideHint">✕</button></div>';
+  }
+  function bindHintDismiss() {
+    var b = document.getElementById("hideHint");
+    if (b) {
+      b.addEventListener("click", function () {
+        try { localStorage.setItem("dino-install-hint-hide", "1"); } catch (e) {}
+        var h = b.closest(".install-hint");
+        if (h) h.remove();
+      });
+    }
+  }
+
+  /* ---------- 事件绑定 & 启动 ---------- */
+  function boot() {
+    S.load();
+    SFX.setEnabled(S.state.sfx);
+    Academy.setApp(App);
+    Library.setApp(App);
+    Gacha.setApp(App);
+    Battle.setApp(App);
+    if (window.Dungeon) window.Dungeon.setApp(App);
+    if (window.Island) window.Island.setApp(App);
+    if (window.PaintShop && window.PaintShop.setApp) window.PaintShop.setApp(App);
+    if (window.CodeMaze && window.CodeMaze.setApp) window.CodeMaze.setApp(App);
+    if (window.FoodWeb && window.FoodWeb.setApp) window.FoodWeb.setApp(App);
+    if (window.Olympic && window.Olympic.setApp) window.Olympic.setApp(App);
+    Parent.setApp(App);
+    if (window.SpeciesUI) window.SpeciesUI.setApp(App);
+
+    document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
+      b.addEventListener("click", function () {
+        SFX.click();
+        App.go(b.getAttribute("data-tab"));
+      });
+    });
+    document.getElementById("hdrStars").addEventListener("click", function () { SFX.click(); App.go("gacha"); });
+    document.getElementById("hdrLayer").addEventListener("click", function () { SFX.click(); App.go("battle"); });
+
+    if (window.Dino6 && window.Dino6.preloadAll) { try { window.Dino6.preloadAll(); } catch (e) {} }
+
+    S.on("stars", function (info) {
+      App.refreshHeader();
+      App.toast("+" + info.n + " ⭐ " + (info.reason ? "（" + info.reason + "）" : ""));
+    });
+    S.on("xp", function (info) {
+      if (info && info.n > 0) {
+        App.floatXP("+" + info.n + " XP");
+        App.refreshHeader();
+      }
+    });
+    S.on("stageup", function (info) {
+      var d = info && info.dino;
+      if (!d) return;
+      var from = Math.max(0, d.stage - (info.ups || 1));
+      S.addGrowth(d.name + " 进化成「" + stageInfo(d.stage).name + "」！", "🎉");
+      setTimeout(function () { App.evoCelebrate(d, from, d.stage); }, 120);
+    });
+
+    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    }
+
+    try {
+      App.go("home");
+      bindHintDismiss();
+    } catch (e) {
+      try {
+        var v = document.getElementById("view");
+        v.innerHTML = '<div class="card" style="text-align:center">' +
+          "<h2>⚠️ 页面加载出错了</h2>" +
+          '<div class="sub">' + String(e && e.message) + "</div>" +
+          '<button class="btn block" onclick="location.reload()">刷新重试</button></div>';
+      } catch (e2) {}
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+
+  window.App = App;
+})(this);

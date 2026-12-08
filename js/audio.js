@@ -1,0 +1,158 @@
+/* ===== 音频模块 =====
+ * 全部音效由 WebAudio 合成，零外部音频资源；
+ * 朗读使用系统内置语音（speechSynthesis，离线可用）。
+ */
+(function (root) {
+  "use strict";
+  var ctx = null;
+  var sfxOn = true;
+
+  function ac() {
+    if (!ctx) {
+      var AC = (typeof window !== "undefined") && (window.AudioContext || window.webkitAudioContext);
+      if (AC) ctx = new AC();
+    }
+    if (ctx && ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} }
+    return ctx;
+  }
+
+  function tone(freq, dur, type, vol, when, glideTo) {
+    var c = ac(); if (!c || !sfxOn) return;
+    var t0 = c.currentTime + (when || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t0);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, glideTo), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.05);
+  }
+
+  function noise(dur, vol, when, filterFreq) {
+    var c = ac(); if (!c || !sfxOn) return;
+    var t0 = c.currentTime + (when || 0);
+    var len = Math.floor(c.sampleRate * dur);
+    var buf = c.createBuffer(1, len, c.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = c.createBufferSource(); src.buffer = buf;
+    var g = c.createGain(); g.gain.setValueAtTime(vol || 0.25, t0);
+    var f = c.createBiquadFilter();
+    f.type = "lowpass"; f.frequency.value = filterFreq || 1200;
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(t0);
+  }
+
+  var SFX = {
+    setEnabled: function (on) { sfxOn = !!on; },
+    unlock: function () { ac(); },
+    click:  function () { tone(660, 0.06, "square", 0.06); tone(990, 0.05, "square", 0.05, 0.05); },
+    correct:function () { tone(523, 0.1, "triangle", 0.18); tone(659, 0.1, "triangle", 0.18, 0.09); tone(784, 0.16, "triangle", 0.18, 0.18); },
+    wrong:  function () { tone(196, 0.16, "sawtooth", 0.12, 0, 130); tone(147, 0.2, "sawtooth", 0.1, 0.12, 98); },
+    star:   function () { tone(880, 0.09, "sine", 0.14); tone(1174, 0.09, "sine", 0.14, 0.07); tone(1568, 0.14, "sine", 0.14, 0.14); },
+    /* 五部位音映射：头=吼 / 身=闷响 / 尾=甩鞭 / 腿=跺脚 / 臂=利爪 */
+    head:  function () { tone(120, 0.5, "sawtooth", 0.25, 0, 70); noise(0.4, 0.2, 0, 600); tone(90, 0.4, "square", 0.12, 0.06, 55); },
+    body:  function () { tone(110, 0.22, "sine", 0.3, 0, 55); noise(0.12, 0.18, 0, 400); },
+    tail:  function () { noise(0.14, 0.22, 0, 3000); tone(1800, 0.06, "sawtooth", 0.06, 0.02, 300); },
+    legs:  function () { tone(85, 0.25, "sine", 0.32, 0, 45); noise(0.16, 0.2, 0, 300); },
+    arms:  function () { tone(2400, 0.07, "square", 0.08); tone(1400, 0.09, "square", 0.07, 0.05, 500); },
+    /* 战斗 */
+    hit:    function () { noise(0.09, 0.3, 0, 2200); tone(160, 0.14, "square", 0.22, 0, 70); },
+    crit:   function () { noise(0.14, 0.34, 0, 1800); tone(120, 0.2, "sawtooth", 0.3, 0, 50); tone(90, 0.28, "square", 0.2, 0.06, 45); },
+    win:    function () { [523,659,784,1046].forEach(function (f, i) { tone(f, 0.18, "triangle", 0.2, i * 0.12); }); },
+    lose:   function () { [392,330,262,196].forEach(function (f, i) { tone(f, 0.22, "sine", 0.18, i * 0.16); }); },
+    gacha:  function () { [660,880,1100,1320,1760].forEach(function (f, i) { tone(f, 0.09, "triangle", 0.14, i * 0.07); }); noise(0.3, 0.1, 0.3, 5000); },
+    hatch:  function () { tone(200, 0.3, "triangle", 0.2, 0, 400); noise(0.2, 0.2, 0.3, 1500); tone(880, 0.2, "sine", 0.16, 0.4); }
+  };
+
+  /* ---------- 系统语音朗读（TTS · iOS/安卓兼容增强） ----------
+   * iOS Safari 的坑：
+   * 1) 必须先由用户手势"预热"一次，否则静默；
+   * 2) 紧接着 cancel() 再 speak() 会丢语音 → 只在真的在说时才 cancel；
+   * 3) 需要显式挑中文语音；
+   * 4) 静音开关打开时 speechSynthesis 无声 → 800ms 静音检测回调提示。
+   */
+  var PRIMED = false, ttsFailed = false;
+  function pickZhVoice() {
+    try {
+      var vs = window.speechSynthesis.getVoices() || [];
+      var zh = vs.filter(function (v) {
+        return /zh[-_]?(CN|Hans)|Chinese|中文|普通话|Ting|Mei|Xiaoxiao|Yun|Hui/i.test((v.lang || "") + " " + (v.name || ""));
+      });
+      return zh[0] || null;
+    } catch (e) { return null; }
+  }
+  function primeTTS() {
+    if (PRIMED || typeof window === "undefined" || !window.speechSynthesis) return;
+    try {
+      var s = window.speechSynthesis;
+      var u = new SpeechSynthesisUtterance("。");
+      u.lang = "zh-CN"; u.volume = 0.01; u.rate = 1.6;
+      s.speak(u);
+      setTimeout(function () { try { s.cancel(); } catch (e) {} }, 120);
+      PRIMED = true;
+    } catch (e) {}
+  }
+  function speak(text, opts) {
+    opts = opts || {};
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      if (opts.onFail) opts.onFail();
+      return false;
+    }
+    try {
+      var s = window.speechSynthesis;
+      if (!PRIMED) primeTTS();
+      if (s.speaking || s.pending) { try { s.cancel(); } catch (e) {} }
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "zh-CN";
+      u.rate = opts.rate || 0.8;
+      u.pitch = opts.pitch || 1.05;
+      u.volume = 1;
+      var v = pickZhVoice();
+      if (v) u.voice = v;
+      try { s.resume(); } catch (e) {}
+      u.onerror = function () { ttsFailed = true; if (opts.onFail) opts.onFail(); };
+      s.speak(u);
+      // 静音检测（静音开关 / 缺中文语音包 / 系统策略）
+      setTimeout(function () {
+        try {
+          if (!s.speaking && !s.pending && !ttsFailed) {
+            ttsFailed = true;
+            if (opts.onFail) opts.onFail();
+          }
+        } catch (e) {}
+      }, 900);
+      return true;
+    } catch (e) {
+      ttsFailed = true;
+      if (opts.onFail) opts.onFail();
+      return false;
+    }
+  }
+  function stopSpeak() {
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+  function ttsOk() {
+    return typeof window !== "undefined" && !!window.speechSynthesis;
+  }
+
+  if (typeof window !== "undefined") {
+    window.SFX = SFX;
+    window.Speak = { speak: speak, stop: stopSpeak, ok: ttsOk, prime: primeTTS, lastFailed: function () { return ttsFailed; } };
+    // 首次触摸同时解锁 WebAudio 与语音合成（iOS 必需）
+    document.addEventListener("pointerdown", function () { ac(); primeTTS(); }, { once: true, passive: true });
+    document.addEventListener("touchstart", function () { ac(); primeTTS(); }, { once: true, passive: true });
+    document.addEventListener("click", function () { primeTTS(); }, { once: true, passive: true });
+    // 语音列表异步加载完成后预热一次
+    try {
+      if (window.speechSynthesis && window.speechSynthesis.addEventListener) {
+        window.speechSynthesis.addEventListener("voiceschanged", function () { try { pickZhVoice(); } catch (e) {} });
+      }
+    } catch (e) {}
+  }
+  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak }; }
+})(this);
