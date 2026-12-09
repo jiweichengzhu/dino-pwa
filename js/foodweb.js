@@ -252,7 +252,7 @@
         "</div>" +
         '<div class="fw-field" id="fwField">' +
           '<div class="fw-hills"></div><div class="fw-lake"></div>' +
-          skyHTML("nice") + fieldHTML(w) +
+          skyHTML((w.climate && w.climate.sky) || "nice") + fieldHTML(w) +
         "</div>" +
         '<div class="fw-cap" id="fwCap">点「过一年」，看这里按春夏秋冬演一遍</div>' +
         '<div class="card" style="padding:10px">' +
@@ -398,7 +398,11 @@
       var eatH = Math.round(se.eatenByCarn), bornC = Math.round(se.bornC), diedC = Math.round(se.diedC);
 
       list.push(function () {
-        say("<b>" + se.ico + " " + se.name + "</b>：" + (grew > 0 ? "草长出来 " + grew + " 株" : "天气不合适，草几乎没长"));
+        var why = grew > 0 ? ("草长出来 " + grew + " 株") :
+          (se.k === "winter" ? "太冷了，草几乎不长" :
+            (next.climate.rain < 0.30 ? "太干了，草几乎不长" :
+              (next.climate.sun < 0.30 ? "阳光太少，草几乎不长" : "草几乎没长")));
+        say("<b>" + se.ico + " " + se.name + "</b>：" + why);
         setSky(se.sky);
         if (grew > 0) addN($("fwField"), "p", grew);
       });
@@ -475,6 +479,7 @@
     w.herb = next.herb;
     w.carn = next.carn;
     w.year += 1;
+    w.climate = { rain: cl.rain, sun: cl.sun, label: cl.label, sky: cl.sky };
     w.history.push({ plants: next.plants, herb: next.herb, carn: next.carn, year: w.year });
     if (w.history.length > 40) w.history = w.history.slice(-40);
     var balanced = isBalanced(w);
