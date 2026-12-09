@@ -395,32 +395,45 @@
       return;
     }
 
+    /* 终点位置按"跑道宽度 - 卡片宽度"算，不能让卡片冲出跑道被裁掉；
+     * 测试桩里量不到宽度（clientWidth 为 0）时改用百分比，只影响断言不影响真机。 */
+    var track = host.querySelector(".ol-run-track");
+    var trackW = track ? track.clientWidth : 0;
+    var CARD_W = 82, CLEAR = 8;
+    var maxTravel = trackW > CARD_W + CLEAR ? trackW - CARD_W - CLEAR : 0;
+    var dest = function (f) {
+      return maxTravel ? Math.round(maxTravel * (f / 0.82)) + "px" : Math.round(f * 100) + "%";
+    };
+    var frac = [tos[0] / 100, tos[1] / 100];
+
     var runners = host.querySelectorAll(".ol-runner");
     Array.prototype.forEach.call(runners, function (el, i) {
-      var to = tos[i] || 60;
+      var f = frac[i] || 0.6;
       var ratio = (i === 0 ? sa : sb) / big;
-      // 跳远：两个都跳，谁落得远谁赢；赛跑：跑得远的用时更短
+      var end = dest(f);
       if (ev.k === "jump") {
+        // 蹲一下 → 抛物线腾空 → 落地，落点就是"跳了多远"
+        var mid = dest(f * 0.55);
         if (calm || !anim(el, [
           { left: "0%", transform: "translateY(0) scaleY(1)", offset: 0 },
           { left: "0%", transform: "translateY(4px) scaleY(.9)", offset: 0.14 },
-          { left: (to * 0.55) + "%", transform: "translateY(-52px) scaleY(1.03)", offset: 0.55 },
-          { left: to + "%", transform: "translateY(0) scaleY(.94)", offset: 0.92 },
-          { left: to + "%", transform: "translateY(0) scaleY(1)", offset: 1 }
+          { left: mid, transform: "translateY(-34px) scaleY(1.03)", offset: 0.55 },
+          { left: end, transform: "translateY(0) scaleY(.94)", offset: 0.92 },
+          { left: end, transform: "translateY(0) scaleY(1)", offset: 1 }
         ], { duration: Math.max(260, dur - 500), easing: "ease-in-out", fill: "forwards" })) {
-          el.style.left = to + "%";
+          el.style.left = end;
         }
         var land = host.querySelectorAll(".ol-land")[i];
         if (land) {
-          land.style.left = to + "%";
+          land.style.left = maxTravel ? Math.round(maxTravel * (f / 0.82)) + 40 + "px" : (Math.round(f * 100) + "%");
           if (!calm) anim(land, [{ opacity: 0 }, { opacity: 0.9 }], { duration: 240, delay: Math.max(200, dur - 700), fill: "forwards" });
           else land.style.opacity = "0.9";
         }
       } else {
-        // 输的一方还要多跑一会儿（时长更长），跑得也更近
+        // 赛跑：输的一方用的时间更长（跑得慢），也更早停
         var t = Math.max(260, dur - 700) * Math.min(1.5, Math.pow(1 / Math.max(0.35, ratio), 0.5));
-        if (calm || !anim(el, [{ left: "0%" }, { left: to + "%" }], { duration: t, easing: "cubic-bezier(.22,.75,.3,1)", fill: "forwards" })) {
-          el.style.left = to + "%";
+        if (calm || !anim(el, [{ left: "0%" }, { left: end }], { duration: t, easing: "cubic-bezier(.22,.75,.3,1)", fill: "forwards" })) {
+          el.style.left = end;
         }
       }
     });

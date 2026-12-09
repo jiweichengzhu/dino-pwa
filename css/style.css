@@ -976,7 +976,7 @@ input[type=number]{font-weight:800}
 .ol-runner{position:absolute;left:0;bottom:0;width:82px;will-change:left,transform}
 .ol-runner .rdino{width:100%}
 .ol-runner .rdino-card{border-radius:9px}
-.ol-jump-track{height:74px}
+.ol-jump-track{height:60px;margin-top:34px}  /* 上方留出腾空的高度，不然恐龙头会被裁掉 */
 .ol-land{
   position:absolute;bottom:0;width:3px;height:12px;margin-left:-2px;border-radius:2px;
   background:#ffd86a;opacity:0;
