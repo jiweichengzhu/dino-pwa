@@ -257,6 +257,7 @@
         '<button class="btn ghost sm" id="btnFoodWeb" style="margin-top:8px">🔗 食物链沙盘 · 自己做实验</button>' +
         '<button class="btn orange sm" id="btnOlympic" style="margin-top:8px">🏆 恐龙运动会 · 先猜谁会赢</button>' +
         '<button class="btn ghost sm" id="btnFossil" style="margin-top:8px">🦴 化石骨骼拼图 · 把骨头拼起来</button>' +
+        '<button class="btn red sm" id="btnEatGame" style="margin-top:8px">🦖 大吃小 · 数字猎场</button>' +
         renderTag() +
         '</div>' +
 
@@ -302,6 +303,11 @@
     if (fwBtn2) fwBtn2.addEventListener("click", function () {
       SFX.click();
       if (window.FoodWeb) window.FoodWeb.render();
+    });
+    var egBtn = view.querySelector("#btnEatGame");
+    if (egBtn) egBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.EatGame) window.EatGame.list();
     });
     var fsBtn = view.querySelector("#btnFossil");
     if (fsBtn) fsBtn.addEventListener("click", function () {
@@ -439,6 +445,7 @@
     if (window.FoodWeb && window.FoodWeb.setApp) window.FoodWeb.setApp(App);
     if (window.Olympic && window.Olympic.setApp) window.Olympic.setApp(App);
     if (window.Fossil && window.Fossil.setApp) window.Fossil.setApp(App);
+    if (window.EatGame && window.EatGame.setApp) window.EatGame.setApp(App);
     Parent.setApp(App);
     if (window.SpeciesUI) window.SpeciesUI.setApp(App);
 
