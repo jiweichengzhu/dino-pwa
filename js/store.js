@@ -137,6 +137,12 @@
       if (raw.gacha && typeof raw.gacha === "object") s.gacha = { dino: clampNum(raw.gacha.dino, 0), gear: clampNum(raw.gacha.gear, 0) };
       if (raw.battles && typeof raw.battles === "object") s.battles = { win: clampNum(raw.battles.win, 0), lose: clampNum(raw.battles.lose, 0) };
       if (raw.today && typeof raw.today === "object") s.today = { date: raw.today.date || "", ok: clampNum(raw.today.ok, 0) };
+      /* 小游戏各自的存档命名空间：以前这里没搬，刷新一次就等于清档
+       * （"我会算了"清单、化石/运动会/迷宫的进度全在各自的命名空间里）。
+       * 各模块自己会在读取时校验形状，所以这里原样带过去即可。 */
+      ["eatgame", "fossil", "olympic", "codemaze", "foodweb"].forEach(function (k) {
+        if (raw[k] && typeof raw[k] === "object" && !Array.isArray(raw[k])) s[k] = raw[k];
+      });
     }
     return s;
   }
