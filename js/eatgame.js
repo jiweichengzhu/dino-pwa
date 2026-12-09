@@ -701,12 +701,24 @@
     if (best) hit(best.kind, best.ent);
   }
 
+  /* 首页标签还亮着吗 —— 用来判断"界面是被别人临时顶掉的"还是"玩家真的换页了" */
+  function homeTabOn() {
+    var t = (typeof document !== "undefined" && document.querySelector) ? document.querySelector('.tab[data-tab="home"]') : null;
+    return !!(t && t.classList && t.classList.contains("active"));
+  }
+
   function startLoop() {
     stopLoop();
     if (typeof requestAnimationFrame !== "function") return;
     lastT = Date.now();
     var frame = function () {
-      if (!live || !$("egWorld")) { rafId = null; return; }
+      if (!live) { rafId = null; return; }
+      if (!$("egWorld")) {
+        // 界面被顶掉了（典型：毕业发星星 → 进化庆祝，关掉时它会重画首页）
+        // 还留在首页标签就按现有状态重画；真换页了就安静收尾，不要抢界面
+        if (!live.over && homeTabOn()) { renderWorld(); }
+        else { rafId = null; return; }
+      }
       var t = Date.now();
       var dt = (t - lastT) / 1000;
       lastT = t;
