@@ -938,11 +938,86 @@ input[type=number]{font-weight:800}
 .ol-stats span{color:#8e9db4}
 .ol-stats b{color:var(--gold)}
 .ol-vs{align-self:center;font-size:12px;font-weight:900;color:#6b7c95;padding:0 2px}
-.ol-track{margin:6px 0 2px}
-.ol-lane{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px}
-.ol-lane>b{width:74px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}
-.ol-lane>span{flex:1;height:12px;background:#0d1524;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.ol-lane i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#4a8cff,#7ad6ff);transition:width .8s cubic-bezier(.2,.9,.2,1)}
+.ol-stage-host:empty{display:none}
+.ol-stage{
+  position:relative;margin:10px 0 2px;padding:8px 10px 26px;border-radius:14px;
+  background:linear-gradient(#0d1524,#0a1020);border:1px solid var(--line);overflow:hidden;
+}
+.ol-stage::after{
+  content:"";position:absolute;left:0;right:0;bottom:24px;height:1px;
+  background:linear-gradient(90deg,transparent,#25344c 15%,#25344c 85%,transparent);
+}
+.ol-stage-cap{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:10px;color:#8e9db4}
+
+/* 拔河 */
+.ol-midline{
+  position:absolute;left:50%;top:8px;bottom:26px;width:2px;margin-left:-1px;
+  background:repeating-linear-gradient(#33445f 0 6px,transparent 6px 12px);
+}
+.ol-tug-row{
+  display:flex;align-items:flex-end;justify-content:center;gap:4px;
+  animation:olTugPull var(--ol-t,1.8s) ease-in-out forwards;
+}
+.ol-tug-dino{width:96px;flex:0 0 auto}
+.ol-tug-dino .rdino{width:100%}
+.ol-tug-dino .rdino-card{border-radius:10px}
+.ol-flip{transform:scaleX(-1)}
+.ol-rope{position:relative;width:64px;height:5px;border-radius:3px;background:linear-gradient(#c9a06a,#8a6b3f);flex:0 0 auto;margin-bottom:26px}
+.ol-knot{position:absolute;left:50%;top:-4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#ffd86a;box-shadow:0 0 8px rgba(255,216,106,.7)}
+@keyframes olTugPull{
+  0%{transform:translateX(0)}
+  12%{transform:translateX(calc(var(--ol-dir) * 6px))}
+  26%{transform:translateX(calc(var(--ol-dir) * -4px))}
+  40%{transform:translateX(calc(var(--ol-dir) * 8px))}
+  54%{transform:translateX(calc(var(--ol-dir) * -3px))}
+  68%{transform:translateX(calc(var(--ol-dir) * 9px))}
+  82%{transform:translateX(calc(var(--ol-dir) * -2px))}
+  100%{transform:translateX(calc(var(--ol-dir) * 22px))}
+}
+
+/* 赛跑 / 跳远 共用跑道 */
+.ol-run-row{display:flex;align-items:center;gap:6px;margin:2px 0}
+.ol-tag{width:64px;flex:0 0 auto;text-align:right;font-size:10px;font-weight:800;color:#9fb0c8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ol-run-track{position:relative;flex:1;height:58px}
+.ol-finish{
+  position:absolute;right:4px;top:6px;bottom:6px;width:3px;border-radius:2px;
+  background:repeating-linear-gradient(#e8eef8 0 5px,#33445f 5px 10px);opacity:.55;
+}
+.ol-runner{position:absolute;left:0;bottom:0;width:82px;animation:olRun var(--ol-t,1.3s) cubic-bezier(.22,.75,.3,1) forwards}
+.ol-runner .rdino{width:100%}
+.ol-runner .rdino-card{border-radius:9px}
+@keyframes olRun{
+  0%{left:0;transform:translateY(0)}
+  8%{transform:translateY(-3px)}
+  20%{transform:translateY(0)}
+  32%{transform:translateY(-3px)}
+  44%{transform:translateY(0)}
+  100%{left:var(--ol-to);transform:translateY(0)}
+}
+
+/* 跳远 */
+.ol-jump-track{height:74px}
+.ol-jumper{animation:olJump 1.4s cubic-bezier(.3,.05,.4,1) forwards}
+@keyframes olJump{
+  0%{left:0;transform:translateY(0) scaleY(1)}
+  12%{left:0;transform:translateY(4px) scaleY(.9)}
+  55%{left:calc(var(--ol-to) * .55);transform:translateY(-52px) scaleY(1.03)}
+  92%{left:var(--ol-to);transform:translateY(0) scaleY(.94)}
+  100%{left:var(--ol-to);transform:translateY(0) scaleY(1)}
+}
+.ol-land{
+  position:absolute;bottom:0;left:var(--ol-to);width:3px;height:12px;margin-left:-1px;border-radius:2px;
+  background:#ffd86a;opacity:0;animation:olLandIn .3s ease 1.25s forwards;
+}
+@keyframes olLandIn{from{opacity:0;transform:scaleY(.3)}to{opacity:.9;transform:scaleY(1)}}
+
+/* 减少动态：几乎不动，直接给结果 */
+@media (prefers-reduced-motion: reduce){
+  .ol-tug-row{animation:none;transform:translateX(calc(var(--ol-dir) * 14px))}
+  .ol-runner{animation:none;left:var(--ol-to)}
+  .ol-jumper{animation:none;left:var(--ol-to)}
+  .ol-land{animation:none;opacity:.9}
+}
 .ol-guess{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .ol-result{margin-top:10px;text-align:center}
 .ol-result.ol-right{border-color:#2f7a4d;box-shadow:0 0 0 1px #2f7a4d inset}

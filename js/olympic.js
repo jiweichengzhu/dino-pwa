@@ -46,6 +46,7 @@
     {
       k: "tug", ico: "💪", name: "拔河对决",
       rule: "体重越大，脚底越稳 —— 这一项只看体重。",
+      stageHint: "💪 两只面对面拉绳，重的那边把对方一步步拽过去",
       score: function (s) { return s.mass; },
       bar: function (v) { return Math.min(100, v / 40 * 100); },
       gauge: function (s) { return fmtMass(s.mass); },
@@ -57,6 +58,7 @@
     {
       k: "run", ico: "🏃", name: "百米赛跑",
       rule: "腿越长，一步跨得越大 —— 这一项只看腿高。",
+      stageHint: "🏃 从起跑线冲向终点旗，腿越长跑得越远、到得越早",
       score: function (s) { return Math.sqrt(Math.max(0.05, s.leg)); },
       bar: function (v) { return Math.min(100, v / 2.6 * 100); },
       gauge: function (s) { return "腿高约 " + fmtLen(s.leg); },
@@ -68,6 +70,7 @@
     {
       k: "jump", ico: "🦘", name: "立定跳远",
       rule: "腿要高，身体要轻 —— 两个一起看：腿高 ÷ 体重。",
+      stageHint: "🦘 蹲下、腾空、落地 —— 落在哪里就是跳了多远",
       score: function (s) { return s.leg / Math.cbrt(Math.max(0.0005, s.mass)); },
       bar: function (v) { return Math.min(100, v / 3.2 * 100); },
       gauge: function (s) { return "腿高 " + fmtLen(s.leg) + " · 体重 " + fmtMass(s.mass); },
@@ -153,7 +156,7 @@
   function save() { if (S.save) S.save(); }
 
   /* 本次停留页面里的临时状态（不写存档：刷新后可以重新猜一次） */
-  var live = { round: null, guess: null, revealed: false };
+  var live = { round: null, guess: null, revealed: false, timer: null };
 
   function sides() {
     var o = rec();
@@ -195,6 +198,7 @@
     live.round = o.round;
     live.guess = null;
     live.revealed = false;
+    if (live.timer) { clearTimeout(live.timer); live.timer = null; }
 
     view.innerHTML =
       '<div class="view">' +
@@ -209,7 +213,7 @@
           '<div class="ol-rule">规则：' + esc(x.ev.rule) + "</div>" +
         "</div>" +
         '<div class="ol-arena">' + sideHTML(x, 0) + '<div class="ol-vs">VS</div>' + sideHTML(x, 1) + "</div>" +
-        '<div class="ol-track" id="olTrack"></div>' +
+        '<div class="ol-stage-host" id="olStage"></div>' +
         '<div id="olAction"></div>' +
         '<div id="olResult"></div>' +
         '<div class="sub" style="font-size:10px;text-align:center;margin-top:10px">' +
@@ -271,21 +275,100 @@
     if (award && S.addXP) S.addXP(award * 2);
     save();
 
-    /* 先把两条跑道画出来，再揭晓 —— 让"结果"有个过程 */
-    var ev = x.ev;
-    var sa = ev.score(x.a.s), sb = ev.score(x.b.s);
-    var track = $("olTrack");
-    if (track) {
-      track.innerHTML =
-        '<div class="ol-lane"><b>' + esc(x.a.name) + '</b><span><i id="olBar0" style="width:0"></i></span></div>' +
-        '<div class="ol-lane"><b>' + esc(x.b.name) + '</b><span><i id="olBar1" style="width:0"></i></span></div>';
-      var b0 = $("olBar0"), b1 = $("olBar1");
-      if (b0) b0.style.width = Math.max(6, Math.round(ev.bar(sa))) + "%";
-      if (b1) b1.style.width = Math.max(6, Math.round(ev.bar(sb))) + "%";
-    }
     var act = $("olAction");
     if (act) act.innerHTML = "";
 
+    /* 先播比赛动画，动画放完再揭晓结果 —— 让"结果"有个过程 */
+    playStage(x, win);
+    if (window.SFX) SFX.click();
+    if (live.timer) clearTimeout(live.timer);
+    live.timer = setTimeout(function () {
+      live.timer = null;
+      reveal(x, win, side, right, msgs);
+    }, animMs(x.ev.k));
+  }
+
+  /* ---------- 比赛动画 ----------
+   * 三个项目三种动法，全部用 CSS keyframes + 内联变量，不用 canvas：
+   *   拔河：两只面对面拉，绳结被一步步拽向赢的一方，最后整体平移定住
+   *   赛跑：两条跑道冲向终点旗，赢家先到；输家动画时长更长、停得更靠前
+   *   跳远：蹲一下 → 抛物线腾空 → 落地，落点位置就是"跳了多远"
+   * 时长都在 ANIM_MS 里，测试用 _animMs() 拿到同样的值。
+   */
+  var ANIM_MS = { tug: 2100, run: 2000, jump: 1900 };
+  var REDUCED_MS = 450;
+  function reduced() {
+    try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; }
+    catch (e) { return false; }
+  }
+  function animMs(k) { return reduced() ? REDUCED_MS : (ANIM_MS[k] || 1800); }
+
+  function mountIn(hostId, c) {
+    var box = $(hostId);
+    if (!box || !window.Dino || !window.Dino.mount) return;
+    try {
+      window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: 2, interactive: false, animate: false, portrait: true });
+    } catch (e) {}
+  }
+
+  /* 赢家跑满、输家按分数比例落后，但至少差一截，肉眼要看得出来 */
+  function reach(ev, a, b, weak) {
+    var sa = ev.score(a), sb = ev.score(b);
+    var big = Math.max(sa, sb) || 1;
+    var f = (weak === 0 ? sa : sb) / big;
+    return Math.round(56 + 26 * f);           // 56% ~ 82%
+  }
+
+  function stageHTML(x, win) {
+    var ev = x.ev;
+    var toA = reach(ev, x.a.s, x.b.s, 0), toB = reach(ev, x.a.s, x.b.s, 1);
+    var cap = '<div class="ol-stage-cap">' + esc(ev.stageHint) + "</div>";
+    if (ev.k === "tug") {
+      var dir = win.side === 0 ? -1 : 1;      // 绳子被拽向赢家那一侧
+      return '<div class="ol-stage ol-stage-tug">' +
+          '<div class="ol-midline"></div>' +
+          '<div class="ol-tug-row" style="--ol-dir:' + dir + '">' +
+            '<div class="ol-tug-dino"><div id="olFigA"></div></div>' +
+            '<div class="ol-rope"><i class="ol-knot"></i></div>' +
+            '<div class="ol-tug-dino ol-flip"><div id="olFigB"></div></div>' +
+          "</div>" + cap + "</div>";
+    }
+    if (ev.k === "run") {
+      var dA = (1.45 - 0.25 * (toA - 56) / 26).toFixed(2);   // 跑得远的用时更短
+      var dB = (1.45 - 0.25 * (toB - 56) / 26).toFixed(2);
+      return '<div class="ol-stage ol-stage-run">' +
+          '<div class="ol-run-row"><b class="ol-tag">' + esc(x.a.name) + '</b>' +
+            '<div class="ol-run-track"><i class="ol-finish"></i>' +
+              '<div class="ol-runner" style="--ol-to:' + toA + '%;--ol-t:' + dA + 's"><div id="olFigA"></div></div>' +
+            "</div></div>" +
+          '<div class="ol-run-row"><b class="ol-tag">' + esc(x.b.name) + '</b>' +
+            '<div class="ol-run-track"><i class="ol-finish"></i>' +
+              '<div class="ol-runner" style="--ol-to:' + toB + '%;--ol-t:' + dB + 's"><div id="olFigB"></div></div>' +
+            "</div></div>" + cap + "</div>";
+    }
+    return '<div class="ol-stage ol-stage-jump">' +
+        '<div class="ol-run-row"><b class="ol-tag">' + esc(x.a.name) + '</b>' +
+          '<div class="ol-run-track ol-jump-track">' +
+            '<i class="ol-land" style="--ol-to:' + toA + '%"></i>' +
+            '<div class="ol-runner ol-jumper" style="--ol-to:' + toA + '%"><div id="olFigA"></div></div>' +
+          "</div></div>" +
+        '<div class="ol-run-row"><b class="ol-tag">' + esc(x.b.name) + '</b>' +
+          '<div class="ol-run-track ol-jump-track">' +
+            '<i class="ol-land" style="--ol-to:' + toB + '%"></i>' +
+            '<div class="ol-runner ol-jumper" style="--ol-to:' + toB + '%"><div id="olFigB"></div></div>' +
+          "</div></div>" + cap + "</div>";
+  }
+
+  function playStage(x, win) {
+    var host = $("olStage");
+    if (!host) return;
+    host.innerHTML = stageHTML(x, win);
+    mountIn("olFigA", x.a);
+    mountIn("olFigB", x.b);
+  }
+
+  function reveal(x, win, side, right, msgs) {
+    var ev = x.ev;
     var wSide = win.side === 0 ? x.a : x.b;
     var lSide = win.side === 0 ? x.b : x.a;
     var longerOne = x.a.s.len >= x.b.s.len ? x.a : x.b;
@@ -294,31 +377,29 @@
     if (longerOne !== wSide && longerOne.s.len > shorterOne.s.len * 1.1) {
       note = "注意：" + longerOne.name + " 的身体更长，但在这一项里它并不占优势。";
     }
-
     var host = $("olResult");
-    if (!host) return;
-    host.innerHTML =
-      '<div class="card ol-result ' + (right ? "ol-right" : "ol-wrong") + '">' +
-        '<div class="ol-win-title">' + (right ? "🎉 猜对了！" : "💡 这次没猜中") + "</div>" +
-        '<div class="ol-win-sub">' + esc(wSide.name) + " 赢了「" + esc(ev.name) + "」</div>" +
-        '<div class="ol-why"><b>为什么：</b>' + esc(ev.why(wSide, lSide)) + "</div>" +
-        (note ? '<div class="ol-note">' + esc(note) + "</div>" : "") +
-        (right ? "" : '<div class="ol-note">猜错不加分也不扣分，下一场再试试。</div>') +
-        (msgs.length ? '<div class="ol-award">' + msgs.map(esc).join("<br>") + "</div>" : "") +
-        '<button class="btn green" id="olNext">下一场 ▶</button>' +
-      "</div>";
-
-    var nb = $("olNext");
-    if (nb) nb.addEventListener("click", function () {
-      var o2 = rec();
-      o2.round = (o2.round || 0) + 1;
-      save();
-      if (window.SFX) SFX.click();
-      render();
-    });
-
+    if (host) {
+      host.innerHTML =
+        '<div class="card ol-result ' + (right ? "ol-right" : "ol-wrong") + '">' +
+          '<div class="ol-win-title">' + (right ? "🎉 猜对了！" : "💡 这次没猜中") + "</div>" +
+          '<div class="ol-win-sub">' + esc(wSide.name) + " 赢了「" + esc(ev.name) + "」</div>" +
+          '<div class="ol-why"><b>为什么：</b>' + esc(ev.why(wSide, lSide)) + "</div>" +
+          (note ? '<div class="ol-note">' + esc(note) + "</div>" : "") +
+          (right ? "" : '<div class="ol-note">猜错不加分也不扣分，下一场再试试。</div>') +
+          (msgs && msgs.length ? '<div class="ol-award">' + msgs.map(esc).join("<br>") + "</div>" : "") +
+          '<button class="btn green" id="olNext">下一场 ▶</button>' +
+        "</div>";
+      var nb = $("olNext");
+      if (nb) nb.addEventListener("click", function () {
+        var o2 = rec();
+        o2.round = (o2.round || 0) + 1;
+        save();
+        if (window.SFX) SFX.click();
+        render();
+      });
+    }
     if (window.SFX) { if (right) SFX.win(); else SFX.click(); }
-    if (right && award && App) App.toast(msgs.join(" "));
+    if (right && msgs && msgs.length && App) App.toast(msgs.join(" "));
   }
 
   var API = {
@@ -331,6 +412,8 @@
     _winnerOf: winnerOf,
     _stats: STATS,
     _guess: guess,
+    _animMs: animMs,
+    _stageHTML: stageHTML,
     _live: live,
     _rec: rec,
     _fmtMass: fmtMass,
