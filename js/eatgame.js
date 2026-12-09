@@ -66,11 +66,11 @@
   };
 
   /* ---------- 世界 ---------- */
-  var W = 2400, H = 1560;
+  var W = 1800, H = 1200;
   var CONTACT = 58;          // 走到这么近就算碰上（大块头还要再近一点才好碰，所以按体型放大）
   var GROW_EVERY = 3;        // 每 3 次行动，全场怪物长大一级
   var KING_GAP = 4;          // 大首领倒下后，隔几轮再来一只（更强）
-  var MIN_MON = 11;          // 场上至少留这么多只，少了就补
+  var MIN_MON = 16;          // 场上至少留这么多只，少了就补（屏幕里总得看得见东西）
   var BITE = 2;              // 小首领/大首领会咬掉多少力量
   var MIN_POWER = 2;         // 力量最低保留 2：最小的怪是 1，掉到 1 就再也吃不掉任何东西了
   var BITE_HP = 10;
@@ -79,10 +79,10 @@
   var RUIN_ADD_P = 0.62;     // 遗迹是宝库的概率（平均算下来探索是赚的）
 
   var ZONES = [
-    { id: "meadow", name: "幼崽草原", icon: "🌾", x: 30,   y: 30,   w: 820, h: 1500, tiers: ["mob"],                       props: ["🌾", "🌿", "🌱", "🪨"] },
-    { id: "rocks",  name: "乱石坡",   icon: "🪨", x: 880,  y: 30,   w: 660, h: 710,  tiers: ["mob", "elite"],             props: ["🪨", "🌲", "🦴", "🌵"] },
-    { id: "swamp",  name: "迷雾沼泽", icon: "🌫️", x: 880,  y: 770,  w: 660, h: 760,  tiers: ["mob", "elite", "chief"],    props: ["🌫️", "🍄", "🌿", "💧"] },
-    { id: "ash",    name: "灰烬火山", icon: "🌋", x: 1570, y: 30,   w: 800, h: 1500, tiers: ["elite", "chief", "king"],   props: ["🪨", "🔥", "🌋", "🦴"] }
+    { id: "meadow", name: "幼崽草原", icon: "🌾", x: 30,   y: 30,  w: 720, h: 1140, tiers: ["mob"],                      props: ["🌾", "🌿", "🌱", "🪨"] },
+    { id: "rocks",  name: "乱石坡",   icon: "🪨", x: 770,  y: 30,  w: 410, h: 545,  tiers: ["mob", "elite"],            props: ["🪨", "🌲", "🦴", "🌵"] },
+    { id: "swamp",  name: "迷雾沼泽", icon: "🌫️", x: 770,  y: 595, w: 410, h: 575,  tiers: ["mob", "elite", "chief"],   props: ["🌫️", "🍄", "🌿", "💧"] },
+    { id: "ash",    name: "灰烬火山", icon: "🌋", x: 1200, y: 30,  w: 570, h: 1140, tiers: ["elite", "chief", "king"],  props: ["🪨", "🔥", "🌋", "🦴"] }
   ];
   function zoneOf(id) {
     for (var i = 0; i < ZONES.length; i++) if (ZONES[i].id === id) return ZONES[i];
@@ -154,13 +154,28 @@
     return best;
   }
 
+  /* 围着某个点撒，但一定落在"开局那一屏"里 —— 一进来就得看见有东西可走 */
+  function nearSpot(cx, cy, rmin, rmax, rnd) {
+    for (var i = 0; i < 24; i++) {
+      var a = rnd() * Math.PI * 2;
+      var d = rmin + rnd() * (rmax - rmin);
+      var x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+      if (x < 60 || x > W - 60 || y < 60 || y > H - 60) continue;
+      if (Math.abs(x - cx) > 185 || Math.abs(y - cy) > 260) continue;
+      return { x: x, y: y };
+    }
+    return { x: clamp(cx + 150, 60, W - 60), y: clamp(cy, 60, H - 60) };
+  }
+
   function makeMon(tier, zone, rnd, opts) {
     opts = opts || {};
     var t = TIERS[tier];
     var base = (typeof opts.base === "number") ? opts.base : ri(rnd, t.base[0], t.base[1]);
     var lv = opts.lv || 1;
     var sp = POOL[tier];
-    var spot = spotIn(zone, rnd, opts.avoid);
+    var spot = opts.near
+      ? nearSpot(opts.near.x, opts.near.y, opts.near.rmin || 140, opts.near.rmax || 320, rnd)
+      : spotIn(zone, rnd, opts.avoid);
     return {
       key: "m" + (++live.seq),
       id: sp[Math.floor(rnd() * sp.length) % sp.length],
@@ -169,8 +184,8 @@
     };
   }
 
-  function makeRuin(zone, rnd, avoid) {
-    var spot = spotIn(zone, rnd, avoid);
+  function makeRuin(zone, rnd, avoid, near) {
+    var spot = near ? nearSpot(near.x, near.y, near.rmin || 200, near.rmax || 320, rnd) : spotIn(zone, rnd, avoid);
     return { key: "r" + (++live.seq), alive: true, x: spot.x, y: spot.y };
   }
 
@@ -189,18 +204,24 @@
     };
     var home = zoneOf("meadow");
     var avoid = { x: live.px, y: live.py, r: 210 };
+    var near = { x: live.px, y: live.py, rmin: 140, rmax: 260 };
 
-    // 近处都是小怪，越往东越大 —— 一眼能看出"那边不是我现在该去的地方"
-    for (var i = 0; i < 5; i++) live.monsters.push(makeMon("mob", home, rnd, { avoid: avoid }));
-    for (var j = 0; j < 3; j++) live.monsters.push(makeMon("mob", zoneOf("rocks"), rnd));
-    for (var k = 0; k < 2; k++) live.monsters.push(makeMon("elite", zoneOf("rocks"), rnd));
-    for (var l = 0; l < 2; l++) live.monsters.push(makeMon("elite", zoneOf("swamp"), rnd));
-    for (var m = 0; m < 2; m++) live.monsters.push(makeMon("chief", zoneOf("swamp"), rnd));
-    for (var n = 0; n < 2; n++) live.monsters.push(makeMon("chief", zoneOf("ash"), rnd));
+    // 你身边先站几只小的 —— 一进来就得看见能吃的
+    for (var i = 0; i < 4; i++) live.monsters.push(makeMon("mob", home, rnd, { near: near }));
+    for (var i2 = 0; i2 < 5; i2++) live.monsters.push(makeMon("mob", home, rnd, { avoid: avoid }));
+    for (var j = 0; j < 4; j++) live.monsters.push(makeMon("mob", zoneOf("rocks"), rnd));
+    for (var j2 = 0; j2 < 3; j2++) live.monsters.push(makeMon("elite", zoneOf("rocks"), rnd));
+    for (var k = 0; k < 3; k++) live.monsters.push(makeMon("elite", zoneOf("swamp"), rnd));
+    for (var k2 = 0; k2 < 2; k2++) live.monsters.push(makeMon("chief", zoneOf("swamp"), rnd));
+    for (var l = 0; l < 2; l++) live.monsters.push(makeMon("elite", zoneOf("ash"), rnd));
+    for (var l2 = 0; l2 < 2; l2++) live.monsters.push(makeMon("chief", zoneOf("ash"), rnd));
     live.monsters.push(makeMon("king", zoneOf("ash"), rnd));
 
-    // 遗迹散在四个区域
-    for (var q = 0; q < 7; q++) live.ruins.push(makeRuin(ZONES[q % ZONES.length], rnd, avoid));
+    // 遗迹：两个就在附近（走过去就能撞见），其余散开
+    for (var q = 0; q < 2; q++) {
+      live.ruins.push(makeRuin(home, rnd, avoid, { x: live.px, y: live.py, rmin: 200, rmax: 330 }));
+    }
+    for (var q2 = 0; q2 < 6; q2++) live.ruins.push(makeRuin(ZONES[(q2 + 1) % ZONES.length], rnd, avoid));
 
     ensureFarmable();
     renderWorld();
