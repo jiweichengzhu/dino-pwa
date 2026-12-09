@@ -1,19 +1,19 @@
-/* ===== 大吃小：数字小世界（v62）=====
- * 一片原野，一只小恐龙，到处是比它大和比它小的家伙。没有关卡，也没有"最后的 boss"：
- * 走到谁身边就碰到谁，事情就地发生。
+/* ===== 大吃小：数字小世界（v71）=====
+ * 四片原野，四种数字量级。去哪片、练多大的数，是你自己走过去的 —— 系统不会偷偷给你加码。
  *
- *   比你小   → 吃掉，力量相加        5 + 3 = 8
- *   比你大   → 撞回来，先算差多少    12 − 5 = 7
- *   一样大   → 三种结果：平局 / 惨胜 / 同归于尽
- *   遗迹     → 可能是宝库（+），也可能是陷阱（−）
- *   小怪 < 精英怪 < 小首领 < 大首领：个头、徽章颜色、数字都一级比一级大
- *   小首领和大首领会咬人：力量 −2、血 −10
- *   每走 3 步，全场怪物长大一级，数字跟着往上长
+ *   幼崽草原   5 → 30      小怪 1~7     题：10 以内 / 20 以内加法
+ *   乱石坡     40 → 150    小怪 10~24   题：两位数加法
+ *   迷雾沼泽   150 → 400   精英 71~120  题：两位数进位、三位数加法
+ *   灰烬火山   400 → 1000  首领 420~600 题：三位数加法
  *
- * 为什么这样做：
- *   - 数字一直在变（怪物会长大），所以"比大小"不能靠记，每遇到一只都得重新比
- *   - 加法和减法都出现在"非算不可"的地方：不先算出差多少，就不知道自己该去哪
- *   - 遗迹把加减放在同一个动作里：同一座遗迹，可能是 +8，也可能是 −3
+ * 为什么这样分层：
+ *   - 孩子感觉"我变厉害了"，靠的不是分数变大，是"昨天要掰手指的题，今天脱口而出"。
+ *     所以要让他自己选量级、在同一类题上反复练，而不是系统一直加码把他推着走。
+ *   - 数字的量级变成看得见的地方：20 → 150 → 400 → 1000，走过一遍就知道"100 比 20 大得多的多"。
+ *   - 每片原野力量从本区起点开始，所以题目的数量级始终在他算得动的范围里。
+ *
+ * 每次加减都要自己选答案（四选一）；会了的题型在"我会算了"清单上打勾（累计答对 3 次）；
+ * 算错的题会记进小本子，之后在"复习古迹"里找你重算。
  */
 (function (root) {
   "use strict";
@@ -31,10 +31,6 @@
   }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function ri(rnd, lo, hi) { return lo + Math.floor(rnd() * (hi - lo + 1)); }
-  function subFloor(a, b) { return Math.max(MIN_POWER, a - Math.max(1, b)); }
-  /* 实际能减掉多少：力量有地板，算式必须和真正掉的血一致 */
-  function subAmount(power, want) { return Math.max(0, Math.min(want, power - MIN_POWER)); }
-
   function mulberry32(seed) {
     var a = seed >>> 0;
     return function () {
@@ -45,18 +41,20 @@
     };
   }
 
-  /* ---------- 四个等级 ----------
-   * step = 每长大一级数字加多少。等级越高长得越快，所以"大块头"会越来越难缠。
-   */
+  /* ---------- 力量地板 ---------- */
+  var MIN_POWER = 2;
+  function subAmount(power, want) { return Math.max(0, Math.min(want, power - MIN_POWER)); }
+  function subFloor(a, b) { return Math.max(MIN_POWER, a - Math.max(1, b)); }
+
+  /* ---------- 四个等级（同一种怪，在不同原野数字不同） ---------- */
   var TIERS = {
-    mob:   { key: "mob",   name: "小怪",   step: 1, scale: 1.00, badge: "#8fa3bd", base: [1, 4] },
-    elite: { key: "elite", name: "精英怪", step: 1, scale: 1.12, badge: "#4aa3ff", base: [5, 9] },
-    chief: { key: "chief", name: "小首领", step: 2, scale: 1.26, badge: "#b47bff", base: [11, 16] },
-    king:  { key: "king",  name: "大首领", step: 2, scale: 1.46, badge: "#ff4d4d", base: [20, 26] }
+    mob:   { key: "mob",   name: "小怪",   step: 1, scale: 1.00, badge: "#8fa3bd" },
+    elite: { key: "elite", name: "精英怪", step: 1, scale: 1.12, badge: "#4aa3ff" },
+    chief: { key: "chief", name: "小首领", step: 2, scale: 1.26, badge: "#b47bff" },
+    king:  { key: "king",  name: "大首领", step: 2, scale: 1.46, badge: "#ff4d4d" }
   };
   var ORDER = ["mob", "elite", "chief", "king"];
 
-  /* 每个等级用哪些物种 —— 必须是 DATA 里真实存在的，否则卡片上没有中文名 */
   var POOL = {
     mob: ["compsognath", "micro", "proto", "psittaco", "raptor", "dilopho", "cerato",
           "coelophysis", "oviraptor", "bambiraptor", "sinovenator", "ornitholest"],
@@ -67,41 +65,86 @@
     king: ["tyranno", "carchar", "giganto", "torvo", "mapusaur", "therizino"]
   };
 
-  /* ---------- 世界 ---------- */
-  var W = 1800, H = 1200;
-  var CONTACT = 58;          // 走到这么近就算碰上（大块头还要再近一点才好碰，所以按体型放大）
-  var GROW_EVERY = 3;        // 每 3 次行动，全场怪物长大一级
-  var KING_GAP = 4;          // 大首领倒下后，隔几轮再来一只（更强）
-  var MIN_MON = 16;          // 场上至少留这么多只，少了就补（屏幕里总得看得见东西）
-  var BITE = 2;              // 小首领/大首领会咬掉多少力量
-  var MIN_POWER = 2;         // 力量最低保留 2：最小的怪是 1，掉到 1 就再也吃不掉任何东西了
-  /* 力量封顶 99 —— 这不是难度限制，是"数学上必须封顶"：
-   * 吃掉 = 把自己的力量换成"自己 + 对方"，如果对方也在无限长大，力量会指数爆炸
-   * （实测 160 次行动能到 10^16，孩子面对的数字就完全失去意义了）。
-   * 封顶 199 之后，每一次加法都还在孩子算得出的范围里（而且现在必须自己算出答案）。 */
-  var MAX_POWER = 199;
-  var MAX_LV = 10;           // 怪物最多长到 10 级（大首领封顶 20+9*2=38）
-  var BITE_HP = 10;
-  var START_POWER = 5;
-  var START_HP = 100;
-  var RUIN_ADD_P = 0.62;     // 遗迹是宝库的概率（平均算下来探索是赚的）
-
+  /* ---------- 四片原野 = 四个数字量级 ----------
+   * bands 是这片原野里每个等级的数字范围（也是它们长大的天花板）。
+   * 这样"越远数字越大"是真的，不会像上一版那样在草原刷到满级。
+   */
   var ZONES = [
-    { id: "meadow", name: "幼崽草原", icon: "🌾", x: 30,   y: 30,  w: 720, h: 1140, tiers: ["mob"],                      props: ["🌾", "🌿", "🌱", "🪨"] },
-    { id: "rocks",  name: "乱石坡",   icon: "🪨", x: 770,  y: 30,  w: 480, h: 575,  tiers: ["mob", "elite"],            props: ["🪨", "🌲", "🦴", "🌵"] },
-    { id: "swamp",  name: "迷雾沼泽", icon: "🌫️", x: 770,  y: 625, w: 480, h: 545,  tiers: ["mob", "elite", "chief"],   props: ["🌫️", "🍄", "🌿", "💧"] },
-    { id: "ash",    name: "灰烬火山", icon: "🌋", x: 1270, y: 30,  w: 500, h: 1140, tiers: ["elite", "chief", "king"],  props: ["🪨", "🔥", "🌋", "🦴"] }
+    {
+      id: "meadow", name: "幼崽草原", icon: "🌾", start: 5, cap: 90, quota: 10,
+      desc: "这里的怪都是 1 位数",
+      bands: { mob: [1, 8], elite: [9, 12] },
+      plan: [["mob", 8], ["elite", 1]],
+      props: ["🌾", "🌿", "🌱", "🪨"]
+    },
+    {
+      id: "rocks", name: "乱石坡", icon: "🪨", start: 20, cap: 260, quota: 9,
+      desc: "这里的怪是两位数",
+      bands: { mob: [8, 24], elite: [25, 40], chief: [41, 55] },
+      plan: [["mob", 7], ["elite", 2], ["chief", 1]],
+      props: ["🪨", "🌲", "🦴", "🌵"]
+    },
+    {
+      id: "swamp", name: "迷雾沼泽", icon: "🌫️", start: 60, cap: 700, quota: 7,
+      desc: "这里的怪到一百多",
+      bands: { mob: [25, 70], elite: [71, 120], chief: [130, 200] },
+      plan: [["mob", 5], ["elite", 3], ["chief", 1]],
+      props: ["🌫️", "🍄", "🌿", "💧"]
+    },
+    {
+      id: "ash", name: "灰烬火山", icon: "🌋", start: 150, cap: 1800, quota: 6,
+      desc: "这里的怪是三位数",
+      bands: { mob: [70, 130], elite: [140, 210], chief: [230, 330], king: [380, 520] },
+      plan: [["mob", 4], ["elite", 3], ["chief", 1], ["king", 1]],
+      props: ["🪨", "🔥", "🌋", "🦴"]
+    }
   ];
   function zoneOf(id) {
     for (var i = 0; i < ZONES.length; i++) if (ZONES[i].id === id) return ZONES[i];
     return ZONES[0];
   }
-  function zoneById(x, y) {
-    for (var i = 0; i < ZONES.length; i++) {
-      var z = ZONES[i];
-      if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z;
+
+  /* ---------- 世界 ---------- */
+  var W = 1800, H = 1200;
+  var CONTACT = 58;
+  var GROW_EVERY = 3;        // 每 3 次行动，全场怪物长大一级（按各自的天花板封顶）
+  var MIN_MON = 11;
+  var BITE = 2;              // 小首领/大首领咬掉多少力量（按区缩放）
+  var BITE_HP = 10;
+  var START_HP = 100;
+  var RUIN_ADD_P = 0.62;
+  var MAX_LV = 12;
+  var REVIEWS = 2;           // 每片原野最多复习 2 道错题
+
+  /* ---------- 题型清单：会了就打勾 ---------- */
+  var KINDS = [
+    { k: "add10", name: "10 以内加法",  eg: "5 + 3" },
+    { k: "add20", name: "20 以内加法",  eg: "8 + 7" },
+    { k: "add2d", name: "两位数加法",   eg: "23 + 14" },
+    { k: "add3d", name: "三位数加法",   eg: "120 + 37" },
+    { k: "sub20", name: "20 以内减法",  eg: "15 − 7" },
+    { k: "sub2d", name: "两位数减法",   eg: "47 − 28" },
+    { k: "sub3d", name: "三位数减法",   eg: "254 − 18" }
+  ];
+  var KIND_NEED = 3;         // 同一类答对 3 次才算"会了"
+
+  function kindLabel(k) {
+    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].k === k) return KINDS[i].name;
+    return k;
+  }
+
+  /* 一道题属于哪一类 —— 按位数的量级分，和老师的判断方式一致 */
+  function kindOf(a, b, op) {
+    var res = op === "−" ? a - b : a + b;
+    if (op === "−") {
+      if (a <= 20 && b <= 20) return "sub20";
+      if (a < 100 && b < 100) return "sub2d";
+      return "sub3d";
     }
-    return ZONES[0];
+    if (res <= 10) return "add10";
+    if (res <= 20) return "add20";
+    if (res < 100) return "add2d";
+    return "add3d";
   }
 
   /* ---------- 存档 ---------- */
@@ -110,23 +153,70 @@
     if (!s.eatgame || typeof s.eatgame !== "object") s.eatgame = {};
     var r = s.eatgame;
     if (!r.done || typeof r.done !== "object") r.done = {};
-    ["kills", "eaten", "runs", "peaks", "rights", "wrongs", "bestPower", "bestEaten", "bestRound"].forEach(function (k) {
+    if (!r.kinds || typeof r.kinds !== "object") r.kinds = {};
+    if (!r.grad || typeof r.grad !== "object") r.grad = {};
+    if (!Array.isArray(r.miss)) r.miss = [];
+    ["runs", "rights", "wrongs", "streakBest", "bestSum", "gradTotal"].forEach(function (k) {
       if (typeof r[k] !== "number") r[k] = 0;
     });
     return r;
   }
   function save() { if (S.save) S.save(); }
 
-  /* ---------- 里程碑（星星只给一次，别太多也别太少） ---------- */
-  var MILESTONES = [
-    { id: "king1",  award: 2, text: "第一次击败大首领", need: function (r) { return r.kills >= 1; } },
-    { id: "eat30",  award: 2, text: "累计吃掉 30 只",   need: function (r) { return r.eaten >= 30; } },
-    { id: "peak1",  award: 3, text: "力量冲顶 " + MAX_POWER, need: function (r) { return r.peaks >= 1; } },
-    { id: "eat120", award: 4, text: "累计吃掉 120 只",  need: function (r) { return r.eaten >= 120; } }
-  ];
-  function markRight() { live.rights += 1; rec().rights += 1; }
-  function markWrong() { live.wrongs += 1; rec().wrongs += 1; }
+  function kindsRec() { return rec().kinds; }
+  function kindsDoneCount() {
+    var m = kindsRec(), n = 0;
+    KINDS.forEach(function (k) { if ((m[k.k] || 0) >= KIND_NEED) n += 1; });
+    return n;
+  }
 
+  /* 答对一次：记进题型清单，返回"刚刚打勾"的那一类（没有就打 null） */
+  function learnKind(kind) {
+    var m = kindsRec();
+    var before = m[kind] || 0;
+    if (before >= KIND_NEED) return null;
+    m[kind] = before + 1;
+    save();
+    return m[kind] >= KIND_NEED ? kind : null;
+  }
+
+  /* ---------- 错题本 ---------- */
+  function missList() { return rec().miss; }
+  function noteMiss(a, b, op) {
+    var r = rec();
+    var key = a + "|" + b + "|" + op;
+    r.miss = r.miss.filter(function (m) { return (m.a + "|" + m.b + "|" + m.op) !== key; });
+    r.miss.unshift({ a: a, b: b, op: op, kind: kindOf(a, b, op) });
+    if (r.miss.length > 8) r.miss.length = 8;
+    save();
+  }
+  function takeMiss() {
+    var list = missList();
+    return list.length ? list[0] : null;
+  }
+  function clearMiss(a, b, op) {
+    var r = rec();
+    r.miss = r.miss.filter(function (m) { return !(m.a === a && m.b === b && m.op === op); });
+    save();
+  }
+
+  /* ---------- 里程碑（星星只给一次） ---------- */
+  var MILESTONES = [
+    { id: "grad_meadow", award: 2, text: "幼崽草原毕业", need: function (r) { return (r.grad.meadow || 0) >= 1; } },
+    { id: "grad_rocks",  award: 2, text: "乱石坡毕业",   need: function (r) { return (r.grad.rocks || 0) >= 1; } },
+    { id: "grad_swamp",  award: 2, text: "迷雾沼泽毕业", need: function (r) { return (r.grad.swamp || 0) >= 1; } },
+    { id: "grad_ash",    award: 2, text: "灰烬火山毕业", need: function (r) { return (r.grad.ash || 0) >= 1; } },
+    { id: "grad_all",    award: 5, text: "四片原野都毕业", need: function (r) {
+        return ZONES.every(function (z) { return (r.grad[z.id] || 0) >= 1; });
+      } },
+    { id: "kinds3",  award: 2, text: "会了 3 类题", need: function (r) {
+        var n = 0; KINDS.forEach(function (k) { if ((r.kinds[k.k] || 0) >= KIND_NEED) n += 1; });
+        return n >= 3;
+      } },
+    { id: "kindsAll", award: 4, text: "七类题全会了", need: function (r) {
+        return KINDS.every(function (k) { return (r.kinds[k.k] || 0) >= KIND_NEED; });
+      } }
+  ];
   function checkMilestones() {
     var r = rec(), got = [];
     MILESTONES.forEach(function (m) {
@@ -144,28 +234,21 @@
     return got;
   }
 
-  /* ---------- 一局的状态 ---------- */
+  /* ---------- 一局 ---------- */
   var live = null;
   var rafId = null, lastT = 0;
 
-  function nOf(base, lv, tier) { return base + (lv - 1) * TIERS[tier].step; }
-
-  /* 比大小只在这里判断一次：1 = 我大（能吃），0 = 一样大，-1 = 我小（打不过） */
-  function compare(power, n) { return power > n ? 1 : (power < n ? -1 : 0); }
-
-  function spotIn(zone, rnd, avoid) {
-    var pad = 60, best = null;
-    for (var i = 0; i < 12; i++) {
-      var x = clamp(zone.x + pad + rnd() * (zone.w - pad * 2), 40, W - 40);
-      var y = clamp(zone.y + pad + rnd() * (zone.h - pad * 2), 40, H - 40);
-      best = { x: x, y: y };
-      if (!avoid) break;
-      if (Math.hypot(x - avoid.x, y - avoid.y) > (avoid.r || 200)) break;
-    }
-    return best;
+  /* 长大：按每个怪物自己的天花板封顶，不会在本区无限变大 */
+  function nOf(base, lv, tier, hi) {
+    var n = base + (lv - 1) * TIERS[tier].step;
+    return (typeof hi === "number") ? Math.min(hi, n) : n;
   }
 
-  /* 围着某个点撒，但一定落在"开局那一屏"里 —— 一进来就得看见有东西可走 */
+  function compare(power, n) { return power > n ? 1 : (power < n ? -1 : 0); }
+
+  function spotIn(rnd) {
+    return { x: 60 + rnd() * (W - 120), y: 60 + rnd() * (H - 120) };
+  }
   function nearSpot(cx, cy, rmin, rmax, rnd) {
     for (var i = 0; i < 24; i++) {
       var a = rnd() * Math.PI * 2;
@@ -178,105 +261,104 @@
     return { x: clamp(cx + 150, 60, W - 60), y: clamp(cy, 60, H - 60) };
   }
 
-  /* 数字气泡要看得清：互相之间至少留这么远，不然两个数字会叠在一起 */
   var MIN_GAP = 104;
-
   function tooClose(x, y) {
     if (!live) return false;
     if (Math.hypot(x - live.px, y - live.py) < 96) return true;
-    var i, m;
+    var i, e;
     for (i = 0; i < live.monsters.length; i++) {
-      m = live.monsters[i];
-      if (!m.alive) continue;
-      if (Math.hypot(x - m.x, y - m.y) < MIN_GAP) return true;
+      e = live.monsters[i];
+      if (e.alive && Math.hypot(x - e.x, y - e.y) < MIN_GAP) return true;
     }
     for (i = 0; i < live.ruins.length; i++) {
-      m = live.ruins[i];
-      if (!m.alive) continue;
-      if (Math.hypot(x - m.x, y - m.y) < 90) return true;
+      e = live.ruins[i];
+      if (e.alive && Math.hypot(x - e.x, y - e.y) < 90) return true;
     }
     return false;
   }
-
-  function pickSpot(zone, rnd, opts) {
+  function pickSpot(rnd, opts) {
     var spot = null;
     for (var t = 0; t < 26; t++) {
-      spot = opts.near
-        ? nearSpot(opts.near.x, opts.near.y, opts.near.rmin || 140, opts.near.rmax || 320, rnd)
-        : spotIn(zone, rnd, opts.avoid);
+      spot = opts.near ? nearSpot(opts.near.x, opts.near.y, opts.near.rmin || 140, opts.near.rmax || 320, rnd) : spotIn(rnd);
       if (!tooClose(spot.x, spot.y)) return spot;
     }
-    return spot;                  // 实在挤不开就用最后一个，别死循环
+    return spot;
   }
 
-  function makeMon(tier, zone, rnd, opts) {
+  function makeMon(tier, rnd, opts) {
     opts = opts || {};
-    var t = TIERS[tier];
-    var base = (typeof opts.base === "number") ? opts.base : ri(rnd, t.base[0], t.base[1]);
+    var z = live.zone, band = z.bands[tier] || z.bands[z_bottomTier(z)];
+    if (!band) band = [z.start, z.start + 4];
+    var base = (typeof opts.base === "number") ? opts.base : ri(rnd, band[0], band[1]);
     var lv = opts.lv || 1;
-    var sp = POOL[tier];
-    var spot = pickSpot(zone, rnd, opts);
+    var sp = POOL[tier] || POOL.mob;
+    var spot = pickSpot(rnd, opts);
     return {
       key: "m" + (++live.seq),
       id: sp[Math.floor(rnd() * sp.length) % sp.length],
-      tier: tier, base: base, lv: lv, n: nOf(base, lv, tier),
+      tier: tier, base: base, lv: lv, hi: band[1],
+      n: nOf(base, lv, tier, band[1]),
       alive: true, x: spot.x, y: spot.y
     };
   }
-
-  function makeRuin(zone, rnd, avoid, near) {
-    var spot = pickSpot(zone, rnd, near ? { near: near } : { avoid: avoid });
-    return { key: "r" + (++live.seq), alive: true, x: spot.x, y: spot.y };
+  function z_bottomTier(z) {
+    for (var i = 0; i < ORDER.length; i++) if (z.bands[ORDER[i]]) return ORDER[i];
+    return "mob";
   }
 
-  function startRun(seed) {
-    var s = (typeof seed === "number" && isFinite(seed)) ? (seed | 0) : ((Date.now() % 2147483600) | 1);
-    var rnd = mulberry32(s);
+  function makeRuin(rnd, opts) {
+    opts = opts || {};
+    var spot = pickSpot(rnd, opts);
+    return { key: "r" + (++live.seq), alive: true, review: !!opts.review, x: spot.x, y: spot.y };
+  }
+
+  function startRun(zoneId, seed) {
+    if (typeof zoneId === "number" && seed === undefined) { seed = zoneId; zoneId = null; }
+    var z = zoneOf(zoneId || "meadow");
+    var sd = (typeof seed === "number" && isFinite(seed)) ? (seed | 0) : ((Date.now() % 2147483600) | 1);
+    var rnd = mulberry32(sd);
+    var bonus = reviewBonus(z);
     live = {
-      seed: s, rnd: rnd, seq: 0,
-      acts: 0, round: 0, kingGap: 0,
-      power: START_POWER, hp: START_HP, eaten: 0, kills: 0, ruinCount: 0, traps: 0, rights: 0, wrongs: 0,
-      px: 200, py: 780, dir: 1, speed: 210,
+      zone: z, seed: sd, rnd: rnd, seq: 0,
+      cap: z.cap, quota: z.quota, startPower: z.start, reviewBonus: bonus,
+      acts: 0, round: 0,
+      power: z.start, hp: START_HP,
+      eaten: 0, kills: 0, ruinCount: 0, traps: 0, rights: 0, wrongs: 0,
+      streak: 0, streakBest: 0, reviews: 0,
+      px: 200, py: 620, dir: 1, speed: 210,
       monsters: [], ruins: [],
       over: false, busy: false, coolUntil: 0,
+      reviewsLeft: Math.min(REVIEWS, missList().length),
       moveTarget: null, stick: { active: false, x: 0, y: 0, mag: 0 },
       camX: 0, camY: 0
     };
-    var home = zoneOf("meadow");
     var avoid = { x: live.px, y: live.py, r: 210 };
     var near = { x: live.px, y: live.py, rmin: 140, rmax: 260 };
 
-    // 你身边先站几只小的 —— 一进来就得看见能吃的
-    for (var i = 0; i < 4; i++) live.monsters.push(makeMon("mob", home, rnd, { near: near }));
-    for (var i2 = 0; i2 < 5; i2++) live.monsters.push(makeMon("mob", home, rnd, { avoid: avoid }));
-    for (var j = 0; j < 4; j++) live.monsters.push(makeMon("mob", zoneOf("rocks"), rnd));
-    for (var j2 = 0; j2 < 3; j2++) live.monsters.push(makeMon("elite", zoneOf("rocks"), rnd));
-    for (var k = 0; k < 3; k++) live.monsters.push(makeMon("elite", zoneOf("swamp"), rnd));
-    for (var k2 = 0; k2 < 2; k2++) live.monsters.push(makeMon("chief", zoneOf("swamp"), rnd));
-    for (var l = 0; l < 2; l++) live.monsters.push(makeMon("elite", zoneOf("ash"), rnd));
-    for (var l2 = 0; l2 < 2; l2++) live.monsters.push(makeMon("chief", zoneOf("ash"), rnd));
-    live.monsters.push(makeMon("king", zoneOf("ash"), rnd));
+    z.plan.forEach(function (pair) {
+      var tier = pair[0], n = pair[1];
+      for (var i = 0; i < n; i++) live.monsters.push(makeMon(tier, rnd, { avoid: avoid }));
+    });
+    // 身边先站三只小的 —— 一进来就得看见能吃的
+    for (var i = 0; i < 3; i++) live.monsters.push(makeMon(z_bottomTier(z), rnd, { near: near }));
 
-    // 遗迹：两个就在附近（走过去就能撞见），其余散开
-    for (var q = 0; q < 2; q++) {
-      live.ruins.push(makeRuin(home, rnd, avoid, { x: live.px, y: live.py, rmin: 200, rmax: 330 }));
-    }
-    for (var q2 = 0; q2 < 6; q2++) live.ruins.push(makeRuin(ZONES[(q2 + 1) % ZONES.length], rnd, avoid));
+    for (var q = 0; q < 2; q++) live.ruins.push(makeRuin(rnd, { near: { x: live.px, y: live.py, rmin: 200, rmax: 330 } }));
+    for (var q2 = 0; q2 < 5; q2++) live.ruins.push(makeRuin(rnd, { avoid: avoid }));
+    // 错题本里有题时，头两座遗迹会变成"复习古迹"
+    for (var rv = 0; rv < live.reviewsLeft && rv < live.ruins.length; rv++) live.ruins[rv].review = true;
 
     ensureFarmable();
     renderWorld();
     startLoop();
   }
 
-  /* ---------- 补怪：保证"总有打得过的东西" ----------
-   * 这是这个开放世界不会卡死的关键：如果场上全比你大，会补一只比你小的。
-   */
   function spawnWeakNearPower() {
     if (!live) return null;
-    var base = Math.max(1, live.power - 1 - ri(live.rnd, 0, 2));
-    var zone = zoneById(clamp(live.px, 40, W - 40), clamp(live.py, 40, H - 40));
-    var mon = makeMon("mob", zone, live.rnd, { base: base, lv: 1, avoid: { x: live.px, y: live.py, r: 150 } });
-    mon.n = base;                       // lv=1，n = base
+    var tier = z_bottomTier(live.zone);
+    var band = live.zone.bands[tier];
+    var base = clamp(live.power - 1 - ri(live.rnd, 0, 2), band[0], band[1]);
+    var mon = makeMon(tier, live.rnd, { base: base, lv: 1, avoid: { x: live.px, y: live.py, r: 150 } });
+    mon.n = base;
     live.monsters.push(mon);
     return mon;
   }
@@ -291,43 +373,21 @@
     return true;
   }
 
-  /* ---------- 长大 ---------- */
   function growAll() {
     if (!live) return 0;
     live.round += 1;
     live.monsters.forEach(function (m) {
       if (!m.alive) return;
       m.lv = Math.min(MAX_LV, m.lv + 1);
-      m.n = nOf(m.base, m.lv, m.tier);
+      m.n = nOf(m.base, m.lv, m.tier, m.hi);
     });
     ensureFarmable();
     if (live.ruins.filter(function (r) { return r.alive; }).length < 4) {
-      live.ruins.push(makeRuin(ZONES[ri(live.rnd, 0, ZONES.length - 1)], live.rnd));
+      live.ruins.push(makeRuin(live.rnd));
     }
     renderEnts();
-    syncHud();                       // 轮次要立刻上屏，不然数字长了孩子以为没变
+    syncHud();
     return live.round;
-  }
-
-  function spawnKing() {
-    if (!live) return null;
-    // 场上已经有一只大首领就不再冒第二只
-    if (live.monsters.some(function (m) { return m.alive && m.tier === "king"; })) return null;
-    var zone = zoneOf("ash");
-    // 新的首领比你现在略强 —— 它是目标，不是摆设
-    var base = Math.min(TIERS.king.base[0] + MAX_LV * 2, Math.max(TIERS.king.base[0], live.power + 6));
-    var mon = makeMon("king", zone, live.rnd, { base: base });
-    mon.n = base;
-    live.monsters.push(mon);
-    renderEnts();
-    return mon;
-  }
-
-  /* 加力量只有一个口子：封顶 + 冲顶结算 */
-  function addPower(add) {
-    live.power = Math.min(MAX_POWER, live.power + add);
-    if (live.power >= MAX_POWER) { peak(); return true; }
-    return false;
   }
 
   function bumpAct() {
@@ -335,77 +395,98 @@
     live.acts += 1;
     if (live.acts % GROW_EVERY !== 0) return;
     growAll();
-    if (live.kingGap > 0) {
-      live.kingGap -= 1;
-      if (live.kingGap === 0) spawnKing();
-    }
-    // 场上太冷清就补一只（让世界一直是活的）
     var alive = live.monsters.filter(function (m) { return m.alive; }).length;
     if (alive < MIN_MON) {
-      var zone = ZONES[ri(live.rnd, 0, ZONES.length - 1)];
-      live.monsters.push(makeMon("mob", zone, live.rnd, { lv: 1 + Math.floor(live.round / 2) }));
+      live.monsters.push(makeMon(z_bottomTier(live.zone), live.rnd, { lv: 1 + Math.floor(live.round / 2) }));
       renderEnts();
     }
-    if (App) App.toast("第 " + live.round + " 轮 · 怪物都长大了：小怪 +1 精英 +1 小首领 +2 大首领 +2");
-    floatText("🌱 全场怪物长大了一级");
+    floatText("🌱 这片原野的恐龙都长大了一点");
   }
 
-  /* ---------- 遗迹 ---------- */
+  /* 吃满这片原野的配额就毕业 —— 题量因此稳定（约 10 道），不会被"力量涨得快"压缩 */
+  function quotaReached() {
+    if (!live) return false;
+    if (live.eaten >= live.quota) { graduate(); return true; }
+    return false;
+  }
+
+  /* 加力量只有一个口子：封顶 → 毕业 */
+  function addPower(add) {
+    if (!live) return false;
+    live.power = Math.min(live.cap, live.power + add);
+    if (live.power >= live.cap) { graduate(); return true; }
+    return false;
+  }
+
   function ruinRoll(rnd) {
     var r = rnd();
     if (r < RUIN_ADD_P) {
-      var add = 3 + Math.floor(rnd() * 6);       // 3..8
-      if (rnd() < 0.28) add += 4;                // 有时是封存的大宝库
-      return { k: "add", n: add };
+      var add = ri(rnd, 2, 6);
+      return { k: "add", n: add + live.reviewBonus };
     }
-    return { k: "sub", n: 2 + Math.floor(rnd() * 4) };   // 2..5
+    return { k: "sub", n: ri(rnd, 1, 3) + Math.max(0, Math.round(live.reviewBonus / 3)) };
   }
+  function reviewBonus(z) { return Math.max(1, Math.round(z.start * 0.12)); }
 
-  /* ---------- 首页 ---------- */
+  /* ---------- 首页：四片原野 + 我会算了 ---------- */
   function renderHome() {
     stopLoop();
     live = null;
     var view = $("view");
     if (!view) return;
     var r = rec();
+    var km = kindsRec();
+    var doneKinds = kindsDoneCount();
     view.innerHTML =
       '<div class="view">' +
         '<div class="card" style="text-align:center">' +
           "<h2>🦖 大吃小 · 数字小世界</h2>" +
-          '<div class="sub">一片原野，没有关卡。走过去碰到谁，事情就地发生。</div>' +
-        "</div>" +
-        '<div class="card eg-rules">' +
-          '<div class="eg-rule"><b>要自己算</b><span>每题四个答案，选对才算数；选错它会跑掉，但会告诉你正确答案</span></div>' +
-          '<div class="eg-rule"><b>比你小</b><span>吃掉它，力量相加 · 5 + 3 = ? 要你自己算出 8</span></div>' +
-          '<div class="eg-rule"><b>比你大</b><span>先算出还差多少 · 12 − 5 = ? 才知道要补多少</span></div>' +
-          '<div class="eg-rule"><b>一样大</b><span>三种结果：平局 / 惨胜 / 同归于尽（这个不用算）</span></div>' +
-          '<div class="eg-rule"><b>遗迹 🏛️</b><span>可能是宝库也可能是陷阱，进去一样要算 − 或 +</span></div>' +
-          '<div class="eg-rule"><b>每走 3 步</b><span>全场怪物长大一级，数字跟着往上长</span></div>' +
-          '<div class="eg-rule"><b>目标</b><span>力量涨到 ' + MAX_POWER + ' 点就算冲顶</span></div>' +
+          '<div class="sub">四片原野，四种数字。去哪片、练多大的数，你自己走。</div>' +
         "</div>" +
         '<div class="card">' +
-          '<div class="eg-tier-row">' +
-            ORDER.map(function (t) {
-              var T = TIERS[t];
-              return '<div class="eg-tier"><i style="color:' + T.badge + ';font-size:' + Math.round(14 * T.scale) + 'px">🦖</i>' +
-                "<b>" + T.name + "</b><span>每级 +" + T.step + "</span></div>";
+          '<div class="sub" style="font-size:10px;margin-bottom:8px">每道加减都要自己选答案，选对才算数。错过的题会记下来，之后在「复习古迹」里找你重算。</div>' +
+          '<div class="eg-zones">' +
+            ZONES.map(function (z) {
+              var g = r.grad[z.id] || 0;
+              return '<button class="eg-zcard eg-sky-' + z.id + '" data-id="' + z.id + '">' +
+                "<i>" + z.icon + "</i>" +
+                '<div class="eg-zcard-m"><b>' + esc(z.name) + "</b><span>" + esc(z.desc) + "</span></div>" +
+                '<div class="eg-zcard-n"><em>吃 ' + z.quota + " 只毕业</em>" +
+                "<u>" + (g ? "毕业 " + g + " 次" : "没去过") + "</u></div>" +
+              "</button>";
             }).join("") +
           "</div>" +
-          '<div class="sub" style="font-size:10px;margin-top:8px">个头越大、徽章颜色越红，数字通常越大 —— 但还是要自己比一遍</div>' +
+        "</div>" +
+        '<div class="card">' +
+          '<div class="eg-sec">📖 我会算了 <b>' + doneKinds + " / " + KINDS.length + "</b></div>" +
+          '<div class="eg-kinds">' +
+            KINDS.map(function (k) {
+              var c = km[k.k] || 0;
+              var done = c >= KIND_NEED;
+              return '<div class="eg-kind' + (done ? " is-done" : "") + '">' +
+                "<b>" + esc(k.name) + "</b><span>" + esc(k.eg) + " = ?</span>" +
+                "<i>" + (done ? "✓" : c + "/" + KIND_NEED) + "</i></div>";
+            }).join("") +
+          "</div>" +
+          '<div class="sub" style="font-size:10px;margin-top:8px">同一类题答对 ' + KIND_NEED + ' 次就打勾 —— 打勾代表真的会了，不是做过</div>' +
         "</div>" +
         '<div class="card eg-rec">' +
-          '<div class="eg-rec-i"><span>累计击败</span><b>' + r.kills + "</b></div>" +
-          '<div class="eg-rec-i"><span>累计冲顶</span><b>' + r.peaks + "</b></div>" +
-          '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
+          '<div class="eg-rec-i"><span>最长连对</span><b>' + r.streakBest + "</b></div>" +
+          '<div class="eg-rec-i"><span>算过的最大和</span><b>' + r.bestSum + "</b></div>" +
           '<div class="eg-rec-i"><span>累计算对</span><b>' + r.rights + "</b></div>" +
+          '<div class="eg-rec-i"><span>毕业总数</span><b>' + r.gradTotal + "</b></div>" +
         "</div>" +
-        '<button class="btn red block" id="egGo" style="margin-top:10px">出发走进原野 ▶</button>' +
-        '<div class="sub" style="font-size:10px;text-align:center;margin-top:8px">左下摇杆走，或者点地图上想去的地方</div>' +
+        (r.miss.length ? '<div class="card eg-misscard"><div class="eg-sec">📕 错题本 <b>' + r.miss.length + "</b></div>" +
+          r.miss.slice(0, 3).map(function (m) {
+            return '<div class="eg-miss">' + m.a + (m.op === "−" ? " − " : " + ") + m.b + " = ?<span>" + esc(kindLabel(m.kind)) + "</span></div>";
+          }).join("") + "</div>" : "") +
       "</div>";
-    var go = view.querySelector("#egGo");
-    if (go) go.addEventListener("click", function () {
-      if (window.SFX) SFX.click();
-      startRun();
+
+    Array.prototype.forEach.call(view.querySelectorAll(".eg-zcard"), function (el) {
+      el.addEventListener("click", function () {
+        if (window.SFX) SFX.click();
+        startRun(el.getAttribute("data-id"));
+      });
     });
   }
 
@@ -413,30 +494,29 @@
   function renderWorld() {
     var view = $("view");
     if (!view || !live) return;
+    var z = live.zone;
     view.innerHTML =
       '<div class="view eg-view">' +
         '<div class="eg-hud2">' +
-          '<div class="eg-hud-item"><span>力量 / 上限</span><b id="egPower">' + live.power + " <i>/" + MAX_POWER + "</i></b></div>" +
+          '<div class="eg-hud-item"><span>力量 / 上限</span><b id="egPower">' + live.power + " <i>/" + live.cap + "</i></b></div>" +
+          '<div class="eg-hud-item"><span>吃掉</span><b id="egQuota">' + live.eaten + " <i>/" + live.quota + "</i></b></div>" +
           '<div class="eg-hud-item"><span>血量</span><b id="egHp">' + live.hp + "%</b></div>" +
-          '<div class="eg-hud-item"><span>轮次</span><b id="egRound">' + live.round + "</b></div>" +
-          '<div class="eg-hud-item"><span>击败</span><b id="egKills">' + live.kills + "</b></div>" +
+          '<div class="eg-hud-item"><span>连对</span><b id="egStreak">' + live.streak + "</b></div>" +
+          '<div class="eg-hud-item"><span>会了</span><b id="egKinds">' + kindsDoneCount() + " <i>/" + KINDS.length + "</i></b></div>" +
           '<button class="eg-exit" id="egBack">收工</button>' +
         "</div>" +
-        '<div class="eg-viewport" id="egViewport">' +
+        '<div class="eg-viewport eg-sky-' + z.id + '" id="egViewport">' +
           '<div class="eg-world" id="egWorld" style="width:' + W + "px;height:" + H + 'px">' +
-            ZONES.map(function (z) {
-              return '<div class="eg-zone eg-zone-' + z.id + '" style="left:' + z.x + "px;top:" + z.y +
-                "px;width:" + z.w + "px;height:" + z.h + 'px"><i>' + z.icon + "</i><span>" + esc(z.name) + "</span></div>";
-            }).join("") +
             '<div class="eg-deco" id="egDeco"></div>' +
             '<div class="eg-ents" id="egEnts"></div>' +
             '<div class="eg-player" id="egPlayer"><i>🦕</i><b id="egPlayerNum">' + live.power + "</b></div>" +
           "</div>" +
+          '<div class="eg-where">' + z.icon + " " + esc(z.name) + " · " + esc(z.desc) + "</div>" +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
         "</div>" +
         '<div class="eg-overlay" id="egStage"></div>' +
-        '<div class="eg-tip" id="egTip">走到谁身边就碰上谁 —— 先看清它的数字，再看自己的</div>' +
+        '<div class="eg-tip" id="egTip">走到谁身边就碰上谁 —— 先算清楚，再决定靠不靠近</div>' +
       "</div>";
     decorate();
     renderEnts();
@@ -448,7 +528,7 @@
       if (live && live.round === 0 && live.eaten === 0) { renderHome(); return; }
       settle("exit");
     });
-    applyCamera(true);
+    applyCamera();
     placePlayer();
   }
 
@@ -456,16 +536,13 @@
     var deco = $("egDeco");
     if (!deco || !live) return;
     var rnd = mulberry32(live.seed ^ 0x5f3759df);
+    var props = live.zone.props;
     var html = "";
-    ZONES.forEach(function (z) {
-      for (var i = 0; i < 10; i++) {
-        var x = Math.round(z.x + 20 + rnd() * (z.w - 40));
-        var y = Math.round(z.y + 20 + rnd() * (z.h - 40));
-        var p = z.props[Math.floor(rnd() * z.props.length) % z.props.length];
-        html += '<i class="eg-prop" style="left:' + x + "px;top:" + y + "px;font-size:" +
-          Math.round(16 + rnd() * 12) + 'px">' + p + "</i>";
-      }
-    });
+    for (var i = 0; i < 42; i++) {
+      var x = Math.round(40 + rnd() * (W - 80)), y = Math.round(40 + rnd() * (H - 80));
+      var p = props[Math.floor(rnd() * props.length) % props.length];
+      html += '<i class="eg-prop" style="left:' + x + "px;top:" + y + "px;font-size:" + Math.round(16 + rnd() * 12) + 'px">' + p + "</i>";
+    }
     deco.innerHTML = html;
   }
 
@@ -485,9 +562,10 @@
     });
     live.ruins.forEach(function (r) {
       if (!r.alive) return;
-      html += '<div class="eg-ent eg-ent-ruin" data-kind="ruin" data-key="' + r.key +
+      html += '<div class="eg-ent ' + (r.review ? "eg-ent-review" : "eg-ent-ruin") + '" data-kind="ruin" data-key="' + r.key +
         '" style="left:' + Math.round(r.x) + "px;top:" + Math.round(r.y) + 'px">' +
-        '<i>🏛️</i><b>?</b><span>遗迹 · 不知道里面是什么</span></div>';
+        "<i>" + (r.review ? "📚" : "🏛️") + "</i><b>?</b><span>" +
+        (r.review ? "复习古迹 · 上次错的题" : "遗迹 · 不知道里面是什么") + "</span></div>";
     });
     box.innerHTML = html;
   }
@@ -565,7 +643,7 @@
     vp.addEventListener("click", function (ev) {
       if (!live || live.busy || live.over) return;
       var t = ev.target;
-      if (t && t.closest && t.closest(".eg-stick,.eg-hud2,.eg-overlay")) return;
+      if (t && t.closest && t.closest(".eg-stick,.eg-hud2,.eg-overlay,.eg-where")) return;
       var world = $("egWorld");
       if (!world || !world.getBoundingClientRect) return;
       var r = world.getBoundingClientRect();
@@ -654,6 +732,120 @@
     if (t) t.textContent = text;
   }
 
+  /* ---------- 算式：答案要孩子自己点出来 ---------- */
+  function calc(a, b, op) { return op === "−" ? a - b : a + b; }
+
+  var OPT_OFFSETS = [1, -1, 2, -2, 10, -10, 9, 11, -9, 20, -20];
+
+  function choicesFor(res, count) {
+    count = count || 4;
+    var out = [res], i, v;
+    for (i = 0; i < OPT_OFFSETS.length && out.length < count; i++) {
+      v = res + OPT_OFFSETS[i];
+      if (v > 0 && out.indexOf(v) === -1) out.push(v);
+    }
+    i = 3;
+    while (out.length < count) {
+      v = res + i;
+      if (v > 0 && out.indexOf(v) === -1) out.push(v);
+      i += 1;
+    }
+    return out;
+  }
+  function shuffle(arr, rnd) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor((rnd ? rnd() : Math.random()) * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function closeStage() {
+    var stage = $("egStage");
+    if (stage) { stage.classList.remove("show"); stage.innerHTML = ""; }
+  }
+
+  function askMath(a, b, op, o) {
+    o = o || {};
+    var stage = $("egStage");
+    var res = calc(a, b, op);
+    var kind = kindOf(a, b, op);
+    if (!stage) { (o.onRight || function () {})(res, kind); return; }
+    var opts = shuffle(choicesFor(res, 4), live ? live.rnd : null);
+    stage.innerHTML = '<div class="eg-modal">' +
+      (o.badge ? '<div class="eg-askbadge">' + esc(o.badge) + "</div>" : "") +
+      '<div class="eg-eq"><b>' + a + '</b><span class="eg-op">' + op + "</span><b>" + b +
+      '</b><span class="eg-op">=</span><b class="eg-res">?</b></div>' +
+      '<div class="eg-eq-note">' + esc(o.note || "自己算一算") + "</div>" +
+      '<div class="eg-opts">' + opts.map(function (v) {
+        return '<button class="eg-opt" data-v="' + v + '">' + v + "</button>";
+      }).join("") + "</div>" +
+      "</div>";
+    stage.classList.add("show");
+
+    var done = false;
+    var btns = stage.querySelectorAll(".eg-opt");
+    var resEl = stage.querySelector(".eg-res");
+    var noteEl = stage.querySelector(".eg-eq-note");
+    Array.prototype.forEach.call(btns, function (btn) {
+      btn.addEventListener("click", function () {
+        if (done) return;
+        done = true;
+        var picked = parseInt(btn.getAttribute("data-v"), 10);
+        var right = picked === res;
+        if (resEl) { resEl.textContent = String(res); resEl.classList.add("is-in"); }
+        if (right) {
+          btn.classList.add("is-right");
+          if (window.SFX) SFX.win();
+          setTimeout(function () {
+            closeStage();
+            (o.onRight || function () {})(res, kind);
+          }, 620);
+        } else {
+          btn.classList.add("is-wrong");
+          Array.prototype.forEach.call(btns, function (b2) {
+            if (parseInt(b2.getAttribute("data-v"), 10) === res) b2.classList.add("is-right");
+          });
+          if (noteEl) noteEl.textContent = a + (op === "−" ? " 减 " : " 加 ") + b + " 是 " + res + "（你选的是 " + picked + "）";
+          noteMiss(a, b, op);
+          if (window.SFX) SFX.click();
+          setTimeout(function () {
+            closeStage();
+            (o.onWrong || o.onRight || function () {})(res, kind);
+          }, 1700);
+        }
+      });
+    });
+  }
+
+  /* ---------- 答对/答错的记账 ---------- */
+  function markRight(a, b, op, res) {
+    if (!live) return null;
+    live.rights += 1;
+    live.streak += 1;
+    if (live.streak > live.streakBest) live.streakBest = live.streak;
+    var r = rec();
+    r.rights += 1;
+    if (live.streakBest > r.streakBest) r.streakBest = live.streakBest;
+    if (res > r.bestSum) r.bestSum = res;
+    save();
+    return learnKind(kindOf(a, b, op));
+  }
+  function markWrong() {
+    if (!live) return;
+    live.wrongs += 1;
+    live.streak = 0;
+    rec().wrongs += 1;
+    save();
+  }
+  function afterKind(kind) {
+    if (!kind) return;
+    if (App) App.toast("✅ 你会了「" + kindLabel(kind) + "」");
+    floatText("✅ 会了：" + kindLabel(kind));
+    syncHud();
+    checkMilestones();
+  }
+
   /* ---------- 碰上之后 ---------- */
   function hit(kind, ent) {
     if (!live || live.busy || live.over) return;
@@ -669,26 +861,27 @@
     return equal(m);
   }
 
-  /* 吃掉：先自己算加法，算对了才加到自己身上 */
   function eatMonster(m) {
     live.busy = true;
     var gain = m.n, wasKing = m.tier === "king", before = live.power;
     if (window.SFX) SFX.click();
     askMath(before, gain, "+", {
-      note: "吃掉它就加到自己身上 —— 先算：" + before + " 加 " + gain + " 是多少",
-      onRight: function () {
+      note: "吃掉它就加到自己身上 —— 先算：" + before + " 加 " + gain,
+      onRight: function (res, kind) {
         m.alive = false;
         renderEnts();
         floatText("😋 吃掉了！");
         live.eaten += 1;
-        rec().eaten += 1;            // 累计吃掉（跨趟数），"累计吃掉 30 只"这类奖励靠它
-        markRight();
+        rec().eaten = (rec().eaten || 0) + 1;
+        var just = markRight(before, gain, "+", res);
         live.busy = false;
         if (wasKing) kingDown();
         var topped = addPower(gain);
         syncHud();
+        afterKind(just);
         checkMilestones();
         if (topped) return;
+        if (quotaReached()) return;
         bumpAct();
         if (window.SFX) SFX.win();
       },
@@ -705,14 +898,12 @@
     });
   }
 
-  /* 打不过 */
   function blocked(m) {
     var need = m.n - live.power, bites = m.tier === "chief" || m.tier === "king";
     live.busy = true;
     if (window.SFX) SFX.click();
 
     if (!bites) {
-      // 小怪、精英怪只是把你撞回来 —— 这道减法就是"还差多少"
       var leave = function (msg) {
         live.busy = false;
         tip(msg);
@@ -722,9 +913,10 @@
       };
       askMath(m.n, live.power, "−", {
         note: "它的数字减去你的数字 = 还差多少",
-        onRight: function (diff) {
-          markRight();
+        onRight: function (diff, kind) {
+          var just = markRight(m.n, live.power, "−", diff);
           leave("打不过：" + nameOf(m.id) + " 有 " + m.n + " 点，你只有 " + live.power + " 点，还差 " + diff + " 点。先去吃小的，或者探索遗迹。");
+          afterKind(just);
         },
         onWrong: function (diff) {
           markWrong();
@@ -734,8 +926,7 @@
       return;
     }
 
-    // 小首领和大首领会咬人：力量当场减掉，被咬掉多少先自己算
-    var before = live.power, taken = subAmount(before, BITE);
+    var before = live.power, want = BITE, taken = subAmount(before, want);
     if (taken <= 0) {
       live.hp = Math.max(1, live.hp - BITE_HP);
       live.busy = false;
@@ -746,11 +937,11 @@
       live.coolUntil = Date.now() + 1800;
       return;
     }
-    var finish = function (ok) {
+    var finish = function (ok, res, kind) {
       live.power = subFloor(before, taken);
       live.hp = Math.max(1, live.hp - BITE_HP);
       live.busy = false;
-      if (ok) markRight(); else markWrong();
+      if (ok) { var just = markRight(before, taken, "−", res); afterKind(just); } else { markWrong(); }
       syncHud();
       tip((ok ? "被 " : "算错了（" + before + " − " + taken + " = " + (before - taken) + "）：被 ") +
         nameOf(m.id) + "（" + TIERS[m.tier].name + "）咬了一口：力量 " + before + " → " + live.power +
@@ -761,8 +952,8 @@
     };
     askMath(before, taken, "−", {
       note: TIERS[m.tier].name + "不好惹 —— 会被咬掉多少，先算出来",
-      onRight: function () { finish(true); },
-      onWrong: function () { finish(false); }
+      onRight: function (res, kind) { finish(true, res, kind); },
+      onWrong: function (res, kind) { finish(false, res, kind); }
     });
   }
 
@@ -810,27 +1001,30 @@
     applyCamera();
   }
 
-  /* 遗迹：宝库要算加法，陷阱要算减法，先自己算 */
+  /* ---------- 遗迹：普通 / 复习 ---------- */
   function takeRuin(r) {
     if (!r.alive || live.busy) return;
+    var miss = (r.review && live.reviewsLeft > 0) ? takeMiss() : null;
+    consumeRuin(r);
+    if (miss) return reviewAsk(r, miss);
+
     live.busy = true;
-    r.alive = false;
-    renderEnts();
     if (window.SFX) SFX.click();
     var out = ruinRoll(live.rnd);
     var before = live.power;
 
     if (out.k === "add") {
       askMath(before, out.n, "+", {
-        note: "遗迹门口的封泥碎了 —— 是宝藏，先算：" + before + " 加 " + out.n,
-        onRight: function () {
+        note: "遗迹门口的封泥碎了 —— 是宝藏",
+        onRight: function (res, kind) {
           live.ruinCount += 1;
-          markRight();
+          var just = markRight(before, out.n, "+", res);
           live.busy = false;
           var topped = addPower(out.n);
           syncHud();
           tip("遗迹里是宝库：力量 " + before + " → " + live.power);
           floatText("✨ 力量 +" + out.n);
+          afterKind(just);
           checkMilestones();
           if (topped) return;
           bumpAct();
@@ -862,15 +1056,16 @@
     }
     askMath(before, taken, "−", {
       note: "遗迹里的机关弹了出来 —— 先算：" + before + " 减 " + taken,
-      onRight: function () {
+      onRight: function (res, kind) {
         live.power = subFloor(before, taken);
         live.ruinCount += 1;
         live.traps += 1;
-        markRight();
+        var just = markRight(before, taken, "−", res);
         live.busy = false;
         syncHud();
         tip("遗迹里是陷阱：力量 " + before + " → " + live.power + "（力量最少留 " + MIN_POWER + " 点）");
         floatText("💥 力量 −" + taken);
+        afterKind(just);
         bumpAct();
       },
       onWrong: function () {
@@ -887,115 +1082,65 @@
     });
   }
 
+  function consumeRuin(r) {
+    r.alive = false;
+    live.busy = true;
+    renderEnts();
+  }
+
+  /* 复习古迹：把上次算错的题原样再问一次 */
+  function reviewAsk(r, miss) {
+    if (window.SFX) SFX.click();
+    askMath(miss.a, miss.b, miss.op, {
+      badge: "📚 复习古迹 · 上次这题算错了",
+      note: "再算一次 —— 算对了就有奖励",
+      onRight: function (res, kind) {
+        live.reviews += 1;
+        live.reviewsLeft -= 1;
+        clearMiss(miss.a, miss.b, miss.op);
+        var just = markRight(miss.a, miss.b, miss.op, res);
+        live.busy = false;
+        var topped = addPower(live.reviewBonus);
+        syncHud();
+        tip("复习古迹：这道题你算对了！力量 +" + live.reviewBonus + "（错题本里划掉一条）");
+        floatText("📚 复习 +" + live.reviewBonus);
+        afterKind(just);
+        checkMilestones();
+        if (topped) return;
+        bumpAct();
+        if (window.SFX) SFX.win();
+      },
+      onWrong: function () {
+        live.reviewsLeft -= 1;
+        markWrong();
+        live.busy = false;
+        live.coolUntil = Date.now() + 600;
+        tip("复习古迹：还是没算对，这题留在错题本里，下次再来。");
+        floatText("📚 下次再来");
+        bumpAct();
+      }
+    });
+  }
+
   function kingDown() {
     if (!live) return;
     live.kills += 1;
-    live.kingGap = KING_GAP + 1;
-    rec().kills += 1;                 // 累计战绩（跨趟数），和本趟的 live.kills 分开记
     syncHud();
     floatText("🏆 击败大首领！");
-    if (App) App.toast("🏆 击败了一只大首领（第 " + live.kills + " 只）");
+    if (App) App.toast("🏆 击败了一只大首领");
     checkMilestones();
     save();
   }
 
   function syncHud() {
     if (!live) return;
-    var p = $("egPower"), h = $("egHp"), r = $("egRound"), k = $("egKills"), pn = $("egPlayerNum");
-    if (p) p.innerHTML = live.power + " <i>/" + MAX_POWER + "</i>";
+    var p = $("egPower"), h = $("egHp"), s = $("egStreak"), k = $("egKinds"), q = $("egQuota"), pn = $("egPlayerNum");
+    if (p) p.innerHTML = live.power + " <i>/" + live.cap + "</i>";
+    if (q) q.innerHTML = live.eaten + " <i>/" + live.quota + "</i>";
     if (pn) pn.textContent = String(live.power);
     if (h) h.textContent = live.hp + "%";
-    if (r) r.textContent = String(live.round);
-    if (k) k.textContent = String(live.kills);
-  }
-
-  /* ---------- 算式：答案要孩子自己点出来 ----------
-   * 以前是"先出问号，一秒后自己显示答案"——孩子只是看着数字变，没真的算。
-   * 现在是四选一：选对了才算数，选错了会告诉他正确答案，但这一下白费。
-   */
-  function calc(a, b, op) { return op === "−" ? a - b : a + b; }
-
-  var OPT_OFFSETS = [1, -1, 2, -2, 10, -10, 9, 11, -9, 20, -20];
-
-  /* 四个选项：正确答案 + 三个"容易算错"的邻居（±1 ±2 ±10） */
-  function choicesFor(res, count) {
-    count = count || 4;
-    var out = [res], i, v;
-    for (i = 0; i < OPT_OFFSETS.length && out.length < count; i++) {
-      v = res + OPT_OFFSETS[i];
-      if (v > 0 && out.indexOf(v) === -1) out.push(v);
-    }
-    i = 3;
-    while (out.length < count) {
-      v = res + i;
-      if (v > 0 && out.indexOf(v) === -1) out.push(v);
-      i += 1;
-    }
-    return out;
-  }
-
-  function shuffle(arr, rnd) {
-    var a = arr.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor((rnd ? rnd() : Math.random()) * (i + 1));
-      var t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
-  }
-
-  function closeStage() {
-    var stage = $("egStage");
-    if (stage) { stage.classList.remove("show"); stage.innerHTML = ""; }
-  }
-
-  function askMath(a, b, op, o) {
-    o = o || {};
-    var stage = $("egStage");
-    var res = calc(a, b, op);
-    if (!stage) { (o.onRight || function () {})(res); return; }
-    var opts = shuffle(choicesFor(res, o.count || 4), live ? live.rnd : null);
-    stage.innerHTML = '<div class="eg-modal">' +
-      '<div class="eg-eq"><b>' + a + '</b><span class="eg-op">' + op + "</span><b>" + b +
-      '</b><span class="eg-op">=</span><b class="eg-res">?</b></div>' +
-      '<div class="eg-eq-note">' + esc(o.note || (op === "−" ? a + " 减 " + b + " 是多少？" : a + " 加 " + b + " 是多少？")) + "</div>" +
-      '<div class="eg-opts">' + opts.map(function (v) {
-        return '<button class="eg-opt" data-v="' + v + '">' + v + "</button>";
-      }).join("") + "</div>" +
-      "</div>";
-    stage.classList.add("show");
-
-    var done = false;
-    var btns = stage.querySelectorAll(".eg-opt");
-    var resEl = stage.querySelector(".eg-res");
-    var noteEl = stage.querySelector(".eg-eq-note");
-    Array.prototype.forEach.call(btns, function (btn) {
-      btn.addEventListener("click", function () {
-        if (done) return;
-        done = true;
-        var picked = parseInt(btn.getAttribute("data-v"), 10);
-        var right = picked === res;
-        if (resEl) { resEl.textContent = String(res); resEl.classList.add("is-in"); }
-        if (right) {
-          btn.classList.add("is-right");
-          if (window.SFX) SFX.win();
-          setTimeout(function () {
-            closeStage();
-            (o.onRight || function () {})(res);
-          }, 620);
-        } else {
-          btn.classList.add("is-wrong");
-          Array.prototype.forEach.call(btns, function (b2) {
-            if (parseInt(b2.getAttribute("data-v"), 10) === res) b2.classList.add("is-right");
-          });
-          if (noteEl) noteEl.textContent = a + (op === "−" ? " 减 " : " 加 ") + b + " 是 " + res + "（你选的是 " + picked + "）";
-          if (window.SFX) SFX.click();
-          setTimeout(function () {
-            closeStage();
-            (o.onWrong || o.onRight || function () {})(res);
-          }, 1700);
-        }
-      });
-    });
+    if (s) s.textContent = String(live.streak);
+    if (k) k.innerHTML = kindsDoneCount() + " <i>/" + KINDS.length + "</i>";
   }
 
   function showEqualResult(out, m) {
@@ -1010,78 +1155,73 @@
     stage.classList.add("show");
     var next = $("egNext");
     if (next) next.addEventListener("click", function () {
-      stage.classList.remove("show");
-      stage.innerHTML = "";
+      closeStage();
       if (window.SFX) SFX.click();
       live.coolUntil = Date.now() + 900;
     });
     var end = $("egEnd");
     if (end) end.addEventListener("click", function () {
-      stage.classList.remove("show");
-      stage.innerHTML = "";
+      closeStage();
       if (window.SFX) SFX.click();
       settle("doom");
     });
   }
 
-  /* ---------- 力量冲顶（99）---------- */
-  function peak() {
+  /* ---------- 毕业 / 收工 ---------- */
+  function graduate() {
     if (!live || live.over) return;
+    var z = live.zone;
     var r = rec();
-    r.peaks = (r.peaks || 0) + 1;
+    r.grad[z.id] = (r.grad[z.id] || 0) + 1;
+    r.gradTotal += 1;
     save();
-    checkMilestones();     // 先发星星再换屏，孩子才看得到"冲顶 +3 ⭐"
-    settle("peak");
+    checkMilestones();
+    settle("grad");
   }
 
-  /* ---------- 收工 / 结束 ---------- */
   function settle(reason) {
     if (!live) return;
     live.over = true;
     stopLoop();
-    var stage0 = $("egStage");
-    if (stage0) { stage0.classList.remove("show"); stage0.innerHTML = ""; }
+    closeStage();
     var r = rec();
     r.runs += 1;
-    r.bestPower = Math.max(r.bestPower, live.power);
-    r.bestEaten = Math.max(r.bestEaten, live.eaten);
-    r.bestRound = Math.max(r.bestRound, live.round);
+    if (live.streakBest > r.streakBest) r.streakBest = live.streakBest;
     save();
     var view = $("view");
     if (!view) return;
-    var lines = [
-      "最终力量 " + live.power + " / " + MAX_POWER, 
-      "走了 " + live.round + " 轮 · 吃掉 " + live.eaten + " 只",
-      "探索遗迹 " + live.ruinCount + " 次（其中 " + live.traps + " 次是陷阱）",
-      "本趟击败大首领 " + live.kills + " 只",
-      "算对 " + live.rights + " 题 · 算错 " + live.wrongs + " 题"
-    ];
-    var title = reason === "peak" ? "🌟 力量冲顶 " + MAX_POWER + "！"
+    var z = live.zone;
+    var title = reason === "grad" ? "🌟 " + z.name + " · 毕业！"
       : reason === "doom" ? "💀 这一趟结束了" : "🏁 收工";
     view.innerHTML =
       '<div class="view"><div class="card eg-win">' +
         '<div class="eg-win-t">' + title + "</div>" +
-        '<div class="eg-win-s">' + lines.join("<br>") + "</div>" +
-        '<div class="eg-rec" style="margin-bottom:10px">' +
-          '<div class="eg-rec-i"><span>累计击败</span><b>' + r.kills + "</b></div>" +
-          '<div class="eg-rec-i"><span>累计冲顶</span><b>' + r.peaks + "</b></div>" +
-          '<div class="eg-rec-i"><span>累计算对</span><b>' + r.rights + "</b></div>" +
-          '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
+        '<div class="eg-win-s">' +
+          "力量 " + live.power + " / " + live.cap + "<br>" +
+          "吃掉 " + live.eaten + " / " + live.quota + " 只 · 走了 " + live.round + " 轮<br>" +
+          "算对 " + live.rights + " 题 · 算错 " + live.wrongs + " 题 · 最长连对 " + live.streakBest +
+          (live.reviews ? "<br>复习古迹答对 " + live.reviews + " 题" : "") +
         "</div>" +
-        '<button class="btn green" id="egAgain">再走一趟 ▶</button>' +
-        '<button class="btn ghost block" id="egHome" style="margin-top:8px">回到介绍</button>' +
+        '<div class="eg-rec" style="margin-bottom:10px">' +
+          '<div class="eg-rec-i"><span>最长连对</span><b>' + r.streakBest + "</b></div>" +
+          '<div class="eg-rec-i"><span>算过的最大和</span><b>' + r.bestSum + "</b></div>" +
+          '<div class="eg-rec-i"><span>会了几类</span><b>' + kindsDoneCount() + " / " + KINDS.length + "</b></div>" +
+          '<div class="eg-rec-i"><span>毕业总数</span><b>' + r.gradTotal + "</b></div>" +
+        "</div>" +
+        '<button class="btn green" id="egAgain">再来一趟 ▶</button>' +
+        '<button class="btn ghost block" id="egHome" style="margin-top:8px">回到原野地图</button>' +
       "</div></div>";
     var again = $("egAgain");
     if (again) again.addEventListener("click", function () {
       if (window.SFX) SFX.click();
-      startRun();
+      startRun(z.id);
     });
     var home = $("egHome");
     if (home) home.addEventListener("click", function () {
       if (window.SFX) SFX.click();
       renderHome();
     });
-    if (window.SFX) SFX.click();
+    if (window.SFX) { if (reason === "grad") SFX.win(); else SFX.click(); }
   }
 
   /* ---------- 一样大的三种结果 ---------- */
@@ -1099,9 +1239,14 @@
 
   var API = {
     render: renderHome, list: renderHome, setApp: setApp,
-    _tiers: TIERS, _order: ORDER, _pool: POOL, _zones: ZONES,
+    _zones: ZONES, _zone: zoneOf, _tiers: TIERS, _order: ORDER, _pool: POOL,
     _world: { W: W, H: H },
-    _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE: BITE, BITE_HP: BITE_HP, START_POWER: START_POWER, MIN_MON: MIN_MON },
+    _kinds: KINDS, _kindNeed: KIND_NEED,
+    _kindOf: kindOf, _kindLabel: kindLabel,
+    _kindsRec: kindsRec, _kindsDone: kindsDoneCount, _learnKind: learnKind,
+    _miss: missList, _noteMiss: noteMiss, _takeMiss: takeMiss, _clearMiss: clearMiss,
+    _reviewBonus: reviewBonus,
+    _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE: BITE, BITE_HP: BITE_HP, MIN_POWER: MIN_POWER, MIN_MON: MIN_MON, REVIEWS: REVIEWS },
     _start: startRun,
     _live: function () { return live; },
     _tick: tick,
@@ -1122,28 +1267,22 @@
       applyCamera();
     },
     _nOf: nOf,
-    _compare: compare,
+    _maxLv: MAX_LV,
     _grow: growAll,
     _bump: bumpAct,
     _ensureFarmable: ensureFarmable,
     _hasBeatble: hasBeatble,
-    _spawnKing: spawnKing,
-    _ruinRoll: ruinRoll,
+    _compare: compare,
     _subFloor: subFloor,
     _subAmount: subAmount,
     _choices: choicesFor,
-    _askMath: askMath,
-    _stage: function () { return $("egStage"); },
-    _checkMilestones: checkMilestones,
-    _minPower: MIN_POWER,
-    _maxPower: MAX_POWER,
-    _maxLv: MAX_LV,
     _addPower: addPower,
-    _peak: peak,
-    _radiusOf: radiusOf,
+    _graduate: graduate,
+    _quotaReached: quotaReached,
     _equal: EQUAL,
     _pickEqual: pickEqual,
     _rec: rec,
+    _checkMilestones: checkMilestones,
     _milestones: MILESTONES,
     _settle: settle,
     _stopLoop: stopLoop
