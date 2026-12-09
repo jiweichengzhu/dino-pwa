@@ -512,12 +512,28 @@
     });
 
     if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+      /* 有新版本接手的瞬间刷新一次：不刷会出现"旧外壳 + 新资源"的半残页面
+       * （页面还拿着上一版的脚本，新功能点了没反应）。只刷一次，不会循环。 */
+      try {
+        var hadController = !!navigator.serviceWorker.controller;
+        if (typeof navigator.serviceWorker.addEventListener === "function") {
+          navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (!hadController) return;
+            try {
+              if (sessionStorage.getItem("dp-sw-reloaded")) return;
+              sessionStorage.setItem("dp-sw-reloaded", "1");
+            } catch (e) { return; }
+            location.reload();
+          });
+        }
+      } catch (e) {}
       navigator.serviceWorker.register("sw.js").catch(function () {});
     }
 
     try {
       App.go("home");
       bindHintDismiss();
+      if (S._recovered) App.toast("⚠️ 上次的存档没写完整，已经用备份恢复到最近一次");
     } catch (e) {
       try {
         var v = document.getElementById("view");

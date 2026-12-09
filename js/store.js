@@ -9,6 +9,13 @@
   var D = (typeof window !== "undefined") ? window.DATA : require("./data.js");
 
   var KEY = "dino-pinyin-save-v2";
+  var KEY_BAK = KEY + "-bak";
+  var saveTick = 0;
+  /* 这份数据"像不像一份存档"：能认出一个都没存过的空对象 */
+  function looksLikeSave(x) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+    return x.stars !== undefined || x.v !== undefined || x.dinos !== undefined || x.dex !== undefined;
+  }
   var memoryLS = {}; // node 环境下的内存兜底
 
   function ls() {
@@ -176,13 +183,29 @@
     load: function () {
       var raw = null;
       try { raw = JSON.parse(ls().getItem(KEY) || "null"); } catch (e) { raw = null; }
+      /* 主存档读不出来（被写坏 / 只写了一半）时，拿上一次的备份顶上。
+       * 试过"打开就什么都没了"最难受的就是这种：明明存过，却像新装的。 */
+      var fromBak = false;
+      if (!looksLikeSave(raw)) {
+        var bak = null;
+        try { bak = JSON.parse(ls().getItem(KEY_BAK) || "null"); } catch (e2) { bak = null; }
+        if (looksLikeSave(bak)) { raw = bak; fromBak = true; }
+      }
       Store.state = migrate(raw);
+      Store._recovered = fromBak;
+      if (fromBak) { try { ls().setItem(KEY, JSON.stringify(Store.state)); } catch (e3) {} }
       Store._rollToday();
       return Store.state;
     },
     save: function () {
       Store.state.lastSave = Date.now();
-      try { ls().setItem(KEY, JSON.stringify(Store.state)); } catch (e) {}
+      try {
+        var text = JSON.stringify(Store.state);
+        ls().setItem(KEY, text);
+        /* 每隔十几次写一份备份：不多花时间，但主档被写坏时有东西可退 */
+        saveTick += 1;
+        if (saveTick % 12 === 1) ls().setItem(KEY_BAK, text);
+      } catch (e) {}
     },
     _rollToday: function () {
       var t = todayStr();
