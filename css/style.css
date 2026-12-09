@@ -1339,3 +1339,5 @@ input[type=number]{font-weight:800}
 }
 .eg-rec-i span{font-size:10px;color:#8e9db4}
 .eg-rec-i b{font-size:15px;color:var(--gold)}
+
+.eg-hud2 .eg-hud-item b i{font-style:normal;font-size:11px;color:#8e9db4;font-weight:700}

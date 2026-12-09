@@ -73,6 +73,12 @@
   var MIN_MON = 16;          // 场上至少留这么多只，少了就补（屏幕里总得看得见东西）
   var BITE = 2;              // 小首领/大首领会咬掉多少力量
   var MIN_POWER = 2;         // 力量最低保留 2：最小的怪是 1，掉到 1 就再也吃不掉任何东西了
+  /* 力量封顶 99 —— 这不是难度限制，是"数学上必须封顶"：
+   * 吃掉 = 把自己的力量换成"自己 + 对方"，如果对方也在无限长大，力量会指数爆炸
+   * （实测 160 次行动能到 10^16，孩子面对的数字就完全失去意义了）。
+   * 封顶 99 之后，每一次加法都在 100 以内，孩子自己算得出来。 */
+  var MAX_POWER = 99;
+  var MAX_LV = 10;           // 怪物最多长到 10 级（大首领封顶 20+9*2=38）
   var BITE_HP = 10;
   var START_POWER = 5;
   var START_HP = 100;
@@ -102,7 +108,7 @@
     if (!s.eatgame || typeof s.eatgame !== "object") s.eatgame = {};
     var r = s.eatgame;
     if (!r.done || typeof r.done !== "object") r.done = {};
-    ["kills", "eaten", "runs", "bestPower", "bestEaten", "bestRound"].forEach(function (k) {
+    ["kills", "eaten", "runs", "peaks", "bestPower", "bestEaten", "bestRound"].forEach(function (k) {
       if (typeof r[k] !== "number") r[k] = 0;
     });
     return r;
@@ -113,7 +119,7 @@
   var MILESTONES = [
     { id: "king1",  award: 2, text: "第一次击败大首领", need: function (r) { return r.kills >= 1; } },
     { id: "eat30",  award: 2, text: "累计吃掉 30 只",   need: function (r) { return r.eaten >= 30; } },
-    { id: "king3",  award: 3, text: "击败 3 只大首领",  need: function (r) { return r.kills >= 3; } },
+    { id: "peak1",  award: 3, text: "力量冲顶 " + MAX_POWER, need: function (r) { return r.peaks >= 1; } },
     { id: "eat120", award: 4, text: "累计吃掉 120 只",  need: function (r) { return r.eaten >= 120; } }
   ];
   function checkMilestones() {
@@ -286,7 +292,7 @@
     live.round += 1;
     live.monsters.forEach(function (m) {
       if (!m.alive) return;
-      m.lv += 1;
+      m.lv = Math.min(MAX_LV, m.lv + 1);
       m.n = nOf(m.base, m.lv, m.tier);
     });
     ensureFarmable();
@@ -304,12 +310,19 @@
     if (live.monsters.some(function (m) { return m.alive && m.tier === "king"; })) return null;
     var zone = zoneOf("ash");
     // 新的首领比你现在略强 —— 它是目标，不是摆设
-    var base = Math.max(TIERS.king.base[0], live.power + 6);
+    var base = Math.min(TIERS.king.base[0] + MAX_LV * 2, Math.max(TIERS.king.base[0], live.power + 6));
     var mon = makeMon("king", zone, live.rnd, { base: base });
     mon.n = base;
     live.monsters.push(mon);
     renderEnts();
     return mon;
+  }
+
+  /* 加力量只有一个口子：封顶 + 冲顶结算 */
+  function addPower(add) {
+    live.power = Math.min(MAX_POWER, live.power + add);
+    if (live.power >= MAX_POWER) { peak(); return true; }
+    return false;
   }
 
   function bumpAct() {
@@ -362,6 +375,7 @@
           '<div class="eg-rule"><b>一样大</b><span>三种结果：平局 / 惨胜 / 同归于尽</span></div>' +
           '<div class="eg-rule"><b>遗迹 🏛️</b><span>可能加力量，也可能减力量 —— 进去了才知道</span></div>' +
           '<div class="eg-rule"><b>每走 3 步</b><span>全场怪物长大一级，数字跟着往上长</span></div>' +
+          '<div class="eg-rule"><b>目标</b><span>力量涨到 ' + MAX_POWER + ' 点就算冲顶，全程都是 100 以内的加减</span></div>' +
         "</div>" +
         '<div class="card">' +
           '<div class="eg-tier-row">' +
@@ -375,9 +389,9 @@
         "</div>" +
         '<div class="card eg-rec">' +
           '<div class="eg-rec-i"><span>击败大首领</span><b>' + r.kills + "</b></div>" +
+          '<div class="eg-rec-i"><span>力量冲顶</span><b>' + r.peaks + "</b></div>" +
           '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
           '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
-          '<div class="eg-rec-i"><span>最深轮次</span><b>' + r.bestRound + "</b></div>" +
         "</div>" +
         '<button class="btn red block" id="egGo" style="margin-top:10px">出发走进原野 ▶</button>' +
         '<div class="sub" style="font-size:10px;text-align:center;margin-top:8px">左下摇杆走，或者点地图上想去的地方</div>' +
@@ -396,7 +410,7 @@
     view.innerHTML =
       '<div class="view eg-view">' +
         '<div class="eg-hud2">' +
-          '<div class="eg-hud-item"><span>力量</span><b id="egPower">' + live.power + "</b></div>" +
+          '<div class="eg-hud-item"><span>力量 / 上限</span><b id="egPower">' + live.power + " <i>/" + MAX_POWER + "</i></b></div>" +
           '<div class="eg-hud-item"><span>血量</span><b id="egHp">' + live.hp + "%</b></div>" +
           '<div class="eg-hud-item"><span>轮次</span><b id="egRound">' + live.round + "</b></div>" +
           '<div class="eg-hud-item"><span>击败</span><b id="egKills">' + live.kills + "</b></div>" +
@@ -658,12 +672,13 @@
     if (window.SFX) SFX.click();
     floatText("😋 吃掉了！");
     showEquation(before, gain, "+", function (sum) {
-      live.power = sum;
       live.eaten += 1;
       live.busy = false;
-      syncHud();
       if (wasKing) kingDown();
+      var topped = addPower(gain);
+      syncHud();
       checkMilestones();
+      if (topped) return;
       bumpAct();
       if (window.SFX) SFX.win();
     }, { note: "你 " + before + " 点，它 " + gain + " 点 —— 吃掉就加到自己身上" });
@@ -753,13 +768,14 @@
     var before = live.power;
     if (out.k === "add") {
       showEquation(before, out.n, "+", function (sum) {
-        live.power = sum;
         live.ruinCount += 1;
         live.busy = false;
+        var topped = addPower(out.n);
         syncHud();
         tip("遗迹里是宝库：力量 " + before + " → " + live.power);
         floatText("✨ 力量 +" + out.n);
         checkMilestones();
+        if (topped) return;
         bumpAct();
         if (window.SFX) SFX.win();
       }, { note: "遗迹门口的封泥碎了 —— 里面是宝藏", done: "力量 +" + out.n });
@@ -792,7 +808,7 @@
   function syncHud() {
     if (!live) return;
     var p = $("egPower"), h = $("egHp"), r = $("egRound"), k = $("egKills"), pn = $("egPlayerNum");
-    if (p) p.textContent = String(live.power);
+    if (p) p.innerHTML = live.power + " <i>/" + MAX_POWER + "</i>";
     if (pn) pn.textContent = String(live.power);
     if (h) h.textContent = live.hp + "%";
     if (r) r.textContent = String(live.round);
@@ -853,11 +869,22 @@
     });
   }
 
+  /* ---------- 力量冲顶（99）---------- */
+  function peak() {
+    if (!live || live.over) return;
+    var r = rec();
+    r.peaks = (r.peaks || 0) + 1;
+    save();
+    settle("peak");
+  }
+
   /* ---------- 收工 / 结束 ---------- */
   function settle(reason) {
     if (!live) return;
     live.over = true;
     stopLoop();
+    var stage0 = $("egStage");
+    if (stage0) { stage0.classList.remove("show"); stage0.innerHTML = ""; }
     var r = rec();
     r.runs += 1;
     r.bestPower = Math.max(r.bestPower, live.power);
@@ -867,20 +894,22 @@
     var view = $("view");
     if (!view) return;
     var lines = [
-      "最终力量 " + live.power + " 点",
+      "最终力量 " + live.power + " / " + MAX_POWER, 
       "走了 " + live.round + " 轮 · 吃掉 " + live.eaten + " 只",
       "探索遗迹 " + live.ruinCount + " 次（其中 " + live.traps + " 次是陷阱）",
       "击败大首领 " + live.kills + " 只"
     ];
+    var title = reason === "peak" ? "🌟 力量冲顶 " + MAX_POWER + "！"
+      : reason === "doom" ? "💀 这一趟结束了" : "🏁 收工";
     view.innerHTML =
       '<div class="view"><div class="card eg-win">' +
-        '<div class="eg-win-t">' + (reason === "doom" ? "💀 这一趟结束了" : "🏁 收工") + "</div>" +
+        '<div class="eg-win-t">' + title + "</div>" +
         '<div class="eg-win-s">' + lines.join("<br>") + "</div>" +
         '<div class="eg-rec" style="margin-bottom:10px">' +
           '<div class="eg-rec-i"><span>击败大首领</span><b>' + r.kills + "</b></div>" +
+          '<div class="eg-rec-i"><span>力量冲顶</span><b>' + r.peaks + "</b></div>" +
           '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
           '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
-          '<div class="eg-rec-i"><span>最深轮次</span><b>' + r.bestRound + "</b></div>" +
         "</div>" +
         '<button class="btn green" id="egAgain">再走一趟 ▶</button>' +
         '<button class="btn ghost block" id="egHome" style="margin-top:8px">回到介绍</button>' +
@@ -946,8 +975,11 @@
     _subFloor: subFloor,
     _checkMilestones: checkMilestones,
     _minPower: MIN_POWER,
+    _maxPower: MAX_POWER,
+    _maxLv: MAX_LV,
+    _addPower: addPower,
+    _peak: peak,
     _radiusOf: radiusOf,
-    _double: function (a, b) { return b === undefined ? a + a : a + b; },
     _equal: EQUAL,
     _pickEqual: pickEqual,
     _rec: rec,
