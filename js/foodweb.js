@@ -19,26 +19,28 @@
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-  /* ---------- 环境容量 ---------- */
+  /* ---------- 环境容量与速率 ----------
+   * 用"每只动物每年吃掉多少"来算，比微分方程好讲，孩子也能理解：
+   *   一只草食龙一年吃掉约 0.9 份草；一只肉食龙一年捕食约 1.2 只草食龙。
+   */
   var PLANT_CAP = 60, HERB_CAP = 40, CARN_CAP = 20;
-  var P_R = 1.05;          // 植物基础生长率
-  var P_A = 0.012;         // 草食龙取食效率
-  var H_E1 = 1.10;         // 吃草转化成草食龙的比例
-  var H_D1 = 0.25;         // 草食龙自然死亡率（每年）
-  var C_B = 0.02;          // 肉食龙捕食效率
-  var C_E2 = 0.70;
-  var C_D2 = 0.30;
-  var SUB = 3;
+  var P_R = 1.15;          // 植物基础生长率（每季按 1/4 年折算）
+  var GRAZE_HPY = 1.15;    // 每只草食龙每年吃掉的草量
+  var HUNT_CPY = 1.10;     // 每只肉食龙每年捕食的草食龙
+  var H_BIRTH = 0.90;      // 草食龙每年繁殖率（乘以吃饱程度）
+  var H_D1 = 0.12;         // 草食龙自然死亡率（每年）
+  var C_BIRTH = 0.70;      // 肉食龙每年繁殖率（乘以吃饱程度）
+  var C_D2 = 0.26;         // 肉食龙自然死亡率（每年）
   var FLOOR = 0.5;
 
   /* ---------- 四季 ----------
    * sun/rain 是这一季的"典型"日照和降水，跟当年天气相乘后再影响植物生长。
    */
   var SEASONS = [
-    { k: "spring", name: "春天", ico: "🌱", sun: 0.78, rain: 0.88, grow: 1.20, birth: 1.00, hunt: 0.70, die: 0.85 },
-    { k: "summer", name: "夏天", ico: "☀️", sun: 1.00, rain: 0.55, grow: 1.35, birth: 0.70, hunt: 0.90, die: 0.70 },
-    { k: "autumn", name: "秋天", ico: "🍂", sun: 0.60, rain: 0.50, grow: 0.55, birth: 0.25, hunt: 1.25, die: 1.00 },
-    { k: "winter", name: "冬天", ico: "❄️", sun: 0.30, rain: 0.25, grow: 0.10, birth: 0.00, hunt: 1.10, die: 1.60 }
+    { k: "spring", name: "春天", ico: "🌱", sun: 0.80, rain: 0.90, grow: 1.25, graze: 0.95, birth: 1.00, hunt: 0.70, die: 0.80 },
+    { k: "summer", name: "夏天", ico: "☀️", sun: 1.00, rain: 0.55, grow: 1.35, graze: 1.10, birth: 0.75, hunt: 0.90, die: 0.70 },
+    { k: "autumn", name: "秋天", ico: "🍂", sun: 0.62, rain: 0.50, grow: 0.60, graze: 1.00, birth: 0.25, hunt: 1.30, die: 1.00 },
+    { k: "winter", name: "冬天", ico: "❄️", sun: 0.30, rain: 0.25, grow: 0.12, graze: 0.55, birth: 0.00, hunt: 1.15, die: 1.70 }
   ];
 
   /* ---------- 确定性随机 ---------- */
@@ -86,36 +88,36 @@
 
     for (var s = 0; s < SEASONS.length; s++) {
       var se = SEASONS[s];
-      var dt = 0.25 / SUB;
-      var sunF = clamp(cl.sun * (0.55 + 0.75 * se.sun), 0.05, 1.35);
-      var rainF = clamp(cl.rain * (0.55 + 0.75 * se.rain), 0.05, 1.35);
+      var q = 0.25;      // 每季占一年的四分之一
+      var sunF = clamp(cl.sun * (0.60 + 0.70 * se.sun), 0.05, 1.30);
+      var rainF = clamp(cl.rain * (0.60 + 0.70 * se.rain), 0.05, 1.30);
       // 光合作用和水分要同时够：用几何平均，缺一样都长不快
       var growF = Math.sqrt(sunF * rainF) * se.grow;
-      if (cl.rain < 0.30) growF *= 0.55;       // 太干：草几乎不长
-      if (cl.sun < 0.30) growF *= 0.65;        // 太阴：光合作用不够
-      var huntF = se.hunt * (0.7 + 0.6 * clamp(cl.sun, 0, 1));
-      var dieF = se.die;
+      if (cl.rain < 0.30) growF *= 0.55;      // 太干：草几乎不长
+      if (cl.sun < 0.30) growF *= 0.65;       // 太阴：光合作用不够
+      var huntF = se.hunt * (0.65 + 0.55 * clamp(cl.sun, 0, 1));
 
-      var acc = { grown: 0, eatenByHerb: 0, bornH: 0, diedH: 0, eatenByCarn: 0, bornC: 0, diedC: 0 };
-      for (var i = 0; i < SUB; i++) {
-        var H0 = H, C0 = C;
-        var grow = P_R * growF * P * (1 - P / PLANT_CAP);
-        var eatP = P_A * P * H;
-        var eatH = C_B * H * C * huntF;
-        var dP = grow - eatP;
-        var dH = H_E1 * eatP * se.birth - H_D1 * dieF * H - eatH;
-        var dC = C_E2 * eatH - C_D2 * dieF * C;
-        if (grow > 0) acc.grown += grow * dt;
-        acc.eatenByHerb += eatP * dt;
-        acc.eatenByCarn += eatH * dt;
-        acc.bornH += H_E1 * eatP * se.birth * dt;
-        acc.diedH += H_D1 * dieF * H0 * dt;
-        acc.bornC += C_E2 * eatH * dt;
-        acc.diedC += C_D2 * dieF * C0 * dt;
-        P = Math.max(0, P + dP * dt);
-        H = Math.max(0, H + dH * dt);
-        C = Math.max(0, C + dC * dt);
-      }
+      var grow = P_R * growF * P * (1 - P / PLANT_CAP) * q;
+      if (grow < 0) grow = 0;
+      var appetite = GRAZE_HPY * H * se.graze * q;                    // 这一季想吃掉多少草
+      var graze = Math.min(P, appetite);                              // 实际吃到的（草不够就吃不饱）
+      var satiety = appetite > 0 ? clamp(graze / appetite, 0, 1) : 1;  // 吃饱程度 0~1
+      var cAppetite = HUNT_CPY * C * huntF * q;                       // 这一季想吃掉多少草食龙
+      var hunt = Math.min(H * se.hunt, cAppetite);
+      var csatiety = cAppetite > 0 ? clamp(hunt / cAppetite, 0, 1) : 1;
+      var diedH = H_D1 * se.die * H * q;
+      var diedC = C_D2 * se.die * C * q;
+      // 出生量不能超过这片土地装得下的数量，否则叙述会说"生了 N 只"但数字被上限截掉
+      var roomH = Math.max(0, HERB_CAP - (H - diedH - hunt));
+      var bornH = Math.min(H_BIRTH * H * se.birth * satiety * q, roomH);   // 吃饱才生
+      var roomC = Math.max(0, CARN_CAP - (C - diedC));
+      var bornC = Math.min(C_BIRTH * C * se.birth * csatiety * q, roomC);
+
+      P = Math.max(0, P + grow - graze);
+      H = Math.max(0, H + bornH - diedH - hunt);
+      C = Math.max(0, C + bornC - diedC);
+
+      var acc = { grown: grow, eatenByHerb: graze, bornH: bornH, diedH: diedH, eatenByCarn: hunt, bornC: bornC, diedC: diedC };
       ["grown", "eatenByHerb", "bornH", "diedH", "eatenByCarn", "bornC", "diedC"].forEach(function (k) {
         tot[k] += acc[k];
       });
@@ -132,7 +134,14 @@
     // 事件用取整后的数字判断：界面显示 1 只，就不能说它变少了
     var h0 = Math.round(Number(st.herb) || 0), c0 = Math.round(Number(st.carn) || 0);
     // 种子库：哪怕被吃光，土地里也还有种子，明年会重新长出来
-    if (P < 1) P = 1;
+    // 种子库：土地里一直留着种子，草被吃光后每年都会冒回来一些。
+    // 冒出来的这部分也算进叙述里，否则画面上的草会比数字多，就是在骗人。
+    var seedSprout = 0;
+    if (P < 4) {
+      var seeded = Math.max(P, 3.5) * clamp(0.45 + 0.9 * cl.rain, 0.5, 1);
+      seedSprout = Math.max(0, seeded - P);
+      P = seeded;
+    }
     if (H < FLOOR) H = 0;
     if (C < FLOOR) C = 0;
     P = Math.min(P, PLANT_CAP);
@@ -151,7 +160,7 @@
 
     return {
       plants: Math.round(P), herb: h1, carn: c1, events: events, seasons: seasons,
-      climate: cl,
+      climate: cl, seedSprout: seedSprout,
       grew: Math.max(0, tot.grown), eatenByHerb: Math.max(0, tot.eatenByHerb),
       eatenByCarn: Math.max(0, tot.eatenByCarn),
       bornH: Math.max(0, tot.bornH), diedH: Math.max(0, tot.diedH),
@@ -416,6 +425,10 @@
         if (diedH >= 1) dropN($("fwField"), "h", diedH);
         if (diedC >= 1) dropN($("fwField"), "c", diedC);
       });
+    });
+    if ((next.seedSprout || 0) >= 0.5) list.push(function () {
+      say("🌱 土地里还留着种子，又冒出 " + Math.round(next.seedSprout) + " 株");
+      addN($("fwField"), "p", Math.round(next.seedSprout));
     });
     return list;
   }
