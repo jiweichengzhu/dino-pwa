@@ -278,14 +278,24 @@
     var act = $("olAction");
     if (act) act.innerHTML = "";
 
-    /* 先播比赛动画，动画放完再揭晓结果 —— 让"结果"有个过程 */
+    /* 先播比赛动画，动画放完再揭晓结果 —— 让"结果"有个过程。
+     * 着急的话点一下画面就直接出结果（孩子看完一遍常常不想再等）。 */
     playStage(x, win);
     if (window.SFX) SFX.click();
     if (live.timer) clearTimeout(live.timer);
-    live.timer = setTimeout(function () {
-      live.timer = null;
+    var shown = false;
+    var doReveal = function () {
+      if (shown) return;
+      shown = true;
+      if (live.timer) { clearTimeout(live.timer); live.timer = null; }
       reveal(x, win, side, right, msgs);
-    }, animMs(x.ev.k));
+    };
+    var stageHost = $("olStage");
+    var stageBox = stageHost && stageHost.querySelector ? stageHost.querySelector(".ol-stage") : null;
+    // 内层也挂一次：测试桩不冒泡，真机上是双保险
+    if (stageBox) stageBox.addEventListener("click", doReveal);
+    if (stageHost) stageHost.addEventListener("click", doReveal);
+    live.timer = setTimeout(doReveal, animMs(x.ev.k));
   }
 
   /* ---------- 比赛动画 ----------
@@ -325,7 +335,7 @@
     var big = Math.max(sa, sb) || 1;
     var toA = Math.round(56 + 26 * (sa / big));   // 落到 56%~82% 之间
     var toB = Math.round(56 + 26 * (sb / big));
-    var cap = '<div class="ol-stage-cap">' + esc(ev.stageHint) + "</div>";
+    var cap = '<div class="ol-stage-cap">' + esc(ev.stageHint) + " · 点一下直接看结果</div>";
     if (ev.k === "tug") {
       return '<div class="ol-stage ol-stage-tug">' +
           '<div class="ol-midline"></div>' +
