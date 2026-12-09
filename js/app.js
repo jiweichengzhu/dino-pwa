@@ -257,16 +257,17 @@
       // v78：玩法的入口从"一长串小按钮"改成"一眼能扫完的大方块"（每个 76px 高，手指好按）
       '<div class="section-title">🎮 玩什么</div>' +
       '<div class="tile-grid">' +
-        tile("btnIsland", "🏝️", "小岛漫游", "自由行走 · 驯服恐龙 · 随机战斗", "green", true) +
-        tile("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
-        tile("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
-        tile("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
-        tile("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
-        tile("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
-        tile("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
-        tile("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
-        tile("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
-        tile("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
+        T("btnIsland", "🏝️", "小岛漫游", "自由行走 · 驯服恐龙 · 随机战斗", "green", true) +
+        T("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
+        T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
+        T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
+        T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
+        T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
+        T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
+        T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
+        T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
+        T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
+        T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +
 
       // v78：学习和领奖励挪成一组，跟上面的"游戏"分开，扫一眼就知道区别
@@ -282,7 +283,7 @@
       '<div class="card" style="padding:12px">' +
         '<div class="dash-grid">' +
           dashCell("✏️", S.totalAnswers() + " 题", "累计练习") +
-          dashCell("🎯", st.today.ok + " 次", "今日答对") +
+          dashCell("🎯", st.today.ok + " / " + (S.settings ? S.settings().dailyGoal : 20), "今日答对") +
           dashCell("🔥", "第 " + st.layer + " 层", "冒险进度") +
         "</div>" +
         '<div class="mastery-list">' + domainRows() + "</div>" +
@@ -327,6 +328,11 @@
     if (stBtn) stBtn.addEventListener("click", function () {
       SFX.click();
       if (window.StoryMath) window.StoryMath.render();
+    });
+    var cmBtn = view.querySelector("#btnCommand");
+    if (cmBtn) cmBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Command) window.Command.render();
     });
     var nlBtn = view.querySelector("#btnNumLine");
     if (nlBtn) nlBtn.addEventListener("click", function () {
@@ -429,6 +435,11 @@
   }
 
   /* 玩法入口方块：图标 + 名字 + 一行说明，整块都能点（≥56px 高，手指好按）*/
+  /* 家长在面板里可以藏起某个玩法：藏了就当它不存在（tile 返回空串） */
+  function T(id, ico, name, sub, cls, wide, go) {
+    if (id && S.isHidden && S.isHidden(id)) return "";
+    return tile(id, ico, name, sub, cls, wide, go);
+  }
   function tile(id, ico, name, sub, cls, wide, go) {
     return '<button class="btn tile ' + cls + (wide ? " wide" : "") + '"' +
       (id ? ' id="' + id + '"' : "") + (go ? ' data-go="' + go + '"' : "") + ">" +

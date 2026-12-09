@@ -58,6 +58,8 @@
       gacha: { dino: 0, gear: 0 },
       battles: { win: 0, lose: 0 },
       today: { date: "", ok: 0 },
+      /* 家长可自定义的东西（面板里改）：藏起来的玩法、奖励倍率、每日目标 */
+      settings: { hidden: {}, starRate: 1, dailyGoal: 20 },
       lastSave: 0
     };
   }
@@ -144,10 +146,20 @@
       if (raw.gacha && typeof raw.gacha === "object") s.gacha = { dino: clampNum(raw.gacha.dino, 0), gear: clampNum(raw.gacha.gear, 0) };
       if (raw.battles && typeof raw.battles === "object") s.battles = { win: clampNum(raw.battles.win, 0), lose: clampNum(raw.battles.lose, 0) };
       if (raw.today && typeof raw.today === "object") s.today = { date: raw.today.date || "", ok: clampNum(raw.today.ok, 0) };
+      if (raw.settings && typeof raw.settings === "object") {
+        var rset = raw.settings;
+        if (rset.hidden && typeof rset.hidden === "object" && !Array.isArray(rset.hidden)) {
+          Object.keys(rset.hidden).forEach(function (k) {
+            if (typeof k === "string" && k.length <= 24 && rset.hidden[k]) s.settings.hidden[k] = 1;
+          });
+        }
+        s.settings.starRate = clampNum(rset.starRate, 1, 0, 2);
+        s.settings.dailyGoal = clampNum(rset.dailyGoal, 20, 5, 100);
+      }
       /* 小游戏各自的存档命名空间：以前这里没搬，刷新一次就等于清档
        * （"我会算了"清单、化石/运动会/迷宫的进度全在各自的命名空间里）。
        * 各模块自己会在读取时校验形状，所以这里原样带过去即可。 */
-      ["eatgame", "fossil", "olympic", "codemaze", "foodweb", "place", "story", "numline"].forEach(function (k) {
+      ["eatgame", "fossil", "olympic", "codemaze", "foodweb", "place", "story", "numline", "command"].forEach(function (k) {
         if (raw[k] && typeof raw[k] === "object" && !Array.isArray(raw[k])) s[k] = raw[k];
       });
     }
@@ -215,6 +227,8 @@
     /* ---------- 经济入口（唯一发奖通道） ---------- */
     addStars: function (n, reason) {
       n = clampNum(n, 0, 0, 100000);
+      var rate = (Store.state.settings && typeof Store.state.settings.starRate === "number") ? Store.state.settings.starRate : 1;
+      n = Math.round(n * rate);            // 家长可以在面板里把奖励调成 0 / 2 倍
       Store.state.stars += n;
       Store._rollToday();
       if (n > 0) {
@@ -231,6 +245,27 @@
       return true;
     },
     hasStars: function (n) { return Store.state.stars >= n; },
+
+    /* ---------- 家长自定义 ---------- */
+    settings: function () {
+      var st = Store.state;
+      if (!st.settings || typeof st.settings !== "object") st.settings = { hidden: {}, starRate: 1, dailyGoal: 20 };
+      if (!st.settings.hidden || typeof st.settings.hidden !== "object") st.settings.hidden = {};
+      return st.settings;
+    },
+    isHidden: function (tileId) {
+      var h = Store.settings().hidden;
+      return !!(h && h[tileId]);
+    },
+    setHidden: function (tileId, hidden) {
+      var h = Store.settings().hidden;
+      if (hidden) h[tileId] = 1; else delete h[tileId];
+      Store.save();
+    },
+    setSetting: function (k, v) {
+      Store.settings()[k] = v;
+      Store.save();
+    },
 
     /* ---------- 成长 XP（与星星无关的成长值） ---------- */
     addXP: function (n, dinoId) {

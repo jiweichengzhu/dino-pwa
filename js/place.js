@@ -50,6 +50,17 @@
   ];
   var TEN = 10, HUNDRED = 100;
 
+  /* ---------- 涨水 ----------
+   * 包装游戏里最有效的那层："危险在靠近，答对能把它挡回去"。
+   *   - 每 15 秒水位涨一格；答对退一格并重新计时；答错直接涨一格
+   *   - 看答案/看讲解的时候水不动（不能一边学一边被淹）
+   *   - 涨到顶这一轮结束，已经答对的星星照样留着
+   * 不用倒计时逼孩子抢答：位值要慢慢看，这里的水是"拖久了会淹"，不是"算慢了就死"。
+   */
+  var WATER_MAX = 6;
+  var WATER_RISE_MS = 15000;
+  var waterTimer = null;
+
   function levelOf(id) {
     for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return LEVELS[i];
     return LEVELS[0];
@@ -398,13 +409,67 @@
     var L = levelOf(levelId);
     live = {
       level: L.id, qs: qs && qs.length ? qs : buildRound(L.id),
-      i: 0, right: 0, wrong: 0, phase: "ask", q: null, picked: null, pickedOk: null
+      i: 0, right: 0, wrong: 0, phase: "ask", q: null, picked: null, pickedOk: null,
+      water: 0, flooded: false
     };
+    startWater();
     ask();
+  }
+
+  function stopWater() {
+    if (waterTimer) { clearInterval(waterTimer); waterTimer = null; }
+  }
+  var waterLast = 0;
+  function startWater() {
+    stopWater();
+    waterLast = Date.now();
+    /* 每秒看一眼钟，真的过了 WATER_RISE_MS 才涨一格。
+     * 不直接靠 interval 的间隔：切到后台、被系统节流、测试里被压缩，都会让它跑偏。 */
+    waterTimer = setInterval(function () {
+      if (!live || live.flooded) return;
+      if (!$("pkWater")) { stopWater(); return; }   // 已经离开这一局了
+      if (live.phase !== "ask") { waterLast = Date.now(); return; }  // 看讲解时不计时
+      if (Date.now() - waterLast < WATER_RISE_MS) return;
+      waterLast = Date.now();
+      riseWater(1);
+    }, 1000);
+  }
+  function riseWater(n) {
+    if (!live || live.flooded) return;
+    live.water = Math.min(WATER_MAX, live.water + n);
+    refreshWater();
+    if (live.water >= WATER_MAX) flood();
+  }
+  function lowerWater() {
+    if (!live) return;
+    waterLast = Date.now();               // 答对之后重新给一段宽限时间
+    live.water = Math.max(0, live.water - 1);
+    refreshWater();
+  }
+  function refreshWater() {
+    var box = $("pkWater");
+    if (box && live) box.innerHTML = waterHTML(live.water);
+  }
+  function waterHTML(w) {
+    var seg = "";
+    for (var i = 0; i < WATER_MAX; i++) {
+      seg += '<i class="' + (i < w ? "on" : "") + '"></i>';
+    }
+    return '<div class="pk-water' + (w >= WATER_MAX - 1 ? " is-high" : "") + '">' +
+      '<span class="pk-water-t">🌊 水位</span>' + seg + '<b>' + w + "/" + WATER_MAX + "</b></div>";
+  }
+  /* 水涨到顶：这一轮结束（不算白玩，答对的星星留着） */
+  function flood() {
+    if (!live || live.flooded) return;
+    live.flooded = true;
+    stopWater();
+    if (window.SFX) SFX.wrong();
+    finish(true);
   }
 
   function ask() {
     if (!live) start(1);
+    waterLast = Date.now();
     live.phase = "ask";
     live.picked = null;
     live.pickedOk = null;
@@ -422,6 +487,7 @@
   }
 
   function render() {
+    stopWater();
     var r = rec();
     var view = $("view");
     if (!view) return;
@@ -465,6 +531,7 @@
       '<div class="card pk-head">' +
         '<div class="pk-progress">第 <b>' + (live.i + 1) + "</b> / " + live.qs.length + " 题 · " + esc(L.name) + "</div>" +
         '<div class="pk-ask">' + (q.review ? "📚 上次这题错了 · " : "") + esc(q.ask) + "</div>" +
+        '<div id="pkWater" style="margin-top:8px">' + waterHTML(live.water || 0) + "</div>" +
       "</div>";
 
     var body;
@@ -537,6 +604,7 @@
       r.right += 1; live.right += 1;
       if (S.addXP) S.addXP(1);
       if (window.SFX) SFX.win();
+      lowerWater();                       // 答对把水挡回去一格
       if (q.review) clearMiss(q);
       var just = noteOk(q.kind);
       if (just && App && App.toast) App.toast("✨ 「" + q.kname + "」会了！");
@@ -544,17 +612,20 @@
       r.wrong += 1; live.wrong += 1;
       if (window.SFX) SFX.click();
       noteMiss(q);
+      riseWater(1);                       // 答错水涨一格
     }
     save();
+    if (live.flooded) return;            // riseWater 已经收尾了，别再把题面盖上去
     renderQuestion();
   }
 
-  function finish() {
+  function finish(flooded) {
+    stopWater();
     var r = rec();
     var L = levelOf(live.level);
     var first = !r.done[L.id];
-    r.done[L.id] = (r.done[L.id] || 0) + 1;
-    var award = first ? 3 : 1;
+    if (!flooded) r.done[L.id] = (r.done[L.id] || 0) + 1;   // 被淹不算练过一轮
+    var award = flooded ? (live.right > 0 ? 1 : 0) : (first ? 3 : 1);
     if (S.state) S.state.stars = (S.state.stars || 0) + award;
     if (S.addXP) S.addXP(award * 2);
     save();
@@ -563,11 +634,12 @@
     var all = live.right === live.qs.length;
     view.innerHTML =
       '<div class="view"><div class="card pk-win">' +
-        '<div class="pk-win-t">' + (all ? "🎉 全对！" : "🏁 这一轮做完了") + "</div>" +
+        '<div class="pk-win-t">' + (flooded ? "🌊 水涨上来了" : (all ? "🎉 全对！" : "🏁 这一轮做完了")) + "</div>" +
         '<div class="pk-win-s">答对 ' + live.right + " / " + live.qs.length + " 题" +
           (all ? "<br>你这轮把「" + esc(L.name) + "」全算对了" : "") +
           "<br>会了 " + masteredCount(L.id) + " / " + kindsFor(L.id).length + " 类" +
           (r.wb.length ? " · 错题本还有 " + r.wb.length + " 道" : " · 错题本清空了 🎉") + "</div>" +
+        (flooded ? '<div class="sub" style="font-size:11px">答对一题就能把水挡回去一格 —— 慢慢看，看准了再点</div>' : "") +
         '<div class="pk-award">+' + award + " ⭐</div>" +
         '<button class="btn green block" id="pkAgain">再来一轮 ▶</button>' +
         '<button class="btn ghost block" id="pkHome" style="margin-top:8px">换一档</button>' +
@@ -589,6 +661,7 @@
     _miss: noteMiss, _clearMiss: clearMiss, _buildRound: buildRound,
     _packOpts: packOpts, _placeOpts: placeOpts, _numOpts: numberOpts,
     _live: function () { return live; },
+    _waterMax: WATER_MAX, _rise: riseWater, _lower: lowerWater, _stopWater: stopWater,
     _answer: answer, _finish: finish, _rightLabel: rightLabel
   };
   if (typeof window !== "undefined") window.Place = API;

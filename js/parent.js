@@ -48,6 +48,8 @@
         '<div class="sub" style="text-align:left">当前挑战难度：<b style="color:var(--gold)">' + (st.gradeLevel + (st.allowAdvance ? (st.challenge || 0) : 0)) + " 年级</b>" + (st.challenge ? "（已自动升 " + st.challenge + " 档）" : "") + "</div>" +
         '<div class="sub" style="text-align:left">当前可读古诗：<b style="color:var(--gold)">' + (D.poemsFor ? D.poemsFor(st.gradeLevel, st.allowAdvance).length : D.POEMS.length) + " / " + D.POEMS.length + " 首</b>（按年级限制，年级越高解锁越多）</div>" +
       "</div>" +
+      customCard() +
+      progressCard() +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">📊 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
@@ -103,7 +105,7 @@
       "</div>" +
       '<div class="card" style="border-color:#6b5320">' +
         '<div class="section-title" style="margin-top:0">🧪 调试模式（给家长测试用）</div>' +
-        '<div class="sub" style="text-align:left">开启「无敌模式」会一次性解锁：<b>全部 54 只恐龙图鉴</b>、<b>全部恐龙满级（究极进化体）</b>、<b>全部 182 件装备装扮</b>、全部古诗/识字/阅读、星星充足。仅用于测试体验，不影响正常游玩。</div>' +
+        '<div class="sub" style="text-align:left">开启「无敌模式」会一次性解锁：<b>全部 ' + D.SPECIES_LIST.length + ' 只恐龙图鉴</b>、<b>全部恐龙满级（究极进化体）</b>、<b>全部装备装扮</b>、全部古诗/识字/阅读、星星充足。仅用于测试体验，不影响正常游玩。</div>' +
         '<div class="settings-row" style="margin-top:8px"><div><div class="sl">无敌模式</div><div class="sd">' + (st.godMode ? "已开启（全图鉴/满级/全装扮）" : "未开启") + '</div></div>' +
           '<button class="btn ' + (st.godMode ? "ghost" : "green") + ' sm" id="btnGodMode">' + (st.godMode ? "关闭调试标记" : "开启无敌模式") + "</button></div>" +
         (st.godMode ? '<div class="sub" style="text-align:left;color:var(--gold)">已开启：图鉴 ' + (D.SPECIES_LIST || []).length + " 只全解锁 · 全部究极进化体 · 装备 " + (st.gear || []).length + " 件全解锁</div>" : "") +
@@ -168,9 +170,97 @@
       S.setField("mathLevel", parseInt(view.querySelector("#fMathLvl").value, 10));
       App.toast("数学难度已切换");
     });
+    Array.prototype.forEach.call(view.querySelectorAll(".pn-chip"), function (el) {
+      el.addEventListener("click", function () {
+        var id = el.getAttribute("data-tile");
+        S.setHidden(id, !S.isHidden(id));
+        SFX.click();
+        App.toast(S.isHidden(id) ? "已从首页收起" : "已放回首页");
+        render();
+      });
+    });
+    var sr = view.querySelector("#fStarRate");
+    if (sr) sr.addEventListener("change", function () {
+      S.setSetting("starRate", parseInt(sr.value, 10));
+      App.toast(parseInt(sr.value, 10) === 0 ? "已关闭奖励" : "奖励倍率已设为 " + sr.value + " 倍");
+    });
+    var dg = view.querySelector("#fDailyGoal");
+    if (dg) dg.addEventListener("change", function () {
+      S.setSetting("dailyGoal", parseInt(dg.value, 10));
+      App.toast("每日目标已设为 " + dg.value + " 次");
+    });
     view.querySelector("#btnExport").addEventListener("click", exportSave);    view.querySelector("#btnImport").addEventListener("click", importSave);
     view.querySelector("#btnReset").addEventListener("click", resetSave);
     view.querySelector("#btnPin").addEventListener("click", changePin);
+  }
+
+  /* ---------- 自定义：藏玩法 / 奖励倍率 / 每日目标 ---------- */
+  var TILES = [
+    ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包成十"],
+    ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
+    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
+    ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"]
+  ];
+
+  function customCard() {
+    var set = S.settings ? S.settings() : { hidden: {}, starRate: 1, dailyGoal: 20 };
+    var hidden = set.hidden || {};
+    var chips = TILES.map(function (t) {
+      var off = !!hidden[t[0]];
+      return '<button class="pn-chip' + (off ? " is-off" : " is-on") + '" data-tile="' + t[0] + '">' +
+        esc(t[1]) + (off ? " · 已隐藏" : "") + "</button>";
+    }).join("");
+    return '<div class="card">' +
+      '<div class="section-title" style="margin-top:0">🎛️ 自定义（家长说了算）</div>' +
+      '<div class="sub" style="text-align:left;font-size:11px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
+      '<div class="pn-chips">' + chips + "</div>" +
+      '<label class="f">⭐ 奖励倍率（星星/经验）</label>' +
+      '<select id="fStarRate">' +
+        [0, 1, 2].map(function (v) {
+          return '<option value="' + v + '"' + (set.starRate === v ? " selected" : "") + ">" +
+            (v === 0 ? "不发奖励（只看成长）" : (v === 1 ? "正常" : "双倍（想多夸就选这个）")) + "</option>";
+        }).join("") +
+      "</select>" +
+      '<label class="f">🎯 每日答对目标</label>' +
+      '<select id="fDailyGoal">' +
+        [10, 15, 20, 30, 40].map(function (v) {
+          return '<option value="' + v + '"' + (set.dailyGoal === v ? " selected" : "") + ">" + v + " 次</option>";
+        }).join("") +
+      "</select>" +
+      '<div class="sub" style="text-align:left;font-size:11px;margin-top:8px">奖励只影响星星与经验，不影响题目难度；难度让孩子自己在各玩法里选。</div>' +
+    "</div>";
+  }
+
+  /* ---------- 各玩法的进度（版本更新后新加的东西也要看得见） ---------- */
+  function gameRow(icon, name, rec, need, total, extra) {
+    if (!rec) return "";
+    var ok = 0;
+    Object.keys(rec.ok || {}).forEach(function (k) { if ((rec.ok[k] || 0) >= need) ok += 1; });
+    var right = rec.right || 0;
+    var wrong = rec.wrong || 0;
+    var wb = (rec.wb || []).length;
+    return '<div class="settings-row"><div><div class="sl">' + icon + " " + esc(name) + "</div>" +
+      '<div class="sd">答对 ' + right + " · 答错 " + wrong + " · 会了 " + ok + " / " + total + " 类" +
+      (wb ? " · 错题本 " + wb : "") + (extra ? " · " + extra : "") + "</div></div></div>";
+  }
+  function progressCard() {
+    var st = S.state;
+    var rows = "";
+    if (window.StoryMath) rows += gameRow("📖", "故事算术", st.story, 3, window.StoryMath._types.length);
+    if (window.Place) rows += gameRow("📦", "打包成十", st.place, 3, window.Place._kinds.length);
+    if (window.NumLine) rows += gameRow("📏", "数轴跳跃", st.numline, 3, window.NumLine._kinds.length);
+    if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
+    if (window.EatGame) {
+      var eg = st.eatgame || {};
+      var grad = 0;
+      ["meadow", "rocks", "swamp", "ash"].forEach(function (z) { if ((eg.grad || {})[z] >= 1) grad += 1; });
+      rows += gameRow("🦖", "大吃小", eg, 3, window.EatGame._kinds.length, "原野毕业 " + grad + " / 4");
+    }
+    if (!rows) return "";
+    return '<div class="card">' +
+      '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
+      '<div class="sub" style="text-align:left;font-size:11px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
+      rows + "</div>";
   }
 
   function statCell(label, value) {
