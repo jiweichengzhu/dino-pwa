@@ -321,42 +321,52 @@
 
   function stageHTML(x, win) {
     var ev = x.ev;
-    var toA = reach(ev, x.a.s, x.b.s, 0), toB = reach(ev, x.a.s, x.b.s, 1);
+    var sa = ev.score(x.a.s), sb = ev.score(x.b.s);
+    var big = Math.max(sa, sb) || 1;
+    var toA = Math.round(56 + 26 * (sa / big));   // 落到 56%~82% 之间
+    var toB = Math.round(56 + 26 * (sb / big));
     var cap = '<div class="ol-stage-cap">' + esc(ev.stageHint) + "</div>";
     if (ev.k === "tug") {
-      var dir = win.side === 0 ? -1 : 1;      // 绳子被拽向赢家那一侧
       return '<div class="ol-stage ol-stage-tug">' +
           '<div class="ol-midline"></div>' +
-          '<div class="ol-tug-row" style="--ol-dir:' + dir + '">' +
+          '<div class="ol-tug-row">' +
             '<div class="ol-tug-dino"><div id="olFigA"></div></div>' +
             '<div class="ol-rope"><i class="ol-knot"></i></div>' +
             '<div class="ol-tug-dino ol-flip"><div id="olFigB"></div></div>' +
           "</div>" + cap + "</div>";
     }
     if (ev.k === "run") {
-      var dA = (1.45 - 0.25 * (toA - 56) / 26).toFixed(2);   // 跑得远的用时更短
-      var dB = (1.45 - 0.25 * (toB - 56) / 26).toFixed(2);
       return '<div class="ol-stage ol-stage-run">' +
           '<div class="ol-run-row"><b class="ol-tag">' + esc(x.a.name) + '</b>' +
             '<div class="ol-run-track"><i class="ol-finish"></i>' +
-              '<div class="ol-runner" style="--ol-to:' + toA + '%;--ol-t:' + dA + 's"><div id="olFigA"></div></div>' +
+              '<div class="ol-runner" data-to="' + toA + '"><div id="olFigA"></div></div>' +
             "</div></div>" +
           '<div class="ol-run-row"><b class="ol-tag">' + esc(x.b.name) + '</b>' +
             '<div class="ol-run-track"><i class="ol-finish"></i>' +
-              '<div class="ol-runner" style="--ol-to:' + toB + '%;--ol-t:' + dB + 's"><div id="olFigB"></div></div>' +
+              '<div class="ol-runner" data-to="' + toB + '"><div id="olFigB"></div></div>' +
             "</div></div>" + cap + "</div>";
     }
     return '<div class="ol-stage ol-stage-jump">' +
         '<div class="ol-run-row"><b class="ol-tag">' + esc(x.a.name) + '</b>' +
           '<div class="ol-run-track ol-jump-track">' +
-            '<i class="ol-land" style="--ol-to:' + toA + '%"></i>' +
-            '<div class="ol-runner ol-jumper" style="--ol-to:' + toA + '%"><div id="olFigA"></div></div>' +
+            '<i class="ol-land" data-to="' + toA + '"></i>' +
+            '<div class="ol-runner ol-jumper" data-to="' + toA + '"><div id="olFigA"></div></div>' +
           "</div></div>" +
         '<div class="ol-run-row"><b class="ol-tag">' + esc(x.b.name) + '</b>' +
           '<div class="ol-run-track ol-jump-track">' +
-            '<i class="ol-land" style="--ol-to:' + toB + '%"></i>' +
-            '<div class="ol-runner ol-jumper" style="--ol-to:' + toB + '%"><div id="olFigB"></div></div>' +
+            '<i class="ol-land" data-to="' + toB + '"></i>' +
+            '<div class="ol-runner ol-jumper" data-to="' + toB + '"><div id="olFigB"></div></div>' +
           "</div></div>" + cap + "</div>";
+  }
+
+  /* 动画一律用 Web Animations（element.animate）驱动：
+   * CSS keyframes 里没法用 var() 算位置（Safari 会把那条关键帧丢掉，等于不动），
+   * 所以位置在主线程算好、直接喂给浏览器，兼容性反而更稳。
+   * 没有 animate（老浏览器 / 测试桩）或用户开了"减少动态"时，直接把终点摆上去。 */
+  function anim(el, frames, opts) {
+    if (!el) return false;
+    if (!el.animate) return false;
+    try { el.animate(frames, opts); return true; } catch (e) { return false; }
   }
 
   function playStage(x, win) {
@@ -365,6 +375,55 @@
     host.innerHTML = stageHTML(x, win);
     mountIn("olFigA", x.a);
     mountIn("olFigB", x.b);
+    var ev = x.ev;
+    var dur = animMs(ev.k);
+    var calm = reduced();
+    var sa = ev.score(x.a.s), sb = ev.score(x.b.s);
+    var big = Math.max(sa, sb) || 1;
+    var tos = [reach(ev, x.a.s, x.b.s, 0), reach(ev, x.a.s, x.b.s, 1)];
+
+    if (ev.k === "tug") {
+      var row = host.querySelector(".ol-tug-row");
+      if (!row) return;
+      var dir = win.side === 0 ? -1 : 1;         // 绳子被拽向赢家那一侧
+      var steps = [0, 6, -4, 8, -3, 9, -2, 22];
+      if (calm || !anim(row, steps.map(function (v) {
+        return { transform: "translateX(" + (dir * v) + "px)" };
+      }), { duration: Math.max(200, dur - 150), easing: "ease-in-out", fill: "forwards" })) {
+        row.style.transform = "translateX(" + (dir * 22) + "px)";
+      }
+      return;
+    }
+
+    var runners = host.querySelectorAll(".ol-runner");
+    Array.prototype.forEach.call(runners, function (el, i) {
+      var to = tos[i] || 60;
+      var ratio = (i === 0 ? sa : sb) / big;
+      // 跳远：两个都跳，谁落得远谁赢；赛跑：跑得远的用时更短
+      if (ev.k === "jump") {
+        if (calm || !anim(el, [
+          { left: "0%", transform: "translateY(0) scaleY(1)", offset: 0 },
+          { left: "0%", transform: "translateY(4px) scaleY(.9)", offset: 0.14 },
+          { left: (to * 0.55) + "%", transform: "translateY(-52px) scaleY(1.03)", offset: 0.55 },
+          { left: to + "%", transform: "translateY(0) scaleY(.94)", offset: 0.92 },
+          { left: to + "%", transform: "translateY(0) scaleY(1)", offset: 1 }
+        ], { duration: Math.max(260, dur - 500), easing: "ease-in-out", fill: "forwards" })) {
+          el.style.left = to + "%";
+        }
+        var land = host.querySelectorAll(".ol-land")[i];
+        if (land) {
+          land.style.left = to + "%";
+          if (!calm) anim(land, [{ opacity: 0 }, { opacity: 0.9 }], { duration: 240, delay: Math.max(200, dur - 700), fill: "forwards" });
+          else land.style.opacity = "0.9";
+        }
+      } else {
+        // 输的一方还要多跑一会儿（时长更长），跑得也更近
+        var t = Math.max(260, dur - 700) * Math.min(1.5, Math.pow(1 / Math.max(0.35, ratio), 0.5));
+        if (calm || !anim(el, [{ left: "0%" }, { left: to + "%" }], { duration: t, easing: "cubic-bezier(.22,.75,.3,1)", fill: "forwards" })) {
+          el.style.left = to + "%";
+        }
+      }
+    });
   }
 
   function reveal(x, win, side, right, msgs) {
