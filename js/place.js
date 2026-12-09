@@ -114,24 +114,30 @@
     var cands = [
       n,
       join(s.t, s.h, s.o),                 // 百十写反：268 → 628 的错法
+      join(s.h, s.o, s.t),                 // 十个写反：268 → 286
       n * 10,
       n + TEN,
-      join(s.h, s.o, s.t),
-      n - TEN
+      n - TEN,
+      n + 1,
+      n + HUNDRED
     ];
     var seen = {}, out = [];
     cands.forEach(function (v) {
-      if (v <= 0 || v > 3000) return;
+      if (!(v > 0) || v > 5000) return;
       var k = String(v);
       if (seen[k]) return;
       seen[k] = 1;
       out.push(v);
     });
-    out = shuffle(out, rnd);
-    // 保证正确答案在里面
-    if (out.indexOf(n) === -1) out[0] = n;
-    out = out.slice(0, 4);
-    if (out.indexOf(n) === -1) out[Math.floor(rnd() * out.length)] = n;
+    // 万一去重后不够四个，继续补（不能少于四个选项，否则题目不成立）
+    var more = 2;
+    while (out.length < 4 && more < 60) {
+      var v2 = n + more * 11;
+      if (v2 > 0 && !seen[String(v2)]) { seen[String(v2)] = 1; out.push(v2); }
+      more += 1;
+    }
+    out = shuffle(out, rnd).slice(0, 4);
+    if (out.indexOf(n) === -1) out[0] = n;      // 正确答案必须在里面
     return shuffle(out, rnd).map(function (v) {
       return { label: String(v), val: String(v), right: v === n };
     });

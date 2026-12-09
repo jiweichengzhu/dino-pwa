@@ -68,12 +68,17 @@
     // sym 是显示用的符号：+ 或 −（U+2212）
     var right = a + " " + sym + " " + b;
     var flip = sym === "+" ? "−" : "+";
-    var list = [
-      { v: right, right: true },
-      { v: a + " " + flip + " " + b, right: false },        // 运算反了
-      { v: b + " " + sym + " " + a, right: false },         // 数字反了
-      { v: a + " " + sym + " " + (b + 1), right: false }    // 抄错一个数
-    ];
+    var list = [{ v: right, right: true }];
+    if (sym === "+") {
+      // 加法不能拿"b + a"当干扰项：交换了顺序，值一样，孩子没错
+      list.push({ v: a + " " + flip + " " + b, right: false });       // 运算反了（该加却减）
+      list.push({ v: (a + 1) + " " + sym + " " + b, right: false });  // 抄错一个数
+      list.push({ v: a + " " + sym + " " + (b + 1), right: false });  // 另一个数抄错
+    } else {
+      list.push({ v: a + " " + flip + " " + b, right: false });       // 运算反了（该减却加）
+      list.push({ v: a + " " + sym + " " + (b + 1), right: false });  // 多减了 1
+      if (a - (b - 1) >= 0) list.push({ v: a + " " + sym + " " + (b - 1), right: false }); // 少减了 1
+    }
     var seen = {}, out = [];
     list.forEach(function (o) {
       if (seen[o.v]) return;
