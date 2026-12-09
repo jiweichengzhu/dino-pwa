@@ -81,12 +81,15 @@
     H = Math.min(H, HERB_CAP);
     C = Math.min(C, CARN_CAP);
 
-    if ((Number(st.herb) || 0) > 0 && H === 0) events.push("🦕 草食龙在这片土地上消失了");
-    if ((Number(st.carn) || 0) > 0 && C === 0) events.push("🦖 肉食龙在这片土地上消失了");
-    if (H > (Number(st.herb) || 0) * 1.15) events.push("🦕 草食龙变多了");
-    if (H < (Number(st.herb) || 0) * 0.85 && H > 0) events.push("🦕 草食龙变少了");
-    if (C > (Number(st.carn) || 0) * 1.15) events.push("🦖 肉食龙变多了");
-    if (C < (Number(st.carn) || 0) * 0.85 && C > 0) events.push("🦖 肉食龙变少了");
+    // 事件要用"取整后的数字"判断：界面上显示 1 只，就不能说它变少了
+    var h0 = Math.round(Number(st.herb) || 0), c0 = Math.round(Number(st.carn) || 0);
+    var h1 = Math.round(H), c1 = Math.round(C);
+    if (h0 > 0 && h1 === 0) events.push("🦕 草食龙在这片土地上消失了");
+    if (c0 > 0 && c1 === 0) events.push("🦖 肉食龙在这片土地上消失了");
+    if (h1 > h0 + 1) events.push("🦕 草食龙变多了");
+    if (h1 < h0 - 1 && h1 > 0) events.push("🦕 草食龙变少了");
+    if (c1 > c0 + 1) events.push("🦖 肉食龙变多了");
+    if (c1 < c0 - 1 && c1 > 0) events.push("🦖 肉食龙变少了");
 
     return {
       plants: Math.round(P), herb: Math.round(H), carn: Math.round(C), events: events,
@@ -395,6 +398,10 @@
       skipFlag = false;
       if (!$("fwField")) return;      // 玩家中途走开了：存档已经写好，不用再画
       render();
+      var w2 = world();
+      var capNow = $("fwCap");
+      if (capNow) capNow.textContent = "第 " + w2.year + " 年结束：🌿 " + w2.plants + " 株 · 🦕 " +
+        w2.herb + " 只 · 🦖 " + w2.carn + " 只（点画面可以再看一次）";
       var host = $("fwEvents");
       if (host) {
         host.innerHTML = (next.events.length ? next.events : []).map(function (t) {
