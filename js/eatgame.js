@@ -80,9 +80,9 @@
 
   var ZONES = [
     { id: "meadow", name: "幼崽草原", icon: "🌾", x: 30,   y: 30,  w: 720, h: 1140, tiers: ["mob"],                      props: ["🌾", "🌿", "🌱", "🪨"] },
-    { id: "rocks",  name: "乱石坡",   icon: "🪨", x: 770,  y: 30,  w: 410, h: 545,  tiers: ["mob", "elite"],            props: ["🪨", "🌲", "🦴", "🌵"] },
-    { id: "swamp",  name: "迷雾沼泽", icon: "🌫️", x: 770,  y: 595, w: 410, h: 575,  tiers: ["mob", "elite", "chief"],   props: ["🌫️", "🍄", "🌿", "💧"] },
-    { id: "ash",    name: "灰烬火山", icon: "🌋", x: 1200, y: 30,  w: 570, h: 1140, tiers: ["elite", "chief", "king"],  props: ["🪨", "🔥", "🌋", "🦴"] }
+    { id: "rocks",  name: "乱石坡",   icon: "🪨", x: 770,  y: 30,  w: 480, h: 575,  tiers: ["mob", "elite"],            props: ["🪨", "🌲", "🦴", "🌵"] },
+    { id: "swamp",  name: "迷雾沼泽", icon: "🌫️", x: 770,  y: 625, w: 480, h: 545,  tiers: ["mob", "elite", "chief"],   props: ["🌫️", "🍄", "🌿", "💧"] },
+    { id: "ash",    name: "灰烬火山", icon: "🌋", x: 1270, y: 30,  w: 500, h: 1140, tiers: ["elite", "chief", "king"],  props: ["🪨", "🔥", "🌋", "🦴"] }
   ];
   function zoneOf(id) {
     for (var i = 0; i < ZONES.length; i++) if (ZONES[i].id === id) return ZONES[i];
@@ -143,7 +143,7 @@
   function compare(power, n) { return power > n ? 1 : (power < n ? -1 : 0); }
 
   function spotIn(zone, rnd, avoid) {
-    var pad = 74, best = null;
+    var pad = 60, best = null;
     for (var i = 0; i < 12; i++) {
       var x = clamp(zone.x + pad + rnd() * (zone.w - pad * 2), 40, W - 40);
       var y = clamp(zone.y + pad + rnd() * (zone.h - pad * 2), 40, H - 40);
@@ -167,15 +167,44 @@
     return { x: clamp(cx + 150, 60, W - 60), y: clamp(cy, 60, H - 60) };
   }
 
+  /* 数字气泡要看得清：互相之间至少留这么远，不然两个数字会叠在一起 */
+  var MIN_GAP = 104;
+
+  function tooClose(x, y) {
+    if (!live) return false;
+    if (Math.hypot(x - live.px, y - live.py) < 96) return true;
+    var i, m;
+    for (i = 0; i < live.monsters.length; i++) {
+      m = live.monsters[i];
+      if (!m.alive) continue;
+      if (Math.hypot(x - m.x, y - m.y) < MIN_GAP) return true;
+    }
+    for (i = 0; i < live.ruins.length; i++) {
+      m = live.ruins[i];
+      if (!m.alive) continue;
+      if (Math.hypot(x - m.x, y - m.y) < 90) return true;
+    }
+    return false;
+  }
+
+  function pickSpot(zone, rnd, opts) {
+    var spot = null;
+    for (var t = 0; t < 26; t++) {
+      spot = opts.near
+        ? nearSpot(opts.near.x, opts.near.y, opts.near.rmin || 140, opts.near.rmax || 320, rnd)
+        : spotIn(zone, rnd, opts.avoid);
+      if (!tooClose(spot.x, spot.y)) return spot;
+    }
+    return spot;                  // 实在挤不开就用最后一个，别死循环
+  }
+
   function makeMon(tier, zone, rnd, opts) {
     opts = opts || {};
     var t = TIERS[tier];
     var base = (typeof opts.base === "number") ? opts.base : ri(rnd, t.base[0], t.base[1]);
     var lv = opts.lv || 1;
     var sp = POOL[tier];
-    var spot = opts.near
-      ? nearSpot(opts.near.x, opts.near.y, opts.near.rmin || 140, opts.near.rmax || 320, rnd)
-      : spotIn(zone, rnd, opts.avoid);
+    var spot = pickSpot(zone, rnd, opts);
     return {
       key: "m" + (++live.seq),
       id: sp[Math.floor(rnd() * sp.length) % sp.length],
@@ -185,7 +214,7 @@
   }
 
   function makeRuin(zone, rnd, avoid, near) {
-    var spot = near ? nearSpot(near.x, near.y, near.rmin || 200, near.rmax || 320, rnd) : spotIn(zone, rnd, avoid);
+    var spot = pickSpot(zone, rnd, near ? { near: near } : { avoid: avoid });
     return { key: "r" + (++live.seq), alive: true, x: spot.x, y: spot.y };
   }
 
@@ -265,6 +294,7 @@
       live.ruins.push(makeRuin(ZONES[ri(live.rnd, 0, ZONES.length - 1)], live.rnd));
     }
     renderEnts();
+    syncHud();                       // 轮次要立刻上屏，不然数字长了孩子以为没变
     return live.round;
   }
 
