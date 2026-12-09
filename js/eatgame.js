@@ -537,7 +537,8 @@
         '<div class="eg-hud2">' +
           '<div class="eg-hud-item"><span>力量 / 上限</span><b id="egPower">' + live.power + " <i>/" + live.cap + "</i></b></div>" +
           '<div class="eg-hud-item"><span>吃掉</span><b id="egQuota">' + live.eaten + " <i>/" + live.quota + "</i></b></div>" +
-          '<div class="eg-hud-item"><span>血量</span><b id="egHp">' + live.hp + "%</b></div>" +
+          '<div class="eg-hud-item eg-hpbox" id="egHpBox"><span>血量</span><b id="egHp">' + live.hp + "%</b>" +
+            '<i class="eg-hpbar"><u id="egHpBar" style="width:' + Math.max(0, Math.min(100, live.hp)) + '%"></u></i></div>' +
           '<div class="eg-hud-item"><span>连对</span><b id="egStreak">' + live.streak + "</b></div>" +
           '<div class="eg-hud-item"><span>会了</span><b id="egKinds">' + kindsDoneCount() + " <i>/" + KINDS.length + "</i></b></div>" +
           '<button class="eg-exit" id="egBack">收工</button>' +
@@ -860,14 +861,24 @@
     live.biteAt = Date.now() + BITE_CD;
     live.hp = Math.max(0, live.hp - dmg);
     live.bites = (live.bites || 0) + 1;
-    floatText("🩸 被咬 −" + dmg + " 血");
+    // v77：被咬不再把你弹开 —— 你不操控就该站着不动，位移交给玩家自己
+    floatText("🩸 被咬 −" + dmg + " → 剩 " + live.hp + "%");
     var need = m.n - live.power;
-    tip("被 " + nameOf(m.id) + "（" + m.n + " 点）咬了一口：血 −" + dmg + "，还差 " + need +
-      " 点才打得过 —— 先跑开（它只有你一半快），去吃小的回血。");
-    pushAway(m, 74);
+    tip("被 " + nameOf(m.id) + "（" + m.n + " 点）咬了一口：血 −" + dmg + " → 剩 " + live.hp +
+      "%（还差 " + need + " 点才打得过，先跑开 —— 它只有你一半快，去吃小的回血）");
     syncHud();
+    hudHurt();
     if (window.SFX) SFX.click();
     if (live.hp <= 0) { settle("dead"); return; }
+  }
+
+  /* 被咬的时候让"血量"这块闪一下红 —— 数字在动，但眼睛也要先被抓住 */
+  function hudHurt() {
+    var box = $("egHpBox");
+    if (!box || !box.classList) return;
+    box.classList.remove("is-hurt");
+    box.classList.add("is-hurt");
+    setTimeout(function () { if (box.classList) box.classList.remove("is-hurt"); }, 560);
   }
 
   function radiusOf(m) { return CONTACT + (TIERS[m.tier].scale - 1) * 46; }
@@ -1302,6 +1313,12 @@
     if (q) q.innerHTML = live.eaten + " <i>/" + live.quota + "</i>";
     if (pn) pn.textContent = String(live.power);
     if (h) h.textContent = live.hp + "%";
+    var bar = $("egHpBar");
+    if (bar) {
+      var pct = Math.max(0, Math.min(100, Math.round(live.hp)));
+      bar.style.width = pct + "%";
+      if (bar.parentNode && bar.parentNode.classList) bar.parentNode.classList.toggle("is-low", pct <= 30);
+    }
     if (s) s.textContent = String(live.streak);
     if (k) k.innerHTML = kindsDoneCount() + " <i>/" + KINDS.length + "</i>";
   }

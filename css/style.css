@@ -1204,6 +1204,10 @@ input[type=number]{font-weight:800}
 .eg-view{position:relative}
 .eg-hud2{
   display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:center;margin:0 0 8px;
+  /* 粘在顶上：滚一滚也看得到血量，不然"被咬掉多少"根本看不见 */
+  position:sticky;top:0;z-index:20;
+  background:linear-gradient(#0b1320f7,#0b1320e6);
+  padding:6px 0 7px;border-radius:0 0 12px 12px;
 }
 .eg-hud2 .eg-hud-item{background:#0d1524;border:1px solid var(--line);border-radius:11px;padding:5px 6px;text-align:center}
 .eg-hud2 .eg-hud-item span{display:block;font-size:9px;color:#8e9db4}
@@ -1355,6 +1359,14 @@ input[type=number]{font-weight:800}
 .eg-rec-i b{font-size:15px;color:var(--gold)}
 
 .eg-hud2 .eg-hud-item b i{font-style:normal;font-size:11px;color:#8e9db4;font-weight:700}
+/* 血量：数字 + 血条，被咬时闪红 */
+.eg-hpbar{display:block;height:5px;border-radius:999px;background:#26303f;overflow:hidden;margin-top:3px}
+.eg-hpbar u{display:block;height:100%;width:100%;border-radius:999px;
+  background:linear-gradient(90deg,#3fbf7f,#7be3a9);transition:width .25s ease}
+.eg-hpbar.is-low u{background:linear-gradient(90deg,#d94b4b,#ff9d9d)}
+.eg-hpbox.is-hurt{animation:egHurt .56s ease}
+.eg-hpbox.is-hurt b{color:#ff8b95}
+@keyframes egHurt{0%{background:#5a1d24;border-color:#ff6b76}100%{background:#0d1524}}
 
 /* ===== 大吃小：答对才算数（v69）===== */
 .eg-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
