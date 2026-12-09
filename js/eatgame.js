@@ -319,15 +319,21 @@
 
     setTimeout(function () {
       if (out.k === "draw") {
+        // 平局：两边都伤了，它退走但还在（下次还能再来一次）
         live.hp = Math.max(10, Math.round(live.hp / 2));
-        removeTarget(isBoss, key);
       } else if (out.k === "narrow") {
+        // 惨胜：打赢了，但只剩一丝血
         live.hp = 10;
         removeTarget(isBoss, key);
+        if (isBoss) live.pendingWin = true;
       } else {
         live.over = true;
       }
       live.busy = false;
+      // 血量立刻反映到界面上，不然孩子看不到自己掉了血
+      var hpEl = $("egHp"), hpBar = $("egHpBar");
+      if (hpEl) hpEl.textContent = live.hp + "%";
+      if (hpBar) hpBar.style.width = live.hp + "%";
       if (window.SFX) out.k === "doom" ? SFX.click() : SFX.win();
       showOutcome(out, target);
     }, 900);
@@ -349,7 +355,11 @@
         "</div>";
     }
     var next = $("egNext");
-    if (next) next.addEventListener("click", function () { if (window.SFX) SFX.click(); render(); });
+    if (next) next.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      if (live && live.pendingWin && win()) return;   // 惨胜打掉的是首领 → 直接结算
+      render();
+    });
     var re = $("egRestart");
     if (re) re.addEventListener("click", function () {
       if (window.SFX) SFX.click();
