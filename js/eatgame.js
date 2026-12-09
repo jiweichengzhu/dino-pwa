@@ -1,83 +1,37 @@
-/* ===== 大吃小：数字猎场（v57）=====
- * 玩法：你的恐龙有一个"力量值"，吃掉力量比自己小的恐龙，力量就加上对方的数。
- *      力量相同的恐龙头碰头时结果不确定（平局 / 惨胜 / 同归于尽），
- *      宝箱里的装备只在局内给你加力量 —— 加的过程会慢慢算给你看：5 + 10 = 15。
+/* ===== 大吃小：数字小世界（v62）=====
+ * 一片原野，一只小恐龙，到处是比它大和比它小的家伙。没有关卡，也没有"最后的 boss"：
+ * 走到谁身边就碰到谁，事情就地发生。
  *
- * 为什么这样设计：
- *   - 每一步都是一道加法题，而且是"为了打过一个更大的对手"才算的，不是空算
- *   - 先看清数字大小再动手：打不过的会被挡住，并告诉你差多少
- *   - 平局的三种结果都是真的，能接受"有时候只能得到一半"
+ *   比你小   → 吃掉，力量相加        5 + 3 = 8
+ *   比你大   → 撞回来，先算差多少    12 − 5 = 7
+ *   一样大   → 三种结果：平局 / 惨胜 / 同归于尽
+ *   遗迹     → 可能是宝库（+），也可能是陷阱（−）
+ *   小怪 < 精英怪 < 小首领 < 大首领：个头、徽章颜色、数字都一级比一级大
+ *   小首领和大首领会咬人：力量 −2、血 −10
+ *   每走 3 步，全场怪物长大一级，数字跟着往上长
+ *
+ * 为什么这样做：
+ *   - 数字一直在变（怪物会长大），所以"比大小"不能靠记，每遇到一只都得重新比
+ *   - 加法和减法都出现在"非算不可"的地方：不先算出差多少，就不知道自己该去哪
+ *   - 遗迹把加减放在同一个动作里：同一座遗迹，可能是 +8，也可能是 −3
  */
 (function (root) {
   "use strict";
   var S = (typeof window !== "undefined" && window.Store) ? window.Store : {};
   var App = null;
   function setApp(a) { App = a; }
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function DATA() { return (typeof window !== "undefined" && window.DATA) ? window.DATA : null; }
   function nameOf(id) {
     var d = DATA();
     return (d && d.SPECIES && d.SPECIES[id]) ? d.SPECIES[id].name : id;
   }
-  function tierOf(id) {
-    var d = DATA();
-    return (d && d.SPECIES && d.SPECIES[id]) ? (d.SPECIES[id].tier || 1) : 1;
-  }
-
-  /* ---------- 三关 ----------
-   * 每一关都保证"顺着吃 + 开宝箱"能打到首领，但顺序不同会差很多。
-   */
-  var LEVELS = [
-    {
-      id: 1, name: "小山谷", start: 5, boss: 20,
-      prey: [
-        { id: "proto", n: 2 }, { id: "psittaco", n: 3 }, { id: "oviraptor", n: 4 },
-        { id: "dromaeo", n: 7 }, { id: "deinonych", n: 9 }, { id: "raptor", n: 14 }
-      ],
-      boxes: [6, 10],
-      hint: "先从最小的一只开始吃 —— 注意有跟你一样大的"
-    },
-    {
-      id: 2, name: "红岩谷", start: 8, boss: 32,
-      prey: [
-        { id: "proto", n: 3 }, { id: "dilopho", n: 5 }, { id: "cerato", n: 6 },
-        { id: "allosaur", n: 11 }, { id: "utahraptor", n: 13 }, { id: "torvo", n: 20 }
-      ],
-      boxes: [7, 12],
-      hint: "8 + 3 正好等于 11 那只，别手欠"
-    },
-    {
-      id: 3, name: "巨兽荒原", start: 10, boss: 45,
-      prey: [
-        { id: "compsognath", n: 4 }, { id: "dromaeo", n: 14 }, { id: "cerato", n: 7 }, { id: "dilopho", n: 9 },
-        { id: "gorgosaur", n: 15 }, { id: "tarbosaur", n: 18 }, { id: "mapusaur", n: 25 },
-        { id: "spino", n: 30 }
-      ],
-      boxes: [9, 14, 20],
-      hint: "10 + 4 正好等于 14 那只，想清楚再碰"
-    }
-  ];
-
-  function levelOf(id) {
-    for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return LEVELS[i];
-    return null;
-  }
-
-  /* ---------- 存档 ---------- */
-  function rec() {
-    var s = S.state || (S.state = {});
-    if (!s.eatgame || typeof s.eatgame !== "object") s.eatgame = { cleared: {}, plays: 0 };
-    if (!s.eatgame.cleared || typeof s.eatgame.cleared !== "object") s.eatgame.cleared = {};
-    if (typeof s.eatgame.plays !== "number") s.eatgame.plays = 0;
-    return s.eatgame;
-  }
-  function save() { if (S.save) S.save(); }
-
-  /* ---------- 世界 ---------- */
-  var WORLD = { 1: [1200, 900], 2: [1400, 1000], 3: [1600, 1100] };
-  var CONTACT = 58;          // 走到这么近才算碰上
-  var PLAYER_R = 46;
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function ri(rnd, lo, hi) { return lo + Math.floor(rnd() * (hi - lo + 1)); }
+  function subFloor(a, b) { return Math.max(MIN_POWER, a - Math.max(1, b)); }
 
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -88,145 +42,383 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-  /* 一局的状态：位置、力量、血量、场上还剩谁 —— 不写存档，输了就重来 */
+  /* ---------- 四个等级 ----------
+   * step = 每长大一级数字加多少。等级越高长得越快，所以"大块头"会越来越难缠。
+   */
+  var TIERS = {
+    mob:   { key: "mob",   name: "小怪",   step: 1, scale: 1.00, badge: "#8fa3bd", base: [1, 4] },
+    elite: { key: "elite", name: "精英怪", step: 1, scale: 1.12, badge: "#4aa3ff", base: [5, 9] },
+    chief: { key: "chief", name: "小首领", step: 2, scale: 1.26, badge: "#b47bff", base: [11, 16] },
+    king:  { key: "king",  name: "大首领", step: 2, scale: 1.46, badge: "#ff4d4d", base: [20, 26] }
+  };
+  var ORDER = ["mob", "elite", "chief", "king"];
+
+  /* 每个等级用哪些物种 —— 必须是 DATA 里真实存在的，否则卡片上没有中文名 */
+  var POOL = {
+    mob: ["compsognath", "micro", "proto", "psittaco", "raptor", "dilopho", "cerato",
+          "coelophysis", "oviraptor", "bambiraptor", "sinovenator", "ornitholest"],
+    elite: ["dromaeo", "deinonych", "troodon", "sinornitho", "monolopho", "sucho",
+            "baryonyx", "herrera", "pachy", "styraco"],
+    chief: ["utahraptor", "carnotaur", "yongchuan", "gorgosaur", "megalosaur", "cryolopho",
+            "abelisaur", "sinraptor", "megaraptor", "achillobator"],
+    king: ["tyranno", "carchar", "giganto", "torvo", "mapusaur", "therizino"]
+  };
+
+  /* ---------- 世界 ---------- */
+  var W = 2400, H = 1560;
+  var CONTACT = 58;          // 走到这么近就算碰上（大块头还要再近一点才好碰，所以按体型放大）
+  var GROW_EVERY = 3;        // 每 3 次行动，全场怪物长大一级
+  var KING_GAP = 4;          // 大首领倒下后，隔几轮再来一只（更强）
+  var MIN_MON = 11;          // 场上至少留这么多只，少了就补
+  var BITE = 2;              // 小首领/大首领会咬掉多少力量
+  var MIN_POWER = 2;         // 力量最低保留 2：最小的怪是 1，掉到 1 就再也吃不掉任何东西了
+  var BITE_HP = 10;
+  var START_POWER = 5;
+  var START_HP = 100;
+  var RUIN_ADD_P = 0.62;     // 遗迹是宝库的概率（平均算下来探索是赚的）
+
+  var ZONES = [
+    { id: "meadow", name: "幼崽草原", icon: "🌾", x: 30,   y: 30,   w: 820, h: 1500, tiers: ["mob"],                       props: ["🌾", "🌿", "🌱", "🪨"] },
+    { id: "rocks",  name: "乱石坡",   icon: "🪨", x: 880,  y: 30,   w: 660, h: 710,  tiers: ["mob", "elite"],             props: ["🪨", "🌲", "🦴", "🌵"] },
+    { id: "swamp",  name: "迷雾沼泽", icon: "🌫️", x: 880,  y: 770,  w: 660, h: 760,  tiers: ["mob", "elite", "chief"],    props: ["🌫️", "🍄", "🌿", "💧"] },
+    { id: "ash",    name: "灰烬火山", icon: "🌋", x: 1570, y: 30,   w: 800, h: 1500, tiers: ["elite", "chief", "king"],   props: ["🪨", "🔥", "🌋", "🦴"] }
+  ];
+  function zoneOf(id) {
+    for (var i = 0; i < ZONES.length; i++) if (ZONES[i].id === id) return ZONES[i];
+    return ZONES[0];
+  }
+  function zoneById(x, y) {
+    for (var i = 0; i < ZONES.length; i++) {
+      var z = ZONES[i];
+      if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z;
+    }
+    return ZONES[0];
+  }
+
+  /* ---------- 存档 ---------- */
+  function rec() {
+    var s = S.state || (S.state = {});
+    if (!s.eatgame || typeof s.eatgame !== "object") s.eatgame = {};
+    var r = s.eatgame;
+    if (!r.done || typeof r.done !== "object") r.done = {};
+    ["kills", "eaten", "runs", "bestPower", "bestEaten", "bestRound"].forEach(function (k) {
+      if (typeof r[k] !== "number") r[k] = 0;
+    });
+    return r;
+  }
+  function save() { if (S.save) S.save(); }
+
+  /* ---------- 里程碑（星星只给一次，别太多也别太少） ---------- */
+  var MILESTONES = [
+    { id: "king1",  award: 2, text: "第一次击败大首领", need: function (r) { return r.kills >= 1; } },
+    { id: "eat30",  award: 2, text: "累计吃掉 30 只",   need: function (r) { return r.eaten >= 30; } },
+    { id: "king3",  award: 3, text: "击败 3 只大首领",  need: function (r) { return r.kills >= 3; } },
+    { id: "eat120", award: 4, text: "累计吃掉 120 只",  need: function (r) { return r.eaten >= 120; } }
+  ];
+  function checkMilestones() {
+    var r = rec(), got = [];
+    MILESTONES.forEach(function (m) {
+      if (r.done[m.id]) return;
+      if (!m.need(r)) return;
+      r.done[m.id] = true;
+      got.push(m);
+    });
+    if (!got.length) return [];
+    var award = got.reduce(function (a, m) { return a + m.award; }, 0);
+    if (S.state) S.state.stars = (S.state.stars || 0) + award;
+    if (S.addXP) S.addXP(award * 3);
+    save();
+    if (App) App.toast(got.map(function (m) { return "⭐ " + m.text + " +" + m.award; }).join("  "));
+    return got;
+  }
+
+  /* ---------- 一局的状态 ---------- */
   var live = null;
   var rafId = null, lastT = 0;
 
-  function startLevel(id) {
-    var lv = levelOf(id);
-    if (!lv) return;
-    var wh = WORLD[lv.id] || [1200, 900];
-    var W = wh[0], H = wh[1];
-    var rnd = mulberry32(lv.id * 7919 + 13);
+  function nOf(base, lv, tier) { return base + (lv - 1) * TIERS[tier].step; }
 
-    // 猎物撒在地图中间偏右，宝箱散在各处，首领守在右边
-    var prey = lv.prey.map(function (p, i) {
-      var ang = (i / lv.prey.length) * Math.PI * 1.6 - 0.3;
-      var rad = 260 + rnd() * 230;
-      return {
-        key: "p" + i, id: p.id, n: p.n, alive: true,
-        x: clamp(W * 0.5 + Math.cos(ang) * rad, 80, W - 80),
-        y: clamp(H * 0.5 + Math.sin(ang) * rad, 80, H - 80)
-      };
-    });
-    var boxes = lv.boxes.map(function (b, i) {
-      return {
-        key: "b" + i, add: b, alive: true,
-        x: clamp(W * (0.2 + 0.6 * rnd()), 80, W - 80),
-        y: clamp(H * (0.15 + 0.7 * rnd()), 80, H - 80)
-      };
-    });
+  /* 比大小只在这里判断一次：1 = 我大（能吃），0 = 一样大，-1 = 我小（打不过） */
+  function compare(power, n) { return power > n ? 1 : (power < n ? -1 : 0); }
 
+  function spotIn(zone, rnd, avoid) {
+    var pad = 74, best = null;
+    for (var i = 0; i < 12; i++) {
+      var x = clamp(zone.x + pad + rnd() * (zone.w - pad * 2), 40, W - 40);
+      var y = clamp(zone.y + pad + rnd() * (zone.h - pad * 2), 40, H - 40);
+      best = { x: x, y: y };
+      if (!avoid) break;
+      if (Math.hypot(x - avoid.x, y - avoid.y) > (avoid.r || 200)) break;
+    }
+    return best;
+  }
+
+  function makeMon(tier, zone, rnd, opts) {
+    opts = opts || {};
+    var t = TIERS[tier];
+    var base = (typeof opts.base === "number") ? opts.base : ri(rnd, t.base[0], t.base[1]);
+    var lv = opts.lv || 1;
+    var sp = POOL[tier];
+    var spot = spotIn(zone, rnd, opts.avoid);
+    return {
+      key: "m" + (++live.seq),
+      id: sp[Math.floor(rnd() * sp.length) % sp.length],
+      tier: tier, base: base, lv: lv, n: nOf(base, lv, tier),
+      alive: true, x: spot.x, y: spot.y
+    };
+  }
+
+  function makeRuin(zone, rnd, avoid) {
+    var spot = spotIn(zone, rnd, avoid);
+    return { key: "r" + (++live.seq), alive: true, x: spot.x, y: spot.y };
+  }
+
+  function startRun(seed) {
+    var s = (typeof seed === "number" && isFinite(seed)) ? (seed | 0) : ((Date.now() % 2147483600) | 1);
+    var rnd = mulberry32(s);
     live = {
-      level: lv, W: W, H: H,
-      px: 90, py: H / 2, dir: 1, speed: 210,
-      power: lv.start, hp: 100, eaten: 0,
+      seed: s, rnd: rnd, seq: 0,
+      acts: 0, round: 0, kingGap: 0,
+      power: START_POWER, hp: START_HP, eaten: 0, kills: 0, ruinCount: 0, traps: 0,
+      px: 200, py: 780, dir: 1, speed: 210,
+      monsters: [], ruins: [],
       over: false, busy: false, coolUntil: 0,
-      prey: prey, boxes: boxes,
-      boss: { n: lv.boss, alive: true, x: W - 110, y: H / 2 },
       moveTarget: null, stick: { active: false, x: 0, y: 0, mag: 0 },
       camX: 0, camY: 0
     };
+    var home = zoneOf("meadow");
+    var avoid = { x: live.px, y: live.py, r: 210 };
+
+    // 近处都是小怪，越往东越大 —— 一眼能看出"那边不是我现在该去的地方"
+    for (var i = 0; i < 5; i++) live.monsters.push(makeMon("mob", home, rnd, { avoid: avoid }));
+    for (var j = 0; j < 3; j++) live.monsters.push(makeMon("mob", zoneOf("rocks"), rnd));
+    for (var k = 0; k < 2; k++) live.monsters.push(makeMon("elite", zoneOf("rocks"), rnd));
+    for (var l = 0; l < 2; l++) live.monsters.push(makeMon("elite", zoneOf("swamp"), rnd));
+    for (var m = 0; m < 2; m++) live.monsters.push(makeMon("chief", zoneOf("swamp"), rnd));
+    for (var n = 0; n < 2; n++) live.monsters.push(makeMon("chief", zoneOf("ash"), rnd));
+    live.monsters.push(makeMon("king", zoneOf("ash"), rnd));
+
+    // 遗迹散在四个区域
+    for (var q = 0; q < 7; q++) live.ruins.push(makeRuin(ZONES[q % ZONES.length], rnd, avoid));
+
+    ensureFarmable();
     renderWorld();
     startLoop();
   }
 
-  /* ---------- 界面：关卡列表 ---------- */
-  function renderList() {
+  /* ---------- 补怪：保证"总有打得过的东西" ----------
+   * 这是这个开放世界不会卡死的关键：如果场上全比你大，会补一只比你小的。
+   */
+  function spawnWeakNearPower() {
+    if (!live) return null;
+    var base = Math.max(1, live.power - 1 - ri(live.rnd, 0, 2));
+    var zone = zoneById(clamp(live.px, 40, W - 40), clamp(live.py, 40, H - 40));
+    var mon = makeMon("mob", zone, live.rnd, { base: base, lv: 1, avoid: { x: live.px, y: live.py, r: 150 } });
+    mon.n = base;                       // lv=1，n = base
+    live.monsters.push(mon);
+    return mon;
+  }
+  function hasBeatble() {
+    if (!live) return false;
+    return live.monsters.some(function (m) { return m.alive && m.n < live.power; });
+  }
+  function ensureFarmable() {
+    if (!live) return false;
+    if (hasBeatble()) return false;
+    spawnWeakNearPower();
+    return true;
+  }
+
+  /* ---------- 长大 ---------- */
+  function growAll() {
+    if (!live) return 0;
+    live.round += 1;
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      m.lv += 1;
+      m.n = nOf(m.base, m.lv, m.tier);
+    });
+    ensureFarmable();
+    if (live.ruins.filter(function (r) { return r.alive; }).length < 4) {
+      live.ruins.push(makeRuin(ZONES[ri(live.rnd, 0, ZONES.length - 1)], live.rnd));
+    }
+    renderEnts();
+    return live.round;
+  }
+
+  function spawnKing() {
+    if (!live) return null;
+    // 场上已经有一只大首领就不再冒第二只
+    if (live.monsters.some(function (m) { return m.alive && m.tier === "king"; })) return null;
+    var zone = zoneOf("ash");
+    // 新的首领比你现在略强 —— 它是目标，不是摆设
+    var base = Math.max(TIERS.king.base[0], live.power + 6);
+    var mon = makeMon("king", zone, live.rnd, { base: base });
+    mon.n = base;
+    live.monsters.push(mon);
+    renderEnts();
+    return mon;
+  }
+
+  function bumpAct() {
+    if (!live) return;
+    live.acts += 1;
+    if (live.acts % GROW_EVERY !== 0) return;
+    growAll();
+    if (live.kingGap > 0) {
+      live.kingGap -= 1;
+      if (live.kingGap === 0) spawnKing();
+    }
+    // 场上太冷清就补一只（让世界一直是活的）
+    var alive = live.monsters.filter(function (m) { return m.alive; }).length;
+    if (alive < MIN_MON) {
+      var zone = ZONES[ri(live.rnd, 0, ZONES.length - 1)];
+      live.monsters.push(makeMon("mob", zone, live.rnd, { lv: 1 + Math.floor(live.round / 2) }));
+      renderEnts();
+    }
+    if (App) App.toast("第 " + live.round + " 轮 · 怪物都长大了：小怪 +1 精英 +1 小首领 +2 大首领 +2");
+    floatText("🌱 全场怪物长大了一级");
+  }
+
+  /* ---------- 遗迹 ---------- */
+  function ruinRoll(rnd) {
+    var r = rnd();
+    if (r < RUIN_ADD_P) {
+      var add = 3 + Math.floor(rnd() * 6);       // 3..8
+      if (rnd() < 0.28) add += 4;                // 有时是封存的大宝库
+      return { k: "add", n: add };
+    }
+    return { k: "sub", n: 2 + Math.floor(rnd() * 4) };   // 2..5
+  }
+
+  /* ---------- 首页 ---------- */
+  function renderHome() {
     stopLoop();
+    live = null;
     var view = $("view");
     if (!view) return;
-    live = null;
     var r = rec();
-    var cleared = Object.keys(r.cleared).filter(function (k) { return r.cleared[k]; }).length;
     view.innerHTML =
       '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>🦖 大吃小</h2>" +
-          '<div class="sub">走进恐龙身边就能碰到它：比你小就吃掉，比你大就会被撞回来</div>' +
-          '<div class="sub" style="font-size:11px">已通关 <b style="color:var(--gold)">' + cleared + " / " + LEVELS.length + "</b> 关</div>" +
+          "<h2>🦖 大吃小 · 数字小世界</h2>" +
+          '<div class="sub">一片原野，没有关卡。走过去碰到谁，事情就地发生。</div>' +
+        "</div>" +
+        '<div class="card eg-rules">' +
+          '<div class="eg-rule"><b>比你小</b><span>吃掉它，力量相加 · 5 + 3 = 8</span></div>' +
+          '<div class="eg-rule"><b>比你大</b><span>撞回来，先算差多少 · 12 − 5 = 7</span></div>' +
+          '<div class="eg-rule"><b>一样大</b><span>三种结果：平局 / 惨胜 / 同归于尽</span></div>' +
+          '<div class="eg-rule"><b>遗迹 🏛️</b><span>可能加力量，也可能减力量 —— 进去了才知道</span></div>' +
+          '<div class="eg-rule"><b>每走 3 步</b><span>全场怪物长大一级，数字跟着往上长</span></div>' +
         "</div>" +
         '<div class="card">' +
-          LEVELS.map(function (lv) {
-            var ok = !!r.cleared[lv.id];
-            return '<div class="eg-lv" data-id="' + lv.id + '">' +
-              '<div class="eg-lv-no">' + lv.id + "</div>" +
-              '<div class="eg-lv-meta"><b>' + esc(lv.name) + "</b><span>起始力量 " + lv.start + " · 首领 " + lv.boss + "</span></div>" +
-              '<div class="eg-lv-state">' + (ok ? "✅ 已通关" : "去挑战") + "</div>" +
-            "</div>";
-          }).join("") +
+          '<div class="eg-tier-row">' +
+            ORDER.map(function (t) {
+              var T = TIERS[t];
+              return '<div class="eg-tier"><i style="color:' + T.badge + ';font-size:' + Math.round(14 * T.scale) + 'px">🦖</i>' +
+                "<b>" + T.name + "</b><span>每级 +" + T.step + "</span></div>";
+            }).join("") +
+          "</div>" +
+          '<div class="sub" style="font-size:10px;margin-top:8px">个头越大、徽章颜色越红，数字通常越大 —— 但还是要自己比一遍</div>' +
         "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">摇杆走动，或者点地图上的地方走过去</div>' +
+        '<div class="card eg-rec">' +
+          '<div class="eg-rec-i"><span>击败大首领</span><b>' + r.kills + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
+          '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
+          '<div class="eg-rec-i"><span>最深轮次</span><b>' + r.bestRound + "</b></div>" +
+        "</div>" +
+        '<button class="btn red block" id="egGo" style="margin-top:10px">出发走进原野 ▶</button>' +
+        '<div class="sub" style="font-size:10px;text-align:center;margin-top:8px">左下摇杆走，或者点地图上想去的地方</div>' +
       "</div>";
-    var rows = view.querySelectorAll(".eg-lv");
-    Array.prototype.forEach.call(rows, function (el) {
-      el.addEventListener("click", function () {
-        if (window.SFX) SFX.click();
-        startLevel(parseInt(el.getAttribute("data-id"), 10));
-      });
+    var go = view.querySelector("#egGo");
+    if (go) go.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      startRun();
     });
   }
 
-  /* ---------- 界面：猎场 ---------- */
+  /* ---------- 世界界面 ---------- */
   function renderWorld() {
     var view = $("view");
     if (!view || !live) return;
-    var lv = live.level;
-    var ents = live.prey.filter(function (p) { return p.alive; }).map(function (p) {
-      return '<div class="eg-ent" data-kind="prey" data-key="' + p.key + '" style="left:' + Math.round(p.x) +
-        "px;top:" + Math.round(p.y) + 'px"><i>🦕</i><b>' + p.n + "</b><span>" + esc(nameOf(p.id)) + "</span></div>";
-    }).join("") +
-      live.boxes.filter(function (b) { return b.alive; }).map(function (b) {
-        return '<div class="eg-ent eg-ent-box" data-kind="box" data-key="' + b.key + '" style="left:' + Math.round(b.x) +
-          "px;top:" + Math.round(b.y) + 'px"><i>🎁</i><b>+' + b.add + "</b><span>宝箱</span></div>";
-      }).join("");
-    var boss = live.boss.alive ?
-      '<div class="eg-ent eg-ent-boss" data-kind="boss" data-key="boss" style="left:' + Math.round(live.boss.x) +
-        "px;top:" + Math.round(live.boss.y) + 'px"><i>🦖</i><b>' + live.boss.n + "</b><span>首领</span></div>" : "";
-
     view.innerHTML =
       '<div class="view eg-view">' +
         '<div class="eg-hud2">' +
           '<div class="eg-hud-item"><span>力量</span><b id="egPower">' + live.power + "</b></div>" +
           '<div class="eg-hud-item"><span>血量</span><b id="egHp">' + live.hp + "%</b></div>" +
-          '<div class="eg-hud-item"><span>吃掉</span><b id="egEaten">' + live.eaten + "</b></div>" +
-          '<button class="eg-exit" id="egBack">退出</button>' +
+          '<div class="eg-hud-item"><span>轮次</span><b id="egRound">' + live.round + "</b></div>" +
+          '<div class="eg-hud-item"><span>击败</span><b id="egKills">' + live.kills + "</b></div>" +
+          '<button class="eg-exit" id="egBack">收工</button>' +
         "</div>" +
         '<div class="eg-viewport" id="egViewport">' +
-          '<div class="eg-world" id="egWorld" style="width:' + live.W + "px;height:" + live.H + 'px">' +
-            '<div class="eg-deco" id="egDeco"></div>' + ents + boss +
+          '<div class="eg-world" id="egWorld" style="width:' + W + "px;height:" + H + 'px">' +
+            ZONES.map(function (z) {
+              return '<div class="eg-zone eg-zone-' + z.id + '" style="left:' + z.x + "px;top:" + z.y +
+                "px;width:" + z.w + "px;height:" + z.h + 'px"><i>' + z.icon + "</i><span>" + esc(z.name) + "</span></div>";
+            }).join("") +
+            '<div class="eg-deco" id="egDeco"></div>' +
+            '<div class="eg-ents" id="egEnts"></div>' +
             '<div class="eg-player" id="egPlayer"><i>🦕</i><b id="egPlayerNum">' + live.power + "</b></div>" +
           "</div>" +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
         "</div>" +
         '<div class="eg-overlay" id="egStage"></div>' +
-        '<div class="eg-tip" id="egTip">走进一只恐龙身边就会碰上它 —— 先看清数字</div>' +
+        '<div class="eg-tip" id="egTip">走到谁身边就碰上谁 —— 先看清它的数字，再看自己的</div>' +
       "</div>";
-
     decorate();
+    renderEnts();
     bindStick();
     bindTap();
     var back = view.querySelector("#egBack");
-    if (back) back.addEventListener("click", function () { if (window.SFX) SFX.click(); renderList(); });
+    if (back) back.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      if (live && live.round === 0 && live.eaten === 0) { renderHome(); return; }
+      settle("exit");
+    });
     applyCamera(true);
     placePlayer();
   }
 
-  /* 地面上的树和石头（位置固定，纯粹好看） */
   function decorate() {
     var deco = $("egDeco");
     if (!deco || !live) return;
-    var rnd = mulberry32(live.level.id * 104729 + 7);
+    var rnd = mulberry32(live.seed ^ 0x5f3759df);
     var html = "";
-    for (var i = 0; i < 26; i++) {
-      var x = Math.round(rnd() * live.W), y = Math.round(rnd() * live.H);
-      var kind = rnd() < 0.62 ? "🌲" : (rnd() < 0.5 ? "🪨" : "🌵");
-      html += '<i class="eg-prop" style="left:' + x + "px;top:" + y + 'px">' + kind + "</i>";
-    }
+    ZONES.forEach(function (z) {
+      for (var i = 0; i < 10; i++) {
+        var x = Math.round(z.x + 20 + rnd() * (z.w - 40));
+        var y = Math.round(z.y + 20 + rnd() * (z.h - 40));
+        var p = z.props[Math.floor(rnd() * z.props.length) % z.props.length];
+        html += '<i class="eg-prop" style="left:' + x + "px;top:" + y + "px;font-size:" +
+          Math.round(16 + rnd() * 12) + 'px">' + p + "</i>";
+      }
+    });
     deco.innerHTML = html;
+  }
+
+  function renderEnts() {
+    var box = $("egEnts");
+    if (!box || !live) return;
+    var html = "";
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var T = TIERS[m.tier];
+      html += '<div class="eg-ent eg-ent-' + m.tier + '" data-kind="mon" data-key="' + m.key +
+        '" style="left:' + Math.round(m.x) + "px;top:" + Math.round(m.y) + "px;z-index:" +
+        (2 + ORDER.indexOf(m.tier) * 2) + '">' +
+        '<i style="font-size:' + Math.round(30 * T.scale) + 'px">🦖</i>' +
+        '<b style="background:' + T.badge + '">' + m.n + "</b>" +
+        "<span>" + esc(nameOf(m.id)) + " · " + T.name + "</span></div>";
+    });
+    live.ruins.forEach(function (r) {
+      if (!r.alive) return;
+      html += '<div class="eg-ent eg-ent-ruin" data-kind="ruin" data-key="' + r.key +
+        '" style="left:' + Math.round(r.x) + "px;top:" + Math.round(r.y) + 'px">' +
+        '<i>🏛️</i><b>?</b><span>遗迹 · 不知道里面是什么</span></div>';
+    });
+    box.innerHTML = html;
   }
 
   function placePlayer() {
@@ -234,21 +426,20 @@
     if (!el || !live) return;
     el.style.left = Math.round(live.px) + "px";
     el.style.top = Math.round(live.py) + "px";
-    el.classList.toggle && el.classList.toggle("flip", live.dir < 0);
+    if (el.classList && el.classList.toggle) el.classList.toggle("flip", live.dir < 0);
   }
 
   function viewportSize() {
     var vp = $("egViewport");
     var w = (vp && vp.clientWidth) || 0, h = (vp && vp.clientHeight) || 0;
-    return { w: w || 400, h: h || 560 };
+    return { w: w || 400, h: h || 500 };
   }
-
-  function applyCamera(snap) {
+  function applyCamera() {
     var world = $("egWorld");
     if (!world || !live) return;
     var vs = viewportSize();
-    live.camX = clamp(live.px - vs.w / 2, 0, Math.max(0, live.W - vs.w));
-    live.camY = clamp(live.py - vs.h / 2, 0, Math.max(0, live.H - vs.h));
+    live.camX = clamp(live.px - vs.w / 2, 0, Math.max(0, W - vs.w));
+    live.camY = clamp(live.py - vs.h / 2, 0, Math.max(0, H - vs.h));
     world.style.transform = "translate(" + Math.round(-live.camX) + "px," + Math.round(-live.camY) + "px)";
   }
 
@@ -264,8 +455,19 @@
       live.stick.active = true;
       updateStick(ev.clientX, ev.clientY);
       move = function (e2) { if (e2 && e2.preventDefault) e2.preventDefault(); updateStick(e2.clientX, e2.clientY); };
-      up = function () { resetStick(); if (window.removeEventListener) { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); } };
-      if (window.addEventListener) { window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up); }
+      up = function () {
+        resetStick();
+        if (window.removeEventListener) {
+          window.removeEventListener("pointermove", move);
+          window.removeEventListener("pointerup", up);
+          window.removeEventListener("pointercancel", up);
+        }
+      };
+      if (window.addEventListener) {
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", up);
+      }
     });
   }
   function updateStick(cx, cy) {
@@ -292,7 +494,7 @@
     vp.addEventListener("click", function (ev) {
       if (!live || live.busy || live.over) return;
       var t = ev.target;
-      if (t && t.closest && t.closest(".eg-stick,.eg-ent,.eg-hud2,.eg-overlay")) return;
+      if (t && t.closest && t.closest(".eg-stick,.eg-hud2,.eg-overlay")) return;
       var world = $("egWorld");
       if (!world || !world.getBoundingClientRect) return;
       var r = world.getBoundingClientRect();
@@ -301,7 +503,7 @@
   }
   function setMove(x, y) {
     if (!live) return;
-    live.moveTarget = { x: clamp(x, 24, live.W - 24), y: clamp(y, 24, live.H - 24) };
+    live.moveTarget = { x: clamp(x, 24, W - 24), y: clamp(y, 24, H - 24) };
   }
 
   /* ---------- 每帧 ---------- */
@@ -309,8 +511,10 @@
     if (!live || live.over) return;
     if (dt > 0.1) dt = 0.1;
     var dx = 0, dy = 0;
-    if (live.stick.active) { dx = live.stick.x * live.stick.mag; dy = live.stick.y * live.stick.mag; }
-    else if (live.moveTarget) {
+    if (live.stick.active) {
+      dx = live.stick.x * live.stick.mag;
+      dy = live.stick.y * live.stick.mag;
+    } else if (live.moveTarget) {
       var tx = live.moveTarget.x - live.px, ty = live.moveTarget.y - live.py;
       var d = Math.sqrt(tx * tx + ty * ty);
       if (d < 5) live.moveTarget = null;
@@ -319,10 +523,9 @@
     var len = Math.sqrt(dx * dx + dy * dy);
     if (len > 0.001) {
       if (len > 1) { dx /= len; dy /= len; }
-      var moving = !live.busy;
-      var sp = live.speed * (moving ? 1 : 0.25);   // 弹算式的时候只能小挪
-      live.px = clamp(live.px + dx * sp * dt, 24, live.W - 24);
-      live.py = clamp(live.py + dy * sp * dt, 24, live.H - 24);
+      var sp = live.speed * (live.busy ? 0.25 : 1);
+      live.px = clamp(live.px + dx * sp * dt, 24, W - 24);
+      live.py = clamp(live.py + dy * sp * dt, 24, H - 24);
       if (Math.abs(dx) > 0.05) live.dir = dx < 0 ? -1 : 1;
       placePlayer();
       applyCamera();
@@ -330,26 +533,23 @@
     if (!live.busy) checkContact();
   }
 
+  function radiusOf(m) { return CONTACT + (TIERS[m.tier].scale - 1) * 46; }
+
   function checkContact() {
     if (!live || live.busy || live.over) return;
-    var now = Date.now();
-    if (now < live.coolUntil) return;
-    var best = null, bestD = CONTACT;
-    live.prey.forEach(function (p) {
-      if (!p.alive) return;
-      var d = Math.hypot(p.x - live.px, p.y - live.py);
-      if (d < bestD) { bestD = d; best = { kind: "prey", key: p.key, ent: p }; }
+    if (Date.now() < live.coolUntil) return;
+    var best = null, bestD = Infinity;
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var d = Math.hypot(m.x - live.px, m.y - live.py);
+      if (d < radiusOf(m) && d < bestD) { bestD = d; best = { kind: "mon", ent: m }; }
     });
-    live.boxes.forEach(function (b) {
-      if (!b.alive) return;
-      var d = Math.hypot(b.x - live.px, b.y - live.py);
-      if (d < bestD) { bestD = d; best = { kind: "box", key: b.key, ent: b }; }
+    live.ruins.forEach(function (r) {
+      if (!r.alive) return;
+      var d = Math.hypot(r.x - live.px, r.y - live.py);
+      if (d < CONTACT && d < bestD) { bestD = d; best = { kind: "ruin", ent: r }; }
     });
-    if (live.boss.alive) {
-      var db = Math.hypot(live.boss.x - live.px, live.boss.y - live.py);
-      if (db < bestD) { bestD = db; best = { kind: "boss", key: "boss", ent: live.boss }; }
-    }
-    if (best) interact(best.kind, best.key);
+    if (best) hit(best.kind, best.ent);
   }
 
   function startLoop() {
@@ -371,170 +571,218 @@
     rafId = null;
   }
 
-  /* ---------- 浮字 ---------- */
   function floatText(text) {
     var f = $("egFloat");
     if (!f) return;
     f.textContent = text;
     f.classList.add("show");
-    setTimeout(function () { if (f.classList) f.classList.remove("show"); }, 1400);
+    setTimeout(function () { if (f.classList) f.classList.remove("show"); }, 1500);
+  }
+  function tip(text) {
+    var t = $("egTip");
+    if (t) t.textContent = text;
   }
 
   /* ---------- 碰上之后 ---------- */
-  function interact(kind, key) {
+  function hit(kind, ent) {
     if (!live || live.busy || live.over) return;
-    var tip = $("egTip");
+    if (kind === "ruin") return takeRuin(ent);
+    return takeMonster(ent);
+  }
 
-    if (kind === "box") {
-      var box = null;
-      live.boxes.forEach(function (b) { if (b.key === key && b.alive) box = b; });
-      if (!box) return;
-      live.busy = true;
-      box.alive = false;
-      removeEntEl("box", key);
-      if (window.SFX) SFX.click();
-      showEquation(live.power, box.add, function (sum) {
-        live.power = sum;
-        live.busy = false;
-        syncHud();
-        if (window.SFX) SFX.win();
-      });
-      return;
-    }
+  function takeMonster(m) {
+    if (!m.alive || live.busy) return;
+    var c = compare(live.power, m.n);
+    if (c > 0) return eatMonster(m);
+    if (c < 0) return blocked(m);
+    return equal(m);
+  }
 
-    var target = null, isBoss = kind === "boss";
-    if (isBoss) {
-      if (!live.boss.alive) return;
-      target = { n: live.boss.n, name: "首领" };
-    } else {
-      live.prey.forEach(function (p) { if (p.key === key && p.alive) target = p; });
-      if (!target) return;
-      target.name = nameOf(target.id);
-    }
-
-    if (live.power < target.n) {
-      live.coolUntil = Date.now() + 1500;          // 撞一下，退开一会儿再来
-      if (tip) tip.textContent = "打不过：" + target.name + " 有 " + target.n + " 点力量，你只有 " +
-        live.power + " 点，还差 " + (target.n - live.power) + " 点。先去找小的或宝箱。";
-      floatText("✋ 还差 " + (target.n - live.power) + " 点");
-      if (window.SFX) SFX.click();
-      // 往后退一小步，免得一直贴着
-      var ux = live.px - target.x, uy = live.py - target.y;
-      var l = Math.hypot(ux, uy) || 1;
-      live.px = clamp(live.px + (ux / l) * 42, 24, live.W - 24);
-      live.py = clamp(live.py + (uy / l) * 42, 24, live.H - 24);
-      placePlayer();
-      return;
-    }
-
-    if (live.power > target.n) {
-      live.busy = true;
-      var gain = target.n;
-      if (window.SFX) SFX.click();
-      floatText("😋 吃掉了！");
-      removeEntEl(isBoss ? "boss" : "prey", key);
-      if (isBoss) live.boss.alive = false;
-      else live.prey.forEach(function (p) { if (p.key === key) p.alive = false; });
-      showEquation(live.power, gain, function (sum) {
-        live.power = sum;
-        live.eaten += 1;
-        live.busy = false;
-        syncHud();
-        if (isBoss) { win(); return; }
-        if (window.SFX) SFX.win();
-      });
-      return;
-    }
-
-    // 一样大：三种结果
+  function eatMonster(m) {
     live.busy = true;
-    var out = pickEqual(window.__egRng || null);
+    var gain = m.n, wasKing = m.tier === "king";
+    var before = live.power;
+    m.alive = false;
+    renderEnts();
     if (window.SFX) SFX.click();
+    floatText("😋 吃掉了！");
+    showEquation(before, gain, "+", function (sum) {
+      live.power = sum;
+      live.eaten += 1;
+      live.busy = false;
+      syncHud();
+      if (wasKing) kingDown();
+      checkMilestones();
+      bumpAct();
+      if (window.SFX) SFX.win();
+    }, { note: "你 " + before + " 点，它 " + gain + " 点 —— 吃掉就加到自己身上" });
+  }
+
+  function blocked(m) {
+    var need = m.n - live.power, bites = m.tier === "chief" || m.tier === "king";
+    live.busy = true;
+    if (window.SFX) SFX.click();
+    if (!bites) {
+      // 小怪、精英怪只是把你撞回来 —— 这道减法就是"还差多少"
+      showEquation(m.n, live.power, "−", function (diff) {
+        live.busy = false;
+        tip("打不过：" + nameOf(m.id) + " 有 " + m.n + " 点，你只有 " + live.power + " 点，还差 " + diff + " 点。先去吃小的，或者探索遗迹。");
+        floatText("✋ 还差 " + diff + " 点");
+        pushAway(m, 44);
+        live.coolUntil = Date.now() + 1500;
+      }, { note: "它的数字减去你的数字，就是还差多少", done: "还差 " + need + " 点才打得过" });
+      return;
+    }
+    // 小首领和大首领会咬人：力量当场减掉
+    var before = live.power;
+    showEquation(before, BITE, "−", function (left) {
+      live.power = subFloor(before, BITE);
+      live.hp = Math.max(1, live.hp - BITE_HP);
+      live.busy = false;
+      syncHud();
+      tip("被 " + nameOf(m.id) + "（" + TIERS[m.tier].name + "）咬了一口：力量 " + before + " → " + live.power +
+        "，血 −" + BITE_HP + "。它还差 " + need + " 点才打得过，先躲开。");
+      floatText("🩸 力量 −" + BITE);
+      pushAway(m, 70);
+      live.coolUntil = Date.now() + 1800;
+    }, { note: TIERS[m.tier].name + "不好惹，被咬到就掉力量", done: "力量剩 " + subFloor(before, BITE) + " 点 · 血 −" + BITE_HP });
+  }
+
+  function equal(m) {
+    live.busy = true;
+    if (window.SFX) SFX.click();
+    var out = pickEqual(live.rnd);
     var stage = $("egStage");
     if (stage) {
       stage.innerHTML = '<div class="eg-modal"><div class="eg-eq">' +
-        '<b>' + live.power + '</b><span class="eg-op">=</span><b>' + target.n + '</b><span class="eg-op">?</span><b class="eg-res">?</b>' +
-        '</div><div class="eg-eq-note">力量一样大 —— 结果不好说…</div></div>';
+        "<b>" + live.power + '</b><span class="eg-op">=</span><b>' + m.n + '</b><span class="eg-op">?</span><b class="eg-res">?</b>' +
+        '</div><div class="eg-eq-note">一样大 —— 谁赢不好说…</div></div>';
       stage.classList.add("show");
     }
     setTimeout(function () {
+      if (!live) return;
       if (out.k === "draw") {
         live.hp = Math.max(10, Math.round(live.hp / 2));
-        pushBack(70);
+        pushAway(m, 80);
       } else if (out.k === "narrow") {
         live.hp = 10;
-        if (isBoss) live.boss.alive = false; else live.prey.forEach(function (p) { if (p.key === key) p.alive = false; });
-        removeEntEl(isBoss ? "boss" : "prey", key);
+        m.alive = false;
+        renderEnts();
+        if (m.tier === "king") kingDown();
       } else {
-        live.over = true;
+        live.hp = 0;
       }
       live.busy = false;
-      live.coolUntil = Date.now() + 1200;
+      live.coolUntil = Date.now() + 900;
       syncHud();
-      if (window.SFX) out.k === "doom" ? SFX.click() : SFX.win();
-      showOutcome(out, target, isBoss);
+      showEqualResult(out, m);
+      if (out.k === "doom") return;
+      if (window.SFX) SFX.win();
     }, 950);
   }
 
-  function pushBack(dist) {
+  function pushAway(m, dist) {
     if (!live) return;
-    live.px = clamp(live.px - 0, 24, live.W - 24);
-    live.py = clamp(live.py + dist * 0.2, 24, live.H - 24);
-    live.px = clamp(live.px + dist, 24, live.W - 24);
+    var ux = live.px - m.x, uy = live.py - m.y;
+    var l = Math.hypot(ux, uy);
+    if (l < 1) { ux = -1; uy = 0; l = 1; }
+    live.px = clamp(live.px + (ux / l) * dist, 24, W - 24);
+    live.py = clamp(live.py + (uy / l) * dist, 24, H - 24);
     placePlayer();
     applyCamera();
   }
 
-  function removeEntEl(kind, key) {
-    var view = $("view");
-    if (!view) return;
-    var el = view.querySelector('.eg-ent[data-kind="' + kind + '"][data-key="' + key + '"]') ||
-      view.querySelector('.eg-ent[data-key="' + key + '"]');
-    if (el && el.parentNode) {
-      el.classList.add("eg-ent-gone");
-      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+  function takeRuin(r) {
+    if (!r.alive || live.busy) return;
+    live.busy = true;
+    r.alive = false;
+    renderEnts();
+    if (window.SFX) SFX.click();
+    var out = ruinRoll(live.rnd);
+    var before = live.power;
+    if (out.k === "add") {
+      showEquation(before, out.n, "+", function (sum) {
+        live.power = sum;
+        live.ruinCount += 1;
+        live.busy = false;
+        syncHud();
+        tip("遗迹里是宝库：力量 " + before + " → " + live.power);
+        floatText("✨ 力量 +" + out.n);
+        checkMilestones();
+        bumpAct();
+        if (window.SFX) SFX.win();
+      }, { note: "遗迹门口的封泥碎了 —— 里面是宝藏", done: "力量 +" + out.n });
+      return;
     }
+    showEquation(before, out.n, "−", function (left) {
+      live.power = subFloor(before, out.n);
+      live.ruinCount += 1;
+      live.traps += 1;
+      live.busy = false;
+      syncHud();
+      tip("遗迹里是陷阱：力量 " + before + " → " + live.power + "（力量最少留 " + MIN_POWER + " 点）");
+      floatText("💥 力量 −" + out.n);
+      bumpAct();
+    }, { note: "遗迹里的机关弹了出来", done: "力量剩 " + subFloor(before, out.n) + " 点" });
+  }
+
+  function kingDown() {
+    if (!live) return;
+    live.kills += 1;
+    live.kingGap = KING_GAP + 1;
+    rec().kills += 1;                 // 累计战绩（跨趟数），和本趟的 live.kills 分开记
+    syncHud();
+    floatText("🏆 击败大首领！");
+    if (App) App.toast("🏆 击败了一只大首领（第 " + live.kills + " 只）");
+    checkMilestones();
+    save();
   }
 
   function syncHud() {
     if (!live) return;
-    var p = $("egPower"), h = $("egHp"), e = $("egEaten"), pn = $("egPlayerNum");
+    var p = $("egPower"), h = $("egHp"), r = $("egRound"), k = $("egKills"), pn = $("egPlayerNum");
     if (p) p.textContent = String(live.power);
     if (pn) pn.textContent = String(live.power);
     if (h) h.textContent = live.hp + "%";
-    if (e) e.textContent = String(live.eaten);
+    if (r) r.textContent = String(live.round);
+    if (k) k.textContent = String(live.kills);
   }
 
-  /* ---------- 算式演示 ---------- */
-  function showEquation(a, b, then) {
+  /* ---------- 算式 ---------- */
+  function calc(a, b, op) { return op === "−" ? a - b : a + b; }
+
+  function showEquation(a, b, op, then, opts) {
+    opts = opts || {};
+    var hold = opts.hold || 2100;
     var stage = $("egStage");
-    if (!stage) { then(a + b); return; }
-    stage.innerHTML = '<div class="eg-modal"><div class="eg-eq">' +
-      '<b>' + a + '</b><span class="eg-op">+</span><b>' + b + '</b><span class="eg-op">=</span><b class="eg-res">?</b>' +
-      '</div><div class="eg-eq-note">…</div></div>';
+    var result = calc(a, b, op);
+    if (!stage) { then(result); return; }
+    stage.innerHTML = '<div class="eg-modal">' +
+      '<div class="eg-eq"><b>' + a + '</b><span class="eg-op">' + op + "</span><b>" + b +
+      '</b><span class="eg-op">=</span><b class="eg-res">?</b></div>' +
+      '<div class="eg-eq-note">' + esc(opts.note || (op === "−" ? a + " 减去 " + b + " 是多少？" : "先有 " + a + "，再加 " + b + " 点")) + "</div>" +
+      "</div>";
     stage.classList.add("show");
     var res = stage.querySelector(".eg-res"), note = stage.querySelector(".eg-eq-note");
-    if (note) note.textContent = "先有 " + a + "，再加上 " + b + " 点力量";
-    setTimeout(function () { if (note) note.textContent = a + " 加上 " + b + " 点力量…"; }, 560);
     setTimeout(function () {
-      if (res) { res.textContent = String(a + b); res.classList.add("is-in"); }
-      if (note) note.textContent = a + " + " + b + " = " + (a + b) + " 点力量！";
+      if (res) { res.textContent = String(result); res.classList.add("is-in"); }
+      if (note && opts.done) note.textContent = opts.done;
       if (window.SFX) SFX.win();
-    }, 1150);
+    }, Math.round(hold * 0.45));
     setTimeout(function () {
       stage.classList.remove("show");
       stage.innerHTML = "";
-      then(a + b);
-    }, 2150);
+      then(result);
+    }, hold);
   }
 
-  function showOutcome(out, target, isBoss) {
+  function showEqualResult(out, m) {
     var stage = $("egStage");
     if (!stage) return;
     stage.innerHTML = '<div class="eg-modal"><div class="eg-out eg-out-' + out.k + '">' +
       '<div class="eg-out-t">' + (out.k === "draw" ? "平局" : out.k === "narrow" ? "惨胜" : "同归于尽") + "</div>" +
       '<div class="eg-out-s">' + esc(out.text) + "</div>" +
-      (out.k === "doom" ? '<button class="btn green" id="egRestart">重来这一关</button>'
+      (out.k === "doom" ? '<button class="btn green" id="egEnd">看看这一趟的战绩</button>'
         : '<button class="btn green" id="egNext">继续走 ▶</button>') +
       "</div></div>";
     stage.classList.add("show");
@@ -543,62 +791,67 @@
       stage.classList.remove("show");
       stage.innerHTML = "";
       if (window.SFX) SFX.click();
-      if (isBoss && out.k === "narrow") { win(); return; }
       live.coolUntil = Date.now() + 900;
     });
-    var re = $("egRestart");
-    if (re) re.addEventListener("click", function () {
+    var end = $("egEnd");
+    if (end) end.addEventListener("click", function () {
+      stage.classList.remove("show");
+      stage.innerHTML = "";
       if (window.SFX) SFX.click();
-      var r = rec();
-      r.plays = (r.plays || 0) + 1;
-      save();
-      startLevel(live.level.id);
+      settle("doom");
     });
   }
 
-  /* ---------- 通关 ---------- */
-  function win() {
-    var lv = live.level;
+  /* ---------- 收工 / 结束 ---------- */
+  function settle(reason) {
+    if (!live) return;
     live.over = true;
     stopLoop();
     var r = rec();
-    var first = !r.cleared[lv.id];
-    r.cleared[lv.id] = true;
-    var award = 0, msgs = [];
-    if (first) { award += 2; msgs.push("🏁 通关第 " + lv.id + " 关 +2 ⭐"); }
-    var all = LEVELS.every(function (x) { return r.cleared[x.id]; });
-    if (first && all) { award += 5; msgs.push("🎖️ 三关全部通关 +5 ⭐"); }
-    if (award && S.state) S.state.stars = (S.state.stars || 0) + award;
-    if (award && S.addXP) S.addXP(award * 3);
+    r.runs += 1;
+    r.bestPower = Math.max(r.bestPower, live.power);
+    r.bestEaten = Math.max(r.bestEaten, live.eaten);
+    r.bestRound = Math.max(r.bestRound, live.round);
     save();
-
     var view = $("view");
     if (!view) return;
+    var lines = [
+      "最终力量 " + live.power + " 点",
+      "走了 " + live.round + " 轮 · 吃掉 " + live.eaten + " 只",
+      "探索遗迹 " + live.ruinCount + " 次（其中 " + live.traps + " 次是陷阱）",
+      "击败大首领 " + live.kills + " 只"
+    ];
     view.innerHTML =
       '<div class="view"><div class="card eg-win">' +
-        '<div class="eg-win-t">🏆 通关了！</div>' +
-        '<div class="eg-win-s">最终力量 ' + live.power + " · 血量 " + live.hp + "% · 吃掉 " + live.eaten + " 只</div>" +
-        (msgs.length ? '<div class="ol-award">' + msgs.map(esc).join("<br>") + "</div>" : "") +
-        '<button class="btn green" id="egAgain">下一关 ▶</button>' +
-        '<button class="btn ghost block" id="egHome" style="margin-top:8px">返回关卡列表</button>' +
+        '<div class="eg-win-t">' + (reason === "doom" ? "💀 这一趟结束了" : "🏁 收工") + "</div>" +
+        '<div class="eg-win-s">' + lines.join("<br>") + "</div>" +
+        '<div class="eg-rec" style="margin-bottom:10px">' +
+          '<div class="eg-rec-i"><span>击败大首领</span><b>' + r.kills + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
+          '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
+          '<div class="eg-rec-i"><span>最深轮次</span><b>' + r.bestRound + "</b></div>" +
+        "</div>" +
+        '<button class="btn green" id="egAgain">再走一趟 ▶</button>' +
+        '<button class="btn ghost block" id="egHome" style="margin-top:8px">回到介绍</button>' +
       "</div></div>";
     var again = $("egAgain");
     if (again) again.addEventListener("click", function () {
       if (window.SFX) SFX.click();
-      var nextLv = levelOf(lv.id + 1);
-      if (nextLv) startLevel(nextLv.id); else renderList();
+      startRun();
     });
     var home = $("egHome");
-    if (home) home.addEventListener("click", function () { if (window.SFX) SFX.click(); renderList(); });
-    if (App && msgs.length) App.toast(msgs.join(" "));
-    if (window.SFX) SFX.win();
+    if (home) home.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      renderHome();
+    });
+    if (window.SFX) SFX.click();
   }
 
-  /* ---------- 平局三种结果 ---------- */
+  /* ---------- 一样大的三种结果 ---------- */
   var EQUAL = [
     { k: "draw", w: 45, text: "两边都受了伤，它退走了 —— 你也掉了一半血" },
-    { k: "narrow", w: 30, text: "你赢了，但只剩下一丝力气（血量 10%）" },
-    { k: "doom", w: 25, text: "两边都倒下了……这一局结束了" }
+    { k: "narrow", w: 30, text: "你赢了，它倒下了，但你也只剩一丝力气（血量 10%）" },
+    { k: "doom", w: 25, text: "两边都倒下了……这一趟到此为止" }
   ];
   function pickEqual(rnd) {
     var r = typeof rnd === "function" ? rnd() : Math.random();
@@ -608,18 +861,47 @@
   }
 
   var API = {
-    render: renderList, list: renderList, setApp: setApp,
-    _levels: LEVELS,
-    _start: startLevel,
+    render: renderHome, list: renderHome, setApp: setApp,
+    _tiers: TIERS, _order: ORDER, _pool: POOL, _zones: ZONES,
+    _world: { W: W, H: H },
+    _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE: BITE, BITE_HP: BITE_HP, START_POWER: START_POWER, MIN_MON: MIN_MON },
+    _start: startRun,
     _live: function () { return live; },
     _tick: tick,
     _setMove: setMove,
-    _teleport: function (x, y) { if (!live) return; live.px = clamp(x, 24, live.W - 24); live.py = clamp(y, 24, live.H - 24); placePlayer(); applyCamera(); },
-    _interact: interact,
+    _interact: function (kind, key) {
+      if (!live) return;
+      var m = live.monsters.filter(function (x) { return x.alive && x.key === key; })[0];
+      if (m) return takeMonster(m);
+      var r = live.ruins.filter(function (x) { return x.alive && x.key === key; })[0];
+      if (r) return takeRuin(r);
+    },
     _interactAt: checkContact,
+    _teleport: function (x, y) {
+      if (!live) return;
+      live.px = clamp(x, 24, W - 24);
+      live.py = clamp(y, 24, H - 24);
+      placePlayer();
+      applyCamera();
+    },
+    _nOf: nOf,
+    _compare: compare,
+    _grow: growAll,
+    _bump: bumpAct,
+    _ensureFarmable: ensureFarmable,
+    _hasBeatble: hasBeatble,
+    _spawnKing: spawnKing,
+    _ruinRoll: ruinRoll,
+    _subFloor: subFloor,
+    _checkMilestones: checkMilestones,
+    _minPower: MIN_POWER,
+    _radiusOf: radiusOf,
+    _double: function (a, b) { return b === undefined ? a + a : a + b; },
     _equal: EQUAL,
     _pickEqual: pickEqual,
     _rec: rec,
+    _milestones: MILESTONES,
+    _settle: settle,
     _stopLoop: stopLoop
   };
   if (typeof window !== "undefined") window.EatGame = API;
