@@ -126,6 +126,16 @@
   var BITE_CD = 1500;        // 咬完退开一会儿，不会连着啃
   var BITE_MAX = 60;         // 一口最多掉这么多血（防一击毙命）
 
+  /* ---------- 刚进场的保护期 ----------
+   * 试玩发现：一进场身边就站着比自己大的恐龙，孩子还没看清屏幕就在掉血。
+   * 现在前 GRACE_MS 毫秒里它们不会盯上你，你可以先看清这一屏谁能吃。
+   */
+  var GRACE_MS = 2600;
+  /* 吃一只回多少血：它数字的一半，且最多 HEAL_MAX —— 不然越到后面血永远满的，被咬毫无代价 */
+  var HEAL_MAX = 20;
+  /* 题目弹出后的这段时间不接收点击：走路的点击会正好落在刚弹出来的选项上，白丢一题 */
+  var OPEN_SHIELD = 320;
+
   /* ---------- 题型清单：会了就打勾 ---------- */
   var KINDS = [
     { k: "add10", name: "10 以内加法",  eg: "5 + 3" },
@@ -272,9 +282,9 @@
   }
 
   var MIN_GAP = 104;
-  function tooClose(x, y) {
+  function tooClose(x, y, minFromPlayer) {
     if (!live) return false;
-    if (Math.hypot(x - live.px, y - live.py) < 96) return true;
+    if (Math.hypot(x - live.px, y - live.py) < (minFromPlayer || 96)) return true;
     var i, e;
     for (i = 0; i < live.monsters.length; i++) {
       e = live.monsters[i];
@@ -288,9 +298,12 @@
   }
   function pickSpot(rnd, opts) {
     var spot = null;
+    // 特意放在身边的那几只（开局三只小的、复习古迹）可以靠近；
+    // 其余的怪至少要离你 300px —— 不能一进场就贴着脸站着打不过的东西。
+    var keep = opts.near ? 96 : 300;
     for (var t = 0; t < 26; t++) {
       spot = opts.near ? nearSpot(opts.near.x, opts.near.y, opts.near.rmin || 140, opts.near.rmax || 320, rnd) : spotIn(rnd);
-      if (!tooClose(spot.x, spot.y)) return spot;
+      if (!tooClose(spot.x, spot.y, keep)) return spot;
     }
     return spot;
   }
@@ -340,19 +353,27 @@
       px: 200, py: 620, dir: 1, speed: 210,
       monsters: [], ruins: [],
       over: false, busy: false, coolUntil: 0,
+      graceUntil: Date.now() + GRACE_MS,
       reviewsLeft: Math.min(REVIEWS, missList().length),
       moveTarget: null, stick: { active: false, x: 0, y: 0, mag: 0 },
       camX: 0, camY: 0
     };
-    var avoid = { x: live.px, y: live.py, r: 210 };
+    var avoid = { x: live.px, y: live.py, r: 300 };
     var near = { x: live.px, y: live.py, rmin: 140, rmax: 260 };
 
     z.plan.forEach(function (pair) {
       var tier = pair[0], n = pair[1];
       for (var i = 0; i < n; i++) live.monsters.push(makeMon(tier, rnd, { avoid: avoid }));
     });
-    // 身边先站三只小的 —— 一进来就得看见能吃的
-    for (var i = 0; i < 3; i++) live.monsters.push(makeMon(z_bottomTier(z), rnd, { near: near }));
+    // 身边先站三只小的 —— 一进来就得看见能吃的，而且一定打得过（不能一进场就被贴脸咬）
+    var nband = z.bands[z_bottomTier(z)] || [z.start, z.start + 4];
+    for (var i = 0; i < 3; i++) {
+      var nearBase = clamp(live.power - 1 - ri(rnd, 0, 2), nband[0], nband[1]);
+      nearBase = Math.max(1, Math.min(live.power - 1, nearBase));
+      var nm = makeMon(z_bottomTier(z), rnd, { near: near, base: nearBase, lv: 1 });
+      nm.n = nearBase;
+      live.monsters.push(nm);
+    }
 
     for (var q = 0; q < 2; q++) live.ruins.push(makeRuin(rnd, { near: { x: live.px, y: live.py, rmin: 200, rmax: 330 } }));
     for (var q2 = 0; q2 < 5; q2++) live.ruins.push(makeRuin(rnd, { avoid: avoid }));
@@ -361,6 +382,7 @@
 
     ensureFarmable();
     renderWorld();
+    tip("刚进场，这 " + (GRACE_MS / 1000).toFixed(1) + " 秒它们不会扑上来 —— 先看清绿的能打、红的会追你（屏幕边上的箭头）");
     startLoop();
   }
 
@@ -527,6 +549,7 @@
           '<div class="eg-where">' + z.icon + " " + esc(z.name) + " · " + esc(z.desc) + "</div>" +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
+          '<div class="eg-hints" id="egHints"></div>' +
         "</div>" +
         '<div class="eg-overlay" id="egStage"></div>' +
         '<div class="eg-tip" id="egTip">走到谁身边就碰上谁 —— 先算清楚，再决定靠不靠近</div>' +
@@ -543,6 +566,7 @@
     });
     applyCamera();
     placePlayer();
+    updateHints();
   }
 
   function decorate() {
@@ -617,6 +641,39 @@
     live.camX = clamp(live.px - vs.w / 2, 0, Math.max(0, W - vs.w));
     live.camY = clamp(live.py - vs.h / 2, 0, Math.max(0, H - vs.h));
     world.style.transform = "translate(" + Math.round(-live.camX) + "px," + Math.round(-live.camY) + "px)";
+  }
+
+  /* ---------- 屏幕外的恐龙指个方向 ----------
+   * 世界 1800×1200，一屏只看得见四分之一：没有提示就是瞎走。
+   * 最近的三只如果不在画面里，就在屏幕边上挂一个"方向 + 它的数字"：
+   *   绿色 = 打得过，红色 = 比你大、会追你。
+   */
+  var hintAt = 0;
+  function updateHints() {
+    var box = $("egHints");
+    if (!box || !live) return;
+    var vs = viewportSize(), mar = 28;
+    var outs = [];
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var sx = m.x - live.camX, sy = m.y - live.camY;
+      if (sx > 12 && sx < vs.w - 12 && sy > 12 && sy < vs.h - 12) return;
+      outs.push({ m: m, sx: sx, sy: sy, d: Math.hypot(m.x - live.px, m.y - live.py) });
+    });
+    outs.sort(function (a, b) { return a.d - b.d; });
+    outs = outs.slice(0, 3);
+    var html = "";
+    outs.forEach(function (o) {
+      var x = clamp(o.sx, mar, vs.w - mar), y = clamp(o.sy, mar, vs.h - mar);
+      var dx = o.sx - x, dy = o.sy - y, arrow;
+      if (Math.abs(dx) > Math.abs(dy) * 2) arrow = dx < 0 ? "←" : "→";
+      else if (Math.abs(dy) > Math.abs(dx) * 2) arrow = dy < 0 ? "↑" : "↓";
+      else arrow = dx < 0 ? (dy < 0 ? "↖" : "↙") : (dy < 0 ? "↗" : "↘");
+      var eat = o.m.n < live.power;
+      html += '<div class="eg-hint ' + (eat ? "is-eat" : "is-flee") + '" style="left:' +
+        Math.round(x) + "px;top:" + Math.round(y) + 'px"><i>' + arrow + "</i>" + o.m.n + "</div>";
+    });
+    box.innerHTML = html;
   }
 
   /* ---------- 走 ---------- */
@@ -708,6 +765,7 @@
     }
     chaseUpdate(dt);
     if (!live.busy) checkContact();
+    if (Date.now() - hintAt > 180) { hintAt = Date.now(); updateHints(); }
   }
 
   /* ---------- 追击：比你大的恐龙会跟上来 ---------- */
@@ -715,12 +773,13 @@
     if (!live || live.over) return;
     var speed = live.speed * CHASE_RATIO;
     var maxDmg = 0, biter = null;
+    var grace = Date.now() < (live.graceUntil || 0);
     live.monsters.forEach(function (m) {
       if (!m.alive) return;
       var big = m.n > live.power;
       var dx = live.px - m.x, dy = live.py - m.y;
       var d = Math.hypot(dx, dy) || 1;
-      if (big && d < AGGRO_R) m.aggro = true;
+      if (!grace && big && d < AGGRO_R) m.aggro = true;
       if (m.aggro && (!big || d > GIVE_UP_R)) m.aggro = false;
 
       if (m.aggro) {
@@ -746,6 +805,12 @@
   }
 
   /* 咬掉多少血：它的数字 ÷ 5（20 点 → 4 点）。传数字或传怪物都行 */
+  /* 吃一只回多少血：它数字的一半，最多 HEAL_MAX —— 回血不能白给，不然血形同虚设 */
+  function healAmount(n) {
+    var v = (typeof n === "number") ? n : ((n && n.n) || 0);
+    return Math.min(HEAL_MAX, Math.max(1, Math.round(v / 2)));
+  }
+
   function healBy(n) {
     if (!live) return 0;
     live.hp = Math.min(START_HP, live.hp + Math.max(0, n));
@@ -759,6 +824,7 @@
 
   function bite(m, dmg) {
     if (!live || live.over || live.busy) return;
+    if (Date.now() < (live.graceUntil || 0)) return;
     if (Date.now() < (live.biteAt || 0)) return;
     live.biteAt = Date.now() + BITE_CD;
     live.hp = Math.max(0, live.hp - dmg);
@@ -887,12 +953,15 @@
     stage.classList.add("show");
 
     var done = false;
+    // 刚弹出来的这几百毫秒不收点击：走路的点击会正好落在选项上，一题白丢
+    var openedAt = Date.now();
     var btns = stage.querySelectorAll(".eg-opt");
     var resEl = stage.querySelector(".eg-res");
     var noteEl = stage.querySelector(".eg-eq-note");
     Array.prototype.forEach.call(btns, function (btn) {
       btn.addEventListener("click", function () {
         if (done) return;
+        if (Date.now() - openedAt < OPEN_SHIELD) return;
         done = true;
         var picked = parseInt(btn.getAttribute("data-v"), 10);
         var right = picked === res;
@@ -964,43 +1033,6 @@
     return equal(m);
   }
 
-  function eatMonster(m) {
-    live.busy = true;
-    var gain = m.n, wasKing = m.tier === "king", before = live.power;
-    if (window.SFX) SFX.click();
-    askMath(before, gain, "+", {
-      note: "吃掉它就加到自己身上 —— 先算：" + before + " 加 " + gain,
-      onRight: function (res, kind) {
-        m.alive = false;
-        renderEnts();
-        floatText("😋 吃掉了！");
-        live.eaten += 1;
-        rec().eaten = (rec().eaten || 0) + 1;
-        var just = markRight(before, gain, "+", res);
-        live.busy = false;
-        if (wasKing) kingDown();
-        var topped = addPower(gain);
-        syncHud();
-        afterKind(just);
-        checkMilestones();
-        if (topped) return;
-        if (quotaReached()) return;
-        bumpAct();
-        if (window.SFX) SFX.win();
-      },
-      onWrong: function () {
-        m.alive = false;
-        renderEnts();
-        markWrong();
-        live.busy = false;
-        live.coolUntil = Date.now() + 900;
-        tip("算错了，它一溜烟跑了：" + before + " + " + gain + " = " + (before + gain) + "。下一只再试一次。");
-        floatText("💨 它跑掉了");
-        bumpAct();
-      }
-    });
-  }
-
   /* 吃掉：随机出加法或减法，算对了才吃到 —— 加法和减法在这里是同等分量 */
   function eatMonster(m) {
     live.busy = true;
@@ -1025,13 +1057,14 @@
       floatText("😋 吃掉了！");
       live.eaten += 1;
       rec().eaten = (rec().eaten || 0) + 1;
-      healBy(gain);                                      // 吃掉小的能回血，但只回它那么多
+      var heal = healAmount(gain);                       // 吃掉小的能回血：它的一半，最多 HEAL_MAX
+      healBy(heal);
       var just = markRight(before, gain, op, res);
       live.busy = false;
       if (wasKing) kingDown();
       var topped = addPower(gain);
       syncHud();
-      tip("吃掉 " + nameOf(m.id) + "：力量 +" + gain + " → " + live.power + "，血 +" + gain + " → " + live.hp + "%");
+      tip("吃掉 " + nameOf(m.id) + "：力量 +" + gain + " → " + live.power + "，血 +" + heal + " → " + live.hp + "%");
       afterKind(just);
       checkMilestones();
       if (topped) return;
@@ -1343,10 +1376,13 @@
     _reviewBonus: reviewBonus,
     _dmgOf: dmgOf,
     _heal: healBy,
+    _healAmount: healAmount,
+    _hints: updateHints,
     _bite: bite,
     _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE_HP: BITE_HP, MIN_POWER: MIN_POWER,
               MIN_MON: MIN_MON, REVIEWS: REVIEWS, AGGRO_R: AGGRO_R, GIVE_UP_R: GIVE_UP_R,
-              CHASE_RATIO: CHASE_RATIO, BITE_MAX: BITE_MAX, START_HP: START_HP },
+              CHASE_RATIO: CHASE_RATIO, BITE_MAX: BITE_MAX, START_HP: START_HP,
+              GRACE_MS: GRACE_MS, HEAL_MAX: HEAL_MAX, OPEN_SHIELD: OPEN_SHIELD },
     _start: startRun,
     _live: function () { return live; },
     _tick: tick,
