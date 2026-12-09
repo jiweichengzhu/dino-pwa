@@ -1458,3 +1458,89 @@ input[type=number]{font-weight:800}
 }
 .eg-ent-review i{animation:egRuin 2.4s ease-in-out infinite}
 .eg-ent-review b{background:linear-gradient(135deg,#9fe8b8,#3fbf7f);color:#08240f}
+
+/* ===== 三关数学小游戏（v79）：打包成十 / 故事算术 / 数轴跳跃 ===== */
+.pk-levels{display:grid;gap:10px}
+.pk-level{
+  display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  padding:14px 16px;border-radius:18px;border:1px solid var(--line);
+  background:linear-gradient(135deg,#16223a,#101a2b);color:#e8eef8;min-height:74px;
+}
+.pk-level:active{transform:scale(.99)}
+.pk-level>i{font-size:26px;line-height:1;flex:0 0 auto}
+.pk-level>div{flex:1;min-width:0}
+.pk-level b{display:block;font-size:16px;font-weight:900}
+.pk-level span{display:block;font-size:11px;color:#a9bacd;margin-top:2px}
+.pk-level u{text-decoration:none;font-size:10px;color:#8e9db4;flex:0 0 auto}
+
+.pk-head{text-align:center}
+.pk-progress{font-size:11px;color:#8e9db4}
+.pk-progress b{color:var(--gold);font-size:13px}
+.pk-ask{font-size:16px;font-weight:900;line-height:1.45;margin-top:4px}
+.pk-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pk-opt{
+  min-height:60px;padding:12px 8px;border-radius:14px;
+  background:#16223a;border:1px solid #2c3d55;color:#e8eef8;
+  font-size:19px;font-weight:900;letter-spacing:.5px;
+}
+.pk-opt:active{transform:scale(.97)}
+.pk-opt.is-right{background:#1d5137;border-color:#3fbf7f;color:#d8ffe8}
+.pk-opt.is-wrong{background:#4a1f24;border-color:#c0505a;color:#ffd9dc}
+
+.pk-vis{display:grid;gap:8px;margin-bottom:10px}
+.pk-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-height:30px}
+.pk-tag{
+  font-style:normal;font-size:10px;font-weight:900;color:#9fb3cc;
+  background:#0d1524;border:1px solid var(--line);border-radius:999px;padding:2px 8px;margin-right:4px;
+}
+.pk-box{font-size:22px;line-height:1}
+.pk-box.big{font-size:26px}
+.pk-lo{font-size:17px;line-height:1}
+.pk-none{font-size:11px;color:#7f8ea6}
+.pk-eq{font-size:15px;font-weight:900;color:var(--gold);text-align:center;margin:6px 0 10px}
+.pk-msg{text-align:center;font-size:13px;font-weight:800;margin-bottom:10px}
+.pk-msg.good{color:#7be3a9}
+.pk-msg.bad{color:#ff9d9d}
+.pk-good{background:linear-gradient(180deg,#12301f,#0d1524)}
+.pk-bad{background:linear-gradient(180deg,#2a1216,#0d1524)}
+.pk-win{text-align:center}
+.pk-win-t{font-size:22px;font-weight:900;color:var(--gold);margin-bottom:6px}
+.pk-win-s{font-size:13px;color:#cfe0f5;line-height:1.6}
+.pk-award{font-size:20px;font-weight:900;color:var(--gold);margin:12px 0 16px}
+
+/* 故事算术 */
+.st-story{text-align:center}
+.st-emoji{font-size:40px;line-height:1}
+.st-text{font-size:15px;line-height:1.6;margin-top:8px;color:#e8eef8}
+.st-ask{font-size:15px;font-weight:900;color:var(--gold);margin-top:10px}
+.st-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pk-opt.st-eq{font-size:20px}
+.st-hint{font-size:12px;color:#a9bacd;text-align:center;margin-bottom:10px}
+.st-hint b{color:var(--gold);font-size:15px}
+.st-answer{font-size:14px;line-height:1.7;text-align:center;margin-bottom:8px}
+.st-answer b{color:var(--gold);font-size:16px}
+.st-wrong{
+  margin-top:10px;padding:8px 10px;border-radius:10px;font-size:12px;line-height:1.5;
+  background:#2a1216;border:1px solid #6b2f36;color:#ffd9dc;
+}
+
+/* 数轴跳跃 */
+.nl-card{padding-bottom:14px}
+.nl-line{
+  display:flex;align-items:flex-end;gap:2px;overflow-x:auto;padding:6px 2px 10px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.nl-line::-webkit-scrollbar{display:none}
+.nl-tick{
+  position:relative;flex:0 0 auto;min-width:40px;min-height:56px;
+  display:flex;flex-direction:column-reverse;align-items:center;justify-content:flex-start;gap:2px;
+  background:none;border:none;color:#a9bacd;border-radius:10px;
+  border-bottom:2px solid #33415a;padding-bottom:6px;
+}
+.nl-tick i{font-style:normal;font-size:16px;line-height:1;height:18px}
+.nl-tick b{font-size:12px;font-weight:800}
+.nl-tick.is-here{color:#ffce54;border-bottom-color:#ffce54}
+.nl-tick.is-here b{font-size:14px}
+.nl-tick.is-right{background:#12301f;color:#b8ffd4;border-bottom-color:#3fbf7f}
+.nl-tick.is-wrong{background:#2a1216;color:#ffc9cc;border-bottom-color:#d94b4b}
+.nl-eq{font-size:17px;font-weight:900;color:var(--gold);text-align:center;margin:8px 0}

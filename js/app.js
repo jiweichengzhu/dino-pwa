@@ -259,6 +259,9 @@
       '<div class="tile-grid">' +
         tile("btnIsland", "🏝️", "小岛漫游", "自由行走 · 驯服恐龙 · 随机战斗", "green", true) +
         tile("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
+        tile("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
+        tile("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
+        tile("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
         tile("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
         tile("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         tile("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
@@ -314,6 +317,21 @@
     if (egBtn) egBtn.addEventListener("click", function () {
       SFX.click();
       if (window.EatGame) window.EatGame.list();
+    });
+    var pkBtn = view.querySelector("#btnPlace");
+    if (pkBtn) pkBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Place) window.Place.render();
+    });
+    var stBtn = view.querySelector("#btnStory");
+    if (stBtn) stBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.StoryMath) window.StoryMath.render();
+    });
+    var nlBtn = view.querySelector("#btnNumLine");
+    if (nlBtn) nlBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.NumLine) window.NumLine.render();
     });
     var fsBtn = view.querySelector("#btnFossil");
     if (fsBtn) fsBtn.addEventListener("click", function () {
