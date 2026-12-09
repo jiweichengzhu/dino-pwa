@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v69";
+var CACHE = "dino-pinyin-v70";
 var ASSETS = [
   "./index.html",
   "./css/style.css",

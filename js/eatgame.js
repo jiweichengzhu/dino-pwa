@@ -1030,6 +1030,7 @@
     var r = rec();
     r.peaks = (r.peaks || 0) + 1;
     save();
+    checkMilestones();     // 先发星星再换屏，孩子才看得到"冲顶 +3 ⭐"
     settle("peak");
   }
 
