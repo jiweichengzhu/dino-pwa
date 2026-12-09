@@ -116,6 +116,16 @@
   var MAX_LV = 12;
   var REVIEWS = 2;           // 每片原野最多复习 2 道错题
 
+  /* ---------- 追击 ----------
+   * 比你大的恐龙闻到你就会跟上来，速度只有你的一半：能跑掉，但一停下算题就会被追上。
+   * 被咬掉的伤害 = 它的数字 ÷ 5（20 点 → 4 点伤害），所以越大的东西咬得越重。
+   */
+  var AGGRO_R = 430;         // 进到这么近就盯上你
+  var GIVE_UP_R = 780;       // 跑这么远它就放弃，走回原地
+  var CHASE_RATIO = 0.5;     // 追的速度 = 玩家的一半
+  var BITE_CD = 1500;        // 咬完退开一会儿，不会连着啃
+  var BITE_MAX = 60;         // 一口最多掉这么多血（防一击毙命）
+
   /* ---------- 题型清单：会了就打勾 ---------- */
   var KINDS = [
     { k: "add10", name: "10 以内加法",  eg: "5 + 3" },
@@ -298,7 +308,9 @@
       id: sp[Math.floor(rnd() * sp.length) % sp.length],
       tier: tier, base: base, lv: lv, hi: band[1],
       n: nOf(base, lv, tier, band[1]),
-      alive: true, x: spot.x, y: spot.y
+      alive: true, x: spot.x, y: spot.y,
+      ax: spot.x, ay: spot.y,        // 窝在哪儿：放弃追你就走回去
+      aggro: false
     };
   }
   function z_bottomTier(z) {
@@ -324,7 +336,7 @@
       acts: 0, round: 0,
       power: z.start, hp: START_HP,
       eaten: 0, kills: 0, ruinCount: 0, traps: 0, rights: 0, wrongs: 0,
-      streak: 0, streakBest: 0, reviews: 0,
+      streak: 0, streakBest: 0, reviews: 0, bites: 0, biteAt: 0, elMap: {},
       px: 200, py: 620, dir: 1, speed: 210,
       monsters: [], ruins: [],
       over: false, busy: false, coolUntil: 0,
@@ -444,7 +456,8 @@
           '<div class="sub">四片原野，四种数字。去哪片、练多大的数，你自己走。</div>' +
         "</div>" +
         '<div class="card">' +
-          '<div class="sub" style="font-size:10px;margin-bottom:8px">每道加减都要自己选答案，选对才算数。错过的题会记下来，之后在「复习古迹」里找你重算。</div>' +
+          '<div class="sub" style="font-size:10px;margin-bottom:8px">每道加减都要自己选答案，选对才算数；吃小的会随机出加法或减法。' +
+          '比你大的恐龙会追你（只有你一半快），被咬掉的是它数字的 1/5 —— 停下来算题就会挨咬。</div>' +
           '<div class="eg-zones">' +
             ZONES.map(function (z) {
               var g = r.grad[z.id] || 0;
@@ -568,6 +581,20 @@
         (r.review ? "复习古迹 · 上次错的题" : "遗迹 · 不知道里面是什么") + "</span></div>";
     });
     box.innerHTML = html;
+    // 记下每个格子对应的元素：追击时逐帧改它的 left/top，不用整块重画
+    live.elMap = {};
+    Array.prototype.forEach.call(box.children, function (el) {
+      var k = el.getAttribute && el.getAttribute("data-key");
+      if (k) live.elMap[k] = el;
+    });
+  }
+
+  function moveEntEl(m) {
+    if (!live || !live.elMap) return;
+    var el = live.elMap[m.key];
+    if (!el) return;
+    el.style.left = Math.round(m.x) + "px";
+    el.style.top = Math.round(m.y) + "px";
   }
 
   function placePlayer() {
@@ -679,7 +706,71 @@
       placePlayer();
       applyCamera();
     }
+    chaseUpdate(dt);
     if (!live.busy) checkContact();
+  }
+
+  /* ---------- 追击：比你大的恐龙会跟上来 ---------- */
+  function chaseUpdate(dt) {
+    if (!live || live.over) return;
+    var speed = live.speed * CHASE_RATIO;
+    var maxDmg = 0, biter = null;
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var big = m.n > live.power;
+      var dx = live.px - m.x, dy = live.py - m.y;
+      var d = Math.hypot(dx, dy) || 1;
+      if (big && d < AGGRO_R) m.aggro = true;
+      if (m.aggro && (!big || d > GIVE_UP_R)) m.aggro = false;
+
+      if (m.aggro) {
+        if (d > radiusOf(m) * 0.8) {
+          m.x += (dx / d) * speed * dt;
+          m.y += (dy / d) * speed * dt;
+          moveEntEl(m);
+        }
+        // 追上了就咬一口（答题时也在追，所以"停下来算"是有代价的）
+        if (d < radiusOf(m) && Date.now() >= (live.biteAt || 0)) {
+          var dmg = Math.min(BITE_MAX, Math.max(1, Math.round(m.n / 5)));
+          if (dmg > maxDmg) { maxDmg = dmg; biter = m; }
+        }
+      } else if (Math.abs(m.x - m.ax) > 1 || Math.abs(m.y - m.ay) > 1) {
+        // 慢慢走回自己的窝
+        var hx = m.ax - m.x, hy = m.ay - m.y, hd = Math.hypot(hx, hy) || 1;
+        m.x += (hx / hd) * speed * 0.6 * dt;
+        m.y += (hy / hd) * speed * 0.6 * dt;
+        moveEntEl(m);
+      }
+    });
+    if (biter && !live.busy) bite(biter, maxDmg);
+  }
+
+  /* 咬掉多少血：它的数字 ÷ 5（20 点 → 4 点）。传数字或传怪物都行 */
+  function healBy(n) {
+    if (!live) return 0;
+    live.hp = Math.min(START_HP, live.hp + Math.max(0, n));
+    return live.hp;
+  }
+
+  function dmgOf(m) {
+    var n = (typeof m === "number") ? m : ((m && m.n) || 0);
+    return Math.min(BITE_MAX, Math.max(1, Math.round(n / 5)));
+  }
+
+  function bite(m, dmg) {
+    if (!live || live.over || live.busy) return;
+    if (Date.now() < (live.biteAt || 0)) return;
+    live.biteAt = Date.now() + BITE_CD;
+    live.hp = Math.max(0, live.hp - dmg);
+    live.bites = (live.bites || 0) + 1;
+    floatText("🩸 被咬 −" + dmg + " 血");
+    var need = m.n - live.power;
+    tip("被 " + nameOf(m.id) + "（" + m.n + " 点）咬了一口：血 −" + dmg + "，还差 " + need +
+      " 点才打得过 —— 先跑开（它只有你一半快），去吃小的回血。");
+    pushAway(m, 74);
+    syncHud();
+    if (window.SFX) SFX.click();
+    if (live.hp <= 0) { settle("dead"); return; }
   }
 
   function radiusOf(m) { return CONTACT + (TIERS[m.tier].scale - 1) * 46; }
@@ -869,7 +960,7 @@
     if (!m.alive || live.busy) return;
     var c = compare(live.power, m.n);
     if (c > 0) return eatMonster(m);
-    if (c < 0) return blocked(m);
+    if (c < 0) return bite(m, dmgOf(m));      // 比你大的：不问你题，直接咬
     return equal(m);
   }
 
@@ -910,62 +1001,52 @@
     });
   }
 
-  function blocked(m) {
-    var need = m.n - live.power, bites = m.tier === "chief" || m.tier === "king";
+  /* 吃掉：随机出加法或减法，算对了才吃到 —— 加法和减法在这里是同等分量 */
+  function eatMonster(m) {
     live.busy = true;
+    var gain = m.n, wasKing = m.tier === "king", before = live.power;
+    var op = live.rnd() < 0.4 ? "−" : "+";
     if (window.SFX) SFX.click();
 
-    if (!bites) {
-      var leave = function (msg) {
+    var finish = function (ok, res) {
+      if (!ok) {
+        m.alive = false;
+        renderEnts();
+        markWrong();
         live.busy = false;
-        tip(msg);
-        floatText("✋ 还差 " + need + " 点");
-        pushAway(m, 44);
-        live.coolUntil = Date.now() + 1500;
-      };
-      askMath(m.n, live.power, "−", {
-        note: "它的数字减去你的数字 = 还差多少",
-        onRight: function (diff, kind) {
-          var just = markRight(m.n, live.power, "−", diff);
-          leave("打不过：" + nameOf(m.id) + " 有 " + m.n + " 点，你只有 " + live.power + " 点，还差 " + diff + " 点。先去吃小的，或者探索遗迹。");
-          afterKind(just);
-        },
-        onWrong: function (diff) {
-          markWrong();
-          leave("算错了：还差 " + diff + " 点（" + m.n + " − " + live.power + " = " + diff + "）。它把你撞了回来。");
-        }
-      });
-      return;
-    }
-
-    var before = live.power, want = BITE, taken = subAmount(before, want);
-    if (taken <= 0) {
-      live.hp = Math.max(1, live.hp - BITE_HP);
+        live.coolUntil = Date.now() + 900;
+        tip("算错了，它一溜烟跑了：正确是 " + res + "（" + before + (op === "−" ? " − " : " + ") + gain + "）。下一只再试。");
+        floatText("💨 它跑掉了");
+        bumpAct();
+        return;
+      }
+      m.alive = false;
+      renderEnts();
+      floatText("😋 吃掉了！");
+      live.eaten += 1;
+      rec().eaten = (rec().eaten || 0) + 1;
+      healBy(gain);                                      // 吃掉小的能回血，但只回它那么多
+      var just = markRight(before, gain, op, res);
       live.busy = false;
+      if (wasKing) kingDown();
+      var topped = addPower(gain);
       syncHud();
-      tip("被 " + nameOf(m.id) + " 咬了一口，不过你的力量已经到底了（最少留 " + MIN_POWER + " 点），只掉了血。");
-      floatText("🩸 血 −" + BITE_HP);
-      pushAway(m, 70);
-      live.coolUntil = Date.now() + 1800;
-      return;
-    }
-    var finish = function (ok, res, kind) {
-      live.power = subFloor(before, taken);
-      live.hp = Math.max(1, live.hp - BITE_HP);
-      live.busy = false;
-      if (ok) { var just = markRight(before, taken, "−", res); afterKind(just); } else { markWrong(); }
-      syncHud();
-      tip((ok ? "被 " : "算错了（" + before + " − " + taken + " = " + (before - taken) + "）：被 ") +
-        nameOf(m.id) + "（" + TIERS[m.tier].name + "）咬了一口：力量 " + before + " → " + live.power +
-        "，血 −" + BITE_HP + "。它还差 " + need + " 点才打得过，先躲开。");
-      floatText("🩸 力量 −" + taken);
-      pushAway(m, 70);
-      live.coolUntil = Date.now() + 1800;
+      tip("吃掉 " + nameOf(m.id) + "：力量 +" + gain + " → " + live.power + "，血 +" + gain + " → " + live.hp + "%");
+      afterKind(just);
+      checkMilestones();
+      if (topped) return;
+      if (quotaReached()) return;
+      bumpAct();
+      if (window.SFX) SFX.win();
     };
-    askMath(before, taken, "−", {
-      note: TIERS[m.tier].name + "不好惹 —— 会被咬掉多少，先算出来",
-      onRight: function (res, kind) { finish(true, res, kind); },
-      onWrong: function (res, kind) { finish(false, res, kind); }
+
+    askMath(before, gain, op, {
+      badge: op === "−" ? "🔍 你比它多多少" : "",
+      note: op === "−"
+        ? "它是 " + gain + "，你是 " + before + " —— 先算你比它多多少"
+        : "吃掉它就加到自己身上 —— 先算：" + before + " 加 " + gain,
+      onRight: function (res) { finish(true, res); },
+      onWrong: function (res) { finish(false, res); }
     });
   }
 
@@ -1204,6 +1285,7 @@
     if (!view) return;
     var z = live.zone;
     var title = reason === "grad" ? "🌟 " + z.name + " · 毕业！"
+      : reason === "dead" ? "💀 被咬倒了 · 这一趟结束"
       : reason === "doom" ? "💀 这一趟结束了" : "🏁 收工";
     view.innerHTML =
       '<div class="view"><div class="card eg-win">' +
@@ -1212,6 +1294,7 @@
           "力量 " + live.power + " / " + live.cap + "<br>" +
           "吃掉 " + live.eaten + " / " + live.quota + " 只 · 走了 " + live.round + " 轮<br>" +
           "算对 " + live.rights + " 题 · 算错 " + live.wrongs + " 题 · 最长连对 " + live.streakBest +
+          (live.bites ? "<br>被咬了 " + live.bites + " 口" : "") +
           (live.reviews ? "<br>复习古迹答对 " + live.reviews + " 题" : "") +
         "</div>" +
         '<div class="eg-rec" style="margin-bottom:10px">' +
@@ -1258,7 +1341,12 @@
     _kindsRec: kindsRec, _kindsDone: kindsDoneCount, _learnKind: learnKind,
     _miss: missList, _noteMiss: noteMiss, _takeMiss: takeMiss, _clearMiss: clearMiss,
     _reviewBonus: reviewBonus,
-    _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE: BITE, BITE_HP: BITE_HP, MIN_POWER: MIN_POWER, MIN_MON: MIN_MON, REVIEWS: REVIEWS },
+    _dmgOf: dmgOf,
+    _heal: healBy,
+    _bite: bite,
+    _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE_HP: BITE_HP, MIN_POWER: MIN_POWER,
+              MIN_MON: MIN_MON, REVIEWS: REVIEWS, AGGRO_R: AGGRO_R, GIVE_UP_R: GIVE_UP_R,
+              CHASE_RATIO: CHASE_RATIO, BITE_MAX: BITE_MAX, START_HP: START_HP },
     _start: startRun,
     _live: function () { return live; },
     _tick: tick,
