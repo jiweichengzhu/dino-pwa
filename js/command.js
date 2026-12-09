@@ -202,8 +202,14 @@
         forbid = { obj: fType, x: fat[0], y: fat[1] };
       }
     }
-    /* 干扰物：让人分心，但不影响判定 */
-    var deco = [["flower", 2], ["rock", 1], ["tree", 1]];
+    /* 干扰物：让人分心，但不影响判定。
+     * 注意：大树要是题目里点了名，就不能再放一棵 —— 否则"走到大树旁边"到底去哪棵？
+     * 一句指令在棋盘上只能有一个落点。 */
+    var treeUsed = false;
+    goals.forEach(function (g) { if (g.obj === "tree") treeUsed = true; });
+    if (forbid && forbid.obj === "tree") treeUsed = true;
+    var deco = [["flower", 2], ["rock", 1]];
+    if (!treeUsed) deco.push(["tree", 1]);
     deco.forEach(function (d) {
       for (var k = 0; k < d[1]; k++) {
         var c = pickGoalCell(grid, dino, 1, 99, rnd, taken);
