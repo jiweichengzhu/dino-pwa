@@ -1067,35 +1067,61 @@ input[type=number]{font-weight:800}
 
 /* ===== 食物链沙盘：真实推演画面（v53）===== */
 .fw-field{
-  position:relative;height:270px;margin:10px 0 6px;border-radius:16px;overflow:hidden;
-  background:
-    linear-gradient(#0f1726 0%, #122033 42%, #17301f 62%, #1d3a22 100%);
+  position:relative;height:290px;margin:10px 0 6px;border-radius:16px;overflow:hidden;
+  background:linear-gradient(#0b1424 0%, #122236 38%, #17301f 60%, #1d3a22 100%);
   border:1px solid var(--line);
 }
-.fw-field::after{       /* 地平线的一点点光 */
-  content:"";position:absolute;left:0;right:0;top:44%;height:40px;pointer-events:none;
-  background:linear-gradient(rgba(120,200,140,.10),transparent);
+.fw-field::after{
+  content:"";position:absolute;left:0;right:0;top:46%;height:44px;pointer-events:none;
+  background:linear-gradient(rgba(140,210,150,.12),transparent);
 }
-.fw-tok{
-  position:absolute;transform:translate(-50%,-50%);line-height:1;
-  transition:opacity .3s ease,transform .3s ease;pointer-events:none;
-  filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));
+/* 山和湖 */
+.fw-hills{
+  position:absolute;left:0;right:0;top:30%;height:34%;pointer-events:none;
+  background:
+    radial-gradient(60% 100% at 18% 100%, #1b2c3f 0 60%, transparent 61%),
+    radial-gradient(48% 88% at 40% 100%, #22364a 0 60%, transparent 61%),
+    radial-gradient(70% 120% at 78% 100%, #1a2a3d 0 60%, transparent 61%);
+  opacity:.9;
 }
-.fw-tok-p{font-size:14px;opacity:.95}
-.fw-tok-h{font-size:19px}
-.fw-tok-c{font-size:21px}
-.fw-tok.fw-new{animation:fwPop .42s cubic-bezier(.2,1.3,.4,1) both}
-.fw-tok.fw-gone{opacity:0;transform:translate(-50%,-50%) scale(.4)}
-.fw-tok.fw-pulse{animation:fwPulse .42s ease-in-out 2}
-@keyframes fwPop{
-  0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
-  60%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}
-  100%{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.fw-lake{
+  position:absolute;left:6%;bottom:10%;width:26%;height:14%;pointer-events:none;
+  border-radius:50%;background:radial-gradient(closest-side,#1f4f7a,#143a5c 70%,transparent);
+  box-shadow:inset 0 0 12px rgba(120,200,255,.35);
 }
-@keyframes fwPulse{
-  0%,100%{transform:translate(-50%,-50%) scale(1)}
-  50%{transform:translate(-50%,-52%) scale(1.18)}
+.fw-sky{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.fw-sky-sun i{position:absolute;right:8%;top:6%;font-size:26px;animation:fwSun 4.5s ease-in-out infinite}
+@keyframes fwSun{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.12);opacity:1}}
+.fw-sky-cloud::before,.fw-sky-cloud::after{
+  content:"☁️";position:absolute;font-size:24px;opacity:.55;animation:fwDrift 22s linear infinite;
 }
+.fw-sky-cloud::before{top:8%;left:-20%}
+.fw-sky-cloud::after{top:22%;left:-45%;font-size:18px;animation-duration:30s}
+.fw-sky-wind::before,.fw-sky-wind::after{
+  content:"";position:absolute;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(200,225,255,.55),transparent);
+  animation:fwGust 3.4s linear infinite;
+}
+.fw-sky-wind::before{top:26%;left:-40%;width:46%}
+.fw-sky-wind::after{top:44%;left:-60%;width:38%;animation-delay:1.1s}
+@keyframes fwGust{from{transform:translateX(0)}to{transform:translateX(220%)}}
+.fw-sky-rain::before{
+  content:"";position:absolute;inset:-20% 0 0 0;
+  background-image:repeating-linear-gradient(105deg,rgba(150,200,255,.5) 0 1px,transparent 1px 9px);
+  animation:fwRain .55s linear infinite;opacity:.8;
+}
+@keyframes fwRain{from{transform:translateY(-14px)}to{transform:translateY(14px)}}
+.fw-sky-snow::before{
+  content:"";position:absolute;inset:-20% 0 0 0;
+  background-image:radial-gradient(rgba(255,255,255,.85) 1.4px,transparent 1.6px);
+  background-size:22px 22px;animation:fwSnow 5s linear infinite;opacity:.75;
+}
+@keyframes fwSnow{from{transform:translateY(-22px)}to{transform:translateY(22px)}}
+@keyframes fwDrift{from{transform:translateX(0)}to{transform:translateX(320%)}}
+.fw-forecast{
+  font-size:11px;margin-top:6px;padding:5px 8px;border-radius:9px;
+  background:#0d1524;border:1px solid var(--line);color:#cfe0f5;
+}
+.fw-forecast b{color:var(--gold)}
 .fw-cap{
   font-size:12px;line-height:1.5;text-align:center;color:#cfe0f5;
   min-height:34px;padding:6px 8px;border-radius:10px;background:#0d1524;border:1px solid var(--line);
