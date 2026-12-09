@@ -673,6 +673,7 @@
     floatText("😋 吃掉了！");
     showEquation(before, gain, "+", function (sum) {
       live.eaten += 1;
+      rec().eaten += 1;            // 累计吃掉（跨趟数），"累计吃掉 30 只"这类奖励靠它
       live.busy = false;
       if (wasKing) kingDown();
       var topped = addPower(gain);
