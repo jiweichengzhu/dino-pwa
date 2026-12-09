@@ -388,8 +388,8 @@
           '<div class="sub" style="font-size:10px;margin-top:8px">个头越大、徽章颜色越红，数字通常越大 —— 但还是要自己比一遍</div>' +
         "</div>" +
         '<div class="card eg-rec">' +
-          '<div class="eg-rec-i"><span>击败大首领</span><b>' + r.kills + "</b></div>" +
-          '<div class="eg-rec-i"><span>力量冲顶</span><b>' + r.peaks + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计击败</span><b>' + r.kills + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计冲顶</span><b>' + r.peaks + "</b></div>" +
           '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
           '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
         "</div>" +
@@ -898,7 +898,7 @@
       "最终力量 " + live.power + " / " + MAX_POWER, 
       "走了 " + live.round + " 轮 · 吃掉 " + live.eaten + " 只",
       "探索遗迹 " + live.ruinCount + " 次（其中 " + live.traps + " 次是陷阱）",
-      "击败大首领 " + live.kills + " 只"
+      "本趟击败大首领 " + live.kills + " 只"
     ];
     var title = reason === "peak" ? "🌟 力量冲顶 " + MAX_POWER + "！"
       : reason === "doom" ? "💀 这一趟结束了" : "🏁 收工";
@@ -907,8 +907,8 @@
         '<div class="eg-win-t">' + title + "</div>" +
         '<div class="eg-win-s">' + lines.join("<br>") + "</div>" +
         '<div class="eg-rec" style="margin-bottom:10px">' +
-          '<div class="eg-rec-i"><span>击败大首领</span><b>' + r.kills + "</b></div>" +
-          '<div class="eg-rec-i"><span>力量冲顶</span><b>' + r.peaks + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计击败</span><b>' + r.kills + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计冲顶</span><b>' + r.peaks + "</b></div>" +
           '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
           '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
         "</div>" +
