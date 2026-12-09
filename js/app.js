@@ -245,21 +245,35 @@
       installHint() +
       '<div class="card" style="text-align:center">' +
         '<div class="sub">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
-        '<div class="hit-target" id="homeDino" style="max-width:330px;margin:0 auto"></div>' +
-        '<div class="sub" style="margin-top:2px">👆 点头、身体、尾巴、腿和手臂，摸摸它！</div>' +
+        '<div class="hit-target" id="homeDino" style="max-width:240px;margin:0 auto"></div>' +
+        '<div class="sub tiny-note" style="margin-top:0">👆 点头、身体、尾巴、腿和手臂，摸摸它！</div>' +
         stageBadge +
         growthRoad(stage, d.xp) +
-        '<div class="sub" style="font-size:11px;margin-top:4px">' + esc(stageInfo(stage).desc) + "</div>" +
+        '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
         '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
-        '<button class="btn green sm" id="btnIsland" style="margin-top:8px">🏝️ 小岛漫游 · 自由行走/随机战斗</button>' +
-        '<button class="btn blue sm" id="btnWardrobe" style="margin-top:8px">🧰 装扮 · 已穿 ' + eqCount + ' / 7 件（点这里换）</button>' +
-        '<button class="btn purple sm" id="btnMaze" style="margin-top:8px">🧩 迷宫编程 · 给恐龙排指令</button>' +
-        '<button class="btn ghost sm" id="btnFoodWeb" style="margin-top:8px">🔗 食物链沙盘 · 自己做实验</button>' +
-        '<button class="btn orange sm" id="btnOlympic" style="margin-top:8px">🏆 恐龙运动会 · 先猜谁会赢</button>' +
-        '<button class="btn ghost sm" id="btnFossil" style="margin-top:8px">🦴 化石骨骼拼图 · 把骨头拼起来</button>' +
-        '<button class="btn red sm" id="btnEatGame" style="margin-top:8px">🦖 大吃小 · 数字小世界</button>' +
         renderTag() +
         '</div>' +
+
+      // v78：玩法的入口从"一长串小按钮"改成"一眼能扫完的大方块"（每个 76px 高，手指好按）
+      '<div class="section-title">🎮 玩什么</div>' +
+      '<div class="tile-grid">' +
+        tile("btnIsland", "🏝️", "小岛漫游", "自由行走 · 驯服恐龙 · 随机战斗", "green", true) +
+        tile("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
+        tile("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
+        tile("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
+        tile("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
+        tile("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
+        tile("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
+      "</div>" +
+
+      // v78：学习和领奖励挪成一组，跟上面的"游戏"分开，扫一眼就知道区别
+      '<div class="section-title">📖 学什么 · 领奖励</div>' +
+      '<div class="tile-grid">' +
+        tile("", "📖", "学院学习", "拼音 · 识字 · 数学", "blue", false, "academy") +
+        tile("", "⚔️", "热血战斗", "答题让恐龙变强", "red", false, "battle") +
+        tile("", "🎁", "抽盲盒", "恐龙与稀有装备", "", false, "gacha") +
+        tile("", "🏛️", "图书馆", "古诗 · 阅读闯关", "purple", false, "library") +
+      "</div>" +
 
       '<div class="section-title">🌱 今日成长</div>' +
       '<div class="card" style="padding:12px">' +
@@ -270,14 +284,6 @@
         "</div>" +
         '<div class="mastery-list">' + domainRows() + "</div>" +
         '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
-      "</div>" +
-
-      '<div class="section-title">🏫 今天想做什么？</div>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-        bigBtn("📖 学院学习", "拼音 · 识字 · 数学", "academy", "blue") +
-        bigBtn("⚔️ 热血战斗", "答题让恐龙变强", "battle", "red") +
-        bigBtn("🎁 抽盲盒", "恐龙与稀有装备", "gacha", "") +
-        bigBtn("🏛️ 图书馆", "古诗 · 阅读闯关", "library", "purple") +
       "</div>" +
 
       '<div class="section-title">📚 我的收藏</div>' +
@@ -399,9 +405,18 @@
     el.innerHTML = txt + (fails > 0 ? "（渲染层降级 " + fails + " 次）" : "");
   }
   function bigBtn(title, sub, tab, cls) {
-    return '<button class="btn ' + cls + '" data-go="' + tab + '" style="flex-direction:column;padding:14px 10px;gap:2px">' +
-      '<span style="font-size:18px">' + title + "</span>" +
-      '<span style="font-size:11px;font-weight:600;opacity:.75">' + sub + "</span></button>";
+    return '<button class="btn big-tile ' + cls + '" data-go="' + tab + '">' +
+      '<span class="t-name">' + title + "</span>" +
+      '<span class="t-sub">' + sub + "</span></button>";
+  }
+
+  /* 玩法入口方块：图标 + 名字 + 一行说明，整块都能点（≥56px 高，手指好按）*/
+  function tile(id, ico, name, sub, cls, wide, go) {
+    return '<button class="btn tile ' + cls + (wide ? " wide" : "") + '"' +
+      (id ? ' id="' + id + '"' : "") + (go ? ' data-go="' + go + '"' : "") + ">" +
+      '<span class="t-ico">' + ico + "</span>" +
+      '<span class="t-name">' + name + "</span>" +
+      '<span class="t-sub">' + sub + "</span></button>";
   }
 
   /* ---------- 安装提示 ---------- */
