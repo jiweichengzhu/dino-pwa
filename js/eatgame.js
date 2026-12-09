@@ -71,28 +71,28 @@
    */
   var ZONES = [
     {
-      id: "meadow", name: "幼崽草原", icon: "🌾", start: 5, cap: 90, quota: 10,
+      id: "meadow", name: "幼崽草原", icon: "🌾", start: 5, cap: 40, quota: 10,
       desc: "这里的怪都是 1 位数",
       bands: { mob: [1, 8], elite: [9, 12] },
       plan: [["mob", 8], ["elite", 1]],
       props: ["🌾", "🌿", "🌱", "🪨"]
     },
     {
-      id: "rocks", name: "乱石坡", icon: "🪨", start: 20, cap: 260, quota: 9,
+      id: "rocks", name: "乱石坡", icon: "🪨", start: 20, cap: 120, quota: 9,
       desc: "这里的怪是两位数",
       bands: { mob: [8, 24], elite: [25, 40], chief: [41, 55] },
       plan: [["mob", 7], ["elite", 2], ["chief", 1]],
       props: ["🪨", "🌲", "🦴", "🌵"]
     },
     {
-      id: "swamp", name: "迷雾沼泽", icon: "🌫️", start: 60, cap: 700, quota: 7,
+      id: "swamp", name: "迷雾沼泽", icon: "🌫️", start: 60, cap: 300, quota: 7,
       desc: "这里的怪到一百多",
       bands: { mob: [25, 70], elite: [71, 120], chief: [130, 200] },
       plan: [["mob", 5], ["elite", 3], ["chief", 1]],
       props: ["🌫️", "🍄", "🌿", "💧"]
     },
     {
-      id: "ash", name: "灰烬火山", icon: "🌋", start: 150, cap: 1800, quota: 6,
+      id: "ash", name: "灰烬火山", icon: "🌋", start: 150, cap: 750, quota: 6,
       desc: "这里的怪是三位数",
       bands: { mob: [70, 130], elite: [140, 210], chief: [230, 330], king: [380, 520] },
       plan: [["mob", 4], ["elite", 3], ["chief", 1], ["king", 1]],
@@ -448,9 +448,11 @@
   function addPower(add) {
     if (!live) return false;
     live.power = Math.min(live.cap, live.power + add);
-    if (live.power >= live.cap) { graduate(); return true; }
+    // 到顶不再毕业（v76）：到顶只是力量停下来，这一趟还得吃满配额。
+    // 到顶之后不再出加法，只出"你比它多多少" —— 算式的数字依然是真的。
     return false;
   }
+  function atCap() { return !!live && live.power >= live.cap; }
 
   function ruinRoll(rnd) {
     var r = rnd();
@@ -805,6 +807,35 @@
   }
 
   /* 咬掉多少血：它的数字 ÷ 5（20 点 → 4 点）。传数字或传怪物都行 */
+  /* 每吃两只：挑一两只怪，把它的数字抬到"你力量的 1.3~1.8 倍"。
+   * 你到顶了、场上也得有躲着走的东西 —— 这是"到顶"之后唯一的威胁来源。
+   * 抬过的怪把 base/hi 一起钉死，长大时不会被盖回去。
+   */
+  function boostHunters() {
+    if (!live || live.over) return 0;
+    if (live.eaten % 2 !== 0) return 0;
+    var pool = live.monsters.filter(function (m) { return m.alive && m.n <= live.power; });
+    if (!pool.length) return 0;
+    var want = Math.min(pool.length, 1 + (live.rnd() < 0.5 ? 1 : 0));
+    var got = 0;
+    for (var i = 0; i < want && pool.length; i++) {
+      var m = pool.splice(Math.floor(live.rnd() * pool.length), 1)[0];
+      if (!m) break;
+      var target = Math.max(live.power + 1, Math.round(live.power * (1.3 + live.rnd() * 0.5)));
+      m.n = target;
+      m.base = target;
+      m.hi = target;
+      m.lv = 1;
+      m.aggro = false;
+      got += 1;
+    }
+    if (got) {
+      renderEnts();
+      floatText("😠 有 " + got + " 只恐龙盯上你了");
+    }
+    return got;
+  }
+
   /* 吃一只回多少血：它数字的一半，最多 HEAL_MAX —— 回血不能白给，不然血形同虚设 */
   function healAmount(n) {
     var v = (typeof n === "number") ? n : ((n && n.n) || 0);
@@ -1037,7 +1068,9 @@
   function eatMonster(m) {
     live.busy = true;
     var gain = m.n, wasKing = m.tier === "king", before = live.power;
-    var op = live.rnd() < 0.4 ? "−" : "+";
+    // 到顶了就不再出加法（力量不会再涨，出加法就是撒谎），
+    // 只问"你比它多多少" —— 数字全是真的，照样吃掉、回血、计入配额。
+    var op = atCap() ? "−" : (live.rnd() < 0.4 ? "−" : "+");
     if (window.SFX) SFX.click();
 
     var finish = function (ok, res) {
@@ -1062,13 +1095,17 @@
       var just = markRight(before, gain, op, res);
       live.busy = false;
       if (wasKing) kingDown();
+      var wasAtCap = atCap();
       var topped = addPower(gain);
       syncHud();
-      tip("吃掉 " + nameOf(m.id) + "：力量 +" + gain + " → " + live.power + "，血 +" + heal + " → " + live.hp + "%");
+      tip(wasAtCap
+        ? "吃掉 " + nameOf(m.id) + "：力量已经到本区极限 " + live.cap + "，这一只算进去了 —— 血 +" + heal + " → " + live.hp + "%"
+        : "吃掉 " + nameOf(m.id) + "：力量 +" + gain + " → " + live.power + "，血 +" + heal + " → " + live.hp + "%");
       afterKind(just);
       checkMilestones();
       if (topped) return;
       if (quotaReached()) return;
+      boostHunters();                                    // 每吃两只，抬一两只怪到"你的 1.3~1.8 倍"
       bumpAct();
       if (window.SFX) SFX.win();
     };
@@ -1327,6 +1364,7 @@
           "力量 " + live.power + " / " + live.cap + "<br>" +
           "吃掉 " + live.eaten + " / " + live.quota + " 只 · 走了 " + live.round + " 轮<br>" +
           "算对 " + live.rights + " 题 · 算错 " + live.wrongs + " 题 · 最长连对 " + live.streakBest +
+          (live.power >= live.cap ? "<br>力量到顶了 —— 本区极限 " + live.cap : "") +
           (live.bites ? "<br>被咬了 " + live.bites + " 口" : "") +
           (live.reviews ? "<br>复习古迹答对 " + live.reviews + " 题" : "") +
         "</div>" +
@@ -1377,6 +1415,8 @@
     _dmgOf: dmgOf,
     _heal: healBy,
     _healAmount: healAmount,
+    _atCap: atCap,
+    _boostHunters: boostHunters,
     _hints: updateHints,
     _bite: bite,
     _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE_HP: BITE_HP, MIN_POWER: MIN_POWER,
