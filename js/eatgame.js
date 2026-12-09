@@ -32,7 +32,7 @@
     {
       id: 1, name: "小山谷", start: 5, boss: 20,
       prey: [
-        { id: "protocera", n: 2 }, { id: "psittaco", n: 3 }, { id: "oviraptor", n: 4 },
+        { id: "proto", n: 2 }, { id: "psittaco", n: 3 }, { id: "oviraptor", n: 4 },
         { id: "dromaeo", n: 7 }, { id: "deinonych", n: 9 }, { id: "raptor", n: 14 }
       ],
       boxes: [6, 10],
@@ -41,7 +41,7 @@
     {
       id: 2, name: "红岩谷", start: 8, boss: 32,
       prey: [
-        { id: "protocera", n: 3 }, { id: "dilopho", n: 5 }, { id: "cerato", n: 6 },
+        { id: "proto", n: 3 }, { id: "dilopho", n: 5 }, { id: "cerato", n: 6 },
         { id: "allosaur", n: 11 }, { id: "utahraptor", n: 13 }, { id: "torvo", n: 20 }
       ],
       boxes: [7, 12],
@@ -50,7 +50,7 @@
     {
       id: 3, name: "巨兽荒原", start: 10, boss: 45,
       prey: [
-        { id: "gallimi", n: 4 }, { id: "dromaeo", n: 14 }, { id: "cerato", n: 7 }, { id: "dilopho", n: 9 },
+        { id: "compsognath", n: 4 }, { id: "dromaeo", n: 14 }, { id: "cerato", n: 7 }, { id: "dilopho", n: 9 },
         { id: "gorgosaur", n: 15 }, { id: "tarbosaur", n: 18 }, { id: "mapusaur", n: 25 },
         { id: "spino", n: 30 }
       ],
