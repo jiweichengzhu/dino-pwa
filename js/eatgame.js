@@ -32,6 +32,8 @@
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function ri(rnd, lo, hi) { return lo + Math.floor(rnd() * (hi - lo + 1)); }
   function subFloor(a, b) { return Math.max(MIN_POWER, a - Math.max(1, b)); }
+  /* 实际能减掉多少：力量有地板，算式必须和真正掉的血一致 */
+  function subAmount(power, want) { return Math.max(0, Math.min(want, power - MIN_POWER)); }
 
   function mulberry32(seed) {
     var a = seed >>> 0;
@@ -76,8 +78,8 @@
   /* 力量封顶 99 —— 这不是难度限制，是"数学上必须封顶"：
    * 吃掉 = 把自己的力量换成"自己 + 对方"，如果对方也在无限长大，力量会指数爆炸
    * （实测 160 次行动能到 10^16，孩子面对的数字就完全失去意义了）。
-   * 封顶 99 之后，每一次加法都在 100 以内，孩子自己算得出来。 */
-  var MAX_POWER = 99;
+   * 封顶 199 之后，每一次加法都还在孩子算得出的范围里（而且现在必须自己算出答案）。 */
+  var MAX_POWER = 199;
   var MAX_LV = 10;           // 怪物最多长到 10 级（大首领封顶 20+9*2=38）
   var BITE_HP = 10;
   var START_POWER = 5;
@@ -108,7 +110,7 @@
     if (!s.eatgame || typeof s.eatgame !== "object") s.eatgame = {};
     var r = s.eatgame;
     if (!r.done || typeof r.done !== "object") r.done = {};
-    ["kills", "eaten", "runs", "peaks", "bestPower", "bestEaten", "bestRound"].forEach(function (k) {
+    ["kills", "eaten", "runs", "peaks", "rights", "wrongs", "bestPower", "bestEaten", "bestRound"].forEach(function (k) {
       if (typeof r[k] !== "number") r[k] = 0;
     });
     return r;
@@ -122,6 +124,9 @@
     { id: "peak1",  award: 3, text: "力量冲顶 " + MAX_POWER, need: function (r) { return r.peaks >= 1; } },
     { id: "eat120", award: 4, text: "累计吃掉 120 只",  need: function (r) { return r.eaten >= 120; } }
   ];
+  function markRight() { live.rights += 1; rec().rights += 1; }
+  function markWrong() { live.wrongs += 1; rec().wrongs += 1; }
+
   function checkMilestones() {
     var r = rec(), got = [];
     MILESTONES.forEach(function (m) {
@@ -230,7 +235,7 @@
     live = {
       seed: s, rnd: rnd, seq: 0,
       acts: 0, round: 0, kingGap: 0,
-      power: START_POWER, hp: START_HP, eaten: 0, kills: 0, ruinCount: 0, traps: 0,
+      power: START_POWER, hp: START_HP, eaten: 0, kills: 0, ruinCount: 0, traps: 0, rights: 0, wrongs: 0,
       px: 200, py: 780, dir: 1, speed: 210,
       monsters: [], ruins: [],
       over: false, busy: false, coolUntil: 0,
@@ -370,12 +375,13 @@
           '<div class="sub">一片原野，没有关卡。走过去碰到谁，事情就地发生。</div>' +
         "</div>" +
         '<div class="card eg-rules">' +
-          '<div class="eg-rule"><b>比你小</b><span>吃掉它，力量相加 · 5 + 3 = 8</span></div>' +
-          '<div class="eg-rule"><b>比你大</b><span>撞回来，先算差多少 · 12 − 5 = 7</span></div>' +
-          '<div class="eg-rule"><b>一样大</b><span>三种结果：平局 / 惨胜 / 同归于尽</span></div>' +
-          '<div class="eg-rule"><b>遗迹 🏛️</b><span>可能加力量，也可能减力量 —— 进去了才知道</span></div>' +
+          '<div class="eg-rule"><b>要自己算</b><span>每题四个答案，选对才算数；选错它会跑掉，但会告诉你正确答案</span></div>' +
+          '<div class="eg-rule"><b>比你小</b><span>吃掉它，力量相加 · 5 + 3 = ? 要你自己算出 8</span></div>' +
+          '<div class="eg-rule"><b>比你大</b><span>先算出还差多少 · 12 − 5 = ? 才知道要补多少</span></div>' +
+          '<div class="eg-rule"><b>一样大</b><span>三种结果：平局 / 惨胜 / 同归于尽（这个不用算）</span></div>' +
+          '<div class="eg-rule"><b>遗迹 🏛️</b><span>可能是宝库也可能是陷阱，进去一样要算 − 或 +</span></div>' +
           '<div class="eg-rule"><b>每走 3 步</b><span>全场怪物长大一级，数字跟着往上长</span></div>' +
-          '<div class="eg-rule"><b>目标</b><span>力量涨到 ' + MAX_POWER + ' 点就算冲顶，全程都是 100 以内的加减</span></div>' +
+          '<div class="eg-rule"><b>目标</b><span>力量涨到 ' + MAX_POWER + ' 点就算冲顶</span></div>' +
         "</div>" +
         '<div class="card">' +
           '<div class="eg-tier-row">' +
@@ -391,7 +397,7 @@
           '<div class="eg-rec-i"><span>累计击败</span><b>' + r.kills + "</b></div>" +
           '<div class="eg-rec-i"><span>累计冲顶</span><b>' + r.peaks + "</b></div>" +
           '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
-          '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计算对</span><b>' + r.rights + "</b></div>" +
         "</div>" +
         '<button class="btn red block" id="egGo" style="margin-top:10px">出发走进原野 ▶</button>' +
         '<div class="sub" style="font-size:10px;text-align:center;margin-top:8px">左下摇杆走，或者点地图上想去的地方</div>' +
@@ -663,56 +669,101 @@
     return equal(m);
   }
 
+  /* 吃掉：先自己算加法，算对了才加到自己身上 */
   function eatMonster(m) {
     live.busy = true;
-    var gain = m.n, wasKing = m.tier === "king";
-    var before = live.power;
-    m.alive = false;
-    renderEnts();
+    var gain = m.n, wasKing = m.tier === "king", before = live.power;
     if (window.SFX) SFX.click();
-    floatText("😋 吃掉了！");
-    showEquation(before, gain, "+", function (sum) {
-      live.eaten += 1;
-      rec().eaten += 1;            // 累计吃掉（跨趟数），"累计吃掉 30 只"这类奖励靠它
-      live.busy = false;
-      if (wasKing) kingDown();
-      var topped = addPower(gain);
-      syncHud();
-      checkMilestones();
-      if (topped) return;
-      bumpAct();
-      if (window.SFX) SFX.win();
-    }, { note: "你 " + before + " 点，它 " + gain + " 点 —— 吃掉就加到自己身上" });
+    askMath(before, gain, "+", {
+      note: "吃掉它就加到自己身上 —— 先算：" + before + " 加 " + gain + " 是多少",
+      onRight: function () {
+        m.alive = false;
+        renderEnts();
+        floatText("😋 吃掉了！");
+        live.eaten += 1;
+        rec().eaten += 1;            // 累计吃掉（跨趟数），"累计吃掉 30 只"这类奖励靠它
+        markRight();
+        live.busy = false;
+        if (wasKing) kingDown();
+        var topped = addPower(gain);
+        syncHud();
+        checkMilestones();
+        if (topped) return;
+        bumpAct();
+        if (window.SFX) SFX.win();
+      },
+      onWrong: function () {
+        m.alive = false;
+        renderEnts();
+        markWrong();
+        live.busy = false;
+        live.coolUntil = Date.now() + 900;
+        tip("算错了，它一溜烟跑了：" + before + " + " + gain + " = " + (before + gain) + "。下一只再试一次。");
+        floatText("💨 它跑掉了");
+        bumpAct();
+      }
+    });
   }
 
+  /* 打不过 */
   function blocked(m) {
     var need = m.n - live.power, bites = m.tier === "chief" || m.tier === "king";
     live.busy = true;
     if (window.SFX) SFX.click();
+
     if (!bites) {
       // 小怪、精英怪只是把你撞回来 —— 这道减法就是"还差多少"
-      showEquation(m.n, live.power, "−", function (diff) {
+      var leave = function (msg) {
         live.busy = false;
-        tip("打不过：" + nameOf(m.id) + " 有 " + m.n + " 点，你只有 " + live.power + " 点，还差 " + diff + " 点。先去吃小的，或者探索遗迹。");
-        floatText("✋ 还差 " + diff + " 点");
+        tip(msg);
+        floatText("✋ 还差 " + need + " 点");
         pushAway(m, 44);
         live.coolUntil = Date.now() + 1500;
-      }, { note: "它的数字减去你的数字，就是还差多少", done: "还差 " + need + " 点才打得过" });
+      };
+      askMath(m.n, live.power, "−", {
+        note: "它的数字减去你的数字 = 还差多少",
+        onRight: function (diff) {
+          markRight();
+          leave("打不过：" + nameOf(m.id) + " 有 " + m.n + " 点，你只有 " + live.power + " 点，还差 " + diff + " 点。先去吃小的，或者探索遗迹。");
+        },
+        onWrong: function (diff) {
+          markWrong();
+          leave("算错了：还差 " + diff + " 点（" + m.n + " − " + live.power + " = " + diff + "）。它把你撞了回来。");
+        }
+      });
       return;
     }
-    // 小首领和大首领会咬人：力量当场减掉
-    var before = live.power;
-    showEquation(before, BITE, "−", function (left) {
-      live.power = subFloor(before, BITE);
+
+    // 小首领和大首领会咬人：力量当场减掉，被咬掉多少先自己算
+    var before = live.power, taken = subAmount(before, BITE);
+    if (taken <= 0) {
       live.hp = Math.max(1, live.hp - BITE_HP);
       live.busy = false;
       syncHud();
-      tip("被 " + nameOf(m.id) + "（" + TIERS[m.tier].name + "）咬了一口：力量 " + before + " → " + live.power +
-        "，血 −" + BITE_HP + "。它还差 " + need + " 点才打得过，先躲开。");
-      floatText("🩸 力量 −" + BITE);
+      tip("被 " + nameOf(m.id) + " 咬了一口，不过你的力量已经到底了（最少留 " + MIN_POWER + " 点），只掉了血。");
+      floatText("🩸 血 −" + BITE_HP);
       pushAway(m, 70);
       live.coolUntil = Date.now() + 1800;
-    }, { note: TIERS[m.tier].name + "不好惹，被咬到就掉力量", done: "力量剩 " + subFloor(before, BITE) + " 点 · 血 −" + BITE_HP });
+      return;
+    }
+    var finish = function (ok) {
+      live.power = subFloor(before, taken);
+      live.hp = Math.max(1, live.hp - BITE_HP);
+      live.busy = false;
+      if (ok) markRight(); else markWrong();
+      syncHud();
+      tip((ok ? "被 " : "算错了（" + before + " − " + taken + " = " + (before - taken) + "）：被 ") +
+        nameOf(m.id) + "（" + TIERS[m.tier].name + "）咬了一口：力量 " + before + " → " + live.power +
+        "，血 −" + BITE_HP + "。它还差 " + need + " 点才打得过，先躲开。");
+      floatText("🩸 力量 −" + taken);
+      pushAway(m, 70);
+      live.coolUntil = Date.now() + 1800;
+    };
+    askMath(before, taken, "−", {
+      note: TIERS[m.tier].name + "不好惹 —— 会被咬掉多少，先算出来",
+      onRight: function () { finish(true); },
+      onWrong: function () { finish(false); }
+    });
   }
 
   function equal(m) {
@@ -759,6 +810,7 @@
     applyCamera();
   }
 
+  /* 遗迹：宝库要算加法，陷阱要算减法，先自己算 */
   function takeRuin(r) {
     if (!r.alive || live.busy) return;
     live.busy = true;
@@ -767,31 +819,72 @@
     if (window.SFX) SFX.click();
     var out = ruinRoll(live.rnd);
     var before = live.power;
+
     if (out.k === "add") {
-      showEquation(before, out.n, "+", function (sum) {
-        live.ruinCount += 1;
-        live.busy = false;
-        var topped = addPower(out.n);
-        syncHud();
-        tip("遗迹里是宝库：力量 " + before + " → " + live.power);
-        floatText("✨ 力量 +" + out.n);
-        checkMilestones();
-        if (topped) return;
-        bumpAct();
-        if (window.SFX) SFX.win();
-      }, { note: "遗迹门口的封泥碎了 —— 里面是宝藏", done: "力量 +" + out.n });
+      askMath(before, out.n, "+", {
+        note: "遗迹门口的封泥碎了 —— 是宝藏，先算：" + before + " 加 " + out.n,
+        onRight: function () {
+          live.ruinCount += 1;
+          markRight();
+          live.busy = false;
+          var topped = addPower(out.n);
+          syncHud();
+          tip("遗迹里是宝库：力量 " + before + " → " + live.power);
+          floatText("✨ 力量 +" + out.n);
+          checkMilestones();
+          if (topped) return;
+          bumpAct();
+          if (window.SFX) SFX.win();
+        },
+        onWrong: function () {
+          live.ruinCount += 1;
+          markWrong();
+          live.busy = false;
+          live.coolUntil = Date.now() + 600;
+          tip("算错了，遗迹塌了：" + before + " + " + out.n + " = " + (before + out.n) + "。宝库没来得及搬。（力量不变）");
+          floatText("💨 遗迹塌了");
+          bumpAct();
+        }
+      });
       return;
     }
-    showEquation(before, out.n, "−", function (left) {
-      live.power = subFloor(before, out.n);
+
+    var taken = subAmount(before, out.n);
+    if (taken <= 0) {
       live.ruinCount += 1;
       live.traps += 1;
       live.busy = false;
       syncHud();
-      tip("遗迹里是陷阱：力量 " + before + " → " + live.power + "（力量最少留 " + MIN_POWER + " 点）");
-      floatText("💥 力量 −" + out.n);
+      tip("遗迹里是陷阱，但机关没伤到你 —— 力量已经到底了（最少留 " + MIN_POWER + " 点）。");
+      floatText("💥 什么都没掉");
       bumpAct();
-    }, { note: "遗迹里的机关弹了出来", done: "力量剩 " + subFloor(before, out.n) + " 点" });
+      return;
+    }
+    askMath(before, taken, "−", {
+      note: "遗迹里的机关弹了出来 —— 先算：" + before + " 减 " + taken,
+      onRight: function () {
+        live.power = subFloor(before, taken);
+        live.ruinCount += 1;
+        live.traps += 1;
+        markRight();
+        live.busy = false;
+        syncHud();
+        tip("遗迹里是陷阱：力量 " + before + " → " + live.power + "（力量最少留 " + MIN_POWER + " 点）");
+        floatText("💥 力量 −" + taken);
+        bumpAct();
+      },
+      onWrong: function () {
+        live.power = subFloor(before, taken);
+        live.ruinCount += 1;
+        live.traps += 1;
+        markWrong();
+        live.busy = false;
+        syncHud();
+        tip("算错了，机关照样弹了出来：" + before + " − " + taken + " = " + live.power + "。");
+        floatText("💥 力量 −" + taken);
+        bumpAct();
+      }
+    });
   }
 
   function kingDown() {
@@ -816,32 +909,93 @@
     if (k) k.textContent = String(live.kills);
   }
 
-  /* ---------- 算式 ---------- */
+  /* ---------- 算式：答案要孩子自己点出来 ----------
+   * 以前是"先出问号，一秒后自己显示答案"——孩子只是看着数字变，没真的算。
+   * 现在是四选一：选对了才算数，选错了会告诉他正确答案，但这一下白费。
+   */
   function calc(a, b, op) { return op === "−" ? a - b : a + b; }
 
-  function showEquation(a, b, op, then, opts) {
-    opts = opts || {};
-    var hold = opts.hold || 2100;
+  var OPT_OFFSETS = [1, -1, 2, -2, 10, -10, 9, 11, -9, 20, -20];
+
+  /* 四个选项：正确答案 + 三个"容易算错"的邻居（±1 ±2 ±10） */
+  function choicesFor(res, count) {
+    count = count || 4;
+    var out = [res], i, v;
+    for (i = 0; i < OPT_OFFSETS.length && out.length < count; i++) {
+      v = res + OPT_OFFSETS[i];
+      if (v > 0 && out.indexOf(v) === -1) out.push(v);
+    }
+    i = 3;
+    while (out.length < count) {
+      v = res + i;
+      if (v > 0 && out.indexOf(v) === -1) out.push(v);
+      i += 1;
+    }
+    return out;
+  }
+
+  function shuffle(arr, rnd) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor((rnd ? rnd() : Math.random()) * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function closeStage() {
     var stage = $("egStage");
-    var result = calc(a, b, op);
-    if (!stage) { then(result); return; }
+    if (stage) { stage.classList.remove("show"); stage.innerHTML = ""; }
+  }
+
+  function askMath(a, b, op, o) {
+    o = o || {};
+    var stage = $("egStage");
+    var res = calc(a, b, op);
+    if (!stage) { (o.onRight || function () {})(res); return; }
+    var opts = shuffle(choicesFor(res, o.count || 4), live ? live.rnd : null);
     stage.innerHTML = '<div class="eg-modal">' +
       '<div class="eg-eq"><b>' + a + '</b><span class="eg-op">' + op + "</span><b>" + b +
       '</b><span class="eg-op">=</span><b class="eg-res">?</b></div>' +
-      '<div class="eg-eq-note">' + esc(opts.note || (op === "−" ? a + " 减去 " + b + " 是多少？" : "先有 " + a + "，再加 " + b + " 点")) + "</div>" +
+      '<div class="eg-eq-note">' + esc(o.note || (op === "−" ? a + " 减 " + b + " 是多少？" : a + " 加 " + b + " 是多少？")) + "</div>" +
+      '<div class="eg-opts">' + opts.map(function (v) {
+        return '<button class="eg-opt" data-v="' + v + '">' + v + "</button>";
+      }).join("") + "</div>" +
       "</div>";
     stage.classList.add("show");
-    var res = stage.querySelector(".eg-res"), note = stage.querySelector(".eg-eq-note");
-    setTimeout(function () {
-      if (res) { res.textContent = String(result); res.classList.add("is-in"); }
-      if (note && opts.done) note.textContent = opts.done;
-      if (window.SFX) SFX.win();
-    }, Math.round(hold * 0.45));
-    setTimeout(function () {
-      stage.classList.remove("show");
-      stage.innerHTML = "";
-      then(result);
-    }, hold);
+
+    var done = false;
+    var btns = stage.querySelectorAll(".eg-opt");
+    var resEl = stage.querySelector(".eg-res");
+    var noteEl = stage.querySelector(".eg-eq-note");
+    Array.prototype.forEach.call(btns, function (btn) {
+      btn.addEventListener("click", function () {
+        if (done) return;
+        done = true;
+        var picked = parseInt(btn.getAttribute("data-v"), 10);
+        var right = picked === res;
+        if (resEl) { resEl.textContent = String(res); resEl.classList.add("is-in"); }
+        if (right) {
+          btn.classList.add("is-right");
+          if (window.SFX) SFX.win();
+          setTimeout(function () {
+            closeStage();
+            (o.onRight || function () {})(res);
+          }, 620);
+        } else {
+          btn.classList.add("is-wrong");
+          Array.prototype.forEach.call(btns, function (b2) {
+            if (parseInt(b2.getAttribute("data-v"), 10) === res) b2.classList.add("is-right");
+          });
+          if (noteEl) noteEl.textContent = a + (op === "−" ? " 减 " : " 加 ") + b + " 是 " + res + "（你选的是 " + picked + "）";
+          if (window.SFX) SFX.click();
+          setTimeout(function () {
+            closeStage();
+            (o.onWrong || o.onRight || function () {})(res);
+          }, 1700);
+        }
+      });
+    });
   }
 
   function showEqualResult(out, m) {
@@ -898,7 +1052,8 @@
       "最终力量 " + live.power + " / " + MAX_POWER, 
       "走了 " + live.round + " 轮 · 吃掉 " + live.eaten + " 只",
       "探索遗迹 " + live.ruinCount + " 次（其中 " + live.traps + " 次是陷阱）",
-      "本趟击败大首领 " + live.kills + " 只"
+      "本趟击败大首领 " + live.kills + " 只",
+      "算对 " + live.rights + " 题 · 算错 " + live.wrongs + " 题"
     ];
     var title = reason === "peak" ? "🌟 力量冲顶 " + MAX_POWER + "！"
       : reason === "doom" ? "💀 这一趟结束了" : "🏁 收工";
@@ -909,7 +1064,7 @@
         '<div class="eg-rec" style="margin-bottom:10px">' +
           '<div class="eg-rec-i"><span>累计击败</span><b>' + r.kills + "</b></div>" +
           '<div class="eg-rec-i"><span>累计冲顶</span><b>' + r.peaks + "</b></div>" +
-          '<div class="eg-rec-i"><span>累计吃掉</span><b>' + r.eaten + "</b></div>" +
+          '<div class="eg-rec-i"><span>累计算对</span><b>' + r.rights + "</b></div>" +
           '<div class="eg-rec-i"><span>最高力量</span><b>' + r.bestPower + "</b></div>" +
         "</div>" +
         '<button class="btn green" id="egAgain">再走一趟 ▶</button>' +
@@ -974,6 +1129,10 @@
     _spawnKing: spawnKing,
     _ruinRoll: ruinRoll,
     _subFloor: subFloor,
+    _subAmount: subAmount,
+    _choices: choicesFor,
+    _askMath: askMath,
+    _stage: function () { return $("egStage"); },
     _checkMilestones: checkMilestones,
     _minPower: MIN_POWER,
     _maxPower: MAX_POWER,

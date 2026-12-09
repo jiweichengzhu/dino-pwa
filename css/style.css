@@ -1341,3 +1341,15 @@ input[type=number]{font-weight:800}
 .eg-rec-i b{font-size:15px;color:var(--gold)}
 
 .eg-hud2 .eg-hud-item b i{font-style:normal;font-size:11px;color:#8e9db4;font-weight:700}
+
+/* ===== 大吃小：答对才算数（v69）===== */
+.eg-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.eg-opt{
+  padding:13px 0;border-radius:12px;background:#16223a;border:1px solid #2c3d55;
+  color:#e8eef8;font-size:21px;font-weight:900;letter-spacing:.5px;
+  transition:background .15s ease,border-color .15s ease,transform .1s ease;
+}
+.eg-opt:active{transform:scale(.96)}
+.eg-opt.is-right{background:#1d5137;border-color:#3fbf7f;color:#d8ffe8;box-shadow:0 0 12px rgba(63,191,127,.4)}
+.eg-opt.is-wrong{background:#4a1f24;border-color:#c0505a;color:#ffd9dc}
+.eg-modal{max-width:360px}
