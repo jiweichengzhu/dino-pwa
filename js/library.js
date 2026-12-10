@@ -1,6 +1,6 @@
 /* ===== 图书馆：《小学生必背古诗词》绘声绘色 =====
  * 逐字注音、系统语音朗读整首、诚实自评；
- * 每首首次读对 +5★（≤10★ 上限内），形成"学诗→得星→抽盲盒"闭环。
+ * v96：古诗改为「只记成长 + 一点经验」，不再产星 —— 诚实自评不该直接换盲盒。
  */
 (function (root) {
   "use strict";
@@ -23,7 +23,7 @@
       '<button class="btn ghost sm" id="libBack" style="margin-bottom:8px">← 返回学院</button>' +
       '<div class="card">' +
         "<h2>🏛️ 图书馆</h2>" +
-        '<div class="sub">当前难度：<b style="color:var(--gold)">' + grade + " 年级" + (allowAdv ? "（允许超前）" : "") + "</b> · 可读古诗 <b>" + visible.length + " / " + D.POEMS.length + "</b> 首 · 每首读对 +5 ⭐</div>" +
+        '<div class="sub">当前难度：<b style="color:var(--gold)">' + grade + " 年级" + (allowAdv ? "（允许超前）" : "") + "</b> · 可读古诗 <b>" + visible.length + " / " + D.POEMS.length + "</b> 首 · 读对只记成长，不产星</div>" +
         '<div class="bar green"><i style="width:' + Math.round(visible.length / D.POEMS.length * 100) + '%"></i></div>' +
         '<div class="sub" style="font-size:11px;margin-top:4px">年级越高，会解锁更多古诗；家长可在家长面板调整年级</div>' +
       "</div>" +
@@ -90,7 +90,7 @@
       "</div>" +
       (earned
         ? '<div class="sub" style="text-align:center;margin-top:12px;color:var(--green)">✅ 这首已经读过了，真棒！</div>'
-        : '<button class="btn green block" id="poemOk" style="margin-top:12px">✅ 我读对了！+5 ⭐</button>' +
+        : '<button class="btn green block" id="poemOk" style="margin-top:12px">✅ 我读对了</button>' +
           '<div class="sub" style="text-align:center;margin-top:8px">先听 🔊，再跟读一遍，由孩子诚实自评</div>') +
       "</div>";
     view.querySelector("#poemBack").addEventListener("click", function () { Speak.stop(); render(); });
@@ -104,7 +104,9 @@
     var okBtn = view.querySelector("#poemOk");
     if (okBtn) {
       okBtn.addEventListener("click", function () {
-        J.grantPass(5, 8, "古诗读对《" + p.title + "》");
+        /* v96：古诗是「诚实自评」，不该直接产星（114 首 × 5⭐ = 570⭐ 能换来盲盒和装备）。
+         * 只记成长（读过哪几首）和一点经验，星星留给孩子真正答对的题。 */
+        J.grantPass(0, 3, "古诗读对《" + p.title + "》");
         S.state.poems[p.id] = 5;
         S.markPoem(p.id);
         S.recordAnswer("poem", true);

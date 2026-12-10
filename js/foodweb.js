@@ -230,6 +230,13 @@
 
   /* ---------- 界面 ---------- */
   var animating = false, skipFlag = false, phaseTimer = null, liveFinish = null;
+  /* v96：先押后验 —— 只"看"推演是学不到因果的，先押一个数，材料才会打自己的脸 */
+  var guess = null, lastJudge = null;
+  var GUESSES = [
+    { k: "more", label: "草会变多" },
+    { k: "less", label: "草会变少" },
+    { k: "same", label: "差不多" }
+  ];
 
   function render() {
     var view = $("view");
@@ -269,8 +276,17 @@
             "</div>";
           }).join("") +
         "</div>" +
+        '<div class="card fw-guess-card">' +
+          '<div class="fw-guess-q">先押一个：明年草会变多，还是变少？</div>' +
+          '<div class="fw-guess-row">' +
+            GUESSES.map(function (g) {
+              return '<button class="fw-guess' + (guess === g.k ? " is-on" : "") + '" data-guess="' + g.k + '">' + g.label + "</button>";
+            }).join("") +
+          "</div>" +
+          (lastJudge ? '<div class="fw-judge">' + esc(lastJudge) + "</div>" : "") +
+        "</div>" +
         '<div class="fw-actions">' +
-          '<button class="btn green" id="fwStep">过一年 ▶</button>' +
+          '<button class="btn green" id="fwStep">过一年 ▶' + (guess ? "（已押）" : "") + '</button>' +
           '<button class="btn ghost" id="fwReset">重来</button>' +
         "</div>" +
         '<div class="fw-chart" id="fwChart"></div>' +
@@ -287,6 +303,15 @@
         w2[k] = clamp((w2[k] || 0) + d, 0, cap);
         if (window.SFX) SFX.click();
         save();
+        render();
+      });
+    });
+    view.querySelectorAll("[data-guess]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (animating) return;
+        if (window.SFX) SFX.click();
+        guess = b.getAttribute("data-guess");
+        lastJudge = null;
         render();
       });
     });
@@ -495,6 +520,26 @@
       w.balancedYears = 0;
     }
     save();
+
+    var myGuess = guess;
+    if (myGuess) {
+      var rec = (S.state.foodweb.guess && typeof S.state.foodweb.guess === "object") ? S.state.foodweb.guess : { n: 0, ok: 0 };
+      var diff = next.plants - before.plants;
+      var actual = diff > 3 ? "more" : (diff < -3 ? "less" : "same");
+      var right = (actual === myGuess);
+      rec.n += 1;
+      if (right) rec.ok += 1;
+      S.state.foodweb.guess = rec;
+      var why = actual === "more" ? ("阳光 " + Math.round(cl.sun * 100) + "%、雨水 " + Math.round(cl.rain * 100) + "%，草长了 " + Math.round(next.grew) + " 株")
+        : (actual === "less" ? ("草被吃掉 " + Math.round(next.eatenByHerb) + " 株，只长出 " + Math.round(next.grew) + " 株") : "草多长了 " + Math.round(next.grew) + " 株，也被吃了不少，差不多持平");
+      var mine = myGuess === "more" ? "会变多" : (myGuess === "less" ? "会变少" : "差不多");
+      var fact = actual === "more" ? "变多了" : (actual === "less" ? "变少了" : "差不多");
+      lastJudge = (right ? "🎯 押对了！" : "🤔 没押中：") + "你押" + mine + "，结果草" + fact + (Math.abs(diff) > 0 ? "（" + (diff > 0 ? "+" : "") + Math.round(diff) + " 株）" : "") + "。" + why + "。";
+      guess = null;
+      save();
+    } else {
+      lastJudge = null;
+    }
 
     animating = true;
     skipFlag = false;

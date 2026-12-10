@@ -477,16 +477,15 @@
     if (!it) return;
     G.items.splice(i, 1);
     G.collected++;
-    var stars = it.rare ? rnd(4, 8) : rnd(1, 3);
-    // 研究站：同一地形驯服满 4 只后，这片地形每次捡星星多给 1 颗
+    /* v96：小岛不再发星星（20 分钟走路能刷 150~400⭐，学习一轮只有 3⭐ —— 孩子的最优策略
+      变成了去岛上走路）。捡到东西给经验，探索和驯服的乐趣一样都在。 */
     var here = biomeAt(G.px, G.py);
     var bonus = (S.isStationOpen && S.isStationOpen(here)) ? 1 : 0;
-    stars += bonus;
-    S.grantStars(stars);
-    S.addXP(it.rare ? 8 : 3);
+    var xpGot = (it.rare ? 4 : 2) + bonus * 1;
+    S.addXP(xpGot);
     S.save();
     if (window.FX) FX.play("pickup");
-    if (App) App.toast("⭐ 捡到 " + stars + " 颗星星！" + (bonus ? "（研究站 +1）" : ""));
+    if (App) App.toast("✨ 经验 +" + xpGot + (bonus ? "（研究站加成）" : ""));
     var el = document.querySelector('.isl-item[data-item="' + (it.id != null ? it.id : i) + '"]');
     if (el && el.parentNode) el.parentNode.removeChild(el);
     var c = document.getElementById("islCount");
@@ -671,12 +670,11 @@
       if (Math.abs(it.x - G.px) < 52 && Math.abs(it.y - G.py) < 52) {
         G.items.splice(i, 1);
         G.collected++;
-        var stars = it.rare ? rnd(4, 8) : rnd(1, 3);
-        S.grantStars(stars);
-        S.addXP(it.rare ? 8 : 3);
+        var xpGot2 = it.rare ? 4 : 2;
+        S.addXP(xpGot2);
         S.save();
         if (window.FX) FX.play("pickup");
-        if (App) App.toast("⭐ 捡到 " + stars + " 颗星星！");
+        if (App) App.toast("✨ 经验 +" + xpGot2);
         var el = document.querySelector('.isl-item[data-item="' + (it.id != null ? it.id : i) + '"]');
         if (el && el.parentNode) el.parentNode.removeChild(el);
         var c = document.getElementById("islCount");
@@ -693,13 +691,12 @@
       if (b.visited) continue;
       if (Math.abs(b.x - G.px) < 85 && Math.abs(b.y - G.py) < 85) {
         b.visited = true;
-        S.grantStars(3);
-        S.addXP(10);
+        S.addXP(2);
         S.save();
         var el = document.querySelector('.isl-building[data-b="' + i + '"]');
         if (el) el.classList.add("visited");
         if (window.FX) FX.play("pickup");
-        if (App) App.toast(b.icon + " 发现「" + b.name + "」 +3⭐");
+        if (App) App.toast(b.icon + " 发现「" + b.name + "」 ✨ +2");
         S.addGrowth("在小岛发现了" + b.name, b.icon);
         renderMinimap();
       }
@@ -720,9 +717,9 @@
     var r = Math.random();
     var out = [];
     if (r < 0.42) {
-      var stars = rnd(8, 26);
-      S.grantStars(stars); S.save();
-      out.push({ type: "star", n: stars });
+      var bx = rnd(6, 14);
+      S.addXP(bx); S.save();
+      out.push({ type: "xp", n: bx });
     } else if (r < 0.68) {
       var xp = rnd(12, 30);
       S.addXP(xp);
@@ -739,7 +736,7 @@
         var owned = S.state.gear.some(function (g) { return g.id === it.id; });
         if (!owned) { S.state.gear.push({ id: it.id, slot: slot.id }); S.save(); out.push({ type: "gear", item: it, slot: slot, rarity: rar }); }
         else { var shard = rar * 5; S.addXP(shard); out.push({ type: "shard", item: it, n: shard }); }
-      } else { var s2 = rnd(5, 12); S.grantStars(s2); S.save(); out.push({ type: "star", n: s2 }); }
+      } else { var s2 = rnd(6, 12); S.addXP(s2); S.save(); out.push({ type: "xp", n: s2 }); }
     } else if (r < 0.97) {
       S.state.eggs += 1; S.save();
       out.push({ type: "egg", n: 1 });
@@ -751,13 +748,13 @@
         if (!owned2) { S.state.gear.push({ id: myth.id, slot: slot2.id }); S.save(); out.push({ type: "gear", item: myth, slot: slot2, rarity: myth.tier, myth: true }); }
         else { var shard2 = myth.tier * 6; S.addXP(shard2); out.push({ type: "shard", item: myth, n: shard2 }); }
       }
-      var s3 = rnd(10, 20); S.grantStars(s3); S.save(); out.push({ type: "star", n: s3 });
+      var s3 = rnd(10, 18); S.addXP(s3); S.save(); out.push({ type: "xp", n: s3 });
     }
     return out;
   }
   function chestLootHTML(out) {
     return out.map(function (l) {
-      if (l.type === "star") return '<div class="isl-chest-row">⭐ 星星 +' + l.n + "</div>";
+      if (l.type === "xp") return '<div class="isl-chest-row">✨ 经验 +' + l.n + "</div>";
       if (l.type === "xp") return '<div class="isl-chest-row">📈 经验 +' + l.n + "</div>";
       if (l.type === "egg") return '<div class="isl-chest-row egg">🥚 恐龙蛋 +1（去盲盒孵化）</div>';
       if (l.type === "gear") return '<div class="isl-chest-row gear">🎁 ' + (D.RARITIES && D.RARITIES[l.rarity - 1] ? D.RARITIES[l.rarity - 1].name : "") + "·" + esc(l.item.name) + "（" + esc(l.slot.name) + "）</div>";

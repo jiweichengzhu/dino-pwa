@@ -1733,3 +1733,15 @@ input[type=number]{font-weight:800}
 /* ===== v95：没唤醒的神兽不摆"成品"（画幼灵 + 压暗），唤醒后才是真形 ===== */
 .my-card:not(.is-owned) .my-thumb{filter:grayscale(.75) brightness(.55)}
 .my-card.is-ready:not(.is-owned) .my-thumb{filter:grayscale(.25) brightness(.85)}
+
+/* ===== v96：食物链「先押后验」 ===== */
+.fw-guess-card{padding:10px 12px}
+.fw-guess-q{font-size:12.5px;color:#cfdcef;text-align:left;margin-bottom:8px}
+.fw-guess-row{display:flex;gap:8px}
+.fw-guess{
+  flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card2);
+  color:#dfe8f6;font-size:13px;font-weight:800;
+}
+.fw-guess.is-on{border-color:#c9a227;background:linear-gradient(135deg,#2a2412,#1a2030);color:#ffd27a}
+.fw-judge{margin-top:8px;font-size:12px;line-height:1.6;text-align:left;color:#bfe8cd;
+  background:#12261a;border:1px solid #2c5138;border-radius:10px;padding:8px 10px}
