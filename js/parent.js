@@ -253,6 +253,11 @@
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
     if (window.Detective) rows += gameRow("🔍", "谁在说谎", st.detective, 3, window.Detective._levels.length);
     if (window.WordProblem) rows += gameRow("🔎", "读题三关", st.wordproblem, 3, window.WordProblem._types.length);
+    if (window.Island && st.island && st.island.ok) {
+      var ir = st.island.ratioSum && st.island.n ? (st.island.ratioSum / st.island.n) : 1;
+      rows += '<div class="settings-row"><div><div class="sl">🏝️ 小岛探索</div><div class="sd">完成 ' +
+        st.island.ok + ' 次 · 平均绕路 ' + (Math.round(ir * 10) / 10) + ' 倍（1 倍＝笔直走过去）</div></div></div>';
+    }
     if (window.Express) {
       rows += '<div class="settings-row"><div><div class="sl">🎤 讲给我听</div><div class="sd">讲清楚 ' +
         window.Express._cleared() + " / " + window.Express._items.length + " 个知识点 · 讲过 " +

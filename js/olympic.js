@@ -284,8 +284,10 @@
     if (window.SFX) SFX.click();
     if (live.timer) clearTimeout(live.timer);
     var shown = false;
+    var myRound = live.round;   /* v101：记住这是第几场的动画，晚到的定时器不许污染下一场 */
     var doReveal = function () {
       if (shown) return;
+      if (live.round !== myRound) return;
       shown = true;
       if (live.timer) { clearTimeout(live.timer); live.timer = null; }
       reveal(x, win, side, right, msgs);

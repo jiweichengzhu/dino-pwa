@@ -22,12 +22,12 @@
     { icon: "🛖", name: "部落帐篷" }, { icon: "🗼", name: "瞭望哨塔" },
     { icon: "⛲", name: "森林喷泉" }, { icon: "🏕️", name: "探险营地" }
   ];
-  var MM_BASE_RANGE = 1400; // 小地图基础范围（±1400）
-  /* 队伍里有嗅探专长（翼龙/盗龙/棘龙）时视野扩大 60% */
-  function mmRange() {
-    var ex = (S && S.expertiseSet) ? S.expertiseSet() : null;
-    return MM_BASE_RANGE * (ex && ex.sniff ? 1.6 : 1);
-  }
+  var MM_BASE_RANGE = 900;
+  var QUEST_KINDS = {
+    chest: { icon: "🎁", text: "找一个宝箱" },
+    bld: { icon: "🏛️", text: "走到一座建筑" },
+    wild: { icon: "🦖", text: "遇到一只野生恐龙" }
+  };  // 小地图基础范围（±900；v101 从 1400 收下来，不然图上全是小点）
 
   /* v34：地形 → 物种生态位（不同 biome 出不同物种） */
   var BIOME_PLANS = {
@@ -38,7 +38,15 @@
     flower: ["saur", "cera"],
     grass: ["ther", "rapt", "steg", "saur"]
   };
-  var BIOME_NAMES = { jungle: "丛林", lake: "湖边", mud: "泥地", sand: "沙地", flower: "花田", grass: "草地" };
+  /* 地形一张表：名字给孩子看，颜色给小地图用（v101 剃刀官：原来是两张 6 key 的表并排放） */
+  var BIOME_META = {
+    jungle: { name: "丛林", color: "#1f6b3d" },
+    lake:   { name: "湖边", color: "#2f86b8" },
+    mud:    { name: "泥地", color: "#6d5a44" },
+    sand:   { name: "沙地", color: "#c9b17c" },
+    flower: { name: "花田", color: "#a8629b" },
+    grass:  { name: "草地", color: "#3e9a5c" }
+  };
 
   var G = null;
   var keys = {};
@@ -243,6 +251,8 @@
         '<div class="isl-hud-txt">🏝️ 小岛漫游 · 击败 <b id="islCount">' + G.collected + '</b> · 宝箱 <b id="islChestCount">' + G.chests.length + '</b> · 🦕 图鉴 <b id="islDex">' + S.dexCount() + '</b> · ⭐ ' + S.state.stars +
           (partyBadges() ? " · " + partyBadges() : "") +
           (S.stationCount && S.stationCount() ? " · 🔬 " + S.stationCount() : "") + "</div>" +
+        (G.quest ? '<div class="isl-quest" id="islQuest">' + G.quest.icon + " " + esc(G.quest.text) +
+          (G.quest.left ? " · 还有约 " + G.quest.left + " 步" : "") + "</div>" : "") +
         '<button class="btn ghost sm" id="islBack">离开小岛</button>' +
       "</div>" +
       '<div class="isl-mapbox">' +
@@ -264,13 +274,15 @@
             party.map(followerHTML).join("") +
             "</div>" +
           "</div>" +
+        '<div class="isl-minimap" id="islMinimap">' +
+          '<canvas id="islMmCanvas" width="124" height="124"></canvas>' +
         "</div>" +
-        '<div class="isl-minimap" id="islMinimap"></div>' +
         '<div class="isl-coord" id="islCoord"></div>' +
         '<button class="isl-act" id="islAction" hidden>' +
           '<span class="isl-act-ico" id="islActIco">🎁</span>' +
           '<span class="isl-act-txt" id="islActTxt">开宝箱</span>' +
         "</button>" +
+      "</div>" +
       "</div>" +
       '<div class="isl-controls">' +
         '<div class="isl-stick" id="islStick">' +
@@ -533,41 +545,204 @@
     if (cd) cd.textContent = "坐标 " + Math.round(G.px) + ", " + Math.round(G.py) + " · 地图 " + MAP_W + "×" + MAP_H;
   }
 
-  /* 小地图：显示玩家周围 ±MM_RANGE 的局部地图，玩家永远在中心，实体随移动实时刷新 */
-  function mmDot(cls, x, y, icon) {
-    var R = mmRange();
-    var lx = 50 + (x - G.px) / (2 * R) * 100;
-    var ly = 50 + (y - G.py) / (2 * R) * 100;
-    var edge = lx < 3 || lx > 97 || ly < 3 || ly > 97;
-    lx = Math.max(3, Math.min(97, lx));
-    ly = Math.max(3, Math.min(97, ly));
-    return '<div class="isl-mm-dot ' + cls + (edge ? " edge" : "") +
-      '" style="left:' + lx.toFixed(1) + "%;top:" + ly.toFixed(1) + '%">' + (icon || "") + "</div>";
+  /* ---------- 小地图（v101）----------
+   * 以前是一堆小圆点铺在 96px 的格子里，还挂在 .isl-view 上 —— 被 HUD 盖住了，等于没有。
+   * 现在：锚在地图右上角、124px、canvas 真画地形，每 0.12 秒重画一次（跟着人走实时变化）。
+   * 画什么：地形色块 / 湖（蓝）/ 建筑图标 / 宝箱 / 化石 / 掉落 / 野生恐龙 / 跟随伙伴 / 玩家箭头 / 视野框。
+   * 明显信息：正上方 N 指北、底下一条「🌿草地 · 🎁2 🦖3 🏛️1」的数、右下角比例尺。
+   */
+  var MM_SIZE = 124;
+  function mmRange() {
+    var ex = (S && S.expertiseSet) ? S.expertiseSet() : null;
+    return MM_BASE_RANGE * (ex && ex.sniff ? 1.35 : 1);
+  }
+  var MM_WORLD_PX = 256;
+  function buildMmWorld() {
+    if (typeof document === "undefined" || !document.createElement) return null;
+    var cv = document.createElement("canvas");
+    if (!cv || !cv.getContext) return null;
+    cv.width = MM_WORLD_PX; cv.height = MM_WORLD_PX;
+    var g = cv.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#0a1a26";
+    g.fillRect(0, 0, MM_WORLD_PX, MM_WORLD_PX);
+    var kk = MM_WORLD_PX / MAP_W;
+    (G.biomes || []).forEach(function (b) {
+      if (!b || !b.w || !b.h) return;
+      g.fillStyle = (BIOME_META[b.kind] || BIOME_META.grass).color;
+      g.fillRect((b.x - b.w / 2) * kk, (b.y - b.h / 2) * kk, Math.max(1, b.w * kk), Math.max(1, b.h * kk));
+    });
+    return cv;
   }
   function renderMinimap() {
-    var mm = document.getElementById("islMinimap");
-    if (!mm) return;
-    var vp = document.getElementById("islViewport");
-    var vw = (vp && vp.clientWidth) || 360, vh = (vp && vp.clientHeight) || 300;
-    if (!mm.querySelector(".isl-mm-player")) {
-      var R0 = mmRange();
-      var vwPct = Math.min(90, vw / (2 * R0) * 100).toFixed(1);
-      var vhPct = Math.min(90, vh / (2 * R0) * 100).toFixed(1);
-      mm.innerHTML =
-        '<div class="isl-mm-north">N</div>' +
-        '<div class="isl-mm-view" style="width:' + vwPct + "%;height:" + vhPct + '%"></div>' +
-        '<div class="isl-mm-entities"></div>' +
-        '<div class="isl-mm-player"></div>' +
-        '<div class="isl-mm-tip">附近 ±' + Math.round(mmRange()) + '</div>';
+    var cv = document.getElementById("islMmCanvas");
+    if (!cv || !cv.getContext || !G) return;
+    var R = mmRange();
+    var dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+    var px = Math.round(MM_SIZE * dpr);
+    if (cv.width !== px) { cv.width = px; cv.height = px; }
+    var g = cv.getContext("2d");
+    if (!g || !g.setTransform) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, MM_SIZE, MM_SIZE);
+    var k = MM_SIZE / (2 * R);
+    var cx = MM_SIZE / 2, cy = MM_SIZE / 2;
+    function X(wx) { return (wx - G.px) * k + cx; }
+    function Y(wy) { return (wy - G.py) * k + cy; }
+    function near(x, y) { return Math.abs(x - G.px) <= R * 1.05 && Math.abs(y - G.py) <= R * 1.05; }
+
+    /* 底：地图之外是深色海面（小岛四周是水） */
+    g.fillStyle = "#071320";
+    g.fillRect(0, 0, MM_SIZE, MM_SIZE);
+
+    /* 地形是静态的：整张小岛先画进一张 256px 的缩略图，这里只裁一块出来画。
+       以前每帧重画 16 个色块（≈160 次路径 API），现在每帧 1 次 drawImage。 */
+    if (!G.mmWorld) G.mmWorld = buildMmWorld();
+    if (G.mmWorld && g.drawImage) {
+      var kk = MM_WORLD_PX / MAP_W;
+      var halfPx = R * kk;
+      g.drawImage(G.mmWorld, G.px * kk - halfPx, G.py * kk - halfPx, halfPx * 2, halfPx * 2, 0, 0, MM_SIZE, MM_SIZE);
+    } else {
+      G.biomes.forEach(function (b) {
+        if (!b || !b.w || !b.h) return;
+        var bx = X(b.x - b.w / 2), by = Y(b.y - b.h / 2);
+        g.fillStyle = (BIOME_META[b.kind] || BIOME_META.grass).color;
+        g.fillRect(bx, by, Math.max(3, b.w * k), Math.max(3, b.h * k));
+      });
     }
-    var ent = mm.querySelector(".isl-mm-entities");
-    if (!ent) return;
-    var html = "";
-    G.buildings.forEach(function (b) { html += mmDot("bld", b.x, b.y, b.icon); });
-    G.chests.forEach(function (c) { html += mmDot("chest", c.x, c.y, ""); });
-    G.wilds.forEach(function (w) { html += mmDot("wild", w.x, w.y, ""); });
-    G.items.forEach(function (it) { html += mmDot("item", it.x, it.y, ""); });
-    ent.innerHTML = html;
+
+
+    /* 实体：建筑用图标（孩子认得），其它用彩色点 */
+    var nChest = 0, nWild = 0, nBld = 0, nItem = 0, nFossil = 0;
+    G.buildings.forEach(function (b) {
+      if (!near(b.x, b.y)) return;
+      nBld++;
+      var bx = X(b.x), by = Y(b.y);
+      g.font = "12px system-ui, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(b.icon || "🏛️", bx, by);
+      /* 名字写在图标下面：带深色描边，压在草色上也看得清 */
+      g.font = "9.5px system-ui, sans-serif";
+      g.lineWidth = 2.5;
+      g.strokeStyle = "rgba(6,12,20,.85)";
+      g.strokeText(b.name || "", bx, by + 10);
+      g.fillStyle = b.visited ? "rgba(210,220,235,.62)" : "#fff6dc";
+      g.fillText(b.name || "", bx, by + 10);
+    });
+    G.fossils.forEach(function (f) {
+      if (!near(f.x, f.y)) return;
+      nFossil++;
+      g.fillStyle = "#f2e7c9";
+      g.fillRect(X(f.x) - 1, Y(f.y) - 1, 2, 2);
+    });
+    G.items.forEach(function (it) {
+      if (!near(it.x, it.y)) return;
+      nItem++;
+      g.fillStyle = it.rare ? "#ffd166" : "#9be7ff";
+      var ir = it.rare ? 2.4 : 1.6;
+      g.fillRect(X(it.x) - ir, Y(it.y) - ir, ir * 2, ir * 2);
+    });
+    G.chests.forEach(function (c) {
+      if (!near(c.x, c.y)) return;
+      nChest++;
+      g.fillStyle = "#ffd166";
+      g.shadowColor = "rgba(255,210,90,.9)";
+      g.shadowBlur = 6;
+      g.fillRect(X(c.x) - 3, Y(c.y) - 3, 6, 6);
+      g.shadowBlur = 0;
+    });
+    G.wilds.forEach(function (w) {
+      if (!near(w.x, w.y)) return;
+      nWild++;
+      g.fillStyle = w.tired ? "#8a6d6d" : "#ff6b6b";
+      g.fillRect(X(w.x) - 2.8, Y(w.y) - 2.8, 5.6, 5.6);
+    });
+    (G.follow || []).forEach(function (f) {
+      if (!f) return;
+      g.fillStyle = "#7fb6ff";
+      g.fillRect(X(f.x) - 2.4, Y(f.y) - 2.4, 4.8, 4.8);
+    });
+
+    /* 范围外最近的东西：贴在对应的边缘，告诉孩子"那边有" —— 不然视野一收小，图就空成一片 */
+    var edges = { bld: 0, chest: 0, wild: 0 };
+    function nearest(list, filter) {
+      var best = null, bd = 1e9;
+      (list || []).forEach(function (e) {
+        if (!e || (filter && !filter(e))) return;
+        var d2 = Math.hypot(e.x - G.px, e.y - G.py);
+        if (d2 < bd) { bd = d2; best = e; }
+      });
+      return best ? { e: best, d: bd } : null;
+    }
+    function edgeAt(e) {
+      var dx2 = e.x - G.px, dy2 = e.y - G.py;
+      var dist = Math.sqrt(dx2 * dx2 + dy2 * dy2) || 1;
+      var lim = MM_SIZE / 2 - 8;
+      return { x: cx + dx2 / dist * lim, y: cy + dy2 / dist * lim };
+    }
+    var nb = nearest(G.buildings);
+    if (nb && nb.d > R) {
+      var p1 = edgeAt(nb.e);
+      g.globalAlpha = 0.85;
+      g.font = "10px system-ui, sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(nb.e.icon || "🏛️", p1.x, p1.y);
+      g.globalAlpha = 1;
+      edges.bld = 1;
+    }
+    var nc = nearest(G.chests);
+    if (nc && nc.d > R) {
+      var p2 = edgeAt(nc.e);
+      g.fillStyle = "rgba(255,209,102,.9)";
+      g.beginPath(); g.arc(p2.x, p2.y, 2.6, 0, Math.PI * 2); g.fill();
+      edges.chest = 1;
+    }
+    var nw = nearest(G.wilds, function (w) { return !w.tired; });
+    if (nw && nw.d > R) {
+      var p3 = edgeAt(nw.e);
+      g.fillStyle = "rgba(255,107,107,.85)";
+      g.beginPath(); g.arc(p3.x, p3.y, 2.2, 0, Math.PI * 2); g.fill();
+      edges.wild = 1;
+    }
+
+    /* 任务目标：范围内的画金圈，范围外贴边给方向 —— 图的任务就是"帮你找到它" */
+    if (G.quest && !G.quest.done) {
+      var qx = X(G.quest.x), qy = Y(G.quest.y);
+      if (near(G.quest.x, G.quest.y)) {
+        g.strokeStyle = "#ffd166";
+        g.lineWidth = 1.6;
+        g.beginPath(); g.arc(qx, qy, 6.5, 0, Math.PI * 2); g.stroke();
+      } else {
+        var qdx = G.quest.x - G.px, qdy = G.quest.y - G.py;
+        var qd = Math.sqrt(qdx * qdx + qdy * qdy) || 1;
+        var lim2 = MM_SIZE / 2 - 8;
+        g.fillStyle = "#ffd166";
+        g.beginPath();
+        g.arc(cx + qdx / qd * lim2, cy + qdy / qd * lim2, 3.4, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    /* 玩家：绿色箭头，朝向最后移动的方向（不动就朝上） */
+    var dx = G.dirX || 0, dy = G.dirY || -1;
+    if (!dx && !dy) dy = -1;
+    var ang = Math.atan2(dy, dx);
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(ang + Math.PI / 2);
+    g.fillStyle = "#7ef0a8";
+    g.shadowColor = "rgba(126,240,168,.9)";
+    g.shadowBlur = 8;
+    g.beginPath();
+    g.moveTo(0, -6.5); g.lineTo(4.6, 5); g.lineTo(0, 2.4); g.lineTo(-4.6, 5);
+    g.closePath();
+    g.fill();
+    g.restore();
+    g.shadowBlur = 0;
+
+
+    G.mmInfo = { chest: nChest, wild: nWild, bld: nBld, fossil: nFossil, item: nItem, range: Math.round(R), edge: edges };
   }
 
   /* ---------- 循环：优先 requestAnimationFrame，其次 setInterval ---------- */
@@ -629,6 +804,8 @@
     if (mag > 1) { ax /= mag; ay /= mag; mag = 1; }
 
     var pl = document.getElementById("islPlayer");
+    /* 小地图箭头用：记住最后一次移动的方向 */
+    if (ax || ay) { G.dirX = ax; G.dirY = ay; }
 
     // 没有手动输入 → 走「点地行走」的目标
     if (mag < 0.08) {
@@ -640,8 +817,11 @@
         } else {
           var step = BASE_SPEED * stageSpeed() * 0.88 * dt;
           if (step > td) step = td;
+          G.dirX = tx / td; G.dirY = ty / td;   /* 小地图箭头要跟着转向 */
+          var stepLen = Math.min(step, td);
           G.px = Math.max(30, Math.min(MAP_W - 30, G.px + tx / td * step));
           G.py = Math.max(30, Math.min(MAP_H - 30, G.py + ty / td * step));
+          questTick(stepLen);
           movePlayerEl(pl, tx);
           moveFollowers(dt);
           centerCamera();
@@ -657,6 +837,7 @@
     var speed = BASE_SPEED * stageSpeed() * (0.42 + 0.58 * Math.min(1, mag)) * dt;
     G.px = Math.max(30, Math.min(MAP_W - 30, G.px + (ax / mag) * speed));
     G.py = Math.max(30, Math.min(MAP_H - 30, G.py + (ay / mag) * speed));
+    questTick(speed);
     movePlayerEl(pl, ax);
     moveFollowers(dt);
     centerCamera();
@@ -1034,6 +1215,53 @@
     if (window.Dino) window.Dino.stopAll();
   }
 
+  /* 挑一个目标：优先宝箱（有互动），没有宝箱就建筑，再没有就野生恐龙 */
+  function newQuest() {
+    if (!G) return null;
+    var kinds = ["chest", "bld", "wild"];
+    for (var i = 0; i < kinds.length; i++) {
+      var k = kinds[i];
+      var list = k === "chest" ? G.chests : (k === "bld" ? G.buildings : G.wilds);
+      if (!list || !list.length) continue;
+      var t = list[rnd(0, list.length - 1)];
+      var q = {
+        kind: k, icon: QUEST_KINDS[k].icon, text: QUEST_KINDS[k].text,
+        x: t.x, y: t.y, sx: G.px, sy: G.py, walked: 0, left: 0, done: false, ref: t
+      };
+      q.left = Math.max(1, Math.round(Math.sqrt(Math.pow(t.x - G.px, 2) + Math.pow(t.y - G.py, 2)) / 30));
+      return q;
+    }
+    return null;
+  }
+  function questTick(moved) {
+    if (!G || !G.quest || G.quest.done) return;
+    var q = G.quest;
+    q.walked += moved || 0;
+    var dx = q.x - G.px, dy = q.y - G.py;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    q.left = Math.max(0, Math.round(d / 30));
+    if (d < 70) {
+      q.done = true;
+      var straight = Math.max(1, Math.sqrt(Math.pow(q.x - q.sx, 2) + Math.pow(q.y - q.sy, 2)));
+      var ratio = Math.round(q.walked / straight * 10) / 10;
+      var st = (S.state.island && typeof S.state.island === "object") ? S.state.island : (S.state.island = { ok: 0, ratioSum: 0, n: 0 });
+      st.ok = (st.ok || 0) + 1;
+      st.n = (st.n || 0) + 1;
+      st.ratioSum = (st.ratioSum || 0) + ratio;
+      st.lastRatio = ratio;
+      /* 绕得少给一点经验（只是鼓励看路，不是排名） */
+      if (S.addXP) S.addXP(ratio <= 1.5 ? 6 : 3);
+      S.save();
+      if (App) App.toast("🎯 找到了！走 " + Math.round(q.walked) + " 步，直线 " + Math.round(straight) + " 步" +
+        (ratio <= 1.5 ? " —— 绕得很少，看得准！" : " —— 再近一点就更好了"));
+      var hd = document.getElementById("islQuest");
+      if (hd) hd.textContent = "✅ 找到了：" + q.text;
+    } else {
+      var hd2 = document.getElementById("islQuest");
+      if (hd2) hd2.textContent = q.icon + " " + q.text + " · 还有约 " + q.left + " 步";
+    }
+  }
+
   function start() {
     cleanup();
     G = { px: MAP_W / 2, py: MAP_H / 2, wilds: [], items: [], chests: [], buildings: [], collected: 0, paused: false, decos: [], biomes: [], cooldownUntil: 0, activeWild: null, moveTarget: null, fossils: [], follow: [] };
@@ -1043,6 +1271,7 @@
     spawnChests(2);
     spawnFossils(4);
     spawnBuildings(8);
+    G.quest = newQuest();
     render();
     if (App) App.toast("🏝️ 欢迎来到小岛！拖摇杆或点地面走动，靠近宝箱会有互动按钮～");
   }
@@ -1057,7 +1286,16 @@
         stopTimers: function () { if (chestTimer) { clearInterval(chestTimer); chestTimer = null; } if (wildTimer) { clearInterval(wildTimer); wildTimer = null; } },
         openChest: function (i) { if (G) openChest(i || 0); },
         collect: function (i) { if (G) { G.items.splice(i || 0, 1); G.collected++; } },
-        minimap: function () { var mm = document.getElementById("islMinimap"); return mm ? mm.querySelectorAll(".isl-mm-dot").length : -1; },
+        /* 小地图现在画在 canvas 上：返回这一帧画了多少笔 + 范围内的实体数，测试靠它判断"真的在动" */
+        minimap: function () {
+          var cv = document.getElementById("islMmCanvas");
+          var ctx = cv && cv.getContext ? cv.getContext("2d") : null;
+          return { ops: (ctx && ctx.__ops) || 0, info: G ? G.mmInfo : null };
+        },
+        redrawMinimap: function () { renderMinimap(); },
+        quest: function () { return G ? G.quest : null; },
+        newQuest: function () { if (G) G.quest = newQuest(); return G ? G.quest : null; },
+        questTick: function (d) { questTick(d || 0); return G ? G.quest : null; },
         moveTo: function (x, y) { if (G) { G.px = x; G.py = y; centerCamera(); renderMinimap(); } },
         walkTo: function (x, y) { setMoveTarget(x, y); return G ? G.moveTarget : null; },
         target: function () { return G ? G.moveTarget : null; },
