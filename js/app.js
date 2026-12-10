@@ -254,6 +254,10 @@
         renderTag() +
         '</div>' +
 
+      // v93：讲台放在恐龙卡下面第一眼 —— 它是「输入 → 提炼 → 发现漏洞 → 再输入」这一圈的出口，
+      // 藏在第二组里就等于没有（常用功能要首页直达）
+      T("btnTalk", "🎤", "讲给我听", "把学到的东西讲出来 · 讲清楚才算真的懂 · 已讲清 " +
+        (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
       // v78：玩法的入口从"一长串小按钮"改成"一眼能扫完的大方块"（每个 76px 高，手指好按）
       '<div class="section-title">🎮 玩什么</div>' +
       '<div class="tile-grid">' +
@@ -274,7 +278,6 @@
       // v78：学习和领奖励挪成一组，跟上面的"游戏"分开，扫一眼就知道区别
       '<div class="section-title">📖 学什么 · 领奖励</div>' +
       '<div class="tile-grid">' +
-        T("btnTalk", "🎤", "讲给我听", "把学到的东西讲出来 · 已讲清楚 " + (window.Express ? window.Express._cleared() : 0) + " 个", "red", true) +
         tile("", "📖", "学院学习", "拼音 · 识字 · 数学", "blue", false, "academy") +
         tile("", "⚔️", "热血战斗", "答题让恐龙变强", "red", false, "battle") +
         tile("", "🎁", "抽盲盒", "恐龙与稀有装备", "", false, "gacha") +
