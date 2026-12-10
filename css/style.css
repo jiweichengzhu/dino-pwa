@@ -1748,3 +1748,7 @@ input[type=number]{font-weight:800}
 .fw-guess.is-on{border-color:#c9a227;background:linear-gradient(135deg,#2a2412,#1a2030);color:#ffd27a}
 .fw-judge{margin-top:8px;font-size:12px;line-height:1.6;text-align:left;color:#bfe8cd;
   background:#12261a;border:1px solid #2c5138;border-radius:var(--r-2);padding:8px 10px}
+
+/* ===== v99：各玩法结算卡上的「讲一讲」入口（可跳过，不拦着孩子接着玩） ===== */
+.tk-link{border-color:#5a3f86;background:linear-gradient(135deg,#20182f,#1a2136);color:#e2d6ff}
+.tk-link:active{box-shadow:0 2px 0 #0c1226}

@@ -819,6 +819,7 @@
         (r.wb.length ? "<br>错题本还有 " + r.wb.length + " 篇，下一轮先复习" : "<br>错题本清空了 🎉") + "</div>" +
       '<div class="pk-award">+' + got + " ⭐</div>" +
       '<button class="btn green block" id="dtAgain">再来一轮 ▶</button>' +
+        (window.Express ? window.Express.linkHTML("detective") : "") +
       '<button class="btn ghost block" id="dtHome" style="margin-top:8px">换一档</button>' +
     "</div></div>";
     var a = view.querySelector("#dtAgain");

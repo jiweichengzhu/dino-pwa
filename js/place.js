@@ -642,6 +642,7 @@
         (flooded ? '<div class="sub" style="font-size:11px">答对一题就能把水挡回去一格 —— 慢慢看，看准了再点</div>' : "") +
         '<div class="pk-award">+' + award + " ⭐</div>" +
         '<button class="btn green block" id="pkAgain">再来一轮 ▶</button>' +
+        (window.Express ? window.Express.linkHTML("place") : "") +
         '<button class="btn ghost block" id="pkHome" style="margin-top:8px">换一档</button>' +
       "</div></div>";
     var a = view.querySelector("#pkAgain");

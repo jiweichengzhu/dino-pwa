@@ -1392,6 +1392,7 @@
           '<div class="eg-rec-i"><span>毕业总数</span><b>' + r.gradTotal + "</b></div>" +
         "</div>" +
         '<button class="btn green" id="egAgain">再来一趟 ▶</button>' +
+        (window.Express ? window.Express.linkHTML("eatgame") : "") +
         '<button class="btn ghost block" id="egHome" style="margin-top:8px">回到原野地图</button>' +
       "</div></div>";
     var again = $("egAgain");

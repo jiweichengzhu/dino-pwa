@@ -375,9 +375,35 @@
     return item.keys.map(function (k) { return keyHit(k, text); });
   }
 
+  /* ---------- 挂到各玩法结算卡上的入口 ----------
+   * 原则（第一性原理报告的建议）：不做全局「讲一遍」按钮，也不硬塞进快节奏的玩法中间；
+   * 只在**一局结束**的那张卡上放一颗「可跳过」的按钮 —— 孩子想讲就讲，不讲就再来一轮。
+   */
+  function bestFor(from) {
+    var pool = ITEMS.filter(function (it) { return it.from === from; });
+    if (!pool.length) return null;
+    var un = pool.filter(function (it) { var r = recOf(it.id); return !(n(r.clear) > 0); });
+    return (un.length ? un : pool)[0];
+  }
+  function linkHTML(from) {
+    var it = bestFor(from);
+    if (!it) return "";
+    var done = n(recOf(it.id).clear) > 0;
+    return '<button class="btn ghost block tk-link" data-talk="' + from + '" style="margin-top:10px">' +
+      (done ? "🎤 再讲一遍" : "🎤 讲一讲刚才这个") + " · " + esc(it.title) + "</button>";
+  }
+  function openFor(from) {
+    var it = bestFor(from);
+    if (!it) return false;
+    startItem(it);
+    live.from = from || "";
+    render();
+    return true;
+  }
+
   /* ---------- 会话状态（只在内存里，重新渲染不丢孩子打的字） ---------- */
   var live = {
-    id: "", phase: "ask", heard: "", typed: "", ticks: [], isVoice: false, voiceNote: ""
+    id: "", phase: "ask", heard: "", typed: "", ticks: [], isVoice: false, voiceNote: "", from: ""
   };
   function current() {
     for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === live.id) return ITEMS[i];
@@ -410,6 +436,7 @@
     var missing = it.keys.filter(function (k, i) { return !live.ticks[i]; });
 
     var html = '<div class="view">' +
+      (live.from ? '<button class="btn ghost sm" id="tkBack">← 回刚才那关</button>' : "") +
       '<div class="card">' +
         "<h2 style=\"margin:0\">🎤 讲给我听</h2>" +
         '<div class="sub">讲得清楚，才是真的懂了</div>' +
@@ -494,6 +521,13 @@
     view.innerHTML = html;
 
     /* ---- 绑定 ---- */
+    var back2 = view.querySelector("#tkBack");
+    if (back2) back2.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      var f2 = live.from;
+      live.from = "";
+      goPractice(f2);
+    });
     var say = view.querySelector("#tkSay");
     if (say) say.addEventListener("click", onSay);
     var typeBtn = view.querySelector("#tkType");
@@ -673,8 +707,21 @@
     if (App) App.go("home");
   }
 
+  /* 一次委托：任何地方只要写 data-talk，就进讲台（模块不用各绑一遍） */
+  if (typeof document !== "undefined" && document.addEventListener) {
+    document.addEventListener("click", function (ev) {
+      var t = ev.target;
+      for (var i = 0; i < 6 && t && t.getAttribute; i++) {
+        var k = t.getAttribute("data-talk");
+        if (k) { openFor(k); return; }
+        t = t.parentNode;
+      }
+    });
+  }
+
   var API = {
     render: render, setApp: setApp, next: nextItem, goPractice: goPractice,
+    linkHTML: linkHTML, openFor: openFor, bestFor: bestFor,
     /* 测试出口 */
     _items: ITEMS,
     _pick: pick,

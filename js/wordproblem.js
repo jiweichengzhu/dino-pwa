@@ -758,6 +758,7 @@
         (r.wb.length ? "<br>错题本还有 " + r.wb.length + " 道，下一轮先复习" : "<br>错题本清空了 🎉") + "</div>" +
       '<div class="pk-award">+' + got + " ⭐</div>" +
       '<button class="btn green block" id="wpAgain">再来一轮 ▶</button>' +
+        (window.Express ? window.Express.linkHTML("wordproblem") : "") +
       '<button class="btn blue block" id="wpGoCalc" style="margin-top:8px">现在去算这一档 ▶</button>' +
       '<button class="btn ghost block" id="wpHome" style="margin-top:8px">换一档</button>' +
     "</div></div>";

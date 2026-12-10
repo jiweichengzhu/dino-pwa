@@ -623,6 +623,7 @@
         "这一档练的是：" + esc(L.learn) + "<br>会了 " + masteredCount() + " / " + LEVELS.length + " 档</div>" +
       '<div class="pk-award">+' + award + " ⭐</div>" +
       '<button class="btn green block" id="c2Again">再来一轮 ▶</button>' +
+        (window.Express ? window.Express.linkHTML("command") : "") +
       '<button class="btn ghost block" id="c2Home" style="margin-top:8px">换一档</button>' +
     "</div></div>";
     var a = view.querySelector("#c2Again");
