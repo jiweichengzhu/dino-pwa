@@ -61,8 +61,7 @@
       "</div>" +
       '<div class="card gacha-panel">' +
         '<div style="font-size:44px">🦖</div><h3>恐龙盲盒</h3>' +
-        '<div class="sub">' + DINO_COST + " ⭐ 抽一次 · 普通/稀有/史诗/传说</div>" +
-        '<div class="sub" style="font-size:11px">普通 55% · 稀有 28% · 史诗 13% · 传说 4%</div>' +
+        '<div class="sub">' + DINO_COST + " ⭐ 抽一次 · 普通 55% / 稀有 28% / 史诗 13% / 传说 4%</div>" +
         '<button class="btn block" id="btnDino">抽取恐龙 · ' + DINO_COST + " ⭐</button>" +
       "</div>" +
       '<div class="card gacha-panel">' +

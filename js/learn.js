@@ -30,7 +30,7 @@
         '<div class="bar green"><i style="width:' + pct + '%"></i></div>' +
         '<div class="sub" style="margin-top:6px">👂 听力 <b>' + st.listen.ok + '</b> · 🔢 数学 <b>' + st.math.ok + '</b> · 🈶 识字 <b>' + S.charMasteryCount() + '</b> · 📖 阅读 <b>' + S.readingCount() + '</b> · 今日进步 <b>' + st.today.ok + '</b> 次</div>' +
       '</div>' +
-      '<div class="section-title">选一个开始吧（自己决定今天学什么）</div>' +
+      '<div class="section-title">今天学什么？</div>' +
       '<div class="academy-grid">' +
         modeCard("🗣️", "拼读练习", "看拼音大声读", "btnRead") +
         modeCard("👂", "听力闯关", "听音选拼音", "btnListen") +
@@ -41,8 +41,7 @@
       "</div>" +
       '<button class="btn purple block" id="btnReadBook" style="margin-top:10px">📖 阅读闯关<br><small style="font-weight:600;opacity:.8">读短文，回答问题，练阅读与思考</small></button>' +
       '<div id="acadLibSlot"></div>' +
-      '<div class="sub" style="text-align:center;margin-top:12px">自主选择 · 即时反馈 · 小步成长</div>' +
-      '</div>';
+            '</div>';
     view.querySelector("#btnRead").addEventListener("click", readStart);
     view.querySelector("#btnListen").addEventListener("click", listenStart);
     view.querySelector("#btnChar").addEventListener("click", charStart);
