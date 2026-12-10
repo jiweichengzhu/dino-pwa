@@ -285,7 +285,7 @@
       dead: false, busy: false, timers: [],
       grade: st.gradeLevel || 1, challenge: challenge, rank: rank,
       dino: {
-        id: dino.id, spec: spec, tier: dino.tier, stage: dino.stage, equip: dino.equip || {},
+        id: dino.id, spec: spec, tier: dino.tier, stage: S.shownStage(dino), equip: dino.equip || {},
         maxHp: power.hp, baseDmg: power.atk, crit: power.crit
       },
       enemy: makeEnemy(cfg.waves[0], layer, rank),
@@ -337,7 +337,7 @@
       "</div>";
     // 位图渲染：占位后再挂载恐龙与怪兽
     Dino.mount(view.querySelector("#enemyHit"), { enemy: e.id, pal: e.pal, mirror: true, interactive: false });
-    Dino.mount(view.querySelector("#dinoHit"), { spec: d.id, tier: d.tier, stage: d.stage, equip: d.equip, interactive: false, portrait: true });
+    Dino.mount(view.querySelector("#dinoHit"), { spec: d.id, tier: d.tier, stage: S.shownStage(d), equip: d.equip, interactive: false, portrait: true });
     view.querySelector("#fleeBtn").addEventListener("click", function () {
       SFX.click();
       cleanup();
@@ -737,7 +737,7 @@
       '<button class="btn ghost block" id="winBack" style="margin-top:10px">回小岛看成长</button>' +
       "</div>";
     var wm = Dino.mount(view.querySelector("#winDino"), {
-      spec: f.dino.id, tier: f.dino.tier, stage: f.dino.stage, equip: f.dino.equip, interactive: false, portrait: true
+      spec: f.dino.id, tier: f.dino.tier, stage: S.shownStage(f.dino), equip: f.dino.equip, interactive: false, portrait: true
     });
     Dino.dance(wm);
     view.querySelector("#winAgain").addEventListener("click", function () { start(f.mode); });

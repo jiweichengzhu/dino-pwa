@@ -127,13 +127,16 @@
         '<div class="sub">出战：<b style="color:var(--gold)">' + esc(S.displayName ? S.displayName(active.id) : spec.name) +
           "</b> · 已穿 <b>" + worn + " / 7</b></div>" +
         '<div class="wardrobe-preview" id="wardrobePreview"></div>' +
+        '<div class="section-title" style="margin-top:6px;text-align:left">🧬 形象（已解锁的都能用）</div>' +
+        (window.FormChips ? window.FormChips.html(active.id) : "") +
         '<div class="wardrobe-list">' + gearHTML() + "</div>" +
       "</div></div>";
 
     var holder = ov.querySelector("#wardrobePreview");
     if (holder && Dino && Dino.mount) {
-      Dino.mount(holder, { spec: active.id, tier: active.tier, stage: active.stage, equip: active.equip, interactive: false, animate: false, portrait: true });
+      Dino.mount(holder, { spec: active.id, tier: active.tier, stage: S.shownStage(active), equip: active.equip, interactive: false, animate: false, portrait: true });
     }
+    if (window.FormChips) window.FormChips.bind(ov, active.id, function () { openWardrobe(); });
     ov.querySelector("#wardrobeClose").addEventListener("click", function () { ov.innerHTML = ""; });
 
     Array.prototype.slice.call(ov.querySelectorAll(".gear-chip")).forEach(function (b) {
@@ -199,7 +202,7 @@
             (Object.keys(d.equip || {}).length ? " · 🎽" + Object.keys(d.equip).length + "/7" : "") + "</div></div>" +
           (d.active ? '<span style="color:var(--gold)">✔ 出战</span>' : '<span style="color:var(--sub)">点选出战</span>') +
         "</div>";
-      mounts.push({ id: "mini-" + idx, opts: { spec: d.id, tier: d.tier, stage: d.stage, equip: d.equip, interactive: false, animate: false } });
+      mounts.push({ id: "mini-" + idx, opts: { spec: d.id, tier: d.tier, stage: S.shownStage(d), equip: d.equip, interactive: false, animate: false } });
     });
     if (!st.dinos.length) html = '<div class="sub" style="text-align:center">还没有恐龙，先去学院学拼音得星吧！</div>';
     return { html: html, mounts: mounts };
@@ -227,7 +230,7 @@
     App.confetti();
     showResult({
       title: "🥚 孵化成功！",
-      mount: { spec: sp, tier: d.tier, stage: d.stage, equip: d.equip, interactive: false, animate: false },
+      mount: { spec: sp, tier: d.tier, stage: S.shownStage(d), equip: d.equip, interactive: false, animate: false },
       lines: ["新朋友：" + esc(D.SPECIES[sp].name), "稀有度：" + esc(D.TIERS[d.tier].name)],
       buttons: [{ label: "太棒了！", cls: "green", fn: function () { close(); render(); } }],
       continueBtn: null

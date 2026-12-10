@@ -1676,3 +1676,13 @@ input[type=number]{font-weight:800}
 .wp-feed.is-good{background:#12301f;border-color:#2a5c3f;color:#d8ffe8}
 .wp-feed b{display:block;color:#cfe0f5;font-size:12px;margin-bottom:3px}
 .wp-feed.is-good b{color:#7be3a9}
+
+/* ===== 形象选择（v90）：已解锁的阶段随便用 ===== */
+.form-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.form-chip{
+  font-size:11px;font-weight:800;padding:7px 11px;border-radius:999px;
+  background:#141d2e;border:1px solid #22304a;color:#9fb0c8;line-height:1.3;
+}
+.form-chip.is-on{background:#1d3a5c;border-color:#3f7fbf;color:#cfe8ff;font-weight:900}
+.form-chip.is-lock{opacity:.4;border-style:dashed}
+.form-chip:active{transform:scale(.97)}

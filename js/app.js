@@ -375,7 +375,7 @@
     var box = view.querySelector("#homeDino");
     var lastTap = 0;
     var homeMount = Dino.mount(box, {
-      spec: d.id, tier: d.tier, stage: d.stage, equip: d.equip, interactive: true,
+      spec: d.id, tier: d.tier, stage: S.shownStage(d), equip: d.equip, interactive: true,
       onPart: function (part) {
         var now = Date.now();
         var msgs = { head: "嗷呜～", body: "咚咚！", tail: "啪！", legs: "咚！咚！", arms: "咔嚓！", egg: "笃笃笃…" };

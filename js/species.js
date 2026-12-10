@@ -13,6 +13,42 @@
     } catch (e) {}
   }
 
+  /* ---------- 形象选择（v90）：已解锁的阶段里自己挑一个来用 ----------
+   * 孩子"想看小时候的样子"是很自然的愿望；成长不该把旧形象锁死不给看。
+   * 但没解锁的阶段不能选 —— 选了也画不出来，只会让人困惑。 */
+  function formChipsHTML(speciesId) {
+    var d = S.getDino(speciesId);
+    if (!d) return "";
+    var cur = S.formOf(speciesId);
+    var out = '<div class="form-chips">';
+    out += '<button class="form-chip' + (cur === null ? " is-on" : "") + '" data-form="follow">跟随成长</button>';
+    for (var i = 0; i <= 4; i++) {
+      var st = D.STAGES[i], locked = i > d.stage;
+      out += '<button class="form-chip' + (locked ? " is-lock" : "") + (cur === i ? " is-on" : "") +
+        '" data-form="' + i + '"' + (locked ? " disabled" : "") + ">" +
+        st.icon + " " + esc(st.short) + (locked ? " 🔒" : "") + "</button>";
+    }
+    return out + "</div>";
+  }
+  function bindFormChips(root, speciesId, onChange) {
+    Array.prototype.forEach.call(root.querySelectorAll("[data-form]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.hasAttribute("disabled")) {
+          if (window.SFX) SFX.wrong();
+          var i = parseInt(b.getAttribute("data-form"), 10);
+          if (App) App.toast("「" + D.STAGES[i].name + "」还没解锁 —— 继续变强就能用");
+          return;
+        }
+        var v = b.getAttribute("data-form");
+        if (v === "follow") S.setForm(speciesId, null);
+        else S.setForm(speciesId, parseInt(v, 10));
+        if (window.SFX) SFX.click();
+        if (App) App.toast(v === "follow" ? "形象跟着成长走" : "已换成「" + D.STAGES[parseInt(v, 10)].name + "」的形象");
+        if (onChange) onChange();
+      });
+    });
+  }
+
   function render(id, opts) {
     opts = opts || {};
     var spec = D.SPECIES[id];
@@ -59,6 +95,11 @@
         '<div class="sub">点击下面的文字，可以听语音朗读</div>' +
         '<button class="btn blue block" id="spReadAll" style="margin-top:8px">🔊 朗读全部档案</button>' +
       "</div>" +
+      (d ? '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🧬 形象</div>' +
+        '<div class="sub" style="text-align:left;font-size:11px">它已经解锁的形象都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
+        formChipsHTML(id) +
+        '<div class="sub" style="text-align:left;font-size:10px" id="formNow">' +
+          (S.formOf(id) === null ? "现在跟着成长走" : "现在固定用「" + esc(D.STAGES[S.formOf(id)].name) + "」的形象") + "</div></div>" : "") +
       '<div class="card" style="padding:10px">' +
         (rowsHtml || '<div class="sub">档案准备中…</div>') +
       "</div>" +
@@ -74,8 +115,9 @@
       "</div>" +
       "</div>";
 
+    bindFormChips(view, id, function () { render(id, opts); });
     var box = view.querySelector("#spDino");
-    if (box) { try { Dino.mount(box, { spec: id, tier: tier, stage: stage, equip: d ? d.equip : {}, interactive: true, portrait: true }); } catch (e) {} }
+    if (box) { try { Dino.mount(box, { spec: id, tier: tier, stage: d ? S.shownStage(d) : stage, equip: d ? d.equip : {}, interactive: true, portrait: true }); } catch (e) {} }
 
     view.querySelector("#spBack").addEventListener("click", goBack);
     view.querySelector("#spBack2").addEventListener("click", goBack);
@@ -126,4 +168,5 @@
   }
 
   window.SpeciesUI = { render: render, setApp: setApp };
+  window.FormChips = { html: formChipsHTML, bind: bindFormChips };
 })(this);

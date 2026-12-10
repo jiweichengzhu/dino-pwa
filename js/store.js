@@ -101,7 +101,20 @@
       if (Array.isArray(raw.dinos)) {
         s.dinos.forEach(function (d) {
           var src = raw.dinos.filter(function (r) { return r && r.id === d.id; })[0];
-          if (src && src.nick) d.nick = String(src.nick).slice(0, 8);
+          if (!src) return;
+          if (src.nick) d.nick = String(src.nick).slice(0, 8);
+          /* 涂装：以前这里没搬，刷新一次颜色就回默认 */
+          if (src.paint && typeof src.paint === "object") {
+            d.paint = {
+              h: clampF(src.paint.h, 0, -180, 180), s: clampF(src.paint.s, 1, 0.2, 2.2),
+              b: clampF(src.paint.b, 1, 0.6, 1.5), c: clampF(src.paint.c, 1, 0.7, 1.5)
+            };
+          }
+          /* 选用的形象：只能是自己已经解锁过的阶段（写坏的值按"跟随成长"处理） */
+          if (typeof src.form === "number" && isFinite(src.form) &&
+              src.form >= 0 && src.form <= d.stage && src.form <= 4) {
+            d.form = Math.floor(src.form);
+          }
         });
       }
       if (raw.palettes && Array.isArray(raw.palettes)) {
@@ -396,6 +409,38 @@
     },
 
     /* ---------- 涂装工坊（v41）：每只恐龙自己的一套配色 ---------- */
+    /* ---------- 形象：已解锁的阶段里自己挑一个来用 ---------- */
+    formOf: function (speciesId) {
+      var d = Store.getDino(speciesId);
+      return (d && typeof d.form === "number") ? d.form : null;
+    },
+    setForm: function (speciesId, stage) {
+      var d = Store.getDino(speciesId);
+      if (!d) return false;
+      if (stage === null || stage === undefined) { delete d.form; Store.save(); return true; }
+      stage = Math.floor(Number(stage));
+      /* 没解锁的阶段不能选（选了也画不出来） */
+      if (!(stage >= 0) || stage > d.stage || stage > 4) return false;
+      d.form = stage;
+      Store.save();
+      return true;
+    },
+    /* 画面该按哪个阶段画：选了形象就按选的，否则跟着成长走 */
+    shownStage: function (d) {
+      if (!d) return 0;
+      var f = (typeof d.form === "number") ? d.form : null;
+      if (f === null || f > d.stage) return d.stage;
+      return f;
+    },
+    /* 这只恐龙已经解锁了哪些形象（0..stage） */
+    unlockedForms: function (speciesId) {
+      var d = Store.getDino(speciesId);
+      if (!d) return [];
+      var out = [];
+      for (var i = 0; i <= d.stage && i <= 4; i++) out.push(i);
+      return out;
+    },
+
     paintOf: function (speciesId) {
       var d = Store.getDino(speciesId);
       return (d && d.paint) || null;

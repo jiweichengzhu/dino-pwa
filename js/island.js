@@ -77,7 +77,11 @@
     try {
       var imgs = window.SPRITE_DATA && window.SPRITE_DATA.images;
       var a = S.getActive();
-      return (imgs && (imgs["cute_sp_" + a.id] || imgs["cute_" + activePlan()])) || "";
+      /* 小岛上也按孩子选的形象画（蛋阶段没有小岛图，就还是成年图） */
+      var SUF = ["egg", "juvenile", "adult", "mecha", "ultimate"];
+      var st = S.shownStage ? S.shownStage(a) : (a && a.stage) || 2;
+      var stageKey = st > 0 ? "cute_sp_" + a.id + "_" + (SUF[st] || "adult") : "";
+      return (imgs && ((stageKey && imgs[stageKey]) || imgs["cute_sp_" + a.id] || imgs["cute_" + activePlan()])) || "";
     } catch (e) { return ""; }
   }
   /* 野生敌人：原来那张写实骨架图（不再用 Q 版） */
