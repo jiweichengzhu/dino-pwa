@@ -491,6 +491,25 @@
     }).join("") + "</div>";
   }
 
+  /* 「读题三关」：同一个玩法里的另一个入口，不是新玩法。
+   * 孩子会算却不懂题意时，让他"再算一遍"练的还是运算；这一关每一步都不算数。 */
+  function wpCard() {
+    if (!window.WordProblem) return "";
+    var wp = (S.state && S.state.wordproblem) || {};
+    var done = wp.done || {};
+    var rows = LEVELS.map(function (L) {
+      var n = done[L.id] || 0;
+      return '<button class="pk-level" data-wp="' + L.id + '">' +
+        "<i>" + (L.id === 1 ? "🌱" : "🌳") + "</i>" +
+        '<div><b>' + esc(L.name) + " · 先读懂</b><span>讲什么事 · 问什么 · 用哪两个数（都不算数）</span></div>" +
+        "<u>" + (n ? "✅ 练过 " + n + " 轮" : "没练过") + "</u></button>";
+    }).join("");
+    return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🔎 先读懂（读题三关）</div>' +
+      '<div class="sub" style="text-align:left;font-size:11px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
+      '<b>② 题目问的是什么</b> → <b>③ 要用哪两个数</b>（题里故意多放一个用不上的数）。</div>' +
+      '<div class="wp-levels">' + rows + "</div></div>";
+  }
+
   function render() {
     var r = rec();
     var view = $("view");
@@ -512,14 +531,21 @@
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
+        wpCard() +
         '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">题型清单 · 第一次就算对 3 次才打勾</div>' +
           kindChips() + "</div>" +
         '<div class="sub" style="font-size:10px;text-align:center">「又来了」是加，「飞走了」是减 —— 先想清楚再动笔</div>' +
       "</div>";
-    Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
+    Array.prototype.forEach.call(view.querySelectorAll(".pk-level[data-lv]"), function (el) {
       el.addEventListener("click", function () {
         if (window.SFX) SFX.click();
         start(parseInt(el.getAttribute("data-lv"), 10));
+      });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll(".pk-level[data-wp]"), function (el) {
+      el.addEventListener("click", function () {
+        if (window.SFX) SFX.click();
+        if (window.WordProblem) window.WordProblem.start(parseInt(el.getAttribute("data-wp"), 10));
       });
     });
   }

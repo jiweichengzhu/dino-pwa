@@ -252,6 +252,7 @@
     if (window.NumLine) rows += gameRow("📏", "数轴跳跃", st.numline, 3, window.NumLine._kinds.length);
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
     if (window.Detective) rows += gameRow("🔍", "谁在说谎", st.detective, 3, window.Detective._levels.length);
+    if (window.WordProblem) rows += gameRow("🔎", "读题三关", st.wordproblem, 3, window.WordProblem._types.length);
     if (window.EatGame) {
       var eg = st.eatgame || {};
       var grad = 0;

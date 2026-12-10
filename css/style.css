@@ -1635,3 +1635,44 @@ input[type=number]{font-weight:800}
 .dt-feed-e{font-size:13px;line-height:1.8;color:#a9bacd}
 .dt-feed-e b{color:var(--gold)}
 .dt-feed-w{font-size:12px;line-height:1.7;color:#d8ffe8;margin-top:6px}
+
+/* ===== 读题三关（v88）：先读懂，再算 ===== */
+.wp-levels{display:grid;gap:8px;margin-top:8px}
+.wp-steps{display:flex;gap:6px;align-items:center;justify-content:center;margin:6px 0 4px}
+.wp-step{
+  width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:900;background:#141d2e;border:1px solid #22304a;color:#7f8ea6;
+}
+.wp-step.is-now{background:#1d3a5c;border-color:#3f7fbf;color:#cfe8ff}
+.wp-step.is-done{background:#10251a;border-color:#2a5c3f;color:#9effc4}
+.wp-story{text-align:center}
+.wp-type{font-size:10px;color:#8e9db4;letter-spacing:.04em}
+.wp-text{font-size:16px;line-height:1.85;margin-top:6px;color:#e8eef8}
+.wp-ask{font-size:15px;font-weight:900;color:var(--gold);margin-top:10px;line-height:1.6}
+.wp-hidden{font-size:11px;color:#8e9db4;margin-top:8px;border-top:1px dashed #22304a;padding-top:8px}
+.wp-opts{display:grid;gap:8px}
+.wp-opts-2{grid-template-columns:1fr 1fr}
+.wp-opt{
+  width:100%;text-align:left;padding:11px 13px;border-radius:13px;min-height:48px;
+  background:#16223a;border:1px solid #2c3d55;color:#e8eef8;font-size:14px;font-weight:800;line-height:1.5;
+}
+.wp-opts-2 .wp-opt{text-align:center;padding:11px 8px}
+.wp-opt:active{transform:scale(.99)}
+.wp-opt.is-right{background:#1d5137;border-color:#3fbf7f;color:#d8ffe8}
+.wp-opt.is-wrong{background:#4a1f24;border-color:#c0505a;color:#ffd9dc}
+.wp-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0 4px}
+.wp-chip{
+  min-width:62px;min-height:56px;padding:8px 14px;border-radius:14px;
+  background:#16223a;border:1px solid #2c3d55;color:#e8eef8;font-size:24px;font-weight:900;
+}
+.wp-chip.is-on{background:#1d3a5c;border-color:#3f7fbf;color:#cfe8ff}
+.wp-chip.is-right{background:#1d5137;border-color:#3fbf7f;color:#d8ffe8}
+.wp-chip.is-wrong{background:#4a1f24;border-color:#c0505a;color:#ffd9dc}
+.wp-chip:active{transform:scale(.97)}
+.wp-feed{
+  margin-top:10px;padding:9px 11px;border-radius:12px;
+  background:#141d2e;border:1px solid #22304a;font-size:12px;line-height:1.7;color:#a9bacd;
+}
+.wp-feed.is-good{background:#12301f;border-color:#2a5c3f;color:#d8ffe8}
+.wp-feed b{display:block;color:#cfe0f5;font-size:12px;margin-bottom:3px}
+.wp-feed.is-good b{color:#7be3a9}

@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v87";
+var CACHE = "dino-pinyin-v88";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -39,6 +39,7 @@ var ASSETS = [
   "./js/eatgame.js",
   "./js/place.js",
   "./js/story.js",
+  "./js/wordproblem.js",
   "./js/numline.js",
   "./js/command.js",
   "./js/detective.js",
