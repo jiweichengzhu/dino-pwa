@@ -427,7 +427,9 @@
   }
 
   /* 渲染引擎指示灯 */
+  /* 渲染引擎指示灯：这是给家长排查用的，孩子读不懂，所以只在调试模式里出现（v94） */
   function renderTag() {
+    if (!(S.state && S.state.godMode)) return "";
     return '<div class="render-tag" id="renderTag">🎨 渲染中…</div>';
   }
   function updateRenderTag() {
