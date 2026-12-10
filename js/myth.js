@@ -116,6 +116,11 @@
     return s.myth;
   }
   function owned(id) { return !!mythRec().owned[id]; }
+  /* 凶兽是 super boss：打赢过一场记一笔（收服靠打赢 或 把功课做完，孩子自己选） */
+  function fought(id) {
+    var s = st();
+    return !!(s.mythBeaten && s.mythBeaten[id]);
+  }
   function ownedCount() { return countTrue(mythRec().owned); }
 
   /* 唤醒：神兽/凶兽都会成为你自己的恐龙，所以出战、装扮、形象全都能直接用 */
@@ -248,6 +253,8 @@
         (has ? '<div class="sub" style="text-align:left;color:#7be3a9">✅ 已唤醒</div>' : "") +
         (ready ? '<button class="btn green block" id="myWake" style="margin-top:10px">✨ 唤醒它</button>' : "") +
         (!has ? '<button class="btn ghost block" id="myGoTrain" style="margin-top:10px">📚 去练一练</button>' : "") +
+        (!has && def.group === "凶兽" ? '<button class="btn red block" id="myFight" style="margin-top:10px">⚔️ 跟它打一场（神话级）</button>' : "") +
+        (has && fought(id) ? '<div class="sub" style="text-align:left;font-size:11px;color:#7be3a9">🏆 你打赢过它</div>' : "") +
         (has ? '<button class="btn blue block" id="myUse" style="margin-top:10px">🐾 设为出战</button>' : "") +
       "</div>" +
       '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🌱 它的四个阶段</div>' +
@@ -288,6 +295,12 @@
       if (window.SFX) SFX.click();
       render();
     });
+    var fightBtn = view.querySelector("#myFight");
+    if (fightBtn) fightBtn.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      if (window.Battle && window.Battle.startMyth) window.Battle.startMyth(id);
+      else if (App) App.toast("战斗还没准备好，稍后再试");
+    });
     var goBtn = view.querySelector("#myGoTrain");
     if (goBtn) goBtn.addEventListener("click", function () {
       if (window.SFX) SFX.click();
@@ -318,7 +331,7 @@
     /* 测试出口 */
     _myth: function () { return D.MYTH_LIST; },
     _mission: missionOf, _canWake: canWake, _wake: wake, _owned: owned, _ownedCount: ownedCount,
-    _missions: MISSIONS, _rec: mythRec
+    _missions: MISSIONS, _rec: mythRec, _fought: fought
   };
   if (typeof window !== "undefined") window.Myth = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

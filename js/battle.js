@@ -94,15 +94,21 @@
       '<div class="card">' +
         '<h3 style="text-align:center">🧭 冒险关卡</h3>' +
         '<div class="sub" style="text-align:center">三种长度，内容一样是答题打怪，选今天想做多久的</div>' +
-        modeRow("🗼", "爬塔", "5 环一层 · 每 2 层精英 · 每 5 层首领", "btnAdv", "第 " + st.layer + " 层") +
+        modeRow("🗼", "爬塔", "5 环一层 · 每 2 层精英 · 每 5 层首领 · 每 7 层上古凶兽", "btnAdv", "第 " + st.layer + " 层") +
         modeRow("🧭", "远征", "10 环 · 3 波怪物 · 奖励更丰厚", "btnExpedition", "") +
         modeRow("🐲", "首领", "暗影魔龙 · 8 环 · 精英难度 · 奖励最丰厚", "btnBoss", "") +
+        '<div class="sub" style="text-align:center;font-size:12px;margin-top:8px">🔥 下一只神话级 boss：<b style="color:#ffd27a">' +
+          esc((D.MYTH[mythOfLayer(Math.ceil((st.layer + 1) / 7) * 7)] || {}).name || "上古凶兽") + "</b>（第 " +
+          Math.ceil((st.layer + 1) / 7) * 7 + " 层）· 打赢它，它就认你</div>" +
+        '<button class="btn ghost block" id="btnMythLobby" style="margin-top:10px">🌟 去神兽阁看六只上古凶兽</button>' +
       "</div>" +
       '<div class="sub" style="text-align:center">失败不会扣星星。连续答对会升高难度，连错会降回舒适区。</div>' +
       "</div>";
     view.querySelector("#btnAdv").addEventListener("click", function () { start("adv"); });
     view.querySelector("#btnExpedition").addEventListener("click", function () { start("expedition"); });
     view.querySelector("#btnBoss").addEventListener("click", function () { start("boss"); });
+    var mlb = view.querySelector("#btnMythLobby");
+    if (mlb) mlb.addEventListener("click", function () { if (window.SFX) SFX.click(); if (window.Myth) window.Myth.render(); });
     var dgBtn = view.querySelector("#btnDungeon");
     if (dgBtn) dgBtn.addEventListener("click", function () {
       SFX.click();
@@ -235,8 +241,16 @@
   var ENEMY_TIER = {
     normal: { label: "普通", hp: 1.0, dmg: 1.0, stars: 0 },
     elite:  { label: "精英", hp: 1.45, dmg: 1.18, stars: 2 },
-    boss:   { label: "首领", hp: 1.9, dmg: 1.35, stars: 4 }
+    boss:   { label: "首领", hp: 1.9, dmg: 1.35, stars: 4 },
+    /* v98：上古凶兽 —— 神话级 super boss，血厚、打得疼，但赢下来能收服它 */
+    myth:   { label: "神话", hp: 2.2, dmg: 1.4, stars: 8 }
   };
+  var MYTH_BOSSES = ["hundun", "qiongqi", "taotie", "taowu", "xiangliu", "jiuying"];
+  var pendingMyth = null;
+  function mythOfLayer(layer) {
+    var n = Math.floor(layer / 7);
+    return MYTH_BOSSES[((n - 1) % MYTH_BOSSES.length + MYTH_BOSSES.length) % MYTH_BOSSES.length];
+  }
   function modeConfig(mode, layer) {
     if (mode === "expedition") {
       return {
@@ -249,12 +263,35 @@
       };
     }
     if (mode === "boss") return { rounds: 8, waves: [{ offset: 0, id: "shadow", tier: "boss" }] };
+    if (mode === "myth") return { rounds: 6, waves: [{ offset: 0, myth: pendingMyth, tier: "myth" }] };
+    // 爬塔：每 7 层是上古凶兽（神话级），每 5 层首领、每 2 层精英
+    if (layer % 7 === 0 && layer >= 7) return { rounds: 6, waves: [{ offset: 0, myth: mythOfLayer(layer), tier: "myth" }] };
     // 爬塔：每 2 层精英、每 5 层首领
     var tier = layer % 5 === 0 ? "boss" : (layer % 2 === 0 ? "elite" : "normal");
     var id = tier === "boss" ? "shadow" : (tier === "elite" ? "flame" : (layer % 3 === 0 ? "flame" : "rock"));
     return { rounds: 5, waves: [{ offset: 0, id: id, tier: tier }] };
   }
+  /* 敌人立绘：普通怪兽走 ENEMIES 多边形；神话生物走自己的四阶段立绘（左右镜像当敌人） */
+  function mountEnemy(el, e) {
+    if (!el || !e) return;
+    if (e.spec) {
+      Dino.mount(el, { spec: e.spec, tier: 4, stage: 2, mirror: true, interactive: false, portrait: true, animate: true });
+      return;
+    }
+    Dino.mount(el, { enemy: e.id, pal: e.pal, mirror: true, interactive: false });
+  }
   function makeEnemy(wave, layer, rank) {
+    if (wave.myth) {
+      var md = D.MYTH[wave.myth] || {};
+      var mt = ENEMY_TIER.myth;
+      var mk = 1 + Math.min(0.6, (rank - 1) * 0.1);
+      return {
+        id: null, spec: wave.myth, name: "「神话级」" + (md.name || "上古凶兽"),
+        tier: "myth", tierLabel: "神话", pal: null,
+        maxHp: Math.round((40 + layer * 8 + wave.offset * 2) * mt.hp * mk),
+        dmg: Math.round((6 + layer * 2) * mt.dmg * mk)
+      };
+    }
     var def = D.ENEMIES[wave.id] || D.ENEMIES.rock;
     var t = ENEMY_TIER[wave.tier] || ENEMY_TIER.normal;
     var baseHp = 30 + layer * 7 + wave.offset * 3;
@@ -269,6 +306,12 @@
   }
 
   /* ---------- 开始战斗 ---------- */
+  function startMyth(id) {
+    if (!D.MYTH || !D.MYTH[id]) return false;
+    pendingMyth = id;
+    start("myth");
+    return true;
+  }
   function start(mode) {
     cleanup();
     var st = S.state;
@@ -308,7 +351,7 @@
 
   /* ---------- 战斗画面 ---------- */
   function modeLabel(mode) {
-    return mode === "boss" ? "首领挑战" : (mode === "expedition" ? "远征" : "爬塔冒险");
+    return mode === "myth" ? "神兽试炼" : (mode === "boss" ? "首领挑战" : (mode === "expedition" ? "远征" : "爬塔冒险"));
   }
   function fightView() {
     var view = document.getElementById("view");
@@ -336,7 +379,7 @@
       '<div class="battle-line" id="battleLine">⚔️ 用知识的力量，让恐龙发起攻击！</div>' +
       "</div>";
     // 位图渲染：占位后再挂载恐龙与怪兽
-    Dino.mount(view.querySelector("#enemyHit"), { enemy: e.id, pal: e.pal, mirror: true, interactive: false });
+    mountEnemy(view.querySelector("#enemyHit"), e);
     Dino.mount(view.querySelector("#dinoHit"), { spec: d.id, tier: d.tier, stage: S.shownStage(d), equip: d.equip, interactive: false, portrait: true });
     view.querySelector("#fleeBtn").addEventListener("click", function () {
       SFX.click();
@@ -358,7 +401,7 @@
     var eBar = document.getElementById("eHpBar");
     var eBox = document.getElementById("enemyBox");
     var eHit = document.getElementById("enemyHit");
-    if (eHit) Dino.mount(eHit, { enemy: f.enemy.id, pal: f.enemy.pal, mirror: true, interactive: false });
+    mountEnemy(eHit, f.enemy);
     if (eBox) {
       var label = eBox.querySelector(".bar-label span");
       if (label) label.textContent = (f.enemy.tier === "normal" ? "👹 " : f.enemy.tier === "elite" ? "👑 " : "🐲 ") + f.enemy.name + " Lv" + f.layer;
@@ -701,10 +744,24 @@
     var newChallenge = S.updateChallenge(streak);
     var tierBonus = (ENEMY_TIER[f.enemy.tier] || ENEMY_TIER.normal).stars || 0;
     var baseStars, xp, reason;
-    if (f.mode === "boss") { baseStars = 8 + f.layer * 3; xp = 18; reason = "首领挑战胜利"; }
+    if (f.mode === "myth") { baseStars = 12 + f.layer * 3; xp = 25; reason = "神兽试炼胜利"; }
+    else if (f.mode === "boss") { baseStars = 8 + f.layer * 3; xp = 18; reason = "首领挑战胜利"; }
     else if (f.mode === "expedition") { baseStars = 10 + f.layer * 3; xp = 22; reason = "远征成功"; }
     else { baseStars = 3 + f.layer * 2 + tierBonus; xp = 10 + tierBonus; reason = "爬塔第" + f.layer + "层通关"; }
     var got = J.grantPass(baseStars, xp, reason);
+    /* v98：打赢神话级 boss 才谈收服 —— 任务做完是"可以唤醒"，打赢是"它认你"；
+     * 两条路都能到手（孩子自己选），但孩子得真打过一场才知道它有多难。 */
+    var mythRes = null;
+    var mythId = f.enemy && f.enemy.spec;
+    if (mythId && D.MYTH[mythId]) {
+      var mb = (S.state.mythBeaten && typeof S.state.mythBeaten === "object") ? S.state.mythBeaten : (S.state.mythBeaten = {});
+      mb[mythId] = 1;
+      var owned = !!(window.Myth && window.Myth._owned && window.Myth._owned(mythId));
+      var can = !!(window.Myth && window.Myth._canWake && window.Myth._canWake(mythId));
+      if (!owned && can && window.Myth && window.Myth._wake) { window.Myth._wake(mythId); owned = true; }
+      mythRes = { id: mythId, name: D.MYTH[mythId].name, owned: owned, can: can };
+      S.save();
+    }
     var eggDrop = Math.random() < (f.mode === "expedition" ? 0.75 : 0.3);
     if (eggDrop) { S.state.eggs += 1; S.save(); }
     var acc = f.rounds ? Math.round(f.right / f.rounds * 100) : 0;
@@ -723,6 +780,9 @@
         '<div class="sub">' + ratingTxt + "</div>" +
         '<div class="hit-target" id="winDino" style="max-width:280px;margin:0 auto"></div>' +
         '<div class="char-big" style="color:var(--gold)">+⭐ ' + got + "</div>" +
+        (mythRes ? '<div class="sub" style="color:' + (mythRes.owned ? '#7be3a9' : '#ffd27a') + '">🐲 ' +
+          (mythRes.owned ? "你打赢了「" + esc(mythRes.name) + "」，它认你了 —— 已经收服，去神兽阁看看它"
+                         : "你打赢了「" + esc(mythRes.name) + "」，可它还没服气：把它的功课做完再来找它") + "</div>" : "") +
         (f.mode === "adv" ? '<div class="sub">🗼 冒险层数 +1，现在是第 ' + S.state.layer + " 层</div>" : "") +
         (f.mode === "expedition" ? '<div class="sub">🧭 远征完成！' + f.waves.length + " 波敌人全部击败</div>" : "") +
         '<div class="sub">📈 成长 +' + xp + " XP" + (eggDrop ? " · 🥚 掉落一颗恐龙蛋！" : "") + "</div>" +
@@ -732,7 +792,7 @@
       "</div>" +
       growthCard() +
       '<div class="btn-row">' +
-        '<button class="btn block" id="winAgain">' + (f.mode === "adv" ? "继续爬塔" : (f.mode === "expedition" ? "再来一次远征" : "再战首领")) + "</button>" +
+        '<button class="btn block" id="winAgain">' + (f.mode === "myth" ? "再打一场" : (f.mode === "adv" ? "继续爬塔" : (f.mode === "expedition" ? "再来一次远征" : "再战首领"))) + "</button>" +
       "</div>" +
       '<button class="btn ghost block" id="winBack" style="margin-top:10px">回小岛看成长</button>' +
       "</div>";
@@ -786,7 +846,7 @@
   }
 
   window.Battle = {
-    render: render, setApp: setApp, cleanup: cleanup,
+    render: render, setApp: setApp, cleanup: cleanup, startMyth: startMyth,
     /* 测试用调试钩子（不影响运行时） */
     _debug: function () { return { get f() { return f; }, start: start, ask: ask, onPick: onPick, victory: victory }; }
   };
