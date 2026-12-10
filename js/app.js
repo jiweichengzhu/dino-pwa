@@ -263,6 +263,7 @@
         T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
         T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
         T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
+        T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
         T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
         T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
@@ -333,6 +334,11 @@
     if (cmBtn) cmBtn.addEventListener("click", function () {
       SFX.click();
       if (window.Command) window.Command.render();
+    });
+    var dtBtn = view.querySelector("#btnDetective");
+    if (dtBtn) dtBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Detective) window.Detective.render();
     });
     var nlBtn = view.querySelector("#btnNumLine");
     if (nlBtn) nlBtn.addEventListener("click", function () {

@@ -1594,3 +1594,44 @@ input[type=number]{font-weight:800}
 .nl-tick.is-right{background:#12301f;color:#b8ffd4;border-bottom-color:#3fbf7f}
 .nl-tick.is-wrong{background:#2a1216;color:#ffc9cc;border-bottom-color:#d94b4b}
 .nl-eq{font-size:17px;font-weight:900;color:var(--gold);text-align:center;margin:8px 0}
+
+/* ===== 谁在说谎（v87）：读一段话，找出对不上的那一句 ===== */
+.dt-passage{padding-bottom:10px}
+.dt-lines{display:grid;gap:4px;margin-bottom:8px}
+.dt-line{
+  display:block;font-size:15px;line-height:1.95;color:#e8eef8;
+  padding:2px 6px;border-radius:8px;border-left:3px solid transparent;
+}
+.dt-line.is-evidence{
+  background:#152a20;border-left-color:#3fbf7f;color:#eafff2;
+}
+.dt-line b{color:var(--gold);font-weight:900;text-decoration:underline;text-underline-offset:3px}
+.dt-read{
+  font-size:12px;font-weight:800;color:#cfe0f5;padding:5px 12px;border-radius:999px;
+  background:#16223a;border:1px solid #2c3d55;
+}
+.dt-read:active{transform:scale(.97)}
+.dt-n{font-size:10px;color:#8e9db4}
+.dt-opts{display:grid;gap:8px;margin-top:8px}
+.dt-opt{
+  position:relative;width:100%;text-align:left;padding:12px 14px;border-radius:14px;
+  background:#16223a;border:1px solid #2c3d55;color:#e8eef8;
+  font-size:15px;font-weight:800;line-height:1.6;min-height:52px;
+}
+.dt-opt:active{transform:scale(.99)}
+.dt-opt.is-right{background:#1d5137;border-color:#3fbf7f;color:#d8ffe8}
+.dt-opt.is-known{background:#101a2b;border-color:#22304a;color:#7f8ea6}
+.dt-tag{
+  font-style:normal;font-size:9px;font-weight:800;color:#7be3a9;
+  border:1px solid #2a5c3f;border-radius:999px;padding:1px 6px;margin-right:6px;
+}
+.dt-feed{
+  margin-top:10px;padding:10px 12px;border-radius:12px;
+  background:#141d2e;border:1px solid #22304a;
+}
+.dt-feed.is-good{background:#12301f;border-color:#2a5c3f}
+.dt-feed-t{font-size:12px;font-weight:900;color:#cfe0f5;margin-bottom:4px}
+.dt-feed.is-good .dt-feed-t{color:#7be3a9}
+.dt-feed-e{font-size:13px;line-height:1.8;color:#a9bacd}
+.dt-feed-e b{color:var(--gold)}
+.dt-feed-w{font-size:12px;line-height:1.7;color:#d8ffe8;margin-top:6px}

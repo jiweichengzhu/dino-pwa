@@ -198,6 +198,7 @@
   var TILES = [
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包成十"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
+    ["btnDetective", "🔍 谁在说谎"],
     ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"]
   ];
@@ -250,6 +251,7 @@
     if (window.Place) rows += gameRow("📦", "打包成十", st.place, 3, window.Place._kinds.length);
     if (window.NumLine) rows += gameRow("📏", "数轴跳跃", st.numline, 3, window.NumLine._kinds.length);
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
+    if (window.Detective) rows += gameRow("🔍", "谁在说谎", st.detective, 3, window.Detective._levels.length);
     if (window.EatGame) {
       var eg = st.eatgame || {};
       var grad = 0;
