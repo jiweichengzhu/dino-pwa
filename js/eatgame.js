@@ -176,7 +176,7 @@
     if (!r.kinds || typeof r.kinds !== "object") r.kinds = {};
     if (!r.grad || typeof r.grad !== "object") r.grad = {};
     if (!Array.isArray(r.miss)) r.miss = [];
-    ["runs", "rights", "wrongs", "streakBest", "bestSum", "gradTotal"].forEach(function (k) {
+    ["runs", "rights", "wrongs", "streakBest", "bestSum", "gradTotal", "eaten"].forEach(function (k) {
       if (typeof r[k] !== "number") r[k] = 0;
     });
     return r;
@@ -759,7 +759,8 @@
     var len = Math.sqrt(dx * dx + dy * dy);
     if (len > 0.001) {
       if (len > 1) { dx /= len; dy /= len; }
-      var sp = live.speed * (live.busy ? 0.25 : 1);
+      /* v113：答题/结算时彻底停脚。原来留 25% 速度，孩子低头算题时角色还会自己滑进怪物嘴里。 */
+      var sp = live.busy || live.over ? 0 : live.speed;
       live.px = clamp(live.px + dx * sp * dt, 24, W - 24);
       live.py = clamp(live.py + dy * sp * dt, 24, H - 24);
       if (Math.abs(dx) > 0.05) live.dir = dx < 0 ? -1 : 1;

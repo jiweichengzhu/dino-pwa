@@ -377,13 +377,6 @@
     while ((m = re.exec(String(s)))) out.push({ v: m[0], at: m.index, len: m[0].length });
     return out;
   }
-  function passageDigits(card) {
-    var set = {}, out = [];
-    card.lines.forEach(function (ln) {
-      digitsOf(ln.t).forEach(function (d) { if (!set[d.v]) { set[d.v] = 1; out.push(d.v); } });
-    });
-    return out;
-  }
   function passageText(card) {
     return card.lines.map(function (l) { return l.t; }).join("");
   }

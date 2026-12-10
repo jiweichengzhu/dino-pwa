@@ -123,7 +123,9 @@
       var close = function () { document.getElementById("overlayRoot").innerHTML = ""; if (curTab === "home") renderHome(); };
       var b = document.getElementById("evoOk");
       if (b) b.addEventListener("click", close);
-      setTimeout(function () { if (document.getElementById("evoOk")) close(); }, 6000);
+      /* v113：6 秒兜底只关「自己这张卡」。原来只查 #evoOk 是否存在——
+       * 若 6 秒内又进化一次，旧定时器会把新卡片提前关掉，孩子看不到第二次进化的内容。 */
+      setTimeout(function () { if (b && b.isConnected) close(); }, 6000);
     },
 
     /** 弹窗关闭后补播排队的进化庆祝（宝箱/盲盒关闭时调用） */
@@ -237,7 +239,6 @@
     if (eqCount >= 2 || topRarity >= 3) {
       stageBadge += ' <span class="stage-badge s3" style="border-color:#a87a2e;color:#ffd08a">🛡 战甲形态</span>';
     }
-    var charCount = S.charMasteryCount(), poemCount = S.poemCount(), readCount = S.readingCount();
 
     var view = document.getElementById("view");
     view.innerHTML =
@@ -423,12 +424,6 @@
   /* 玩法入口方块：图标 + 名字 + 一行说明，整块都能点（≥56px 高，手指好按）*/
   /* 家长在面板里可以藏起某个玩法：藏了就当它不存在（tile 返回空串） */
   /* 只数"恐龙图鉴"里的 118 只：神话生物也住在 dinos 里，但不算在图鉴里（否则会数出 119/118） */
-  function ownedDinoCount() {
-    var st = S.state || {};
-    var list = (st.dinos || []).filter(function (d) { return d && D.SPECIES_LIST.indexOf(d.id) !== -1; });
-    return list.length;
-  }
-
   function T(id, ico, name, sub, cls, wide, go) {
     if (id && S.isHidden && S.isHidden(id)) return "";
     return tile(id, ico, name, sub, cls, wide, go);

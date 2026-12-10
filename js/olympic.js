@@ -36,8 +36,6 @@
     if (m >= 1) return (Math.round(m * 10) / 10) + " 米";
     return Math.round(m * 100) + " 厘米";
   }
-  function fmtScore(v) { return String(Math.round(v)); }
-
   /* ---------- 三项比赛 ----------
    * score 越大代表这一项越强；三个 score 都不是"真实世界纪录"，
    * 只是把体型换算成同一把尺子，方便比较。
