@@ -67,7 +67,7 @@
 
     holder = $("paintPreview");
     handle = window.Dino && window.Dino.mount ? window.Dino.mount(holder, {
-      spec: speciesId, tier: (d.tier || 1), stage: d.stage || 1, equip: d.equip || {},
+      spec: speciesId, tier: (d.tier || 1), stage: (window.Store && window.Store.shownStage ? window.Store.shownStage(d) : (d.stage || 1)), equip: d.equip || {},
       interactive: false, animate: false, portrait: true, paint: p
     }) : null;
 

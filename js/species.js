@@ -86,7 +86,7 @@
       '<div class="view">' +
       '<button class="btn ghost sm" id="spBack">← 返回</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
-        '<div class="sub">' + esc(D.TIERS[tier].name) + " · 图鉴标准形象" + (d ? " · 当前 " + esc(D.STAGES && D.STAGES[stage] ? D.STAGES[stage].name : "") : " · 未收集") + "</div>" +
+        '<div class="sub">' + esc(D.TIERS[tier].name) + (d ? " · 已收集" : " · 未收集") + "</div>" +
         '<div class="hit-target" id="spDino" style="max-width:330px;margin:0 auto"></div>' +
         "<h2>" + esc(spec.name) + "</h2>" +
         (d ? '<div class="nick-row"><input id="nickInput" class="nick-input" maxlength="8" placeholder="给它起个名字" value="' + esc(S.nickOf(id) || "") + '">' +
@@ -96,10 +96,10 @@
         '<button class="btn blue block" id="spReadAll" style="margin-top:8px">🔊 朗读全部档案</button>' +
       "</div>" +
       (d ? '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🧬 形象</div>' +
-        '<div class="sub" style="text-align:left;font-size:11px">它已经解锁的形象都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
+        '<div class="sub" style="text-align:left;font-size:11px">它已经解锁的样子都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
         formChipsHTML(id) +
         '<div class="sub" style="text-align:left;font-size:10px" id="formNow">' +
-          (S.formOf(id) === null ? "现在跟着成长走" : "现在固定用「" + esc(D.STAGES[S.formOf(id)].name) + "」的形象") + "</div></div>" : "") +
+          (S.formOf(id) === null ? "现在跟着长大变样子" : "现在固定用「" + esc(D.STAGES[S.formOf(id)].name) + "」的样子") + "</div></div>" : "") +
       '<div class="card" style="padding:10px">' +
         (rowsHtml || '<div class="sub">档案准备中…</div>') +
       "</div>" +

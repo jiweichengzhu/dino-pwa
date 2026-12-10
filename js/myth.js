@@ -122,6 +122,15 @@
     return !!(s.mythBeaten && s.mythBeaten[id]);
   }
   function ownedCount() { return countTrue(mythRec().owned); }
+  /* 已唤醒的神兽也是自己的恐龙：形象跟着孩子挑的走，装扮也照穿 */
+  function shownOf(id) {
+    var d = S.getDino ? S.getDino(id) : null;
+    return (d && S.shownStage) ? S.shownStage(d) : 2;
+  }
+  function equipOf(id) {
+    var d = S.getDino ? S.getDino(id) : null;
+    return (d && d.equip) || {};
+  }
 
   /* 唤醒：神兽/凶兽都会成为你自己的恐龙，所以出战、装扮、形象全都能直接用 */
   function wake(id) {
@@ -196,7 +205,7 @@
       try {
         if (window.Dino && window.Dino.mount) {
           window.Dino.mount(box, {
-            spec: id, tier: 4, stage: owned(id) ? 2 : 1, equip: {},
+            spec: id, tier: 4, stage: owned(id) ? shownOf(id) : 1, equip: equipOf(id),
             interactive: false, animate: false, portrait: true
           });
         }
@@ -269,7 +278,7 @@
     try {
       if (window.Dino && window.Dino.mount) {
         window.Dino.mount(view.querySelector("#myBig"), {
-          spec: id, tier: 4, stage: has ? 2 : 1, equip: {}, interactive: true, portrait: true
+          spec: id, tier: 4, stage: has ? shownOf(id) : 1, equip: equipOf(id), interactive: true, portrait: true
         });
       }
       Array.prototype.forEach.call(view.querySelectorAll("[data-stage-box]"), function (box) {

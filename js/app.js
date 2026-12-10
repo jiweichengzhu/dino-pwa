@@ -54,7 +54,7 @@
       document.getElementById("hdrLayerNum").textContent = st.layer;
       var a = S.getActive();
       var icons = ["🥚", "🐣", "🦖", "🤖", "🌟"];
-      document.getElementById("brandEmoji").textContent = a ? (icons[a.stage] || "🦖") : "🥚";
+      document.getElementById("brandEmoji").textContent = a ? (icons[S.shownStage(a)] || "🦖") : "🥚";
       var sub = document.querySelector(".brand-text small");
       if (sub) sub.textContent = "写实恐龙 · 认字阅读 · 成长进化" + (st.godMode ? " · 🧪调试" : "");
     },

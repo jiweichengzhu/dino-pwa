@@ -364,9 +364,14 @@
   };
   /* 颜色工具：同一个稀有度色调派生出亮面/暗面，装备才有体积感 */
   function parseHex(h) {
-    h = String(h || "#9aa7c7").replace("#", "");
+    h = String(h == null ? "" : h).trim();
+    /* mix() 的返回值就是 rgb(...)，会被再次喂进 parseHex —— 必须能认 */
+    var m = h.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (m) return [+m[1], +m[2], +m[3]];
+    h = h.replace("#", "");
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+    return [isFinite(r) ? r : 154, isFinite(g) ? g : 167, isFinite(b) ? b : 199];
   }
   function mix(c, target, t) {
     var v = parseHex(c), w = parseHex(target);
@@ -374,17 +379,33 @@
   }
 
   /* 该物种该阶段在立绘上量出来的真实挂载点（build 期由 analyze-sprites.js 生成） */
-  function anchorFor(slot, spec, stage) {
+  /* 一张图对应一条挂点记录：成年/蛋用物种名，其余阶段加后缀 */
+  function anchorRecOf(spec, stage) {
     var A = root.SPRITE_ANCHORS;
     if (!A || !spec) return null;
     var suffix = STAGE_SUFFIX[Math.max(0, Math.min(4, stage || 0))];
-    var rec = A[spec + (suffix === "adult" || suffix === "egg" ? "" : "_" + suffix)] || A[spec];
-    if (rec && rec.anchors && rec.anchors[slot]) return rec.anchors[slot];
-    return null;
+    return A[spec + (suffix === "adult" || suffix === "egg" ? "" : "_" + suffix)] || A[spec] || null;
   }
-  function anchorOf(slot, stage, meta, spec) {
-    var real = anchorFor(slot, spec, stage);
-    if (real) return real;
+  /* 量出来的挂点是「轮廓极值」，直接摆会贴在轮廓外沿（尾环飘在尾巴外面、剑悬在肚子前面）。
+   * 这里按躯干尺寸往里收一点，并给每件一个符合佩戴动作的角度。 */
+  function nudgeAnchor(slot, a, meta) {
+    var m = meta || {};
+    var fd = m.frontDir || 1, bw = m.bodyW || 30, bh = m.bodyH || 60;
+    var x = a[0], y = a[1], w = a[2], rot = a[3] || 0;
+    /* 挂点取的是「轮廓极值」，物件以它为中心摆 -> 天然有一半探到轮廓外。
+     * 要收进去的量就是它自己的半宽（w 就在数据里），不是躯干宽度的百分比。 */
+    if (slot === "headwear") { x += fd * w * 0.18; y += w * 0.42; }
+    else if (slot === "tail") { x += fd * w * 0.42; y -= w * 0.10; w *= 0.9; }
+    else if (slot === "back") { y += w * 0.10; }
+    else if (slot === "weapon") { x += fd * w * 0.30; y -= w * 0.10; rot = (a[3] || 0) + (fd > 0 ? -22 : 22); }
+    else if (slot === "handheld") { x += fd * bw * 0.12; y -= bh * 0.05; }
+    else if (slot === "badge") { y += bh * 0.02; }
+    return [Math.max(2, Math.min(98, x)), Math.max(2, Math.min(98, y)), w, rot];
+  }
+  function anchorOf(slot, spec, stage, meta) {
+    var rec = anchorRecOf(spec, stage);
+    var real = rec && rec.anchors && rec.anchors[slot];
+    if (real) return nudgeAnchor(slot, real, rec.meta || meta);
     var tuned = meta && meta.anchors && meta.anchors[slot];
     if (tuned) return tuned;
     var table = GEAR_ANCHORS[Math.max(1, Math.min(4, stage || 2))] || GEAR_ANCHORS[2];
@@ -392,126 +413,136 @@
   }
 
   var _gid = 0;
-  function svgWrap(inner, defs) {
-    return '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+  function svgWrap(inner, defs, vb) {
+    var v = vb || [100, 100];
+    return '<svg viewBox="0 0 ' + v[0] + " " + v[1] + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
       (defs ? "<defs>" + defs + "</defs>" : "") + inner + "</svg>";
   }
 
-  /* 每个槽的造型：按「实物」来画 —— 主体渐变 + 边缘反光 + 接触阴影，
-   * 目标是读起来像一件摆在恐龙身上的物件，而不是一个矢量色块。 */
-  function gearSVG(slot, rarity, stage, itemColor) {
+  /* ===== 装备件（v103 重做）=====
+   * 上一版是半透明色块 + 白色描边，压在写实立绘上像贴纸（孩子原话「格格不入」）。
+   * 这一版按「实体金属件」画：不透明渐变 + 受光面高光 + 背光面压暗 + 接触阴影（AO），
+   * 每件按它所在的部位取形（皇冠贴着头顶弧线、护肩压在肩上、剑握在爪里、尾环箍在尾上）。 */
+  /* 每槽：画布比例（vb）+ 相对挂点宽度的缩放（scale） */
+  var GEAR_ART = {
+    headwear: { vb: [100, 100], scale: 0.9 },
+    back: { vb: [150, 100], scale: 1.0 },
+    weapon: { vb: [56, 124], scale: 1.0 },
+    tail: { vb: [100, 100], scale: 1.0 },
+    badge: { vb: [100, 100], scale: 1.45 },
+    handheld: { vb: [100, 100], scale: 1.08 }
+  };
+
+  function gearSVG(slot, rarity, itemColor) {
     var base = itemColor || RARITY_COLOR[rarity] || RARITY_COLOR[1];
-    var hi = mix(base, "#ffffff", 0.72);
-    var lit = mix(base, "#ffffff", 0.38);
-    var mid = mix(base, "#ffffff", 0.10);
-    var lo = mix(base, "#0a0f1c", 0.52);
-    var deep = mix(base, "#05070d", 0.76);
+    /* 主体是「金属」，稀有度只活在宝石和镶边上 —— 整件都染成稀有度色会变成塑料玩具。 */
+    var STEEL = "#cfd8e6", GOLD = "#e8c076";
+    var alloy = mix(STEEL, base, 0.22);
+    if (rarity >= 4) alloy = mix(GOLD, base, 0.25);
+    var metal = mix(alloy, "#ffffff", 0.34);     // 主体受光面
+    var metalLit = mix(alloy, "#ffffff", 0.62);  // 顶面
+    var hi = mix(alloy, "#ffffff", 0.90);        // 高光
+    var edge = mix(alloy, "#0b1018", 0.40);      // 背光/厚度
+    var deep = mix(alloy, "#05070d", 0.62);      // 轮廓
     var id = "g" + (++_gid);
+    var vb = (GEAR_ART[slot] || {}).vb || [100, 100];
     var defs = "";
-    function linSuffix(k) {
-      if (k === "v") return 'x1="0" y1="0" x2="0.15" y2="1"';
-      if (k === "d") return 'x1="0" y1="0" x2="1" y2="1"';
-      if (k === "h") return 'x1="0" y1="0.2" x2="1" y2="0.8"';
-      return 'x1="0" y1="0" x2="1" y2="1"';
-    }
-    function grad(k, stops) {
-      defs += '<linearGradient id="' + id + k + '" ' + linSuffix(k) + '>' + stops + "</linearGradient>";
+    function grad(k, stops, rot) {
+      defs += '<linearGradient id="' + id + k + '" x1="0" y1="0" x2="' + (rot === "h" ? 1 : 0.35) + '" y2="1">' + stops + "</linearGradient>";
       return "url(#" + id + k + ")";
     }
-    var gV = grad("v", '<stop offset="0" stop-color="' + hi + '"/><stop offset=".32" stop-color="' + lit + '"/><stop offset=".62" stop-color="' + base + '"/><stop offset="1" stop-color="' + lo + '"/>');
-    var gD = grad("d", '<stop offset="0" stop-color="' + lit + '"/><stop offset=".45" stop-color="' + base + '"/><stop offset="1" stop-color="' + deep + '"/>');
-    var gH = grad("h", '<stop offset="0" stop-color="' + deep + '"/><stop offset=".5" stop-color="' + mid + '"/><stop offset="1" stop-color="' + hi + '"/>');
-    // 接触阴影：物件压在身体上的那圈暗部
-    defs += '<radialGradient id="' + id + 'ao" cx=".5" cy=".62" r=".55">' +
-      '<stop offset="0" stop-color="rgba(0,0,0,.55)"/><stop offset=".7" stop-color="rgba(0,0,0,.22)"/><stop offset="1" stop-color="rgba(0,0,0,0)"/>' +
-      "</radialGradient>";
-    var ao = "url(#" + id + "ao)";
-    var outline = 'stroke="' + deep + '" stroke-width="1.6" stroke-linejoin="round" stroke-opacity=".55"';
-    var rim = 'stroke="' + hi + '" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".8"';
-    var inner, shadow;
+    function rgrad(k, stops) {
+      defs += '<radialGradient id="' + id + k + '" cx=".38" cy=".3" r=".78">' + stops + "</radialGradient>";
+      return "url(#" + id + k + ")";
+    }
+    var gBody = grad("b", '<stop offset="0" stop-color="' + metalLit + '"/><stop offset=".42" stop-color="' + metal + '"/><stop offset="1" stop-color="' + edge + '"/>');
+    var gLip = grad("l", '<stop offset="0" stop-color="' + hi + '"/><stop offset=".55" stop-color="' + metal + '"/><stop offset="1" stop-color="' + deep + '"/>');
+    var gGem = rgrad("g", '<stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="' + hi + '"/><stop offset="1" stop-color="' + deep + '"/>');
+    // 接触阴影：物件压在身体上投出的暗部
+    defs += '<radialGradient id="' + id + 's" cx=".5" cy=".5" r=".5">' +
+      '<stop offset="0" stop-color="rgba(0,0,0,.55)"/><stop offset=".6" stop-color="rgba(0,0,0,.26)"/><stop offset="1" stop-color="rgba(0,0,0,0)"/></radialGradient>';
+    defs += '<filter id="' + id + 'bl" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="7"/></filter>';
+    var shadow = function (cx, cy, rx, ry, rot) {
+      return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (rx * 1.15) + '" ry="' + (ry * 1.45) + '"' +
+        (rot ? ' transform="rotate(' + rot + " " + cx + " " + cy + ')"' : "") +
+        ' fill="url(#' + id + 's)" filter="url(#' + id + 'bl)"/>';
+    };
+    /* 线宽用的是 viewBox 单位，190px 卡上 1 个 viewBox 单位 ≈ 0.45px —— 必须比"看起来正常"粗一倍，
+     * 否则图鉴 92px 格里只剩 0.1px 的虚影。 */
+    var outline = 'stroke="' + deep + '" stroke-width="2.2" stroke-linejoin="round" stroke-opacity=".5"';
+    var shine = 'stroke="' + hi + '" stroke-width="2" fill="none" stroke-linecap="round" opacity=".85"';
+    var inner = "";
 
     if (slot === "headwear") {
-      shadow = '<ellipse cx="50" cy="80" rx="38" ry="10" fill="' + ao + '"/>';
-      inner = shadow +
-        '<path d="M8 76 L15 30 L33 50 L50 12 L67 50 L85 30 L92 76 Z" fill="' + gV + '" ' + outline + '/>' +
-        '<path d="M15 30 L33 50 L50 12" ' + rim + '/>' +
-        '<path d="M8 76 L92 76 L90 88 L10 88 Z" fill="' + gD + '" ' + outline + '/>' +
-        '<path d="M10 78 L90 78" ' + rim + ' stroke-width="1.2" opacity=".55"/>' +
-        '<circle cx="50" cy="24" r="3.4" fill="' + hi + '"/>' +
-        '<circle cx="24" cy="66" r="2.4" fill="' + lit + '"/><circle cx="76" cy="66" r="2.4" fill="' + lit + '"/>' +
-        '<path d="M20 70 L20 60 M80 70 L80 60" stroke="' + deep + '" stroke-width="1.6" opacity=".5"/>';
-    } else if (slot === "weapon") {
-      shadow = '<ellipse cx="50" cy="86" rx="26" ry="9" fill="' + ao + '"/>';
-      inner = shadow +
-        '<path d="M50 2 L62 28 L57 70 L50 82 L43 70 L38 28 Z" fill="' + gH + '" ' + outline + '/>' +
-        '<path d="M50 6 L50 74" ' + rim + ' stroke-width="1.8" opacity=".7"/>' +
-        '<path d="M38 28 L50 2 L50 30 Z" fill="' + hi + '" opacity=".35"/>' +
-        '<rect x="24" y="72" width="52" height="10" rx="5" fill="' + gD + '" ' + outline + '/>' +
-        '<rect x="24" y="72" width="52" height="3.5" rx="1.8" fill="' + hi + '" opacity=".5"/>' +
-        '<rect x="44" y="82" width="12" height="15" rx="5.5" fill="' + gV + '" ' + outline + '/>' +
-        '<circle cx="50" cy="98" r="3.6" fill="' + lit + '" ' + outline + '/>';
+      // 皇冠：一圈带厚度的冠箍贴着头顶弧线，上面五枚高低不一的尖
+      var spikes = "";
+      [[14, 30], [31, 18], [50, 8], [69, 18], [86, 30]].forEach(function (sp, i) {
+        var x = sp[0], top = sp[1];
+        spikes += '<path d="M' + (x - 7) + ' 62 L' + x + " " + top + " L" + (x + 7) + ' 62 Z" fill="' + gBody + '" ' + outline + '/>' +
+          '<path d="M' + x + " " + top + " L" + (x + 7) + ' 62" stroke="' + deep + '" stroke-width="1" opacity=".45" fill="none"/>' +
+          '<path d="M' + (x - 5.5) + ' 60 L' + x + " " + (top + 3) + '" ' + shine + ' stroke-width="1.8" opacity=".7"/>';
+      });
+      inner = shadow(50, 82, 34, 8) + spikes +
+        // 冠箍：上沿亮、下沿暗，中间压一道凹槽，读起来是有厚度的金属圈
+        '<path d="M10 60 Q50 50 90 60 L88 78 Q50 68 12 78 Z" fill="' + gBody + '" ' + outline + '/>' +
+        '<path d="M11 62 Q50 52 89 62" ' + shine + '/>' +
+        '<path d="M12 74 Q50 64 88 74" stroke="' + deep + '" stroke-width="1.4" opacity=".55" fill="none"/>' +
+        '<circle cx="50" cy="63" r="4.2" fill="' + gGem + '" ' + outline + '/>' +
+        '<circle cx="50" cy="61.4" r="1.4" fill="#fff" opacity=".85"/>' +
+        '<circle cx="27" cy="64" r="2.6" fill="' + gGem + '" ' + outline + '/>' +
+        '<circle cx="73" cy="64" r="2.6" fill="' + gGem + '" ' + outline + '/>';
     } else if (slot === "back") {
-      // 左右护肩：甲片有厚度、有高光，压在肩上
-      var plate = function (tx, flip) {
-        var g = '<g transform="translate(' + tx + ',0)' + (flip ? " scale(-1,1)" : "") + '">';
-        return g +
-          '<ellipse cx="26" cy="66" rx="26" ry="8" fill="' + ao + '"/>' +
-          '<path d="M4 46 C2 22 20 8 38 14 L48 26 C40 46 26 58 10 62 Z" fill="' + gD + '" ' + outline + '/>' +
-          '<path d="M6 44 C6 26 20 14 34 17" ' + rim + ' stroke-width="2"/>' +
-          '<path d="M12 52 C22 46 32 38 38 30" stroke="' + deep + '" stroke-width="1.4" opacity=".45" fill="none"/>' +
-          '<circle cx="22" cy="34" r="3" fill="' + hi + '" opacity=".9"/>' +
+      // 护肩：左右各一片扣在肩上，外沿有厚度、内沿有高光，肩下压出阴影
+      var pauldron = function (cx, flip) {
+        return '<g transform="translate(' + cx + ',0)' + (flip ? " scale(-1,1)" : "") + '">' +
+          shadow(22, 68, 24, 7, -6) +
+          '<path d="M2 44 C0 20 22 8 44 14 L52 26 C46 44 32 58 12 62 Z" fill="' + gBody + '" ' + outline + '/>' +
+          '<path d="M4 42 C4 22 22 12 40 16" ' + shine + ' stroke-width="1.6"/>' +
+          '<path d="M8 50 C20 44 33 34 41 24" stroke="' + deep + '" stroke-width="1.1" opacity=".45" fill="none"/>' +
+          '<path d="M2 44 C4 56 14 62 22 64 L24 56 C14 52 8 48 2 44 Z" fill="' + gLip + '" opacity=".9"/>' +
+          '<circle cx="26" cy="30" r="2.6" fill="' + gGem + '" ' + outline + '/>' +
           "</g>";
       };
-      inner = plate(4, false) + plate(58, true);
+      inner = pauldron(8, false) + pauldron(90, true);
+    } else if (slot === "weapon") {
+      // 短剑：剑柄握在爪里（下），刃朝上，刃身有中脊高光
+      inner = shadow(28, 116, 15, 5) +
+        '<path d="M28 4 L40 26 L37 84 L28 96 L19 84 L16 26 Z" fill="' + gBody + '" ' + outline + '/>' +
+        '<path d="M28 10 L28 88" ' + shine + ' stroke-width="1.6" opacity=".75"/>' +
+        '<path d="M28 6 L34 24 L28 24 Z" fill="' + hi + '" opacity=".45"/>' +
+        '<rect x="10" y="92" width="36" height="8" rx="4" fill="' + gLip + '" ' + outline + '/>' +
+        '<rect x="10" y="92" width="36" height="2.6" rx="1.3" fill="' + hi + '" opacity=".55"/>' +
+        '<rect x="23" y="99" width="10" height="17" rx="5" fill="' + gBody + '" ' + outline + '/>' +
+        '<circle cx="28" cy="118" r="4.6" fill="' + gGem + '" ' + outline + '/>';
     } else if (slot === "tail") {
-      shadow = '<ellipse cx="50" cy="72" rx="38" ry="12" fill="' + ao + '"/>';
-      // 斜环：带厚度，前缘亮、后缘暗
-      inner = shadow +
-        '<g transform="rotate(-16 50 50)">' +
-        '<ellipse cx="50" cy="50" rx="40" ry="21" fill="none" stroke="' + deep + '" stroke-width="15" opacity=".85"/>' +
-        '<ellipse cx="50" cy="50" rx="40" ry="21" fill="none" stroke="' + gD + '" stroke-width="11"/>' +
-        '<ellipse cx="50" cy="50" rx="40" ry="21" fill="none" stroke="' + hi + '" stroke-width="2" stroke-dasharray="26 120" stroke-dashoffset="10" opacity=".85"/>' +
-        "</g>";
+      // 尾环：前弧粗亮、后弧细暗，读作箍在尾巴上
+      inner = shadow(50, 76, 34, 11, -14) +
+        '<g transform="rotate(-14 50 50)">' +
+        '<path d="M14 50 A36 22 0 0 0 86 50" fill="none" stroke="' + deep + '" stroke-width="15" opacity=".9"/>' +
+        '<path d="M14 50 A36 22 0 0 0 86 50" fill="none" stroke="' + gLip + '" stroke-width="10"/>' +
+        '<path d="M18 52 A32 18 0 0 0 82 52" fill="none" stroke="' + hi + '" stroke-width="2" opacity=".8"/>' +
+        "</g>" +
+        '<circle cx="50" cy="72" r="3.4" fill="' + gGem + '" ' + outline + '/>';
     } else if (slot === "badge") {
-      shadow = '<ellipse cx="50" cy="84" rx="30" ry="9" fill="' + ao + '"/>';
-      inner = shadow +
-        '<path d="M50 6 L86 24 L79 68 C70 86 50 96 50 96 C50 96 30 86 21 68 L14 24 Z" fill="' + gV + '" ' + outline + '/>' +
-        '<path d="M50 14 L78 28 L73 65 C66 79 50 88 50 88 C50 88 34 79 27 65 L22 28 Z" fill="none" stroke="' + hi + '" stroke-width="1.6" opacity=".55"/>' +
-        '<path d="M50 6 L86 24" ' + rim + ' stroke-width="2.2"/>' +
-        '<circle cx="50" cy="50" r="13" fill="' + gH + '" ' + outline + '/>' +
-        '<circle cx="46" cy="45" r="4.5" fill="' + hi + '" opacity=".8"/>';
+      // 纹章：圆盾别在胸前，厚边 + 宝石
+      inner = shadow(50, 78, 22, 6) +
+        '<circle cx="50" cy="48" r="34" fill="' + gLip + '" ' + outline + '/>' +
+        '<circle cx="50" cy="46" r="27" fill="' + gBody + '"/>' +
+        '<circle cx="50" cy="46" r="27" fill="none" stroke="' + hi + '" stroke-width="1.4" opacity=".55"/>' +
+        '<path d="M50 26 L64 46 L50 66 L36 46 Z" fill="' + gGem + '" ' + outline + '/>' +
+        '<circle cx="44" cy="40" r="3" fill="#fff" opacity=".8"/>' +
+        '<path d="M24 34 A30 30 0 0 1 44 18" ' + shine + ' stroke-width="1.6"/>';
     } else if (slot === "handheld") {
-      shadow = '<ellipse cx="50" cy="84" rx="26" ry="8" fill="' + ao + '"/>';
-      defs += '<radialGradient id="' + id + 'orb" cx=".34" cy=".28" r=".82">' +
-        '<stop offset="0" stop-color="' + hi + '"/><stop offset=".45" stop-color="' + lit + '"/>' +
-        '<stop offset=".82" stop-color="' + base + '"/><stop offset="1" stop-color="' + lo + '"/></radialGradient>';
-      inner = shadow +
-        '<circle cx="50" cy="46" r="33" fill="url(#' + id + 'orb)" ' + outline + '/>' +
-        '<ellipse cx="38" cy="32" rx="11" ry="8" fill="' + hi + '" opacity=".62"/>' +
-        '<circle cx="50" cy="46" r="33" fill="none" stroke="' + hi + '" stroke-width="1.4" opacity=".4"/>';
-    } else if (slot === "aura") {
-      defs += '<radialGradient id="' + id + 'glow" cx=".5" cy=".5" r=".5">' +
-        '<stop offset="0" stop-color="' + base + '" stop-opacity=".34"/>' +
-        '<stop offset=".6" stop-color="' + base + '" stop-opacity=".14"/>' +
-        '<stop offset="1" stop-color="' + base + '" stop-opacity="0"/></radialGradient>';
-      inner = '<circle cx="50" cy="50" r="50" fill="url(#' + id + 'glow)"/>';
-    } else {
-      inner = '<circle cx="50" cy="50" r="28" fill="' + gV + '"/>';
+      // 手持：爪里一颗发光的宝珠
+      defs += '<radialGradient id="' + id + 'orb" cx=".36" cy=".3" r=".8">' +
+        '<stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="' + hi + '"/>' +
+        '<stop offset=".72" stop-color="' + metal + '"/><stop offset="1" stop-color="' + deep + '"/></radialGradient>';
+      inner = shadow(50, 80, 20, 6) +
+        '<circle cx="50" cy="50" r="34" fill="url(#' + id + 'orb)" ' + outline + '/>' +
+        '<ellipse cx="38" cy="34" rx="11" ry="8" fill="#fff" opacity=".5"/>' +
+        '<circle cx="50" cy="50" r="34" fill="none" stroke="' + hi + '" stroke-width="1.2" opacity=".45"/>';
     }
-    return svgWrap(inner, defs);
-  }
-  /* 阶段战甲：从幼年到究极，层次越来越多 */
-  function stageArmorSVG(stage) {
-    if (stage < 3) return "";
-    var metal = stage >= 4 ? "#ffe6a8" : "#cfe3ff";
-    var edge = "rgba(255,255,255,.6)";
-    var chest = '<path d="M34 44 L50 38 L66 44 L62 66 L50 72 L38 66 Z" fill="' + metal + '" fill-opacity="' + (stage >= 4 ? 0.42 : 0.3) + '" stroke="' + edge + '" stroke-width="2"/>';
-    var shoulders = '<path d="M18 40 Q30 30 40 40 L36 54 Q26 56 18 50 Z" fill="' + metal + '" fill-opacity=".38" stroke="' + edge + '" stroke-width="2"/>'
-                  + '<path d="M82 40 Q70 30 60 40 L64 54 Q74 56 82 50 Z" fill="' + metal + '" fill-opacity=".38" stroke="' + edge + '" stroke-width="2"/>';
-    var crown = stage >= 4
-      ? '<path d="M50 6 L54 22 L70 16 L60 30 L82 34 L58 40 L50 30 L42 40 L18 34 L40 30 L30 16 L46 22 Z" fill="#ffe6a8" fill-opacity=".75" stroke="#fff" stroke-width="1.5"/>'
-      : "";
-    return svgWrap(chest + shoulders + crown);
+    return svgWrap(inner, defs, vb);
   }
 
   function buildCard(opts) {
@@ -609,32 +640,31 @@
     // 装备「真正穿戴」（v37）：按每张立绘量出来的轮廓挂载，
     // 背饰/尾饰画在恐龙身后（insertBefore(img)），其余画在身前，才有穿戴层次
     if (!enemy && equipList.length) {
-      var auraG2 = equipList.filter(function (g) { return g.slot === "aura"; })[0];
-      if (auraG2) wrap.classList.add("rdino-aura", "rdino-aura-" + auraG2.rarity);
-      var backLayer = el("div", "rdino-gearwear rdino-gearwear-back");
-      var frontLayer = el("div", "rdino-gearwear rdino-gearwear-front");
-      var backCount = 0, frontCount = 0;
-      equipList.forEach(function (g) {
+      /* 级差：卡面光晕按「这一身最高稀有度」出（以前只有戴了光环才亮，抽不到光环就没有强弱感） */
+      if (maxRarity >= 2) wrap.classList.add("rdino-aura", "rdino-aura-" + maxRarity);
+      if (equipList.filter(function (g) { return g.slot !== "aura"; }).length >= 5) wrap.classList.add("rdino-geared");
+      /* v103：立绘是不透明照片，画在照片后面的件一律看不见（以前背饰/尾饰就是这样「穿了等于没穿」）。
+       * 现在全部画在照片前面，用绘制顺序 + 压暗来分前后：尾饰→背饰→纹章→头饰→武器→手持。 */
+      var GEAR_ORDER = { tail: 0, back: 1, badge: 2, headwear: 3, weapon: 4, handheld: 5 };
+      var wearLayer = el("div", "rdino-gearwear rdino-gearwear-front");
+      equipList.slice().sort(function (a, b) {
+        return (GEAR_ORDER[a.slot] == null ? 9 : GEAR_ORDER[a.slot]) - (GEAR_ORDER[b.slot] == null ? 9 : GEAR_ORDER[b.slot]);
+      }).forEach(function (g) {
         if (g.slot === "aura") return; // 光环走卡面光晕，不重复画
-        var a = anchorOf(g.slot, stage, meta, opts.spec);
-        var behind = (g.slot === "back" || g.slot === "tail");
+        var a = anchorOf(g.slot, opts.spec, stage, meta);
         var d = el("div", "rdino-gw rdino-gw-" + g.slot + " rarity-" + g.rarity);
         d.style.left = a[0] + "%";
         d.style.top = a[1] + "%";
-        d.style.width = a[2] + "%";
+        d.style.width = (a[2] * ((GEAR_ART[g.slot] || {}).scale || 1)).toFixed(2) + "%";
         if (a[3]) d.style.transform = "translate(-50%,-50%) rotate(" + a[3] + "deg)";
-        d.innerHTML = gearSVG(g.slot, g.rarity, stage, g.item && g.item.color);
-        if (behind) { backLayer.appendChild(d); backCount++; } else { frontLayer.appendChild(d); frontCount++; }
+        d.innerHTML = gearSVG(g.slot, g.rarity, g.item && g.item.color);
+        wearLayer.appendChild(d);
       });
-      if (backCount) zoom.insertBefore(backLayer, img);
-      if (frontCount) zoom.appendChild(frontLayer);
+      if (wearLayer.children.length) zoom.appendChild(wearLayer);
     }
-    // 阶段战甲（v35）：机甲/究极阶段自带金属护甲与光环，越进化越炫
-    if (!enemy && stage >= 3) {
-      var armorLayer = el("div", "rdino-stagearmor stage-" + stage);
-      armorLayer.innerHTML = stageArmorSVG(stage);
-      zoom.appendChild(armorLayer);
-    }
+    // 阶段战甲 v103 删除：立绘本身已经有机甲/究极形态，
+    // 以前那层半透明发光甲片是凭空调出来的，压在写实立绘上就是「一张贴纸」。
+    // 现在的阶段差异交给立绘 + CSS 轻微光晕。
 
     card.appendChild(flip);
     card.appendChild(el("div", "rdino-vignette"));
@@ -699,11 +729,12 @@
   /* ---------- 挂载 ---------- */
   function mount(container, opts) {
     opts = opts || {};
-    // portrait：图鉴/详情/战斗等“身份展示”统一用成年标准形象，保证同一只恐龙到处长一样
+    // portrait：身份展示（档案/图鉴/战斗/装扮预览）。
+    // v103 起不再把阶段打回成年 —— 孩子挑了哪个形象，就得处处是这个形象；
+    // 阶段由调用方用 Store.shownStage(d) 传进来，这里只关掉非主体的降级贴图。
     if (opts.portrait) {
       var p = {};
       for (var k in opts) if (Object.prototype.hasOwnProperty.call(opts, k)) p[k] = opts[k];
-      p.stage = 2;
       p.plain = false;
       opts = p;
     }

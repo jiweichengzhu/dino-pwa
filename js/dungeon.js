@@ -196,7 +196,7 @@
       "</div>" +
       '<div class="dgn-q" id="dgnQ"></div>' +
       "</div>";
-    Dino.mount(view.querySelector("#dgnPlayer"), { spec: d.id, tier: d.tier, stage: d.stage, equip: d.equip, interactive: false, portrait: true });
+    Dino.mount(view.querySelector("#dgnPlayer"), { spec: d.id, tier: d.tier, stage: (S.shownStage ? S.shownStage(d) : d.stage), equip: d.equip, interactive: false, portrait: true });
     mountEnemy(view.querySelector("#dgnEnemy"));
     view.querySelector("#dgnFlee").addEventListener("click", function () {
       SFX.click();

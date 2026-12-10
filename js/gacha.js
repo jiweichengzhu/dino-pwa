@@ -260,7 +260,7 @@
     }
     showResult({
       title: isNew ? "🎉 抽到新恐龙！" : "💪 抽到重复恐龙",
-      mount: { spec: sp, tier: tier, stage: d.stage, equip: d.equip, interactive: false, animate: false },
+      mount: { spec: sp, tier: tier, stage: (S.shownStage ? S.shownStage(d) : d.stage), equip: d.equip, interactive: false, animate: false },
       lines: lines,
       buttons: [{ label: "收下", cls: "green", fn: function () { close(); render(); } }],
       continueBtn: S.hasStars(DINO_COST)
@@ -401,7 +401,7 @@
       c.setAttribute("data-mounted", "1");
       var id = c.getAttribute("data-id");
       var d = owned[id];
-      Dino.mount(holder, { spec: id, tier: d ? d.tier : D.SPECIES[id].tier, stage: 2, equip: d ? d.equip : {}, interactive: false, animate: false, portrait: true });
+      Dino.mount(holder, { spec: id, tier: d ? d.tier : D.SPECIES[id].tier, stage: d ? (S.shownStage ? S.shownStage(d) : 2) : 2, equip: d ? d.equip : {}, interactive: false, animate: false, portrait: true });
     }
     var canObserve = !!(root.IntersectionObserver && body);
     if (canObserve) {

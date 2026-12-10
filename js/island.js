@@ -62,6 +62,7 @@
   var bindPointerMove = null, bindPointerUp = null;
   var actionShown = null;
 
+  /* 腿速跟「真实成长阶段」走，不跟孩子挑的展示形象（形象只是外观，跑多快是数值） */
   function stageSpeed() {
     try {
       var st = (S.getActive() && S.getActive().stage) || 0;

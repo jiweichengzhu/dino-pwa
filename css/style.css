@@ -406,115 +406,7 @@ input[type=number]{font-weight:800}
   background:radial-gradient(60% 60% at 50% 46%,transparent 55%,rgba(255,130,60,.14) 100%);
   animation:rdinoAura 3.6s ease-in-out infinite;
 }
-/* 装备挂载：写实装备图 → screen 混合发光；无图时用 CSS 全息能量件（v13 精简素材版） */
-.rdino-gears{position:absolute;inset:0;pointer-events:none}
-.rdino-gear{
-  position:absolute;transform:translate(-50%,-50%);mix-blend-mode:screen;
-  filter:drop-shadow(0 0 6px rgba(255,150,60,.55)) saturate(1.05);
-  animation:rdinoGearFloat 4.2s ease-in-out infinite;
-  pointer-events:none;
-}
-.rdino-holo{
-  position:absolute;transform:translate(-50%,-50%);pointer-events:none;
-  mix-blend-mode:screen;filter:drop-shadow(0 0 9px rgba(255,150,60,.85));
-  animation:rdinoGearFloat 4.2s ease-in-out infinite;
-}
-.rdino-holo::after{content:"";display:block;width:100%;height:100%}
-.rdino-holo-headwear{aspect-ratio:1/1.05}
-.rdino-holo-headwear::after{
-  clip-path:polygon(50% 0,68% 30%,100% 52%,72% 60%,58% 100%,42% 100%,28% 60%,0 52%,32% 30%);
-  background:linear-gradient(160deg,#fff9e8,#ffd08a 35%,#ff9d2e 62%,#8a4a10);
-}
-.rdino-holo-weapon{aspect-ratio:1/1.5}
-.rdino-holo-weapon::after{
-  clip-path:polygon(55% 0,82% 42%,70% 76%,55% 100%,45% 100%,30% 76%,18% 42%);
-  background:linear-gradient(180deg,#ffd98a,#ff9d2e 55%,#7a3d0a);
-}
-.rdino-holo-back{aspect-ratio:1.5/1}
-.rdino-holo-back::after{
-  clip-path:polygon(50% 100%,0 52%,18% 38%,6% 8%,36% 32%,50% 0,64% 32%,94% 8%,82% 38%,100% 52%);
-  background:linear-gradient(180deg,#dfe7f5,#9fb4d6 45%,#ff9d2e);
-}
-.rdino-holo-tail{aspect-ratio:1/1;border-radius:50%;border:2px solid rgba(255,170,80,.85);
-  box-shadow:0 0 18px rgba(255,150,60,.75),inset 0 0 18px rgba(255,150,60,.5)}
-.rdino-holo-aura{aspect-ratio:4/3;border-radius:50%;
-  border:2px solid rgba(255,175,90,.55);
-  box-shadow:0 0 30px rgba(255,150,60,.5),inset 0 0 34px rgba(255,150,60,.4);
-  animation:rdinoAura 3.4s ease-in-out infinite,rdinoGearFloat 5.2s ease-in-out infinite}
-.rdino-holo-badge{aspect-ratio:1/1;border-radius:50%;
-  background:radial-gradient(circle at 38% 32%,#fff6d8,#ffd08a 30%,#ff9d2e 60%,#7a3d0a 100%);
-  box-shadow:0 0 16px rgba(255,160,70,.9),inset 0 0 10px rgba(255,255,255,.7)}
-.rdino-holo-handheld{aspect-ratio:1/1.2}
-.rdino-holo-handheld::after{
-  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-  background:linear-gradient(160deg,#fff3c4,#ffb347 45%,#b35a12);
-  animation:rdinoAura 2.4s ease-in-out infinite;
-}
-/* 五部位热区（不可见，点击时高亮） */
-.rdino-zones{position:absolute;inset:0}
-.rdino-zone{
-  position:absolute;background:none;border:none;padding:0;margin:0;border-radius:50%;
-  cursor:pointer;-webkit-tap-highlight-color:transparent;opacity:0;
-  transition:opacity .12s;
-}
-.rdino-zone:active{opacity:.22;background:radial-gradient(circle,rgba(255,220,130,.9),transparent 70%)}
-/* 取景缩放层：幼年缺专属图时用成年图缩小取景，视觉上仍能看出"长大" */
-.rdino-zoom{position:absolute;inset:0;transition:transform .45s ease}
-.rdino-stage-fallback-1 .rdino-zoom{transform:scale(.74) translateY(7%);transform-origin:50% 96%}
-/* 机甲完全体：无专属贴图时用成年图 + 能量化处理 */
-.rdino-stage-3 .rdino-card{border-color:rgba(255,150,60,.62);box-shadow:inset 0 0 44px rgba(0,0,0,.66),0 0 24px rgba(255,140,50,.35),0 10px 26px rgba(0,0,0,.5)}
-.rdino-stage-3 .rdino-stagelight{
-  opacity:1;
-  background:
-    repeating-linear-gradient(115deg,transparent 0 9px,rgba(255,150,50,.17) 9px 10px,transparent 10px 20px),
-    radial-gradient(70% 55% at 50% 82%,rgba(255,140,40,.20),transparent 72%);
-  background-size:200% 100%,100% 100%;
-  animation:rdinoEnergy 4.6s linear infinite;
-}
-.rdino-stage-3 .rdino-fog{opacity:.7}
-.rdino-enemy-rock .rdino-card{border-color:rgba(140,150,170,.4);box-shadow:inset 0 0 50px rgba(0,0,0,.82),0 0 22px rgba(140,150,170,.2),0 10px 26px rgba(0,0,0,.5)}
-.rdino-enemy-flame .rdino-card{border-color:rgba(200,90,40,.45);box-shadow:inset 0 0 50px rgba(0,0,0,.82),0 0 24px rgba(255,100,30,.28),0 10px 26px rgba(0,0,0,.5)}
-.rdino-enemy-shadow .rdino-card{border-color:rgba(120,80,200,.45);box-shadow:inset 0 0 50px rgba(0,0,0,.85),0 0 26px rgba(150,90,255,.3),0 10px 26px rgba(0,0,0,.5)}
-#homeDino .rdino,#popDino .rdino,#winDino .rdino{width:100%}
-.dino-box .rdino{width:min(64vw,300px)}
-.enemy-box .rdino{width:min(52vw,240px)}
-.enemy-box .rdino-card{border-color:rgba(160,80,80,.35);box-shadow:inset 0 0 50px rgba(0,0,0,.8),0 0 24px rgba(180,60,70,.18),0 10px 26px rgba(0,0,0,.5)}
-.mini-dino .rdino{width:100%}
-.mini-dino .rdino-card{border-radius:var(--r-2);aspect-ratio:448/319}
-.mini-dino .rdino-vignette,.mini-dino .rdino-fog{display:none}
-.album-svg .rdino{width:100%}
-.album-cell.locked .rdino-card{filter:grayscale(1) brightness(.3) contrast(.9)}
-.album-cell.locked .rdino-card::after{
-  content:"?";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  font-size:26px;font-weight:900;color:rgba(200,215,255,.5);z-index:5;pointer-events:none;
-}
-.rdino-imgfail{opacity:.25}
-/* 动画 */
-.rdino-alive .rdino-img{animation:rdinoBreathe 5s ease-in-out infinite}
-.rdino-anim-jump{animation:rdinoJump .46s cubic-bezier(.2,.7,.35,1)}
-.rdino-anim-dance{animation:rdinoDance 1.9s ease-in-out}
-.rdino-anim-wobble .rdino-img{animation:rdinoWobble .7s ease-in-out}
-.rdino-happy .rdino-card::before{
-  content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
-  background:radial-gradient(60% 55% at 50% 40%,rgba(255,230,140,.18),transparent 70%);
-  animation:rdinoHappyFlash 1.6s ease-out;
-}
-.rdino-react-head .rdino-card{animation:rdinoNod .42s ease}
-.rdino-react-tail .rdino-card{animation:rdinoTailShake .42s ease}
-.rdino-react-legs .rdino{animation:rdinoStomp .42s ease}
-.rdino-react-arms .rdino-card{animation:rdinoNod .36s ease}
-.rdino-react-body .rdino-card{animation:rdinoNod .38s ease}
-/* 战斗前扑：玩家恐龙向右冲、敌人向左冲 */
-#dinoHit.rdino-attack{animation:rdinoLungeRight .34s cubic-bezier(.2,.8,.4,1)}
-#enemyHit.rdino-attack-enemy{animation:rdinoLungeLeft .34s cubic-bezier(.2,.8,.4,1)}
-@keyframes rdinoLungeRight{0%{transform:translateX(0)}35%{transform:translateX(7%) scale(1.02)}100%{transform:translateX(0)}}
-@keyframes rdinoLungeLeft{0%{transform:translateX(0)}35%{transform:translateX(-7%) scale(1.02)}100%{transform:translateX(0)}}
-@keyframes rdinoIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
-@keyframes rdinoBreathe{0%,100%{transform:scale(1) translateY(0)}50%{transform:scale(1.012) translateY(-.7%)}}
-@keyframes rdinoFog{0%{opacity:.32;transform:translateX(-1.5%)}100%{opacity:.6;transform:translateX(1.5%)}}
-@keyframes rdinoEnergy{0%{background-position:200% 0,0 0}100%{background-position:-60% 0,0 0}}
 @keyframes rdinoAura{0%,100%{opacity:.45}50%{opacity:1}}
-@keyframes rdinoGearFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-2%)}}
 @keyframes rdinoJump{0%{transform:translateY(0)}32%{transform:translateY(-9%) scale(1.015)}66%{transform:translateY(-2.5%)}100%{transform:translateY(0)}}
 @keyframes rdinoDance{0%,100%{transform:rotate(0)}15%{transform:rotate(-2.2deg) translateY(-2%)}35%{transform:rotate(2.2deg) translateY(-4%)}55%{transform:rotate(-1.8deg) translateY(-2%)}75%{transform:rotate(1.8deg) translateY(-3%)}}
 @keyframes rdinoWobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}55%{transform:rotate(3deg)}80%{transform:rotate(-1.5deg)}}
@@ -550,13 +442,6 @@ input[type=number]{font-weight:800}
 /* ================= v14：五阶段成长 / 装备稀有度 / 蒙氏成长反馈 / 战斗热血化 ================= */
 
 /* ---------- 装备稀有度：全息件按稀有度换色 + 神话级持续流光 ---------- */
-.rdino-holo.rarity-1{filter:grayscale(.75) brightness(.9) drop-shadow(0 0 5px rgba(200,220,200,.4))}
-.rdino-holo.rarity-2{filter:hue-rotate(170deg) saturate(1.25) drop-shadow(0 0 8px rgba(120,200,255,.8))}
-.rdino-holo.rarity-3{filter:hue-rotate(245deg) saturate(1.35) drop-shadow(0 0 10px rgba(180,120,255,.9))}
-.rdino-holo.rarity-4{filter:saturate(1.25) brightness(1.12) drop-shadow(0 0 12px rgba(255,200,90,.95))}
-.rdino-holo.rarity-5{filter:saturate(1.5) brightness(1.2) drop-shadow(0 0 16px rgba(255,120,230,1));
-  animation:rdinoGearFloat 4.2s ease-in-out infinite, mythicHue 3.2s linear infinite}
-.rdino-gear.rarity-5{animation:rdinoGearFloat 4.2s ease-in-out infinite, mythicHue 3.2s linear infinite}
 @keyframes mythicHue{0%{filter:hue-rotate(0deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(255,120,230,.95))}
   25%{filter:hue-rotate(70deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(120,255,210,.95))}
   50%{filter:hue-rotate(150deg) saturate(1.5) brightness(1.2) drop-shadow(0 0 14px rgba(140,160,255,.95))}
@@ -783,8 +668,6 @@ input[type=number]{font-weight:800}
 .mini-dino .rdino-loadout,.album-svg .rdino-loadout{display:none}
 .dino-box .rdino-loaditem,.enemy-box .rdino-loaditem{width:34px;height:34px;border-radius:var(--r-2)}
 #popDino .rdino-loaditem{width:36px;height:36px}
-/* 装备「真正穿戴」层：绿幕抠像后的装备贴在恐龙身上 */
-.rdino-wears{position:absolute;inset:0;pointer-events:none;opacity:.92}
 /* 光环装备：做成卡面光晕，不遮挡恐龙本体 */
 .rdino-aura .rdino-card::after{
   content:"";position:absolute;inset:0;pointer-events:none;z-index:1;border-radius:var(--r-4);
@@ -795,42 +678,27 @@ input[type=number]{font-weight:800}
 .rdino-aura-5 .rdino-card::after{box-shadow:inset 0 0 50px rgba(255,140,230,.4),0 0 26px rgba(255,120,230,.4);animation:rdinoAura 2.6s ease-in-out infinite}
 .rdino-aura-2 .rdino-card::after{box-shadow:inset 0 0 40px rgba(127,208,240,.28)}
 .rdino-aura-3 .rdino-card::after{box-shadow:inset 0 0 42px rgba(176,107,255,.32)}
-.rdino-wear{
-  position:absolute;transform:translate(-50%,-50%);pointer-events:none;height:auto;
-  filter:drop-shadow(0 2px 6px rgba(0,0,0,.55)) drop-shadow(0 0 6px rgba(255,170,80,.45));
-  animation:rdinoWearFloat 4.8s ease-in-out infinite;
-}
-.rdino-wear.rarity-1{filter:grayscale(.5) brightness(.92) drop-shadow(0 2px 5px rgba(0,0,0,.5))}
-.rdino-wear.rarity-2{filter:saturate(1.1) drop-shadow(0 0 8px rgba(120,200,255,.6)) drop-shadow(0 2px 6px rgba(0,0,0,.5))}
-.rdino-wear.rarity-3{filter:saturate(1.2) drop-shadow(0 0 10px rgba(190,130,255,.7)) drop-shadow(0 2px 6px rgba(0,0,0,.5))}
-.rdino-wear.rarity-4{filter:saturate(1.25) brightness(1.08) drop-shadow(0 0 12px rgba(255,200,90,.85)) drop-shadow(0 2px 6px rgba(0,0,0,.5))}
-.rdino-wear.rarity-5{animation:rdinoWearFloat 4.8s ease-in-out infinite, mythicHue 3.4s linear infinite}
-@keyframes rdinoWearFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-1.2%)}}
+/* 穿满 5 件以上：一圈很细的金属描边 + 略微放大，孩子能看出「我现在是一身装备」 */
+.rdino-geared .rdino-card{border-color:rgba(200,214,235,.55);box-shadow:inset 0 0 0 1px rgba(210,222,240,.35),inset 0 0 26px rgba(160,190,240,.12)}
+.rdino-geared .rdino-zoom{transform:scale(1.02)}
 
 
 
-/* ---------- v35：装备真穿（SVG）与阶段战甲 ---------- */
-/* 装备穿戴层：背饰/尾饰在恐龙身后（z-index 1），其余在身前（z-index 7） */
+/* ---------- v103：装备真穿（每件一套 SVG，画在立绘前面，靠 DOM 顺序分前后） ---------- */
 .rdino-gearwear{position:absolute;inset:0;pointer-events:none}
-.rdino-gearwear-back{z-index:1}
 .rdino-gearwear-front{z-index:7}
 .rdino-zoom .rdino-img{z-index:2}
 .rdino-gw{
   position:absolute;transform:translate(-50%,-50%);
-  /* 影棚光从右上来：投影朝左下，装备才会像贴在同一束光里 */
-  filter:drop-shadow(-1.5px 2.5px 2.5px rgba(0,0,0,.5)) saturate(.94) brightness(.98);
+  /* 投影在 SVG 里按 viewBox 画（会跟着卡片缩放）；这里只做整体调色，
+   * 用绝对 px 的 drop-shadow 在 92px 图鉴格会糊掉半个头。 */
+  filter:saturate(.96) brightness(.99);
 }
 .rdino-gw svg{display:block;width:100%;height:auto;overflow:visible}
-.rdino-gw-aura{z-index:1;animation:rdinoAuraPulse 3s ease-in-out infinite}
-.rdino-gw-back{z-index:2}
-/* 身后那层整体压暗一点，模拟被身体遮挡的环境光 */
-.rdino-gearwear-back .rdino-gw{filter:drop-shadow(-1px 2px 2px rgba(0,0,0,.45)) brightness(.86) saturate(.9)}
-.rdino-gw-weapon,.rdino-gw-handheld{z-index:8}
+/* 尾饰/背饰在视觉上「在身体后半截」：压暗一点、饱和低一点 */
+.rdino-gw-tail,.rdino-gw-back{filter:brightness(.9) saturate(.95)}
 .rdino-gw.rarity-4 svg{filter:drop-shadow(0 0 6px rgba(255,194,90,.75))}
 .rdino-gw.rarity-5 svg{filter:drop-shadow(0 0 9px rgba(255,107,214,.8))}
-.rdino-stagearmor{position:absolute;inset:0;pointer-events:none;z-index:6;opacity:.95}
-.rdino-stagearmor svg{display:block;width:100%;height:100%;overflow:visible}
-.rdino-stagearmor.stage-4 svg{filter:drop-shadow(0 0 12px rgba(255,220,140,.55))}
 @keyframes rdinoAuraPulse{
   0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.96)}
   50%{opacity:.95;transform:translate(-50%,-50%) scale(1.05)}
@@ -1752,3 +1620,62 @@ input[type=number]{font-weight:800}
 /* ===== v99：各玩法结算卡上的「讲一讲」入口（可跳过，不拦着孩子接着玩） ===== */
 .tk-link{border-color:#5a3f86;background:linear-gradient(135deg,#20182f,#1a2136);color:#e2d6ff}
 .tk-link:active{box-shadow:0 2px 0 #0c1226}
+
+/* ===== v110 修复：v103 清理死代码时误删的一段（动画 / 五部位热区 / 卡面缩放 / 阶段氛围），从线上 v102 原样取回 ===== */
+/* 五部位热区（不可见，点击时高亮） */
+.rdino-zones{position:absolute;inset:0}
+.rdino-zone{
+  position:absolute;background:none;border:none;padding:0;margin:0;border-radius:50%;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;opacity:0;
+  transition:opacity .12s;
+}
+.rdino-zone:active{opacity:.22;background:radial-gradient(circle,rgba(255,220,130,.9),transparent 70%)}
+/* 取景缩放层：幼年缺专属图时用成年图缩小取景，视觉上仍能看出"长大" */
+.rdino-zoom{position:absolute;inset:0;transition:transform .45s ease}
+.rdino-stage-fallback-1 .rdino-zoom{transform:scale(.74) translateY(7%);transform-origin:50% 96%}
+/* 机甲完全体：无专属贴图时用成年图 + 能量化处理 */
+.rdino-stage-3 .rdino-card{border-color:rgba(255,150,60,.62);box-shadow:inset 0 0 44px rgba(0,0,0,.66),0 0 24px rgba(255,140,50,.35),0 10px 26px rgba(0,0,0,.5)}
+.rdino-stage-3 .rdino-stagelight{
+  opacity:1;
+  background:
+    repeating-linear-gradient(115deg,transparent 0 9px,rgba(255,150,50,.17) 9px 10px,transparent 10px 20px),
+    radial-gradient(70% 55% at 50% 82%,rgba(255,140,40,.20),transparent 72%);
+  background-size:200% 100%,100% 100%;
+  animation:rdinoEnergy 4.6s linear infinite;
+}
+.rdino-stage-3 .rdino-fog{opacity:.7}
+.rdino-enemy-rock .rdino-card{border-color:rgba(140,150,170,.4);box-shadow:inset 0 0 50px rgba(0,0,0,.82),0 0 22px rgba(140,150,170,.2),0 10px 26px rgba(0,0,0,.5)}
+.rdino-enemy-flame .rdino-card{border-color:rgba(200,90,40,.45);box-shadow:inset 0 0 50px rgba(0,0,0,.82),0 0 24px rgba(255,100,30,.28),0 10px 26px rgba(0,0,0,.5)}
+.rdino-enemy-shadow .rdino-card{border-color:rgba(120,80,200,.45);box-shadow:inset 0 0 50px rgba(0,0,0,.85),0 0 26px rgba(150,90,255,.3),0 10px 26px rgba(0,0,0,.5)}
+#homeDino .rdino,#popDino .rdino,#winDino .rdino{width:100%}
+.dino-box .rdino{width:min(64vw,300px)}
+.enemy-box .rdino{width:min(52vw,240px)}
+.enemy-box .rdino-card{border-color:rgba(160,80,80,.35);box-shadow:inset 0 0 50px rgba(0,0,0,.8),0 0 24px rgba(180,60,70,.18),0 10px 26px rgba(0,0,0,.5)}
+.mini-dino .rdino{width:100%}
+.mini-dino .rdino-card{border-radius:var(--r-2);aspect-ratio:448/319}
+.mini-dino .rdino-vignette,.mini-dino .rdino-fog{display:none}
+.album-svg .rdino{width:100%}
+.album-cell.locked .rdino-card{filter:grayscale(1) brightness(.3) contrast(.9)}
+.album-cell.locked .rdino-card::after{
+  content:"?";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:26px;font-weight:900;color:rgba(200,215,255,.5);z-index:5;pointer-events:none;
+}
+.rdino-imgfail{opacity:.25}
+/* 动画 */
+.rdino-alive .rdino-img{animation:rdinoBreathe 5s ease-in-out infinite}
+.rdino-anim-jump{animation:rdinoJump .46s cubic-bezier(.2,.7,.35,1)}
+.rdino-anim-dance{animation:rdinoDance 1.9s ease-in-out}
+.rdino-anim-wobble .rdino-img{animation:rdinoWobble .7s ease-in-out}
+.rdino-happy .rdino-card::before{
+  content:"";position:absolute;inset:0;z-index:4;pointer-events:none;
+  background:radial-gradient(60% 55% at 50% 40%,rgba(255,230,140,.18),transparent 70%);
+  animation:rdinoHappyFlash 1.6s ease-out;
+}
+.rdino-react-head .rdino-card{animation:rdinoNod .42s ease}
+.rdino-react-tail .rdino-card{animation:rdinoTailShake .42s ease}
+.rdino-react-legs .rdino{animation:rdinoStomp .42s ease}
+.rdino-react-arms .rdino-card{animation:rdinoNod .36s ease}
+.rdino-react-body .rdino-card{animation:rdinoNod .38s ease}
+/* 战斗前扑：玩家恐龙向右冲、敌人向左冲 */
+#dinoHit.rdino-attack{animation:rdinoLungeRight .34s cubic-bezier(.2,.8,.4,1)}
+#enemyHit.rdino-attack-enemy{animation:rdinoLungeLeft .34s cubic-bezier(.2,.8,.4,1)}

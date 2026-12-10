@@ -225,7 +225,8 @@
       var c = i === 0 ? x.a : x.b;
       if (box && window.Dino && window.Dino.mount) {
         try {
-          window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: 2, interactive: false, animate: false, portrait: true });
+          var lk = lookOf(c);
+          window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: lk.stage, equip: lk.equip, interactive: false, animate: false, portrait: true });
         } catch (e) {}
       }
     });
@@ -315,11 +316,21 @@
   }
   function animMs(k) { return reduced() ? REDUCED_MS : (ANIM_MS[k] || 1800); }
 
+  /* 运动会场上两边都是孩子自己养的恐龙：形象与装扮也跟着他挑的走（v103） */
+  function lookOf(c) {
+    var d = c && S.getDino ? S.getDino(c.id) : null;
+    return {
+      stage: d && S.shownStage ? S.shownStage(d) : 2,
+      equip: (d && d.equip) || {}
+    };
+  }
+
   function mountIn(hostId, c) {
     var box = $(hostId);
     if (!box || !window.Dino || !window.Dino.mount) return;
     try {
-      window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: 2, interactive: false, animate: false, portrait: true });
+      var lk = lookOf(c);
+      window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: lk.stage, equip: lk.equip, interactive: false, animate: false, portrait: true });
     } catch (e) {}
   }
 
