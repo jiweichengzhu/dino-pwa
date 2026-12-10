@@ -293,7 +293,7 @@
 
       '<div class="section-title">📚 我的收藏</div>' +
       '<div class="dash-grid">' +
-        dashCell("🦕", st.dinos.length + " / " + D.SPECIES_LIST.length, "恐龙图鉴") +
+        dashCell("🦕", ownedDinoCount() + " / " + D.SPECIES_LIST.length, "恐龙图鉴") +
         dashCell("🈶", charCount + " 字", "已掌握汉字") +
         dashCell("📜", poemCount + " 首", "读过的古诗") +
         dashCell("📖", readCount + " 篇", "读过的短文") +
@@ -301,7 +301,7 @@
         dashCell("📈", "Lv." + (stage + 1) + " / 5", "成长阶段") +
       "</div>" +
       '<div class="growth-feed">' + feedHTML() + "</div>" +
-      '<button class="btn ghost block" id="btnAlbum" style="margin-top:12px">🦕 恐龙图鉴 · 已集 ' + st.dinos.length + " / " + D.SPECIES_LIST.length + " 只</button>" +
+      '<button class="btn ghost block" id="btnAlbum" style="margin-top:12px">🦕 恐龙图鉴 · 已集 ' + ownedDinoCount() + " / " + D.SPECIES_LIST.length + " 只</button>" +
       "</div>";
 
     view.querySelector("#btnAlbum").addEventListener("click", function () {
@@ -442,6 +442,13 @@
 
   /* 玩法入口方块：图标 + 名字 + 一行说明，整块都能点（≥56px 高，手指好按）*/
   /* 家长在面板里可以藏起某个玩法：藏了就当它不存在（tile 返回空串） */
+  /* 只数"恐龙图鉴"里的 118 只：神话生物也住在 dinos 里，但不算在图鉴里（否则会数出 119/118） */
+  function ownedDinoCount() {
+    var st = S.state || {};
+    var list = (st.dinos || []).filter(function (d) { return d && D.SPECIES_LIST.indexOf(d.id) !== -1; });
+    return list.length;
+  }
+
   function T(id, ico, name, sub, cls, wide, go) {
     if (id && S.isHidden && S.isHidden(id)) return "";
     return tile(id, ico, name, sub, cls, wide, go);
