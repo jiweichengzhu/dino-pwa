@@ -12,7 +12,11 @@
       var AC = (typeof window !== "undefined") && (window.AudioContext || window.webkitAudioContext);
       if (AC) ctx = new AC();
     }
-    if (ctx && ctx.state === "suspended") { try { ctx.resume(); } catch (e) {} }
+    if (ctx && ctx.state === "suspended") {
+      /* v99：resume() 返回 Promise，失败（浏览器不让放声音）会变成未捕获的 Promise 拒绝，
+         try/catch 兜不住。真机上见过 "InvalidStateError: Failed to start the audio device"。 */
+      try { var pr = ctx.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    }
     return ctx;
   }
 
@@ -112,7 +116,7 @@
       u.volume = 1;
       var v = pickZhVoice();
       if (v) u.voice = v;
-      try { s.resume(); } catch (e) {}
+      try { var p2 = s.resume(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) {}
       u.onerror = function () { ttsFailed = true; if (opts.onFail) opts.onFail(); };
       s.speak(u);
       // 静音检测（静音开关 / 缺中文语音包 / 系统策略）
