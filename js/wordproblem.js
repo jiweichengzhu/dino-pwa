@@ -441,7 +441,10 @@
     });
     var used = {};
     qs.forEach(function (q) { used[q.t] = 1; });
-    var order = shuffle(TYPES.map(function (t) { return t.id; }), Math.random);
+    /* 第一题固定"合起来"：热身，别一上来就是两步题或反着比 */
+    var order = shuffle(TYPES.map(function (t) { return t.id; }), Math.random)
+      .filter(function (id) { return id !== "join"; });
+    order.unshift("join");
     for (var i = 0; qs.length < PER_ROUND && i < 80; i++) {
       var tid = order[i % order.length];
       if (used[tid]) continue;
@@ -537,8 +540,10 @@
     "</div>";
 
     /* 第①关先不给问句：不然孩子直接看最后一句就猜出来了 */
+    /* 这里故意不显示题型名："两步运算"就等于把第①关的答案念出来了。
+     * 题型名只在三关都过之后才出现。 */
     var textCard = '<div class="card wp-story">' +
-      '<div class="wp-type">' + esc(q.tname) + " · " + esc(q.eg) + "</div>" +
+      '<div class="wp-type">' + (q.review ? "📚 上次没读对 · 再来一次" : "读一读这道题") + "</div>" +
       '<div class="wp-text">' + esc(q.text) + "</div>" +
       (step >= 2 ? '<div class="wp-ask">' + esc(q.ask) + "</div>" : '<div class="wp-hidden">（题目最后问的是哪一句？先看它讲了什么事）</div>') +
     "</div>";
@@ -677,7 +682,7 @@
     if (picked === want) {
       live.phase = "ok";
       live.paint.chipDone = true;
-      live.feed = { title: "对，用 " + q.use.join(" 和 ") + " 这两个数", why: q.whyUse };
+      live.feed = { title: "对，用 " + q.use.join(" 和 ") + " 这两个数 · 这题是【" + q.tname + "】", why: q.whyUse };
       if (S.addXP) S.addXP(1);
       save();
       if (window.SFX) SFX.correct();
