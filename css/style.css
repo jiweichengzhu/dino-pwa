@@ -1709,3 +1709,9 @@ input[type=number]{font-weight:800}
 .my-stages{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
 .my-stage{text-align:center;font-size:10px;color:#9fb0c8}
 .my-stage img, .my-stage svg{width:100%;height:auto;border-radius:8px;display:block;margin-bottom:3px}
+
+/* ===== 它的故事（v92）：神话故事卡片 ===== */
+.ms-line{margin:6px 0;font-size:13px;line-height:1.75;color:#dfe8f6;text-align:left}
+.ms-why{margin-top:10px;padding:8px 10px;border-radius:12px;background:#1b2b1f;border:1px solid #2c5138;
+  font-size:12px;line-height:1.6;color:#bfe8cd;text-align:left}
+.ms-src{margin-top:8px;font-size:10px;color:#7f8fa6;text-align:left}

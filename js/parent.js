@@ -198,7 +198,7 @@
   var TILES = [
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包成十"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
-    ["btnDetective", "🔍 谁在说谎"],
+    ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
     ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"]
   ];
@@ -253,6 +253,13 @@
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
     if (window.Detective) rows += gameRow("🔍", "谁在说谎", st.detective, 3, window.Detective._levels.length);
     if (window.WordProblem) rows += gameRow("🔎", "读题三关", st.wordproblem, 3, window.WordProblem._types.length);
+    if (window.Express) {
+      rows += '<div class="settings-row"><div><div class="sl">🎤 讲给我听</div><div class="sd">讲清楚 ' +
+        window.Express._cleared() + " / " + window.Express._items.length + " 个知识点 · 讲过 " +
+        window.Express._tried() + " 个" +
+        (window.Express._back() ? " · 还有 " + window.Express._back() + " 个没讲清楚" : "") +
+        "</div></div></div>";
+    }
     if (window.EatGame) {
       var eg = st.eatgame || {};
       var grad = 0;

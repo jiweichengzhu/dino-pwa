@@ -172,7 +172,7 @@
       /* 小游戏各自的存档命名空间：以前这里没搬，刷新一次就等于清档
        * （"我会算了"清单、化石/运动会/迷宫的进度全在各自的命名空间里）。
        * 各模块自己会在读取时校验形状，所以这里原样带过去即可。 */
-      ["eatgame", "fossil", "olympic", "codemaze", "foodweb", "place", "story", "numline", "command", "detective", "wordproblem", "myth"].forEach(function (k) {
+      ["eatgame", "fossil", "olympic", "codemaze", "foodweb", "place", "story", "numline", "command", "detective", "wordproblem", "myth", "talk"].forEach(function (k) {
         if (raw[k] && typeof raw[k] === "object" && !Array.isArray(raw[k])) s[k] = raw[k];
       });
     }

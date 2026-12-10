@@ -274,6 +274,7 @@
       // v78：学习和领奖励挪成一组，跟上面的"游戏"分开，扫一眼就知道区别
       '<div class="section-title">📖 学什么 · 领奖励</div>' +
       '<div class="tile-grid">' +
+        T("btnTalk", "🎤", "讲给我听", "把学到的东西讲出来 · 已讲清楚 " + (window.Express ? window.Express._cleared() : 0) + " 个", "red", true) +
         tile("", "📖", "学院学习", "拼音 · 识字 · 数学", "blue", false, "academy") +
         tile("", "⚔️", "热血战斗", "答题让恐龙变强", "red", false, "battle") +
         tile("", "🎁", "抽盲盒", "恐龙与稀有装备", "", false, "gacha") +
@@ -319,6 +320,11 @@
     if (egBtn) egBtn.addEventListener("click", function () {
       SFX.click();
       if (window.EatGame) window.EatGame.list();
+    });
+    var tkBtn = view.querySelector("#btnTalk");
+    if (tkBtn) tkBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Express) window.Express.render();
     });
     var pkBtn = view.querySelector("#btnPlace");
     if (pkBtn) pkBtn.addEventListener("click", function () {
@@ -504,6 +510,7 @@
     if (window.Fossil && window.Fossil.setApp) window.Fossil.setApp(App);
     if (window.EatGame && window.EatGame.setApp) window.EatGame.setApp(App);
     Parent.setApp(App);
+    if (window.Express && window.Express.setApp) window.Express.setApp(App);
     if (window.SpeciesUI) window.SpeciesUI.setApp(App);
 
     document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {

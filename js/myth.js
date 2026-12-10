@@ -201,6 +201,19 @@
       else if (App) App.go("gacha");
     });
   }
+  /* 它的故事：出处 + 3~5 句 + 古人的小心思，可以听（孩子还不习惯读长句，先听一遍再读） */
+  function storyHTML(id) {
+    var s = (D.MYTH_STORY || {})[id];
+    if (!s || !s.lines || !s.lines.length) return "";
+    return '<div class="card">' +
+      '<div class="section-title" style="margin-top:0;text-align:left">📖 它的故事</div>' +
+      s.lines.map(function (t) { return '<p class="ms-line">' + esc(t) + "</p>"; }).join("") +
+      (s.why ? '<div class="ms-why">💡 ' + esc(s.why) + "</div>" : "") +
+      '<div class="ms-src">出自 ' + esc(s.src || "") + "</div>" +
+      '<button class="btn ghost sm" id="myRead" style="margin-top:8px">🔊 读给我听</button>' +
+    "</div>";
+  }
+
   function detail(id) {
     var def = D.MYTH[id];
     var m = missionOf(id);
@@ -216,6 +229,7 @@
         "<h2>" + esc(def.name) + "</h2>" +
         '<div class="sub">' + esc(def.tagline) + "</div>" +
       "</div>" +
+      storyHTML(id) +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0;text-align:left">📜 唤醒条件</div>' +
         '<div class="sub" style="text-align:left;font-size:12px">' + esc(m.text) + "</div>" +
@@ -245,6 +259,19 @@
         window.Dino.mount(box, { spec: id, tier: 4, stage: stg, equip: {}, interactive: false, animate: false });
       });
     } catch (e) {}
+
+    var readBtn = view.querySelector("#myRead");
+    if (readBtn) readBtn.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      var s = (D.MYTH_STORY || {})[id];
+      if (!s) return;
+      var txt = s.lines.join("") + (s.why ? "。" + s.why : "");
+      if (window.Speak && window.Speak.speak) {
+        window.Speak.speak(txt, { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包。"); } });
+      } else if (App) {
+        App.toast("这台设备现在没有朗读，先读给孩子听吧");
+      }
+    });
 
     view.querySelector("#myBack2").addEventListener("click", function () {
       if (window.SFX) SFX.click();
