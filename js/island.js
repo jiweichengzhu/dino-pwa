@@ -482,7 +482,7 @@
     var here = biomeAt(G.px, G.py);
     var bonus = (S.isStationOpen && S.isStationOpen(here)) ? 1 : 0;
     stars += bonus;
-    S.state.stars += stars;
+    S.grantStars(stars);
     S.addXP(it.rare ? 8 : 3);
     S.save();
     if (window.FX) FX.play("pickup");
@@ -672,7 +672,7 @@
         G.items.splice(i, 1);
         G.collected++;
         var stars = it.rare ? rnd(4, 8) : rnd(1, 3);
-        S.state.stars += stars;
+        S.grantStars(stars);
         S.addXP(it.rare ? 8 : 3);
         S.save();
         if (window.FX) FX.play("pickup");
@@ -693,7 +693,7 @@
       if (b.visited) continue;
       if (Math.abs(b.x - G.px) < 85 && Math.abs(b.y - G.py) < 85) {
         b.visited = true;
-        S.state.stars += 3;
+        S.grantStars(3);
         S.addXP(10);
         S.save();
         var el = document.querySelector('.isl-building[data-b="' + i + '"]');
@@ -721,7 +721,7 @@
     var out = [];
     if (r < 0.42) {
       var stars = rnd(8, 26);
-      S.state.stars += stars; S.save();
+      S.grantStars(stars); S.save();
       out.push({ type: "star", n: stars });
     } else if (r < 0.68) {
       var xp = rnd(12, 30);
@@ -739,7 +739,7 @@
         var owned = S.state.gear.some(function (g) { return g.id === it.id; });
         if (!owned) { S.state.gear.push({ id: it.id, slot: slot.id }); S.save(); out.push({ type: "gear", item: it, slot: slot, rarity: rar }); }
         else { var shard = rar * 5; S.addXP(shard); out.push({ type: "shard", item: it, n: shard }); }
-      } else { var s2 = rnd(5, 12); S.state.stars += s2; S.save(); out.push({ type: "star", n: s2 }); }
+      } else { var s2 = rnd(5, 12); S.grantStars(s2); S.save(); out.push({ type: "star", n: s2 }); }
     } else if (r < 0.97) {
       S.state.eggs += 1; S.save();
       out.push({ type: "egg", n: 1 });
@@ -751,7 +751,7 @@
         if (!owned2) { S.state.gear.push({ id: myth.id, slot: slot2.id }); S.save(); out.push({ type: "gear", item: myth, slot: slot2, rarity: myth.tier, myth: true }); }
         else { var shard2 = myth.tier * 6; S.addXP(shard2); out.push({ type: "shard", item: myth, n: shard2 }); }
       }
-      var s3 = rnd(10, 20); S.state.stars += s3; S.save(); out.push({ type: "star", n: s3 });
+      var s3 = rnd(10, 20); S.grantStars(s3); S.save(); out.push({ type: "star", n: s3 });
     }
     return out;
   }

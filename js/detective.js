@@ -797,7 +797,7 @@
         return window.Judge.grantPass(n, n * 2, "reading-detective");
       }
     } catch (e) {}
-    if (S.state) S.state.stars = (S.state.stars || 0) + n;
+    S.grantStars(n);
     if (S.addXP) S.addXP(n * 2);
     save();
     return n;

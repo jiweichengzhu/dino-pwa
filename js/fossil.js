@@ -288,7 +288,7 @@
     var award = 0, msgs = [];
     if (first) { award += 2; msgs.push("🦴 拼好了「" + nameOf(f.id) + "」+2 ⭐"); }
     if (first && r.total >= FOSSILS.length) { award += 5; msgs.push("🎖️ 五副骨架全部拼好 +5 ⭐"); }
-    if (award && S.state) S.state.stars = (S.state.stars || 0) + award;
+    if (award) S.grantStars(award);
     if (award && S.addXP) S.addXP(award * 3);
     save();
 

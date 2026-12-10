@@ -179,7 +179,7 @@
     if (p.cleared[id]) return false;
     p.cleared[id] = Date.now();
     if (S.addXP) S.addXP(6);
-    if (S.state) S.state.stars = (S.state.stars || 0) + 3;
+    S.grantStars(3);
     if (S.save) S.save();
     return true;
   }

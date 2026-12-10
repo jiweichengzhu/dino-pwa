@@ -251,6 +251,19 @@
       Store.save();
       return n;
     },
+    /* 只加星星、不记「答对」（v95）：给过关 / 找回 / 阅读自评这类非答题场合用。
+     * 以前各玩法直接写 state.stars，家长的「奖励倍率 0 / 双倍」和每日目标全被绕过 ——
+     * 面板上的开关对孩子其实不生效，那是承诺问题。现在所有加星都从这里走。 */
+    grantStars: function (n, reason) {
+      n = clampNum(n, 0, 0, 100000);
+      var rate = (Store.state.settings && typeof Store.state.settings.starRate === "number") ? Store.state.settings.starRate : 1;
+      n = Math.round(n * rate);
+      Store.state.stars += n;
+      Store._rollToday();
+      if (n > 0) Store._emit("stars", { n: n, reason: reason || "" });
+      Store.save();
+      return n;
+    },
     spendStars: function (n) {
       if (Store.state.stars < n) return false;
       Store.state.stars -= n;

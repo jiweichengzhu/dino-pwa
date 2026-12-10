@@ -247,7 +247,7 @@
     });
     if (!got.length) return [];
     var award = got.reduce(function (a, m) { return a + m.award; }, 0);
-    if (S.state) S.state.stars = (S.state.stars || 0) + award;
+    S.grantStars(award);
     if (S.addXP) S.addXP(award * 3);
     save();
     if (App) App.toast(got.map(function (m) { return "⭐ " + m.text + " +" + m.award; }).join("  "));

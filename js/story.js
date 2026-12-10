@@ -671,7 +671,7 @@
     var first = !r.done[L.id];
     r.done[L.id] = (r.done[L.id] || 0) + 1;
     var award = first ? 3 : 1;
-    if (S.state) S.state.stars = (S.state.stars || 0) + award;
+    S.grantStars(award);
     if (S.addXP) S.addXP(award * 2);
     save();
     var view = $("view");

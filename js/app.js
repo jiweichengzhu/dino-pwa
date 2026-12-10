@@ -242,11 +242,9 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      installHint() +
       '<div class="card" style="text-align:center">' +
         '<div class="sub">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
-        '<div class="hit-target" id="homeDino" style="max-width:240px;margin:0 auto"></div>' +
-        '<div class="sub tiny-note" style="margin-top:0">👆 点头、身体、尾巴、腿和手臂，摸摸它！</div>' +
+        '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
         stageBadge +
         growthRoad(stage, d.xp) +
         '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
@@ -275,15 +273,6 @@
         T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +
 
-      // v78：学习和领奖励挪成一组，跟上面的"游戏"分开，扫一眼就知道区别
-      '<div class="section-title">📖 学什么 · 领奖励</div>' +
-      '<div class="tile-grid">' +
-        tile("", "📖", "学院学习", "拼音 · 识字 · 数学", "blue", false, "academy") +
-        tile("", "⚔️", "热血战斗", "答题让恐龙变强", "red", false, "battle") +
-        tile("", "🎁", "抽盲盒", "恐龙与稀有装备", "", false, "gacha") +
-        tile("", "🏛️", "图书馆", "古诗 · 阅读闯关", "purple", false, "library") +
-      "</div>" +
-
       '<div class="section-title">🌱 今日成长</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="dash-grid">' +
@@ -295,23 +284,9 @@
         '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
       "</div>" +
 
-      '<div class="section-title">📚 我的收藏</div>' +
-      '<div class="dash-grid">' +
-        dashCell("🦕", ownedDinoCount() + " / " + D.SPECIES_LIST.length, "恐龙图鉴") +
-        dashCell("🈶", charCount + " 字", "已掌握汉字") +
-        dashCell("📜", poemCount + " 首", "读过的古诗") +
-        dashCell("📖", readCount + " 篇", "读过的短文") +
-        dashCell("🎽", Object.keys(d.equip || {}).length + " / 7", "装备槽位") +
-        dashCell("📈", "Lv." + (stage + 1) + " / 5", "成长阶段") +
-      "</div>" +
       '<div class="growth-feed">' + feedHTML() + "</div>" +
-      '<button class="btn ghost block" id="btnAlbum" style="margin-top:12px">🦕 恐龙图鉴 · 已集 ' + ownedDinoCount() + " / " + D.SPECIES_LIST.length + " 只</button>" +
       "</div>";
 
-    view.querySelector("#btnAlbum").addEventListener("click", function () {
-      SFX.click();
-      Gacha.album();
-    });
     var islBtn = view.querySelector("#btnIsland");
     if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
     var fwBtn2 = view.querySelector("#btnFoodWeb");
@@ -445,12 +420,6 @@
     try { el.className = cls; } catch (e) {}
     el.innerHTML = txt + (fails > 0 ? "（渲染层降级 " + fails + " 次）" : "");
   }
-  function bigBtn(title, sub, tab, cls) {
-    return '<button class="btn big-tile ' + cls + '" data-go="' + tab + '">' +
-      '<span class="t-name">' + title + "</span>" +
-      '<span class="t-sub">' + sub + "</span></button>";
-  }
-
   /* 玩法入口方块：图标 + 名字 + 一行说明，整块都能点（≥56px 高，手指好按）*/
   /* 家长在面板里可以藏起某个玩法：藏了就当它不存在（tile 返回空串） */
   /* 只数"恐龙图鉴"里的 118 只：神话生物也住在 dinos 里，但不算在图鉴里（否则会数出 119/118） */
@@ -473,29 +442,17 @@
   }
 
   /* ---------- 安装提示 ---------- */
-  function installHint() {
-    var isStandalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
-    var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
-    var safari = /safari/i.test(navigator.userAgent) && !/chrome|crios/i.test(navigator.userAgent);
-    var hidden = false;
-    try { hidden = localStorage.getItem("dino-install-hint-hide") === "1"; } catch (e) {}
-    if (isStandalone || hidden) return "";
-    if (isIOS && !safari) return "";
-    var tip = isIOS
-      ? "点分享按钮 <b>「添加到主屏幕」</b>，就像真正的 App 一样离线也能玩！"
-      : "点右上角菜单 <b>「安装应用 / 添加到主屏幕」</b>，离线也能玩！";
-    return '<div class="install-hint"><span style="font-size:22px">📲</span><span>' + tip +
-      '</span><button class="close-x x" id="hideHint">✕</button></div>';
-  }
-  function bindHintDismiss() {
-    var b = document.getElementById("hideHint");
-    if (b) {
-      b.addEventListener("click", function () {
-        try { localStorage.setItem("dino-install-hint-hide", "1"); } catch (e) {}
-        var h = b.closest(".install-hint");
-        if (h) h.remove();
-      });
-    }
+  /* v95：原来是一条常驻在首页最顶上的 13px 说明条 —— 那是写给家长的，孩子读不懂，
+   * 还占掉小屏第一屏的空间。改成首访 3 秒后的一次 toast，看过就记住不再打扰。 */
+  function maybeInstallToast() {
+    try {
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return;
+      if (localStorage.getItem("dino-install-hint-hide") === "1") return;
+      localStorage.setItem("dino-install-hint-hide", "1");
+    } catch (e) { return; }
+    setTimeout(function () {
+      if (App && App.toast) App.toast("📲 点分享 → 添加到主屏幕，离线也能玩");
+    }, 3000);
   }
 
   /* ---------- 事件绑定 & 启动 ---------- */
@@ -526,6 +483,8 @@
     });
     document.getElementById("hdrStars").addEventListener("click", function () { SFX.click(); App.go("gacha"); });
     document.getElementById("hdrLayer").addEventListener("click", function () { SFX.click(); App.go("battle"); });
+    var lockBtn = document.getElementById("btnParent");
+    if (lockBtn) lockBtn.addEventListener("click", function () { SFX.click(); App.go("parent"); });
 
     if (window.Dino6 && window.Dino6.preloadAll) { try { window.Dino6.preloadAll(); } catch (e) {} }
 
@@ -568,8 +527,8 @@
 
     try {
       App.go("home");
-      bindHintDismiss();
       if (S._recovered) App.toast("⚠️ 上次的存档没写完整，已经用备份恢复到最近一次");
+      maybeInstallToast();
     } catch (e) {
       try {
         var v = document.getElementById("view");

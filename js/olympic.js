@@ -271,7 +271,7 @@
     } else {
       o.wrong += 1;
     }
-    if (award && S.state) S.state.stars = (S.state.stars || 0) + award;
+    if (award) S.grantStars(award);
     if (award && S.addXP) S.addXP(award * 2);
     save();
 

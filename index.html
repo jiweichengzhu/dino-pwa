@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="拼音大冒险">
 <meta name="description" content="恐龙成长大冒险：拼音、识字、古诗、阅读、数学，用写实恐龙养成和战斗激励孩子主动学习。离线可玩，不付费。">
 <title>恐龙成长大冒险</title>
-<link rel="manifest" href="manifest.webmanifest?v94">
+<link rel="manifest" href="manifest.webmanifest?v95">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v94">
-<link rel="stylesheet" href="css/dungeon.css?v94">
-<link rel="stylesheet" href="css/battlefx.css?v94">
-<link rel="stylesheet" href="css/island.css?v94">
-<link rel="stylesheet" href="css/cute.css?v94">
+<link rel="stylesheet" href="css/style.css?v95">
+<link rel="stylesheet" href="css/dungeon.css?v95">
+<link rel="stylesheet" href="css/battlefx.css?v95">
+<link rel="stylesheet" href="css/island.css?v95">
+<link rel="stylesheet" href="css/cute.css?v95">
 </head>
 <body>
 <div id="app">
@@ -29,38 +29,38 @@
     <div class="topstats">
       <button class="pill pill-star" id="hdrStars" aria-label="星星">⭐ <span id="hdrStarsNum">0</span></button>
       <button class="pill pill-layer" id="hdrLayer" aria-label="冒险层数">🗼 <span id="hdrLayerNum">1</span></button>
+      <button class="pill pill-lock" id="btnParent" aria-label="家长设置">🔒</button>
     </div>
   </header>
   <main id="view" aria-live="polite"></main>
   <nav class="tabbar" id="tabbar">
-    <button class="tab active" data-tab="home"><span class="tab-ico">🏠</span><span>小岛</span></button>
+    <button class="tab active" data-tab="home"><span class="tab-ico">🏠</span><span>我的</span></button>
     <button class="tab" data-tab="academy"><span class="tab-ico">📖</span><span>学院</span></button>
     <button class="tab" data-tab="battle"><span class="tab-ico">⚔️</span><span>冒险</span></button>
     <button class="tab" data-tab="gacha"><span class="tab-ico">🦕</span><span>图鉴</span></button>
-    <button class="tab" data-tab="parent"><span class="tab-ico">🛡️</span><span>家长</span></button>
   </nav>
 </div>
 <div id="overlayRoot"></div>
 <div id="fxLayer"></div>
 <div id="toast" class="toast" role="status"></div>
-<script src="js/poems-75.js?v94"></script>
-<script src="js/poems-extra.js?v94"></script>
-<script src="js/char-data.js?v94"></script>
-<script src="js/char-extra.js?v94"></script>
-<script src="js/reading-data.js?v94"></script>
-<script src="js/reading-extra.js?v94"></script>
-<script src="js/data.js?v94"></script>
-<script src="js/species-info.js?v94"></script>
-<script src="js/store.js?v94"></script>
-<script src="js/audio.js?v94"></script>
-<script src="js/speech.js?v94"></script>
-<script src="js/art-config.js?v94"></script>
-<script src="js/render2.js?v94"></script>
-<script src="js/sprite-data-a.js?v94"></script>
-<script src="js/sprite-data-b.js?v94"></script>
-<script src="js/sprite-data-c.js?v94"></script>
-<script src="js/sprite-anchors.js?v94"></script>
-<script src="js/render6.js?v94"></script>
+<script src="js/poems-75.js?v95"></script>
+<script src="js/poems-extra.js?v95"></script>
+<script src="js/char-data.js?v95"></script>
+<script src="js/char-extra.js?v95"></script>
+<script src="js/reading-data.js?v95"></script>
+<script src="js/reading-extra.js?v95"></script>
+<script src="js/data.js?v95"></script>
+<script src="js/species-info.js?v95"></script>
+<script src="js/store.js?v95"></script>
+<script src="js/audio.js?v95"></script>
+<script src="js/speech.js?v95"></script>
+<script src="js/art-config.js?v95"></script>
+<script src="js/render2.js?v95"></script>
+<script src="js/sprite-data-a.js?v95"></script>
+<script src="js/sprite-data-b.js?v95"></script>
+<script src="js/sprite-data-c.js?v95"></script>
+<script src="js/sprite-anchors.js?v95"></script>
+<script src="js/render6.js?v95"></script>
 <script>
 /* ===== 渲染管线（v14）：写实精灵（Dino6）→ 位图曲线（Dino2 兜底） =====
  * 每一层独立 try/catch；返回 {fallback:true} 视为失败，继续降级。
@@ -100,33 +100,33 @@
   };
 })();
 </script>
-<script src="js/riddles.js?v94"></script>
-<script src="js/quiz.js?v94"></script>
-<script src="js/paint.js?v94"></script>
-<script src="js/codemaze.js?v94"></script>
-<script src="js/olympic-stats.js?v94"></script>
-<script src="js/olympic.js?v94"></script>
-<script src="js/fossil.js?v94"></script>
-<script src="js/eatgame.js?v94"></script>
-<script src="js/place.js?v94"></script>
-<script src="js/story.js?v94"></script>
-<script src="js/wordproblem.js?v94"></script>
-<script src="js/numline.js?v94"></script>
-<script src="js/command.js?v94"></script>
-<script src="js/detective.js?v94"></script>
-<script src="js/express.js?v94"></script>
-<script src="js/foodweb.js?v94"></script>
-<script src="js/species.js?v94"></script>
-<script src="js/learn.js?v94"></script>
-<script src="js/library.js?v94"></script>
-<script src="js/myth.js?v94"></script>
-<script src="js/gacha.js?v94"></script>
-<script src="js/battle.js?v94"></script>
-<script src="js/moves.js?v94"></script>
-<script src="js/battlesfx.js?v94"></script>
-<script src="js/dungeon.js?v94"></script>
-<script src="js/island.js?v94"></script>
-<script src="js/parent.js?v94"></script>
-<script src="js/app.js?v94"></script>
+<script src="js/riddles.js?v95"></script>
+<script src="js/quiz.js?v95"></script>
+<script src="js/paint.js?v95"></script>
+<script src="js/codemaze.js?v95"></script>
+<script src="js/olympic-stats.js?v95"></script>
+<script src="js/olympic.js?v95"></script>
+<script src="js/fossil.js?v95"></script>
+<script src="js/eatgame.js?v95"></script>
+<script src="js/place.js?v95"></script>
+<script src="js/story.js?v95"></script>
+<script src="js/wordproblem.js?v95"></script>
+<script src="js/numline.js?v95"></script>
+<script src="js/command.js?v95"></script>
+<script src="js/detective.js?v95"></script>
+<script src="js/express.js?v95"></script>
+<script src="js/foodweb.js?v95"></script>
+<script src="js/species.js?v95"></script>
+<script src="js/learn.js?v95"></script>
+<script src="js/library.js?v95"></script>
+<script src="js/myth.js?v95"></script>
+<script src="js/gacha.js?v95"></script>
+<script src="js/battle.js?v95"></script>
+<script src="js/moves.js?v95"></script>
+<script src="js/battlesfx.js?v95"></script>
+<script src="js/dungeon.js?v95"></script>
+<script src="js/island.js?v95"></script>
+<script src="js/parent.js?v95"></script>
+<script src="js/app.js?v95"></script>
 </body>
 </html>

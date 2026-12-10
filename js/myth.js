@@ -44,7 +44,9 @@
     qiuniu: { now: function () { return S.poemCount ? S.poemCount() : 0; }, need: 15, unit: "首古诗" },
     yazi: { now: function () { return n((st().battles || {}).win); }, need: 20, unit: "场胜利" },
     chaofeng: { now: function () { return n((st().olympic || {}).right); }, need: 12, unit: "场猜对" },
-    pulao: { now: function () { return n((st().listen || {}).ok); }, need: 30, unit: "次答对" },
+    /* v95：原来读的是「听力答对 30 次」—— 那是"量"，和全项目「第一次就对 ×3」的"会了"口径打脸。
+      蒲牢好鸣，认的是"听得准"的掌握度：音节掌握 20 个（答对一次不算，要答到稳）。 */
+    pulao: { now: function () { return S.masteryCount ? S.masteryCount() : 0; }, need: 20, unit: "个音节" },
     suanni: { now: function () { return S.charMasteryCount ? S.charMasteryCount() : 0; }, need: 60, unit: "个字" },
     baxia: { now: function () { return countTrue((st().fossil || {}).done); }, need: 4, unit: "副骨架" },
     bian: { now: function () { return timesMastered(st().place, 3); }, need: 8, unit: "类题型" },
@@ -84,6 +86,13 @@
     }
   };
 
+  /* 条件不够时给一条出路：点「去练一练」直接进那个玩法（不然详情页只有返回键，孩子只能干看） */
+  var MISSION_GO = {
+    qinglong: "wordproblem", zhuque: "detective", xuanwu: "command", baihu: "battle", qiuniu: "poem",
+    yazi: "battle", chaofeng: "olympic", pulao: "listen", suanni: "chars", baxia: "fossil",
+    bian: "place", fuxi: "story", chiwen: "codemaze", hundun: "place", qiongqi: "eatgame",
+    taotie: "academy", taowu: "battle", xiangliu: "detective", jiuying: "home"
+  };
   function missionOf(id) {
     var m = MISSIONS[id];
     var def = D.MYTH[id] || {};
@@ -182,7 +191,7 @@
       try {
         if (window.Dino && window.Dino.mount) {
           window.Dino.mount(box, {
-            spec: id, tier: 4, stage: owned(id) ? 2 : 2, equip: {},
+            spec: id, tier: 4, stage: owned(id) ? 2 : 1, equip: {},
             interactive: false, animate: false, portrait: true
           });
         }
@@ -234,15 +243,17 @@
         '<div class="section-title" style="margin-top:0;text-align:left">📜 唤醒条件</div>' +
         '<div class="sub" style="text-align:left;font-size:12px">' + esc(m.text) + "</div>" +
         '<div class="sub" style="text-align:left;font-size:12px">进度：<b style="color:var(--gold)">' +
-          Math.min(m.raw, m.need) + " / " + m.need + "</b> " + esc(m.unit) + "</div>" +
+          Math.min(m.raw, m.need) + " / " + m.need + "</b> " + esc(m.unit) +
+          (!has && m.raw < m.need ? " · 还差 " + (m.need - m.raw) + " " + esc(m.unit) : "") + "</div>" +
         (has ? '<div class="sub" style="text-align:left;color:#7be3a9">✅ 已唤醒</div>' : "") +
         (ready ? '<button class="btn green block" id="myWake" style="margin-top:10px">✨ 唤醒它</button>' : "") +
+        (!has ? '<button class="btn ghost block" id="myGoTrain" style="margin-top:10px">📚 去练一练</button>' : "") +
         (has ? '<button class="btn blue block" id="myUse" style="margin-top:10px">🐾 设为出战</button>' : "") +
       "</div>" +
       '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🌱 它的四个阶段</div>' +
         '<div class="sub" style="text-align:left;font-size:11px">唤醒之后慢慢养，每个阶段都有专属立绘。</div>' +
         '<div class="my-stages">' +
-          ["幼灵", "真形", "神威", "至尊"].map(function (name, i) {
+          ["幼年", "成年", "机甲", "究极"].map(function (name, i) {
             return '<div class="my-stage" data-stage-box="' + i + '"><span>' + name + "</span></div>";
           }).join("") +
         "</div></div>" +
@@ -251,7 +262,7 @@
     try {
       if (window.Dino && window.Dino.mount) {
         window.Dino.mount(view.querySelector("#myBig"), {
-          spec: id, tier: 4, stage: has ? 2 : 2, equip: {}, interactive: true, portrait: true
+          spec: id, tier: 4, stage: has ? 2 : 1, equip: {}, interactive: true, portrait: true
         });
       }
       Array.prototype.forEach.call(view.querySelectorAll("[data-stage-box]"), function (box) {
@@ -276,6 +287,14 @@
     view.querySelector("#myBack2").addEventListener("click", function () {
       if (window.SFX) SFX.click();
       render();
+    });
+    var goBtn = view.querySelector("#myGoTrain");
+    if (goBtn) goBtn.addEventListener("click", function () {
+      if (window.SFX) SFX.click();
+      var key = MISSION_GO[id] || "home";
+      if (window.Express && window.Express.goPractice && key !== "home" && key !== "academy") { window.Express.goPractice(key); return; }
+      if (key === "academy" && App) { App.go("academy"); return; }
+      if (App) App.go(key === "battle" ? "battle" : "home");
     });
     var wakeBtn = view.querySelector("#myWake");
     if (wakeBtn) wakeBtn.addEventListener("click", function () {

@@ -90,7 +90,7 @@
     S.addXP(xp);
     out.push({ type: "xp", n: xp });
     var star = boss ? 12 + dg.room * 3 : 2 + dg.room;
-    S.state.stars += star;
+    S.grantStars(star);
     S.save();
     out.push({ type: "star", n: star });
     var rate = boss ? 0.9 : 0.42;

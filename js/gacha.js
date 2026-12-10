@@ -123,7 +123,7 @@
     ov.innerHTML =
       '<div class="overlay"><div class="sheet wardrobe-sheet" id="wardrobeSheet">' +
         '<button class="close-x" id="wardrobeClose">✕</button>' +
-        "<h3>🧰 装扮 · 我的装备</h3>" +
+        "<h3>🧰 装扮</h3>" +
         '<div class="sub">出战：<b style="color:var(--gold)">' + esc(S.displayName ? S.displayName(active.id) : spec.name) +
           "</b> · 已穿 <b>" + worn + " / 7</b></div>" +
         '<div class="wardrobe-preview" id="wardrobePreview"></div>' +

@@ -488,7 +488,7 @@
       if (!w.everBalanced && w.balancedYears >= 3) {
         w.everBalanced = true;
         if (S.addXP) S.addXP(10);
-        if (S.state) S.state.stars = (S.state.stars || 0) + 5;
+        S.grantStars(5);
         if (App) App.toast("🔗 连续 3 年三者共存，生态平衡达成！+5 ⭐");
       }
     } else {
