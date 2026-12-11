@@ -309,7 +309,7 @@
   /* ---------- 识字乐园（看字认拼音 / 选词 / 听音选字） ---------- */
   var chq = null;
   function charStart() {
-    chq = { round: 0, ok: 0, busy: false, q: null };
+    chq = { round: 0, ok: 0, busy: false, q: null, hadWrong: false };
     charNext();
   }
   function charNext() {
@@ -333,6 +333,7 @@
     for (var i = 0; i < 6 && !q; i++) q = window.Quiz.make(kinds[D.rnd(0, kinds.length - 1)], grade, S.state.allowAdvance);
     if (!q) { App.toast("题库加载中，请稍后再试"); render(); return; }
     chq.q = q;
+    chq.hadWrong = false;
     charView(q);
   }
   function charView(q) {
@@ -345,7 +346,7 @@
         '<div class="sub">第 ' + (chq.round + 1) + " / 10 题 · 识字挑战</div>" +
         '<div class="q-prompt">' + esc(q.prompt) + "</div>" +
         (show === "❓" ? "" : '<div class="char-big">' + esc(show) + "</div>") +
-        (q.speak ? '<button class="btn blue sm" id="chSay">🔊 听一听</button>' : "") +
+        (q.speak ? '<button class="btn blue' + (q.kind === "char_listen" ? "" : " sm") + '" id="chSay" style="margin-top:8px">🔊 听一听</button>' + (q.kind === "char_listen" ? '<div class="sub tiny-note">点喇叭听读音，再选是哪个字</div>' : "") : "") +
       "</div>" +
       '<div class="opt-grid">' + q.opts.map(function (o, i) {
         return '<button class="opt big" data-o="' + i + '">' + esc(o.text) + "</button>";
@@ -354,7 +355,7 @@
       "</div>";
     view.querySelector("#chBack").addEventListener("click", render);
     var say = view.querySelector("#chSay");
-    if (say && q.speak) say.addEventListener("click", function () { SFX.click(); Speak.speak(q.speak); });
+    if (say && q.speak) say.addEventListener("click", function () { SFX.click(); Speak.speak(q.speak, { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); });
     if ((q.kind === "char_pinyin" || q.kind === "char_listen") && S.state.tts && q.speak) { try { Speak.speak(q.speak); } catch (e) {} }
     view.querySelectorAll(".opt").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -366,13 +367,14 @@
           b.classList.add("right");
           SFX.correct();
           S.recordAnswer("char", true);
-          S.bumpChar(q.show || "");
+          S.bumpChar(q.show || "", !chq.hadWrong);
           S.addGrowth("认识了一个新字：" + (q.speak || q.show), "🈶");
           J.grantPass(1, 2, "识字乐园·答对");
           App.floatXP("+2 XP");
           chq.ok++;
         } else {
           b.classList.add("wrong");
+          chq.hadWrong = true;
           SFX.wrong();
           S.recordAnswer("char", false);
           q.opts.forEach(function (oo, i) {

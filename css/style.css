@@ -511,10 +511,10 @@ input[type=number]{font-weight:800}
 .btn.tile{padding-left:56px;position:relative}
 .btn.tile .t-ico{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:26px;line-height:1}
 .btn.tile .t-name{font-size:15px;font-weight:900;line-height:1.2}
-.btn.tile .t-sub{font-size:10.5px;font-weight:600;opacity:.74;line-height:1.25}
+.btn.tile .t-sub{font-size:12px;font-weight:600;opacity:.85;line-height:1.25}
 .btn.tile.wide{min-height:84px}
 .btn.tile.wide .t-name{font-size:17px}
-.btn.tile.wide .t-sub{font-size:11.5px;opacity:.8}
+.btn.tile.wide .t-sub{font-size:12px;opacity:.85}
 .btn.big-tile{min-height:92px;align-items:center;justify-content:center;gap:4px;padding:14px 10px;text-align:center}
 .btn.big-tile .t-name{font-size:20px;font-weight:900}
 .btn.big-tile .t-sub{font-size:12px;font-weight:600;opacity:.8}
@@ -573,7 +573,7 @@ input[type=number]{font-weight:800}
 .q-show{font-size:40px;font-weight:900;line-height:1.2;margin:4px 0;color:var(--gold);text-shadow:0 0 18px rgba(255,190,70,.35)}
 .q-prompt{font-size:15px;font-weight:700;margin:2px 0 6px}
 .passage{background:#0d1730;border:1px solid var(--line);border-radius:var(--r-3);padding:10px 12px;
-  font-size:14px;line-height:1.75;text-align:left;max-height:180px;overflow:auto;color:#cfd9f2;margin:8px 0}
+  font-size:16px;line-height:1.9;text-align:left;max-height:none;overflow:visible;color:#cfd9f2;margin:8px 0}
 .passage .pt{font-weight:800;color:var(--gold);font-size:13px;margin-bottom:4px}
 .choice-note{font-size:11px;color:var(--sub);margin-top:6px}
 .opt.big{font-size:17px}
@@ -643,7 +643,7 @@ input[type=number]{font-weight:800}
   border:1px solid var(--line);background:radial-gradient(circle at 50% 40%,#13203c,#080d18 78%);
   display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.45);
 }
-.rdino-loadimg{width:100%;height:100%;object-fit:cover;mix-blend-mode:screen;display:block}
+.rdino-loaditem svg{width:34px;height:34px;display:block}
 .rdino-loaditem.rarity-1{border-color:#4c5a52}
 .rdino-loaditem.rarity-2{border-color:#4c5d8a;box-shadow:0 0 10px rgba(127,208,240,.25)}
 .rdino-loaditem.rarity-3{border-color:#6b3fa0;box-shadow:0 0 12px rgba(176,107,255,.3)}
@@ -653,14 +653,9 @@ input[type=number]{font-weight:800}
   animation:mythicHue 3.2s linear infinite;
 }
 .rdino-loaditem.rarity-4,.rdino-loaditem.rarity-5{background:radial-gradient(circle at 50% 40%,#241a2e,#0b0a16 78%)}
-/* 没有专属装备图时，用同色系文字小徽章（仍是 UI 质感，不是矢量插画） */
-.rdino-loaditem.is-text{
-  font-size:10px;font-weight:800;letter-spacing:0;color:#dfe7f5;line-height:1.05;
-  padding:2px;text-align:center;word-break:break-all;
-  background:linear-gradient(160deg,rgba(40,50,80,.9),rgba(10,14,26,.95));
-}
-.rdino-loaditem.is-text.rarity-4{color:#ffd86a}
-.rdino-loaditem.is-text.rarity-5{color:#ff8ae2}
+/* v114：抽卡页装备小徽章与身上/装备栏同一套矢量件（Dino.gearSVG 单源） */
+.gear-chip-svg{display:inline-block;width:20px;height:20px;vertical-align:-5px;margin-right:4px}
+.gear-chip-svg svg{width:20px;height:20px;display:block}
 /* 缺专属战甲图时，用机甲形态立绘 + 青铜/金色调统一成「战甲」观感 */
 .rdino-armored-proxy .rdino-img{filter:saturate(.85) sepia(.28) contrast(1.1) brightness(1.02) !important}
 .rdino-armored-proxy .rdino-card{border-color:rgba(214,170,96,.75);box-shadow:inset 0 0 44px rgba(0,0,0,.55),0 0 30px rgba(214,170,96,.35),0 10px 26px rgba(0,0,0,.5)}
@@ -773,6 +768,7 @@ input[type=number]{font-weight:800}
   transition:left .12s linear,top .12s linear,transform .12s linear;
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));
 }
+.cm-dino img{display:block;width:100%;height:100%;object-fit:contain}
 .cm-prog-label{font-size:11px;color:var(--sub);margin:6px 2px 4px}
 .cm-program{
   display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px;
@@ -1140,6 +1136,7 @@ input[type=number]{font-weight:800}
 
 .eg-player{position:absolute;transform:translate(-50%,-50%);text-align:center;z-index:5}
 .eg-player i{display:block;font-size:36px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.55))}
+.eg-player i img{display:block;width:46px;height:36px;object-fit:contain}
 .eg-player b{
   position:absolute;left:50%;top:-10px;transform:translate(-50%,-100%);
   min-width:28px;padding:0 7px;height:28px;line-height:28px;border-radius:999px;

@@ -16,7 +16,7 @@
   function setApp(a) { App = a; }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
-  function ri(rnd, lo, hi) { if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
+  function ri(rnd, lo, hi) { var DD = typeof window !== "undefined" && window.DATA; if (DD && DD.ri) return DD.ri(rnd, lo, hi); if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
 
   function mulberry32(a) {
     a = a >>> 0;

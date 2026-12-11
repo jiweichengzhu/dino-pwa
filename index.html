@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="拼音大冒险">
 <meta name="description" content="恐龙成长大冒险：拼音、识字、古诗、阅读、数学，用写实恐龙养成和战斗激励孩子主动学习。离线可玩，不付费。">
 <title>恐龙成长大冒险</title>
-<link rel="manifest" href="manifest.webmanifest?v113">
+<link rel="manifest" href="manifest.webmanifest?v114">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v113">
-<link rel="stylesheet" href="css/dungeon.css?v113">
-<link rel="stylesheet" href="css/battlefx.css?v113">
-<link rel="stylesheet" href="css/island.css?v113">
-<link rel="stylesheet" href="css/cute.css?v113">
+<link rel="stylesheet" href="css/style.css?v114">
+<link rel="stylesheet" href="css/dungeon.css?v114">
+<link rel="stylesheet" href="css/battlefx.css?v114">
+<link rel="stylesheet" href="css/island.css?v114">
+<link rel="stylesheet" href="css/cute.css?v114">
 </head>
 <body>
 <div id="app">
@@ -43,24 +43,24 @@
 <div id="overlayRoot"></div>
 <div id="fxLayer"></div>
 <div id="toast" class="toast" role="status"></div>
-<script src="js/poems-75.js?v113"></script>
-<script src="js/poems-extra.js?v113"></script>
-<script src="js/char-data.js?v113"></script>
-<script src="js/char-extra.js?v113"></script>
-<script src="js/reading-data.js?v113"></script>
-<script src="js/reading-extra.js?v113"></script>
-<script src="js/data.js?v113"></script>
-<script src="js/species-info.js?v113"></script>
-<script src="js/store.js?v113"></script>
-<script src="js/audio.js?v113"></script>
-<script src="js/speech.js?v113"></script>
-<script src="js/art-config.js?v113"></script>
-<script src="js/render2.js?v113"></script>
-<script src="js/sprite-data-a.js?v113"></script>
-<script src="js/sprite-data-b.js?v113"></script>
-<script src="js/sprite-data-c.js?v113"></script>
-<script src="js/sprite-anchors.js?v113"></script>
-<script src="js/render6.js?v113"></script>
+<script src="js/poems-75.js?v114"></script>
+<script src="js/poems-extra.js?v114"></script>
+<script src="js/char-data.js?v114"></script>
+<script src="js/char-extra.js?v114"></script>
+<script src="js/reading-data.js?v114"></script>
+<script src="js/reading-extra.js?v114"></script>
+<script src="js/data.js?v114"></script>
+<script src="js/species-info.js?v114"></script>
+<script src="js/store.js?v114"></script>
+<script src="js/audio.js?v114"></script>
+<script src="js/speech.js?v114"></script>
+<script src="js/art-config.js?v114"></script>
+<script src="js/render2.js?v114"></script>
+<script src="js/sprite-data-a.js?v114"></script>
+<script src="js/sprite-data-b.js?v114"></script>
+<script src="js/sprite-data-c.js?v114"></script>
+<script src="js/sprite-anchors.js?v114"></script>
+<script src="js/render6.js?v114"></script>
 <script>
 /* ===== 渲染管线（v14）：写实精灵（Dino6）→ 位图曲线（Dino2 兜底） =====
  * 每一层独立 try/catch；返回 {fallback:true} 视为失败，继续降级。
@@ -94,39 +94,44 @@
   window.Dino = {
     build: safe("build"), buildEnemy: safe("buildEnemy"), mount: safe("mount"),
     jump: safe("jump"), dance: safe("dance"), react: safe("react"),
+    paintFilterOf: function (spec) { try { if (window.Dino6 && window.Dino6.paintFilterOf) return window.Dino6.paintFilterOf(spec); } catch (e) {} return ""; },
+    thumb: function (spec, stage) {
+      try { if (window.Dino6 && window.Dino6.thumb) return window.Dino6.thumb(spec, stage); } catch (e) {}
+      return "";
+    },
     stopAll: function () {
       layers.forEach(function (L) { try { L.stopAll(); } catch (e) {} });
     }
   };
 })();
 </script>
-<script src="js/riddles.js?v113"></script>
-<script src="js/quiz.js?v113"></script>
-<script src="js/paint.js?v113"></script>
-<script src="js/codemaze.js?v113"></script>
-<script src="js/olympic-stats.js?v113"></script>
-<script src="js/olympic.js?v113"></script>
-<script src="js/fossil.js?v113"></script>
-<script src="js/eatgame.js?v113"></script>
-<script src="js/place.js?v113"></script>
-<script src="js/story.js?v113"></script>
-<script src="js/wordproblem.js?v113"></script>
-<script src="js/numline.js?v113"></script>
-<script src="js/command.js?v113"></script>
-<script src="js/detective.js?v113"></script>
-<script src="js/express.js?v113"></script>
-<script src="js/foodweb.js?v113"></script>
-<script src="js/species.js?v113"></script>
-<script src="js/learn.js?v113"></script>
-<script src="js/library.js?v113"></script>
-<script src="js/myth.js?v113"></script>
-<script src="js/gacha.js?v113"></script>
-<script src="js/battle.js?v113"></script>
-<script src="js/moves.js?v113"></script>
-<script src="js/battlesfx.js?v113"></script>
-<script src="js/dungeon.js?v113"></script>
-<script src="js/island.js?v113"></script>
-<script src="js/parent.js?v113"></script>
-<script src="js/app.js?v113"></script>
+<script src="js/riddles.js?v114"></script>
+<script src="js/quiz.js?v114"></script>
+<script src="js/paint.js?v114"></script>
+<script src="js/codemaze.js?v114"></script>
+<script src="js/olympic-stats.js?v114"></script>
+<script src="js/olympic.js?v114"></script>
+<script src="js/fossil.js?v114"></script>
+<script src="js/eatgame.js?v114"></script>
+<script src="js/place.js?v114"></script>
+<script src="js/story.js?v114"></script>
+<script src="js/wordproblem.js?v114"></script>
+<script src="js/numline.js?v114"></script>
+<script src="js/command.js?v114"></script>
+<script src="js/detective.js?v114"></script>
+<script src="js/express.js?v114"></script>
+<script src="js/foodweb.js?v114"></script>
+<script src="js/species.js?v114"></script>
+<script src="js/learn.js?v114"></script>
+<script src="js/library.js?v114"></script>
+<script src="js/myth.js?v114"></script>
+<script src="js/gacha.js?v114"></script>
+<script src="js/battle.js?v114"></script>
+<script src="js/moves.js?v114"></script>
+<script src="js/battlesfx.js?v114"></script>
+<script src="js/dungeon.js?v114"></script>
+<script src="js/island.js?v114"></script>
+<script src="js/parent.js?v114"></script>
+<script src="js/app.js?v114"></script>
 </body>
 </html>

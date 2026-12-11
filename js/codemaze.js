@@ -264,6 +264,12 @@
         '<div class="cm-fb" id="cmFb"></div>' +
       "</div>";
 
+    /* v114：迷宫主角用首页同一只恐龙缩略立绘 */
+    (function(){ var el=$("cmDino"); var a=S.getActive(); var src=window.Dino&&Dino.thumb?Dino.thumb(a.id, S.shownStage?S.shownStage(a):a.stage):""; if(el&&src){ el.innerHTML='<img src="'+src+'" alt="">';
+      var pf=window.Dino&&Dino.paintFilterOf?Dino.paintFilterOf(a.id):""; var pimg=el.querySelector("img"); if(pf&&pimg)pimg.style.filter=pf;
+      var mr=0; Object.keys(a.equip||{}).forEach(function(sl){ var it=D.gearById&&D.gearById(a.equip[sl]); if(it&&it.tier>mr)mr=it.tier; });
+      if(mr>0&&D.RARITIES&&D.RARITIES[mr-1]){ el.style.borderRadius="12px"; el.style.boxShadow="0 0 0 2px "+D.RARITIES[mr-1].color; }
+    } })();
     $("cmBack").addEventListener("click", render);
     view.querySelectorAll(".cm-pad button").forEach(function (b) {
       b.addEventListener("click", function () { addCmd(b.getAttribute("data-cmd")); });
@@ -319,7 +325,9 @@
     // 用百分比定位，避免依赖单元格实际像素
     dino.style.left = ((x + 0.5) / cols * 100) + "%";
     dino.style.top = ((y + 0.5) / rows * 100) + "%";
-    dino.style.transform = "translate(-50%,-50%) rotate(" + (dir * 90) + "deg)";
+    /* 立绘是正面手办，不能整只旋转 90°；用水平翻转表示朝向 */
+    if (dino.querySelector("img")) dino.style.transform = "translate(-50%,-50%) scaleX(" + (dir === 3 ? -1 : 1) + ")";
+    else dino.style.transform = "translate(-50%,-50%) rotate(" + (dir * 90) + "deg)";
   }
 
   function setFb(msg, kind) {

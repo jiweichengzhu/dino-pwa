@@ -143,6 +143,8 @@
     return { q: a + " " + op + " " + b + " = ?", ans: ans, a: a, b: b, op: op };
   }
   function rnd(lo, hi) { return Math.floor(Math.random() * (hi - lo + 1)) + lo; }
+  /* v114：共享整数随机（含 hi<lo 收敛），各玩法不再各自拷贝 */
+  function ri(rnd, lo, hi) { if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
 
   /* ---------- 古诗词（小学生必背，带逐字拼音） ---------- */
   var POEMS = [
@@ -921,6 +923,7 @@
     makeOptions: makeOptions,
     makeMath: makeMath,
     rnd: rnd,
+    ri: ri,
     SPECIES_LIST: SPECIES_LIST, SPECIES_BY_TIER: SPECIES_BY_TIER,
     MYTH_DEFS: MYTH_DEFS, MYTH_LIST: MYTH_LIST, MYTH: MYTH, MYTH_STORY: MYTH_STORY,
     EXPERTISE: EXPERTISE, expertiseOf: expertiseOf

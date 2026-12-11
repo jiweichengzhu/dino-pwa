@@ -14,7 +14,7 @@
   function setApp(a) { App = a; }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
-  function ri(rnd, lo, hi) { if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
+  function ri(rnd, lo, hi) { var DD = typeof window !== "undefined" && window.DATA; if (DD && DD.ri) return DD.ri(rnd, lo, hi); if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
   var MINUS = "\u2212";
 
   function mulberry32(a) {
@@ -222,23 +222,28 @@
     if (typeof r.wrong !== "number") r.wrong = 0;
     if (!r.done || typeof r.done !== "object") r.done = {};
     if (!r.ok || typeof r.ok !== "object") r.ok = {};
+    /* v114 迁移：旧版不分档的裸键归到 0~20 档，不清档不重复计 */
+    Object.keys(r.ok).forEach(function (k) {
+      if (k.indexOf(":") === -1) { r.ok["1:" + k] = (r.ok["1:" + k] || 0) + r.ok[k]; delete r.ok[k]; }
+    });
     if (!Array.isArray(r.wb)) r.wb = [];
     return r;
   }
   function save() { if (S.save) S.save(); }
-  function okCount(kindId) { return rec().ok[kindId] || 0; }
+  function okCount(kindId, levelId) { return rec().ok[(levelId == null ? 1 : levelId) + ":" + kindId] || 0; }
   function masteredCount(levelId) {
     var r = rec(), n = 0;
-    kindsFor(levelId).forEach(function (k) { if ((r.ok[k.id] || 0) >= OK_NEED) n += 1; });
+    kindsFor(levelId).forEach(function (k) { if ((r.ok[levelId + ":" + k.id] || 0) >= OK_NEED) n += 1; });
     return n;
   }
-  function noteOk(kindId) {
+  function noteOk(levelId, kindId) {
     var r = rec();
-    var before = r.ok[kindId] || 0;
+    var key = levelId + ":" + kindId;
+    var before = r.ok[key] || 0;
     if (before >= OK_NEED) return false;
-    r.ok[kindId] = before + 1;
+    r.ok[key] = before + 1;
     save();
-    return r.ok[kindId] >= OK_NEED;
+    return r.ok[key] >= OK_NEED;
   }
   function noteMiss(q) {
     var r = rec();
@@ -312,7 +317,7 @@
   /* ---------- 界面 ---------- */
   function kindChips(L) {
     return '<div class="st-kinds">' + kindsFor(L.id).map(function (k) {
-      var n = Math.min(OK_NEED, okCount(k.id));
+      var n = Math.min(OK_NEED, okCount(k.id, L.id));
       var cls = n >= OK_NEED ? "st-kind is-done" : (n > 0 ? "st-kind is-part" : "st-kind");
       return '<span class="' + cls + '">' + esc(k.name) + (n >= OK_NEED ? " ✓" : " " + n + "/" + OK_NEED) + "</span>";
     }).join("") + "</div>";
@@ -445,7 +450,7 @@
     if (S.addXP) S.addXP(1);
     if (q.review) clearMiss(q);
     if (!live.firstWrong) {
-      var just = noteOk(q.kind);
+      var just = noteOk(q.level, q.kind);
       if (just && App && App.toast) App.toast("✨ 「" + q.kname + "」会了！");
     }
     save();

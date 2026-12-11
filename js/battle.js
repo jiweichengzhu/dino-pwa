@@ -566,12 +566,12 @@
       if (q.kind === "listen") {
         var syl = D.SYLLABLES[q.sylIdx];
         S.recordListen(true);
-        S.bumpMastery(syl.s);
+        S.bumpMastery(syl.s, !q._hadWrong);
         if (f.masteredInFight.indexOf(syl.s) === -1) f.masteredInFight.push(syl.s);
       } else if (q.kind === "math") {
         S.recordMath(true);
       } else if (q.quiz.kind.indexOf("char") === 0) {
-        S.bumpChar(q.quiz.show || "");
+        S.bumpChar(q.quiz.show || "", !q._hadWrong);
       }
       // 每一题都即时成长（蒙氏：小步进步即时反馈）
       S.addXP(1);

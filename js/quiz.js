@@ -51,7 +51,7 @@
     var pool = list.map(function (c) { return c.p; });
     return {
       kind: "char_pinyin", key: "CP:" + item.c,
-      prompt: "这个字读什么？", show: item.c, speak: item.w,
+      prompt: "这个字读什么？", show: item.c, speak: item.c,
       opts: optSet(item.p, pool, 4),
       explain: item.c + " 读 " + item.p + "，可以组词「" + item.w + "」。"
     };
@@ -63,7 +63,7 @@
     var pool = list.map(function (c) { return c.w; });
     return {
       kind: "char_word", key: "CW:" + item.c,
-      prompt: "哪个词语里有「" + item.c + "」？", show: item.c, speak: item.w,
+      prompt: "哪个词语里有「" + item.c + "」？", show: item.c, speak: item.c,
       opts: optSet(item.w, pool, 4),
       explain: "「" + item.w + "」里有「" + item.c + "」字。"
     };
@@ -75,7 +75,7 @@
     var pool = list.map(function (c) { return c.c; });
     return {
       kind: "char_listen", key: "CL:" + item.c,
-      prompt: "听一听，是哪个字？", show: "👂", speak: item.w,
+      prompt: "听一听，是哪个字？", show: "👂", speak: item.c,
       opts: optSet(item.c, pool, 4),
       explain: "「" + item.w + "」的「" + item.c + "」读 " + item.p + "。"
     };

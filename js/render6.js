@@ -517,8 +517,8 @@
       zoom.appendChild(zones);
     }
 
-    // 装备「真正穿戴」（v37）：按每张立绘量出来的轮廓挂载，
-    // 背饰/尾饰画在恐龙身后（insertBefore(img)），其余画在身前，才有穿戴层次
+    // 装备「真正穿戴」（v37/v114）：按每张立绘量出来的轮廓挂载，
+    // 全部件画在照片前面（不透明照片后面画等于没穿），用绘制顺序+压暗分前后层次
     if (!enemy && equipList.length) {
       /* 级差：卡面光晕按「这一身最高稀有度」出（以前只有戴了光环才亮，抽不到光环就没有强弱感） */
       if (maxRarity >= 2) wrap.classList.add("rdino-aura", "rdino-aura-" + maxRarity);
@@ -527,6 +527,10 @@
        * 现在全部画在照片前面，用绘制顺序 + 压暗来分前后：尾饰→背饰→纹章→头饰→武器→手持。 */
       var GEAR_ORDER = { tail: 0, back: 1, badge: 2, headwear: 3, weapon: 4, handheld: 5 };
       var wearLayer = el("div", "rdino-gearwear rdino-gearwear-front");
+      /* v114：装备层跟身体同光（亮度/对比/饱和），但不吃色相，避免「身体变了装备没变」的贴纸感 */
+      var wpt = opts.paint || (root.Store && root.Store.paintOf ? root.Store.paintOf(opts.spec) : null);
+      var wpf = paintFilter(wpt).filter(function (x) { return x.indexOf("hue-rotate") !== 0; });
+      if (wpf.length) wearLayer.style.filter = wpf.join(" ");
       equipList.slice().sort(function (a, b) {
         return (GEAR_ORDER[a.slot] == null ? 9 : GEAR_ORDER[a.slot]) - (GEAR_ORDER[b.slot] == null ? 9 : GEAR_ORDER[b.slot]);
       }).forEach(function (g) {
@@ -550,22 +554,15 @@
     card.appendChild(el("div", "rdino-vignette"));
     card.appendChild(el("div", "rdino-stagelight"));
     wrap.appendChild(card);
-    // 装备穿戴栏：写实装备缩略图（和恐龙原画同为 3D 渲染风格），稀有度越高越炫
+    // 装备穿戴栏：与身上同一套矢量金属件（gearSVG 单源），稀有度只活在宝石/镶边
     if (!enemy && equipList.length) {
       var loadout = el("div", "rdino-loadout");
       equipList.forEach(function (g) {
-        var src = data.images["gear_" + g.slot];
         var rname = (D.RARITIES && D.RARITIES[g.rarity - 1]) ? D.RARITIES[g.rarity - 1].name : "普通";
-        var item = el("div", "rdino-loaditem rarity-" + g.rarity + (src ? "" : " is-text"));
+        var item = el("div", "rdino-loaditem rarity-" + g.rarity);
         item.title = rname + "·" + (g.name || "装备");
-        if (src) {
-          var gi = el("img", "rdino-loadimg");
-          gi.src = src;
-          gi.alt = g.name || "";
-          item.appendChild(gi);
-        } else {
-          item.textContent = String(g.name || "装备").slice(0, 3);
-        }
+        /* v114：装备栏与身上同一套矢量件，不再「一次照片一次矢量」两种画风 */
+        item.innerHTML = gearSVG(g.slot, g.rarity, g.item && g.item.color);
         loadout.appendChild(item);
       });
       if (loadout.children.length) wrap.appendChild(loadout);
@@ -723,7 +720,20 @@
     jump: jump, dance: dance, stopAll: stopAll, preloadAll: preloadAll,
     _geometry: _geometry,
     _plans: PLANS, _enemyMeta: ENEMY_META,
-    _spriteKey: function (opts) { return resolveSprite(opts || {}, dataOf() || { images: {} }).key; }
+    _spriteKey: function (opts) { return resolveSprite(opts || {}, dataOf() || { images: {} }).key; },
+    /* v114：装备矢量件单源出口——身上/装备栏/抽卡页共用，杜绝「一次照片一次矢量」 */
+    gearSVG: gearSVG,
+    paintFilterOf: function (spec) { var pt = root.Store && root.Store.paintOf ? root.Store.paintOf(spec) : null; return paintFilter(pt).join(" "); },
+    /* v114：共享缩略立绘。各游戏的小角色统一用它取「孩子当前形象」的贴图，
+     * 不再各自硬编码 emoji / 私有选择器，首页形象才能真正融入各游戏。 */
+    thumb: function (spec, stage) {
+      var imgs = (typeof window !== "undefined" && window.SPRITE_DATA && window.SPRITE_DATA.images) || (dataOf() || {}).images || {};
+      var SUF = ["egg", "juvenile", "adult", "mecha", "ultimate"];
+      var st = stage == null ? 2 : stage;
+      if (st === 0) return imgs["cute_egg"] || imgs["egg"] || "";  /* v114：蛋阶段游戏里也是蛋，不穿帮成年 */
+      var key = "cute_sp_" + spec + "_" + (SUF[st] || "adult");
+      return (key && imgs[key]) || imgs["cute_sp_" + spec] || imgs["cute_" + spec] || "";
+    }
   };
   if (typeof window !== "undefined") { window.Dino6 = API; }
   if (typeof module !== "undefined" && module.exports) { module.exports = API; }

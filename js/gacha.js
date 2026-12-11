@@ -170,10 +170,8 @@
         if (!it) return;
         var equipped = active && active.equip && active.equip[slot.id] === g.id;
         var thumb = "";
-        try {
-          var src = window.SPRITE_DATA && window.SPRITE_DATA.images && window.SPRITE_DATA.images["gear_" + slot.id];
-          if (src) thumb = '<img src="' + src + '" alt="" style="width:20px;height:20px;object-fit:cover;border-radius:5px;vertical-align:-5px;margin-right:4px;mix-blend-mode:screen">';
-        } catch (e) {}
+        /* v114：与身上/装备栏同一套矢量件（Dino.gearSVG 单源），不再读 gear_*.jpg 照片 */
+        if (window.Dino && Dino.gearSVG) thumb = '<span class="gear-chip-svg">' + Dino.gearSVG(slot.id, it.tier, it.color) + "</span>";
         html += '<button class="gear-chip ' + (D.rarityClass ? D.rarityClass(it.tier) : "tier-common") + (equipped ? " equipped" : "") +
           '" data-slot="' + slot.id + '" data-id="' + it.id + '">' + thumb + esc(it.name) + (equipped ? " ✓" : "") +
           (it.tier >= 3 ? '<span style="font-size:10px;opacity:.85"> · ' + esc(it.rarity) + "</span>" : "") + "</button>";

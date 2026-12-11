@@ -520,13 +520,15 @@
     },
 
     /* ---------- 学习记录 ---------- */
-    bumpMastery: function (syl) {
+    /* v114：掌握只累计「第一次就答对」，满 3 次才算会；答错不累计（firstTry=false 直接忽略） */
+    bumpMastery: function (syl, firstTry) {
+      if (firstTry === false) return;
       if (!Store.state.mastery[syl]) Store.state.mastery[syl] = 0;
       Store.state.mastery[syl]++;
       Store.save();
     },
     masteryCount: function () {
-      return Object.keys(Store.state.mastery).filter(function (k) { return Store.state.mastery[k] > 0; }).length;
+      return Object.keys(Store.state.mastery).filter(function (k) { return Store.state.mastery[k] >= 3; }).length;
     },
     recordListen: function (ok) { Store.state.listen[ok ? "ok" : "no"]++; Store.save(); },
     recordMath: function (ok) { Store.state.math[ok ? "ok" : "no"]++; Store.save(); },
@@ -568,13 +570,15 @@
       Store.save();
     },
     /* 识字掌握 */
-    bumpChar: function (ch) {
-      if (!ch) return;
+    /* v114：识字掌握同口径——只认第一次就答对，满 3 次才算会 */
+    bumpChar: function (ch, firstTry) {
+      if (!ch || firstTry === false) return;
       Store.state.charMastery[ch] = (Store.state.charMastery[ch] || 0) + 1;
       Store.save();
     },
     charMasteryCount: function () {
-      return Object.keys(Store.state.charMastery || {}).length;
+      var m = Store.state.charMastery || {};
+      return Object.keys(m).filter(function (k) { return m[k] >= 3; }).length;
     },
     markReading: function (id) {
       if (!id) return;

@@ -30,7 +30,7 @@
     return (d && d.SPECIES && d.SPECIES[id]) ? d.SPECIES[id].name : id;
   }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
-  function ri(rnd, lo, hi) { return lo + Math.floor(rnd() * (hi - lo + 1)); }
+  function ri(rnd, lo, hi) { var DD = typeof window !== "undefined" && window.DATA; if (DD && DD.ri) return DD.ri(rnd, lo, hi); if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
   function mulberry32(seed) {
     var a = seed >>> 0;
     return function () {
@@ -480,8 +480,7 @@
           '<div class="sub">四片原野，四种数字。去哪片、练多大的数，你自己走。</div>' +
         "</div>" +
         '<div class="card">' +
-          '<div class="sub" style="font-size:10px;margin-bottom:8px">每道加减都要自己选答案，选对才算数；吃小的会随机出加法或减法。' +
-          '比你大的恐龙会追你（只有你一半快），被咬掉的是它数字的 1/5 —— 停下来算题就会挨咬。</div>' +
+          '<div class="sub" style="font-size:11px;margin-bottom:8px">选对才能吃；停下算题会被比你大的恐龙咬。</div>' +
           '<div class="eg-zones">' +
             ZONES.map(function (z) {
               var g = r.grad[z.id] || 0;
@@ -547,7 +546,7 @@
           '<div class="eg-world" id="egWorld" style="width:' + W + "px;height:" + H + 'px">' +
             '<div class="eg-deco" id="egDeco"></div>' +
             '<div class="eg-ents" id="egEnts"></div>' +
-            '<div class="eg-player" id="egPlayer"><i>🦕</i><b id="egPlayerNum">' + live.power + "</b></div>" +
+            '<div class="eg-player" id="egPlayer"><i id="egPlayerFace">🦕</i><b id="egPlayerNum">' + live.power + "</b></div>" +
           "</div>" +
           '<div class="eg-where">' + z.icon + " " + esc(z.name) + " · " + esc(z.desc) + "</div>" +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
@@ -569,6 +568,21 @@
     });
     applyCamera();
     placePlayer();
+    /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji */
+    var face = view.querySelector("#egPlayerFace");
+    if (face && window.Dino && Dino.thumb) {
+      var pa = S.getActive();
+      var psrc = Dino.thumb(pa.id, S.shownStage ? S.shownStage(pa) : pa.stage);
+      if (psrc) {
+        face.innerHTML = '<img src="' + psrc + '" alt="">';
+        /* v114：跟首页同染色 + 最高稀有度描边，孩子一眼认亲 */
+        var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
+        /* v114：滤镜只写内层 img，描边留容器——否则 hue-rotate 会把稀有度光环也染变色 */
+        var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
+        var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+        if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
+      }
+    }
     updateHints();
   }
 

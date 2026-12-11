@@ -81,16 +81,12 @@
       return (imgs && (imgs["cute_" + plan] || imgs["cute_ther"])) || "";
     } catch (e) { return ""; }
   }
-  /* 玩家：该物种自己的 Q 版可爱图（回退骨架 Q 版） */
+  /* 玩家：统一走共享缩略立绘 Dino.thumb（v114 删私有副本，蛋阶段不穿帮） */
   function playerSprite() {
     try {
-      var imgs = window.SPRITE_DATA && window.SPRITE_DATA.images;
       var a = S.getActive();
-      /* 小岛上也按孩子选的形象画（蛋阶段没有小岛图，就还是成年图） */
-      var SUF = ["egg", "juvenile", "adult", "mecha", "ultimate"];
-      var st = S.shownStage ? S.shownStage(a) : (a && a.stage) || 2;
-      var stageKey = st > 0 ? "cute_sp_" + a.id + "_" + (SUF[st] || "adult") : "";
-      return (imgs && ((stageKey && imgs[stageKey]) || imgs["cute_sp_" + a.id] || imgs["cute_" + activePlan()])) || "";
+      if (window.Dino && Dino.thumb) return Dino.thumb(a.id, S.shownStage ? S.shownStage(a) : (a && a.stage) || 2);
+      return "";
     } catch (e) { return ""; }
   }
   /* 野生敌人：原来那张写实骨架图（不再用 Q 版） */

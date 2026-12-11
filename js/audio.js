@@ -85,7 +85,11 @@
       var zh = vs.filter(function (v) {
         return /zh[-_]?(CN|Hans)|Chinese|中文|普通话|Ting|Mei|Xiaoxiao|Yun|Hui/i.test((v.lang || "") + " " + (v.name || ""));
       });
-      return zh[0] || null;
+      /* 亲和力优先：温暖的女声/童声更适合孩子，排在普通男声前面 */
+      var warm = zh.filter(function (v) {
+        return /Ting|Mei|Xiaoxiao|Yaoyao|Hanhan|Tingting|Female|女|小雨|晓晓|瑶瑶/i.test(v.name || "");
+      });
+      return warm[0] || zh[0] || null;
     } catch (e) { return null; }
   }
   function primeTTS() {
@@ -111,8 +115,9 @@
       if (s.speaking || s.pending) { try { s.cancel(); } catch (e) {} }
       var u = new SpeechSynthesisUtterance(text);
       u.lang = "zh-CN";
-      u.rate = opts.rate || 0.8;
-      u.pitch = opts.pitch || 1.05;
+      /* 儿童亲和：语速稍慢、音调略高更温暖，不机械 */
+      u.rate = opts.rate || 0.85;
+      u.pitch = opts.pitch || 1.12;
       u.volume = 1;
       var v = pickZhVoice();
       if (v) u.voice = v;
