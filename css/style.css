@@ -768,7 +768,7 @@ input[type=number]{font-weight:800}
   transition:left .12s linear,top .12s linear,transform .12s linear;
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));
 }
-.cm-dino img{display:block;width:100%;height:100%;object-fit:contain}
+.cm-dino img{display:block;width:100%;height:100%;object-fit:contain;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.42)}
 .cm-prog-label{font-size:11px;color:var(--sub);margin:6px 2px 4px}
 .cm-program{
   display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px;
@@ -1136,7 +1136,7 @@ input[type=number]{font-weight:800}
 
 .eg-player{position:absolute;transform:translate(-50%,-50%);text-align:center;z-index:5}
 .eg-player i{display:block;font-size:36px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.55))}
-.eg-player i img{display:block;width:46px;height:36px;object-fit:contain}
+.eg-player i img{display:block;width:46px;height:36px;object-fit:contain;border-radius:9px;box-shadow:0 2px 6px rgba(0,0,0,.42)}
 .eg-player b{
   position:absolute;left:50%;top:-10px;transform:translate(-50%,-100%);
   min-width:28px;padding:0 7px;height:28px;line-height:28px;border-radius:999px;
