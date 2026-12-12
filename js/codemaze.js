@@ -322,6 +322,13 @@
     var board = $("cmBoard"), dino = $("cmDino");
     if (!board || !dino || !cur) return;
     var rows = cur.h, cols = cur.w;
+    /* v124：主角尺寸适配格子——按棋盘实际像素算单格边长，留 8% 边距，
+       不再让立绘按原图固有尺寸撑到好几格大 */
+    var cell = (board.clientWidth - 12 - 2 * (cols - 1)) / cols;
+    var cellH = (board.clientHeight - 12 - 2 * (rows - 1)) / rows;
+    var side = Math.max(18, Math.min(cell, cellH) * 0.92);
+    dino.style.width = side + "px";
+    dino.style.height = side + "px";
     // 用百分比定位，避免依赖单元格实际像素
     dino.style.left = ((x + 0.5) / cols * 100) + "%";
     dino.style.top = ((y + 0.5) / rows * 100) + "%";
