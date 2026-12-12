@@ -264,11 +264,13 @@
         '<div class="cm-fb" id="cmFb"></div>' +
       "</div>";
 
-    /* v114：迷宫主角用首页同一只恐龙缩略立绘 */
+    /* v114：迷宫主角用首页同一只恐龙缩略立绘；v124：运行时抠掉灰影棚底+按透明包围盒裁切，
+       让恐龙真「站」在格子里，而不是一张灰底贴纸照片 */
     (function(){ var el=$("cmDino"); var a=S.getActive(); var src=window.Dino&&Dino.thumb?Dino.thumb(a.id, S.shownStage?S.shownStage(a):a.stage):""; if(el&&src){ el.innerHTML='<img src="'+src+'" alt="">';
       var pf=window.Dino&&Dino.paintFilterOf?Dino.paintFilterOf(a.id):""; var pimg=el.querySelector("img"); if(pf&&pimg)pimg.style.filter=pf;
       var mr=0; Object.keys(a.equip||{}).forEach(function(sl){ var it=D.gearById&&D.gearById(a.equip[sl]); if(it&&it.tier>mr)mr=it.tier; });
-      if(mr>0&&D.RARITIES&&D.RARITIES[mr-1]){ el.style.borderRadius="12px"; el.style.boxShadow="0 0 0 2px "+D.RARITIES[mr-1].color; }
+      var glow=(mr>0&&D.RARITIES&&D.RARITIES[mr-1])?D.RARITIES[mr-1].color:"";
+      keySprite(src, function(keyed){ if(keyed&&pimg.isConnected){ pimg.src=keyed; } if(glow&&pimg.isConnected)pimg.style.filter=(pf?pf+" ":"")+"drop-shadow(0 0 3px "+glow+")"; });
     } })();
     $("cmBack").addEventListener("click", render);
     view.querySelectorAll(".cm-pad button").forEach(function (b) {
@@ -316,6 +318,42 @@
         drawProgram();
       });
     });
+  }
+
+  /* v124：灰影棚底抠透明 + 透明包围盒裁切（缓存 per src）。
+     灰底判定：三通道接近且偏亮；恐龙黏土/水晶/青环都不满足，不会被误抠。 */
+  var _keyCache = {};
+  function keySprite(src, cb) {
+    if (_keyCache[src]) { cb(_keyCache[src]); return; }
+    var im = new Image();
+    im.onload = function () {
+      try {
+        var w = im.naturalWidth, h = im.naturalHeight;
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var cx = c.getContext("2d"); cx.drawImage(im, 0, 0);
+        var d = cx.getImageData(0, 0, w, h), p = d.data;
+        var x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+          var i = (y * w + x) * 4, r = p[i], g = p[i + 1], b = p[i + 2];
+          var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          if (mx - mn < 14 && mn > 140) { p[i + 3] = 0; continue; } // 中性灰影棚底
+          if (p[i + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        cx.putImageData(d, 0, 0);
+        var out = c;
+        if (x1 >= x0 && y1 >= y0) {
+          var pad = 2;
+          x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
+          x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+          out = document.createElement("canvas"); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+          out.getContext("2d").drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+        }
+        var url = out.toDataURL("image/png");
+        _keyCache[src] = url; cb(url);
+      } catch (e) { cb(null); }
+    };
+    im.onerror = function () { cb(null); };
+    im.src = src;
   }
 
   function placeDino(x, y, dir) {
