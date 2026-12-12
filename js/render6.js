@@ -272,14 +272,9 @@
     var m = meta || {};
     var fd = m.frontDir || 1, bw = m.bodyW || 30, bh = m.bodyH || 60;
     var x = a[0], y = a[1], w = a[2], rot = a[3] || 0;
-    /* 挂点取的是「轮廓极值」，物件以它为中心摆 -> 天然有一半探到轮廓外。
-     * 要收进去的量就是它自己的半宽（w 就在数据里），不是躯干宽度的百分比。 */
-    if (slot === "headwear") { x += fd * w * 0.18; y += w * 0.42; }
-    else if (slot === "tail") { x += fd * w * 0.42; y -= w * 0.10; w *= 0.9; }
-    else if (slot === "back") { y += w * 0.10; }
-    else if (slot === "weapon") { x += fd * w * 0.30; y -= w * 0.10; rot = (a[3] || 0) + (fd > 0 ? -22 : 22); }
-    else if (slot === "handheld") { x += fd * bw * 0.12; y -= bh * 0.05; }
-    else if (slot === "badge") { y += bh * 0.02; }
+    /* v123：analyze 输出的锚点已是「佩戴位」（冠坐颅顶、环套尾尖、手持落前爪），
+       这里不再叠第二层偏移——旧偏移正是把冠压到眼睛、把环推离尾尖的根因。只留范围收口。 */
+    if (slot === "badge") { w *= 1.3; }
     return [Math.max(2, Math.min(98, x)), Math.max(2, Math.min(98, y)), w, rot];
   }
   function anchorOf(slot, spec, stage, meta) {
