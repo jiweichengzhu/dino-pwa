@@ -57,7 +57,7 @@
     },
     {
       id: "l4", name: "长走廊", hint: "试试给「前进」设成 4 步",
-      teach: "【循环/重复】同一条指令要做很多次时，不用放很多块：给「前进」点数字设成 4×，就是「重复 4 次」，这是循环的雏形。一块顶四块。",
+      teach: "【循环/重复】同一条指令要做很多次时，不用放很多块：给「前进」点数字设成 4×，就是「重复 4 次」，这是循环的雏形。一块顶四块。执行时块上的徽章 2/4 就是「走到第几次」，分子跟着走、分母是总次数。",
       map: [
         "##########",
         "#S.......#",
@@ -198,6 +198,7 @@
   var runTimer = null;
 
   function render() {
+    stop();   // v133：进选关页先停表，杜绝后台继续走/发星
     var view = $("view");
     if (!view) return;
     var cleared = LEVELS.filter(function (lv) { return isCleared(lv.id); }).length;
@@ -225,6 +226,7 @@
   function openLevel(id) {
     var def = LEVELS.filter(function (l) { return l.id === id; })[0];
     if (!def) return;
+    stop();   // v133：清旧 runTimer，防旧 tick 对新 exec 双步
     cur = parseLevel(def);
     program = [];
     running = false;
@@ -254,7 +256,6 @@
           "<h3>" + esc(g.name) + "</h3>" +
           '<div class="sub">' + esc(g.hint) + "</div>" +
         "</div>" +
-        (g.teach ? '<div class="cm-teach">💡 ' + esc(g.teach) + "</div>" : "") +
         '<div class="cm-board-wrap"><div class="cm-board" id="cmBoard" style="grid-template-columns:repeat(' + g.w + ',1fr)">' +
           cells.join("") +
           '<div class="cm-dino" id="cmDino">🦕</div>' +
@@ -274,6 +275,7 @@
           '<button class="btn ghost" id="cmClear">清空</button>' +
         "</div>" +
         '<div class="cm-fb" id="cmFb"></div>' +
+        (g.teach ? '<div class="cm-teach">💡 ' + esc(g.teach) + "</div>" : "") +
       "</div>";
 
     /* v114：迷宫主角用首页同一只恐龙缩略立绘；v124：运行时抠掉灰影棚底+按透明包围盒裁切，
@@ -291,7 +293,7 @@
     $("cmRun").addEventListener("click", function () { if (running) pause(); else run(); });
     $("cmStep").addEventListener("click", stepOnce);
     $("cmReset").addEventListener("click", resetRun);
-    $("cmClear").addEventListener("click", function () { stop(); program = []; drawProgram(); setFb(""); clearTrail(); updateCount(-1); });
+    $("cmClear").addEventListener("click", function () { program = []; drawProgram(); resetRun(); });
     drawProgram();
     placeDino(g.start.x, g.start.y, g.start.dir || 0);
   }
@@ -302,6 +304,7 @@
     program.push({ c: c, n: 1 });
     if (window.SFX) SFX.click();
     drawProgram();
+    if (exec) resetRun();   // v133：改程序作废已排的执行，回起点
   }
 
   function drawProgram() {
@@ -320,16 +323,20 @@
     }).join("");
     host.querySelectorAll(".cm-n").forEach(function (b) {
       b.addEventListener("click", function () {
+        if (running) return;
         var i = parseInt(b.getAttribute("data-n"), 10);
         program[i].n = program[i].n >= MAX_COUNT ? 1 : program[i].n + 1;
         if (window.SFX) SFX.click();
         drawProgram();
+        if (exec) resetRun();
       });
     });
     host.querySelectorAll(".cm-x").forEach(function (b) {
       b.addEventListener("click", function () {
+        if (running) return;
         program.splice(parseInt(b.getAttribute("data-x"), 10), 1);
         drawProgram();
+        if (exec) resetRun();
       });
     });
   }
@@ -432,6 +439,7 @@
   function updateCount(i, total) {
     var el = $("cmCount"); if (!el) return;
     if (i < 0) { el.textContent = "还没出发 · 放好指令点「出发」或「单步」"; return; }
+    if (i === 0) { el.textContent = "准备出发 · 共 " + total + " 步"; return; }
     el.textContent = "执行中 · 第 " + i + " / " + total + " 步";
   }
   function setRunLabel() {
@@ -484,6 +492,7 @@
     if (!program.length) { setFb("先放几块指令吧", "warn"); return; }
     if (!exec || exec.i >= exec.res.path.length) { beginExec(); setFb("单步模式：每点一次走一步"); }
     var more = applyStep();
+    if (more) setFb("单步 · 第 " + (exec.i - 1) + " 步");
     if (!more) finish(exec.res);
     setRunLabel();
   }

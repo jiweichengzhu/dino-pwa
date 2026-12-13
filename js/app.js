@@ -27,6 +27,7 @@
       curTab = tab;
       Battle.cleanup();
       if (window.Command && window.Command.cleanup) window.Command.cleanup();
+      if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
