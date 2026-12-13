@@ -26,6 +26,7 @@
   var LEVELS = [
     {
       id: "l1", name: "第一步", hint: "一直往前走就能到",
+      teach: "【顺序执行】程序就是一串排好队的指令。恐龙从第 1 条开始，一条做完才做下一条，不会跳也不会抢。你放了几块「前进」，它就一格一格走几步。",
       map: [
         "#######",
         "#S...G#",
@@ -34,6 +35,7 @@
     },
     {
       id: "l2", name: "拐个弯", hint: "走到墙角要转弯",
+      teach: "【方向与转向】「前进」只朝当前脸的方向走；要换方向得先放「左转/右转」。转向不移动格子，只改变脸朝哪。先想好朝哪，再走。",
       map: [
         "#####",
         "#S..#",
@@ -44,6 +46,7 @@
     },
     {
       id: "l3", name: "绕过去", hint: "中间有块大石头",
+      teach: "【调试】撞墙不是失败，是线索：反馈告诉你「第几步撞墙」，回去改那一条指令再跑。程序员管这叫 debug（调试）——改一步、再试一次。",
       map: [
         "#######",
         "#S.#..#",
@@ -54,6 +57,7 @@
     },
     {
       id: "l4", name: "长走廊", hint: "试试给「前进」设成 4 步",
+      teach: "【循环/重复】同一条指令要做很多次时，不用放很多块：给「前进」点数字设成 4×，就是「重复 4 次」，这是循环的雏形。一块顶四块。",
       map: [
         "##########",
         "#S.......#",
@@ -64,6 +68,7 @@
     },
     {
       id: "l5", name: "回字形", hint: "先走到底，再拐两次",
+      teach: "【分解与规划】把大路线拆成小段：先直走到底→转→再直走→转→再到终点。一段一段排指令，就是「把大问题拆成小步骤」。",
       map: [
         "#########",
         "#S......#",
@@ -76,6 +81,7 @@
     },
     {
       id: "l6", name: "两次转弯", hint: "数好每一步的格子数",
+      teach: "【组合与计数】数清每段要走几格、转几次，把「前进 n×」和转向组合起来。先在心里走一遍（预演），再放指令，一次跑对。",
       map: [
         "#########",
         "#S..#...#",
@@ -103,7 +109,7 @@
         if (ch === "G") goal = { x: x, y: y };
       }
     }
-    return { w: w, h: h, walls: walls, start: start, goal: goal, id: lv.id, name: lv.name, hint: lv.hint };
+    return { w: w, h: h, walls: walls, start: start, goal: goal, id: lv.id, name: lv.name, hint: lv.hint, teach: lv.teach || "" };
   }
 
   function isWall(g, x, y) {
@@ -111,11 +117,12 @@
     return !!g.walls[y][x];
   }
 
-  /* 执行一段程序；返回轨迹与结果（纯函数，可测试） */
+  /* 执行一段程序；返回轨迹与结果（纯函数，可测试）
+     v132：path 每步带 blk(第几条指令)/rep(第几次重复)/n，供逐步动画高亮当前指令 */
   function simulate(g, program) {
     var st = { x: g.start.x, y: g.start.y, dir: g.start.dir || 0 };
-    var path = [{ x: st.x, y: st.y, dir: st.dir }];
-    var stepNo = 0, failedAt = -1, reason = "";
+    var path = [{ x: st.x, y: st.y, dir: st.dir, blk: -1, rep: 0, n: 0 }];
+    var stepNo = 0, failedAt = -1, reason = "", failedBlk = -1;
     for (var i = 0; i < program.length && failedAt < 0; i++) {
       var blk = program[i] || {};
       var n = Math.max(1, Math.min(MAX_COUNT, blk.n || 1));
@@ -123,23 +130,23 @@
         for (var k = 0; k < n; k++) {
           stepNo++;
           st.dir = (st.dir + (blk.c === "left" ? 3 : 1) + 4) % 4;
-          path.push({ x: st.x, y: st.y, dir: st.dir });
+          path.push({ x: st.x, y: st.y, dir: st.dir, blk: i, rep: k + 1, n: n });
         }
       } else if (blk.c === "fwd") {
         for (var j = 0; j < n; j++) {
           stepNo++;
           var nx = st.x + DIRS[st.dir].x, ny = st.y + DIRS[st.dir].y;
-          if (isWall(g, nx, ny)) { failedAt = stepNo; reason = "wall"; break; }
+          if (isWall(g, nx, ny)) { failedAt = stepNo; failedBlk = i; reason = "wall"; break; }
           st.x = nx; st.y = ny;
-          path.push({ x: st.x, y: st.y, dir: st.dir });
+          path.push({ x: st.x, y: st.y, dir: st.dir, blk: i, rep: j + 1, n: n });
           if (st.x === g.goal.x && st.y === g.goal.y) {
-            return { ok: true, steps: stepNo, path: path, end: st };
+            return { ok: true, steps: stepNo, path: path, end: st, failedAt: -1, failedBlk: -1, reason: "" };
           }
         }
       }
     }
     var reached = st.x === g.goal.x && st.y === g.goal.y;
-    return { ok: reached, steps: stepNo, path: path, end: st, failedAt: failedAt, reason: reason };
+    return { ok: reached, steps: stepNo, path: path, end: st, failedAt: failedAt, failedBlk: failedBlk, reason: reason };
   }
 
   /* BFS：状态 = 位置 + 朝向。用来验证关卡可解、以及给出最短解长度 */
@@ -221,6 +228,7 @@
     cur = parseLevel(def);
     program = [];
     running = false;
+    exec = null;
     drawLevel();
   }
 
@@ -246,10 +254,12 @@
           "<h3>" + esc(g.name) + "</h3>" +
           '<div class="sub">' + esc(g.hint) + "</div>" +
         "</div>" +
+        (g.teach ? '<div class="cm-teach">💡 ' + esc(g.teach) + "</div>" : "") +
         '<div class="cm-board-wrap"><div class="cm-board" id="cmBoard" style="grid-template-columns:repeat(' + g.w + ',1fr)">' +
           cells.join("") +
           '<div class="cm-dino" id="cmDino">🦕</div>' +
         "</div></div>" +
+        '<div class="cm-count" id="cmCount">还没出发 · 放好指令点「出发」或「单步」</div>' +
         '<div class="cm-prog-label">我的指令（最多 ' + SLOTS + " 块，点数字改次数，点 ✕ 删掉）</div>" +
         '<div class="cm-program" id="cmProgram"></div>' +
         '<div class="cm-pad">' +
@@ -259,6 +269,8 @@
         "</div>" +
         '<div class="cm-actions">' +
           '<button class="btn blue" id="cmRun">▶ 出发</button>' +
+          '<button class="btn ghost" id="cmStep">⏭ 单步</button>' +
+          '<button class="btn ghost" id="cmReset">↺ 重置</button>' +
           '<button class="btn ghost" id="cmClear">清空</button>' +
         "</div>" +
         '<div class="cm-fb" id="cmFb"></div>' +
@@ -272,12 +284,14 @@
       var glow=(mr>0&&D.RARITIES&&D.RARITIES[mr-1])?D.RARITIES[mr-1].color:"";
       keySprite(src, function(keyed){ if(keyed&&pimg.isConnected){ pimg.src=keyed; } if(glow&&pimg.isConnected)pimg.style.filter=(pf?pf+" ":"")+"drop-shadow(0 0 3px "+glow+")"; });
     } })();
-    $("cmBack").addEventListener("click", render);
+    $("cmBack").addEventListener("click", function () { stop(); render(); });
     view.querySelectorAll(".cm-pad button").forEach(function (b) {
       b.addEventListener("click", function () { addCmd(b.getAttribute("data-cmd")); });
     });
-    $("cmRun").addEventListener("click", run);
-    $("cmClear").addEventListener("click", function () { program = []; drawProgram(); setFb(""); });
+    $("cmRun").addEventListener("click", function () { if (running) pause(); else run(); });
+    $("cmStep").addEventListener("click", stepOnce);
+    $("cmReset").addEventListener("click", resetRun);
+    $("cmClear").addEventListener("click", function () { stop(); program = []; drawProgram(); setFb(""); clearTrail(); updateCount(-1); });
     drawProgram();
     placeDino(g.start.x, g.start.y, g.start.dir || 0);
   }
@@ -382,27 +396,105 @@
     fb.className = "cm-fb" + (kind ? " " + kind : "");
   }
 
+  /* ===== v132 逐步执行器 =====
+     慢速（每步 450ms，配合 .35s 过渡）让孩子看清「按指令一格一格走」；
+     高亮当前指令块+第几次重复；走过留脚印；支持 单步/暂停/重置。 */
+  var STEP_MS = 450;
+  var exec = null;   // {res, i, paused}
+  function clearTrail() {
+    var b = $("cmBoard"); if (!b) return;
+    b.querySelectorAll(".cm-cell.trail").forEach(function (c) { c.classList.remove("trail"); });
+    b.querySelectorAll(".cm-cell.bump").forEach(function (c) { c.classList.remove("bump"); });
+  }
+  function markTrail(x, y) {
+    var b = $("cmBoard"); if (!b) return;
+    var c = b.querySelector('.cm-cell[data-x="' + x + '"][data-y="' + y + '"]');
+    if (c) c.classList.add("trail");
+  }
+  function markBump(x, y) {
+    var b = $("cmBoard"); if (!b) return;
+    var c = b.querySelector('.cm-cell[data-x="' + x + '"][data-y="' + y + '"]');
+    if (c) c.classList.add("bump");
+  }
+  function highlightBlk(blk, rep, n) {
+    var host = $("cmProgram"); if (!host) return;
+    host.querySelectorAll(".cm-blk").forEach(function (el) {
+      var i = parseInt(el.getAttribute("data-i"), 10);
+      el.classList.toggle("active", i === blk);
+      el.classList.toggle("done", blk >= 0 && i < blk);
+      var badge = el.querySelector(".cm-rep");
+      if (i === blk && n > 1) {
+        if (!badge) { badge = document.createElement("span"); badge.className = "cm-rep"; el.appendChild(badge); }
+        badge.textContent = rep + "/" + n;
+      } else if (badge) badge.remove();
+    });
+  }
+  function updateCount(i, total) {
+    var el = $("cmCount"); if (!el) return;
+    if (i < 0) { el.textContent = "还没出发 · 放好指令点「出发」或「单步」"; return; }
+    el.textContent = "执行中 · 第 " + i + " / " + total + " 步";
+  }
+  function setRunLabel() {
+    var b = $("cmRun"); if (!b) return;
+    b.textContent = running ? "⏸ 暂停" : (exec && exec.i > 0 && exec.i < exec.res.path.length ? "▶ 继续" : "▶ 出发");
+  }
+  function beginExec() {
+    var res = simulate(cur, program);
+    exec = { res: res, i: 1 };   // path[0] 是起点快照，不算一步
+    clearTrail();
+    markTrail(cur.start.x, cur.start.y);
+    placeDino(cur.start.x, cur.start.y, cur.start.dir || 0);
+    highlightBlk(-1, 0, 0);
+    updateCount(0, res.path.length - 1);
+    return res;
+  }
+  function applyStep() {
+    // 执行 exec.i 指向的那一步；返回是否还有下一步
+    if (!exec || exec.i >= exec.res.path.length) return false;
+    var p = exec.res.path[exec.i];
+    exec.i++;
+    placeDino(p.x, p.y, p.dir);
+    markTrail(p.x, p.y);
+    highlightBlk(p.blk, p.rep, p.n);
+    updateCount(exec.i - 1, exec.res.path.length - 1);
+    if (window.SFX) SFX.click();
+    return exec.i < exec.res.path.length;
+  }
   function run() {
     if (!cur || running) return;
-    var g = cur;
     if (!program.length) { setFb("先放几块指令吧", "warn"); return; }
-    var res = simulate(g, program);
-    running = true;
-    var i = 0;
-    setFb("出发！");
-    var path = res.path;
+    if (!exec || exec.i >= exec.res.path.length) beginExec();
+    running = true; setRunLabel(); setFb("出发！看着恐龙按指令一格一格走");
     function tick() {
       if (!running) return;
-      if (i >= path.length) {
-        running = false;
-        finish(res);
-        return;
-      }
-      var p = path[i++];
-      placeDino(p.x, p.y, p.dir);
-      runTimer = setTimeout(tick, 130);
+      var more = applyStep();
+      if (!more) { running = false; setRunLabel(); finish(exec.res); return; }
+      runTimer = setTimeout(tick, STEP_MS);
     }
-    tick();
+    runTimer = setTimeout(tick, 120);
+  }
+  function pause() {
+    running = false;
+    if (runTimer) { clearTimeout(runTimer); runTimer = null; }
+    setRunLabel(); setFb("已暂停 · 点「继续」或「单步」");
+  }
+  function stepOnce() {
+    if (!cur) return;
+    if (running) pause();
+    if (!program.length) { setFb("先放几块指令吧", "warn"); return; }
+    if (!exec || exec.i >= exec.res.path.length) { beginExec(); setFb("单步模式：每点一次走一步"); }
+    var more = applyStep();
+    if (!more) finish(exec.res);
+    setRunLabel();
+  }
+  function resetRun() {
+    stop();
+    exec = null;
+    clearTrail();
+    if (cur) placeDino(cur.start.x, cur.start.y, cur.start.dir || 0);
+    highlightBlk(-1, 0, 0);
+    updateCount(-1);
+    setRunLabel(); setFb("");
   }
 
   function finish(res) {
@@ -426,7 +518,14 @@
         }
       }
     } else if (res.failedAt > 0) {
-      setFb("第 " + res.failedAt + " 步撞墙了 —— 改改那一步再试", "warn");
+      // 撞墙：高亮撞的那格 + 肇事指令块，让孩子知道改哪条
+      var last = res.path[res.path.length - 1];
+      if (last) {
+        var wx = last.x + DIRS[last.dir].x, wy = last.y + DIRS[last.dir].y;
+        markBump(wx, wy);
+      }
+      highlightBlk(res.failedBlk, 1, 1);
+      setFb("第 " + res.failedAt + " 步撞墙了 —— 就是亮着的这条指令，改改它再试", "warn");
       if (window.SFX) SFX.wrong();
     } else {
       setFb("指令走完了，还没到终点（走到 " + res.end.x + "," + res.end.y + "）", "warn");
@@ -437,6 +536,7 @@
   function stop() {
     running = false;
     if (runTimer) { clearTimeout(runTimer); runTimer = null; }
+    setRunLabel();
   }
 
   var API = {
