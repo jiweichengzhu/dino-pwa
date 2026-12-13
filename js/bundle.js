@@ -5067,7 +5067,16 @@
     if (!hasDOM()) return;
     var data = dataOf();
     if (!data || !data.images) return;
-    Object.keys(data.images).forEach(function (k) {
+    /* v139：贴图改按需二进制 jpg——只预拉当前伙伴一条成长链（几张小图），
+       不再全量预拉 660 张（国内首开会被 7MB 拖死） */
+    var a = (window.Store && Store.getActive) ? Store.getActive() : null;
+    var keys = [];
+    if (a) {
+      ["cute_egg", "cute_sp_" + a.id + "_juvenile", "cute_sp_" + a.id, "cute_sp_" + a.id + "_mecha", "cute_sp_" + a.id + "_ultimate"].forEach(function (k) {
+        if (data.images[k]) keys.push(k);
+      });
+    }
+    keys.forEach(function (k) {
       var im = new Image();
       im.src = data.images[k];
     });
@@ -20092,31 +20101,6 @@
   }
 
   /* ---------- 事件绑定 & 启动 ---------- */
-  /* v135：贴图数据(约7MB base64)首屏后懒加载——home 先秒开，贴图流式补上。
-     不带 ?v 查询：SW 缓存名随版本升、activate 清旧缓存，运行时缓存自然换新。
-     加载完只重绘首页+刷新头部恐龙，不打断进行中的游戏/答题。 */
-  function loadSpritesLazy() {
-    var files = ["js/sprite-data-c.js", "js/sprite-data-a.js", "js/sprite-data-b.js"];
-    var left = files.length;
-    function done() {
-      /* 每块到就广播 dp-sprites：已开视图的占位原地升级成黏土立绘（不降矢量）；
-         首页渐进重绘。全部到齐置 DP_SPRITES_READY，此后真缺键才允许矢量兜底。 */
-      try {
-        window.dispatchEvent(new Event("dp-sprites"));
-        if (--left === 0) window.DP_SPRITES_READY = true;
-        if (curTab === "home") App.go("home");
-        App.refreshHeader();
-      } catch (e) {}
-    }
-    files.forEach(function (f) {
-      var s = document.createElement("script");
-      s.src = f;
-      s.onload = done;
-      s.onerror = done;
-      document.body.appendChild(s);
-    });
-  }
-
   function boot() {
     var sp = document.getElementById("bootSplash");
     if (sp && sp.remove) sp.remove();   // v137：bundle 就绪，撤加载splash
@@ -20190,7 +20174,7 @@
 
     try {
       App.go("home");
-      loadSpritesLazy();
+      try { window.dispatchEvent(new Event("dp-sprites")); } catch (e) {}
       if (S._recovered) App.toast("⚠️ 上次的存档没写完整，已经用备份恢复到最近一次");
       maybeInstallToast();
     } catch (e) {

@@ -704,7 +704,16 @@
     if (!hasDOM()) return;
     var data = dataOf();
     if (!data || !data.images) return;
-    Object.keys(data.images).forEach(function (k) {
+    /* v139：贴图改按需二进制 jpg——只预拉当前伙伴一条成长链（几张小图），
+       不再全量预拉 660 张（国内首开会被 7MB 拖死） */
+    var a = (window.Store && Store.getActive) ? Store.getActive() : null;
+    var keys = [];
+    if (a) {
+      ["cute_egg", "cute_sp_" + a.id + "_juvenile", "cute_sp_" + a.id, "cute_sp_" + a.id + "_mecha", "cute_sp_" + a.id + "_ultimate"].forEach(function (k) {
+        if (data.images[k]) keys.push(k);
+      });
+    }
+    keys.forEach(function (k) {
       var im = new Image();
       im.src = data.images[k];
     });
