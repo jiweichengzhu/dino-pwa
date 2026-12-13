@@ -359,6 +359,8 @@
 
   function start(levelId, qs) {
     var L = levelOf(levelId);
+    /* v128b：重来/换轮前清掉上一轮待发的自动朗读，杜绝念旧句 */
+    if (live && live._speakT) clearTimeout(live._speakT);
     live = {
       level: L.id, i: 0, right: 0, wrong: 0, firstTry: true, moving: false,
       qs: qs && qs.length ? qs : buildRound(L.id), q: null
@@ -661,7 +663,13 @@
       live.q.dino = [x, y];
       checkGoals();
     },
-    _buildRound: buildRound
+    _buildRound: buildRound,
+    /* v128b：离开玩法时清待发朗读+停当前朗读（App.go 调用），消关闭竞态 */
+    cleanup: function () {
+      if (live && live._speakT) clearTimeout(live._speakT);
+      live = null;
+      if (window.Speak && window.Speak.stop) window.Speak.stop();
+    }
   };
   if (typeof window !== "undefined") window.Command = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
