@@ -988,16 +988,29 @@
       var opts = q.opts.map(function (o, i) {
         return '<button class="btn ghost tame-opt" data-i="' + i + '"' + (o.ok ? ' data-ok="1"' : "") + '>' + esc(o.text) + "</button>";
       }).join("");
+      /* v127：阅读题必须把短文全文摆出来+可朗读——之前只渲染 q.show(📖) 孩子看不到故事没法做 */
+      var readTxt = (q.passage ? (q.title ? q.title + "。" : "") + q.passage + "。" : "") + (q.prompt || "") + "。" + q.opts.map(function (o) { return o.text; }).join("，");
       ov.innerHTML = '<div class="overlay"><div class="sheet tame-sheet">' +
-        '<div class="tame-head">' + cfg.title + "</div>" +
+        '<div class="tame-head">' + cfg.title + '<span class="tame-progress-inline">进度 ' + got + " / " + cfg.need + "</span></div>" +
         (cfg.sub ? '<div class="tame-sub">' + esc(cfg.sub) + "</div>" : "") +
-        '<div class="tame-progress">进度 ' + got + " / " + cfg.need + "</div>" +
+        (q.passage ? '<div class="passage tame-passage"><div class="pt">📖 ' + esc(q.title || "阅读短文") + ' <span class="pt-hint">· 点一下听</span></div>' + esc(q.passage) + "</div>" : "") +
         '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
-        (q.show ? '<div class="tame-show">' + esc(q.show) + "</div>" : "") +
+        (q.show && !q.passage ? '<div class="tame-show">' + esc(q.show) + "</div>" : "") +
+        '<button class="btn blue sm" id="tameRead" style="margin:6px 0">🔊 读题（不认识字可以听）</button>' +
         '<div class="tame-opts">' + opts + "</div>" +
         '<div class="tame-fb" id="tameFb"></div>' +
         '<button class="btn ghost sm" id="tameLater" style="margin-top:8px">下次再来</button>' +
         "</div></div>";
+      function tameSpeak(txt) {
+        if (window.Speak) window.Speak.speak(txt, { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } });
+      }
+      var tr = document.getElementById("tameRead");
+      if (tr) tr.addEventListener("click", function () { tameSpeak(readTxt); });
+      ov.querySelectorAll(".tame-passage,.q-prompt").forEach(function (el) {
+        el.style.cursor = "pointer";
+        el.addEventListener("click", function () { tameSpeak(el.textContent); });
+      });
+      if (S.state.tts) setTimeout(function () { tameSpeak(readTxt); }, 350);
       ov.querySelectorAll(".tame-opt").forEach(function (b) {
         b.addEventListener("click", function () {
           var o = q.opts[parseInt(b.getAttribute("data-i"), 10)];

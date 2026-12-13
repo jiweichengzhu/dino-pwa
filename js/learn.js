@@ -411,8 +411,9 @@
       '<button class="btn ghost sm" id="rdBack">← 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">阅读第 ' + (rdq.idx + 1) + " / " + rdq.list.length + " 篇 · " + esc(r.title) + "</div>" +
-        '<div class="passage"><div class="pt">📖 ' + esc(r.title) + "</div>" + esc(r.text) + "</div>" +
+        '<div class="passage"><div class="pt">📖 ' + esc(r.title) + ' <span class="pt-hint">· 点一下听</span></div>' + esc(r.text) + "</div>" +
         '<div class="q-prompt" style="margin-top:6px">' + esc(q.q) + "</div>" +
+        '<button class="btn blue sm" id="rdRead" style="margin-top:6px">🔊 读短文和题目</button>' +
       "</div>" +
       '<div class="opt-grid">' + q.opts.map(function (o, i) {
         return '<button class="opt" data-o="' + i + '">' + esc(o) + "</button>";
@@ -420,6 +421,14 @@
       '<div id="rdFb"></div>' +
       "</div>";
     view.querySelector("#rdBack").addEventListener("click", render);
+    /* v127：阅读短文可朗读——不认识字的孩子也能听故事做题 */
+    function rdSpeak(txt) { if (window.Speak) Speak.speak(txt, { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); }
+    var rdRead = view.querySelector("#rdRead");
+    if (rdRead) rdRead.addEventListener("click", function () { rdSpeak(r.title + "。" + r.text + "。" + q.q + "。" + q.opts.join("，")); });
+    view.querySelectorAll(".passage,.q-prompt").forEach(function (el) {
+      el.style.cursor = "pointer";
+      el.addEventListener("click", function () { rdSpeak(el.textContent); });
+    });
     view.querySelectorAll(".opt").forEach(function (b) {
       b.addEventListener("click", function () {
         if (rdq.busy) return;

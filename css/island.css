@@ -179,7 +179,10 @@
 .tame-progress{font-size:11px;color:var(--sub);text-align:center;margin:6px 0}
 .tame-show{font-size:40px;text-align:center;margin:6px 0;line-height:1.1}
 .tame-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.tame-opt{font-size:14px;padding:10px 8px}
+.tame-opt{font-size:14px;padding:10px 8px;min-height:48px}
+/* v127：模态内短文封框内滚，保小屏选项首屏可见（阅读整页视图不封框） */
+.tame-passage{max-height:32vh;overflow-y:auto}
+.tame-progress-inline{font-size:11px;color:var(--sub);font-weight:400;margin-left:6px}
 .tame-fb{min-height:20px;font-size:12px;color:#ffd27a;text-align:center;margin-top:8px}
 .catch-ico{font-size:46px;text-align:center;line-height:1}
 .catch-sheet h3{text-align:center;margin:6px 0}

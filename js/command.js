@@ -451,7 +451,8 @@
       '<div class="pk-progress">第 <b>' + (live.i + 1) + "</b> / " + live.qs.length + " 题 · " + esc(L.name) + "</div>" +
       '<div class="pk-ask">读一读：这句话要你做什么？</div></div>';
 
-    var sentence = '<div class="card c2-say"><div class="c2-text">' + q.sentence + "</div>" + goalListHTML(q) + "</div>";
+    var sentence = '<div class="card c2-say"><div class="c2-text">' + q.sentence + "</div>" +
+      '<button class="btn blue sm" id="c2Read" style="margin-top:6px">🔊 读指令</button>' + goalListHTML(q) + "</div>";
 
     var board = '<div class="card c2-card">' + boardHTML(q) +
       '<div class="c2-foot"><div class="c2-steps">还能走 <b>' + q.stepsLeft + "</b> 步</div>" +
@@ -462,6 +463,14 @@
 
     view.innerHTML = '<div class="view">' + head + sentence + board +
       '<div class="sub" style="font-size:10px;text-align:center">这一档在练：' + esc(q.learned) + "</div></div>";
+
+    /* v127：指令可朗读——不认识字的孩子听一遍就知道要做什么 */
+    function c2Speak(txt) { if (window.Speak) window.Speak.speak(txt, { onFail: function () { if (window.App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); }
+    var c2r = view.querySelector("#c2Read");
+    if (c2r) c2r.addEventListener("click", function () { c2Speak(q.sentence); });
+    var c2t = view.querySelector(".c2-text");
+    if (c2t) { c2t.style.cursor = "pointer"; c2t.addEventListener("click", function () { c2Speak(q.sentence); }); }
+    if (window.S && S.state && S.state.tts) setTimeout(function () { c2Speak(q.sentence); }, 350);
 
     Array.prototype.forEach.call(view.querySelectorAll(".c2-cell"), function (el) {
       el.addEventListener("click", function () {
