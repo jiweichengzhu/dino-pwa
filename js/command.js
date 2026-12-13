@@ -470,7 +470,13 @@
     if (c2r) c2r.addEventListener("click", function () { c2Speak(q.sentence); });
     var c2t = view.querySelector(".c2-text");
     if (c2t) { c2t.style.cursor = "pointer"; c2t.addEventListener("click", function () { c2Speak(q.sentence); }); }
-    if (window.S && S.state && S.state.tts) setTimeout(function () { c2Speak(q.sentence); }, 350);
+    /* v127b：自动朗读只在换题时念一次——renderQ 是高频重绘（每步都调），
+       用 _spokenFor 守卫+clearTimeout，杜绝走路时重复念/换题后念旧句 */
+    if (window.S && S.state && S.state.tts && live._spokenFor !== live.i) {
+      live._spokenFor = live.i;
+      if (live._speakT) clearTimeout(live._speakT);
+      live._speakT = setTimeout(function () { c2Speak(q.sentence); }, 350);
+    }
 
     Array.prototype.forEach.call(view.querySelectorAll(".c2-cell"), function (el) {
       el.addEventListener("click", function () {

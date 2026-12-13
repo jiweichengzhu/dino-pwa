@@ -973,8 +973,10 @@
     var ov = document.getElementById("overlayRoot");
     if (!ov) { G.paused = false; return; }
     var got = 0, q = null, forgiveLeft = cfg.forgive || 0;
+    var speakT = 0, nextT = 0; // v127b：换题/关闭时清掉，消竞态
 
     function close(msg) {
+      clearTimeout(speakT); clearTimeout(nextT);
       ov.innerHTML = "";
       G.paused = false;
       render();
@@ -982,6 +984,7 @@
       if (window.App && App.flushPendingOverlay) App.flushPendingOverlay();
     }
     function nextQuestion() {
+      clearTimeout(speakT); clearTimeout(nextT);
       if (got >= cfg.need) { close(); if (cfg.onDone) cfg.onDone(); return; }
       q = window.Quiz ? window.Quiz.any(S.state.gradeLevel || 1, !!S.state.allowAdvance) : null;
       if (!q || !q.opts || !q.opts.length) { close(); if (cfg.onDone) cfg.onDone(); return; }
@@ -997,6 +1000,7 @@
         '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
         (q.show && !q.passage ? '<div class="tame-show">' + esc(q.show) + "</div>" : "") +
         '<button class="btn blue sm" id="tameRead" style="margin:6px 0">🔊 读题（不认识字可以听）</button>' +
+        (q.speak ? '<button class="btn blue sm" id="tameSay" style="margin:6px 0">🔊 听一听</button>' : "") +
         '<div class="tame-opts">' + opts + "</div>" +
         '<div class="tame-fb" id="tameFb"></div>' +
         '<button class="btn ghost sm" id="tameLater" style="margin-top:8px">下次再来</button>' +
@@ -1006,11 +1010,14 @@
       }
       var tr = document.getElementById("tameRead");
       if (tr) tr.addEventListener("click", function () { tameSpeak(readTxt); });
+      /* v127b：听力题刺激是音频——补 q.speak 播放，否则岛上抽到「听一听是哪个字」没法答 */
+      var ts = document.getElementById("tameSay");
+      if (ts) ts.addEventListener("click", function () { tameSpeak(q.speak + "。" + q.speak); });
       ov.querySelectorAll(".tame-passage,.q-prompt").forEach(function (el) {
         el.style.cursor = "pointer";
         el.addEventListener("click", function () { tameSpeak(el.textContent); });
       });
-      if (S.state.tts) setTimeout(function () { tameSpeak(readTxt); }, 350);
+      if (S.state.tts) speakT = setTimeout(function () { tameSpeak(q.speak ? q.speak + "。" + q.speak : readTxt); }, 350);
       ov.querySelectorAll(".tame-opt").forEach(function (b) {
         b.addEventListener("click", function () {
           var o = q.opts[parseInt(b.getAttribute("data-i"), 10)];
@@ -1019,7 +1026,7 @@
             got++;
             if (fb) fb.textContent = "答对啦！它还想要更多～";
             if (window.FX) FX.play("pickup");
-            setTimeout(nextQuestion, 220);
+            nextT = setTimeout(nextQuestion, 220);
           } else if (forgiveLeft > 0 && fb) {
             forgiveLeft--;
             fb.textContent = "没关系，伙伴帮你稳住了它～再选一次（还能错 " + forgiveLeft + " 次）";
