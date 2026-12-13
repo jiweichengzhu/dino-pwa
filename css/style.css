@@ -804,6 +804,17 @@ input[type=number]{font-weight:800}
 .cm-fb{text-align:center;font-size:13px;margin-top:10px;min-height:20px;font-weight:800}
 .cm-fb.ok{color:var(--green)}
 .cm-fb.warn{color:var(--gold)}
+/* v134：矮屏操作区首屏可见——棋盘收 30vh、压缩上方堆叠、操作栏 sticky 吸底 */
+@media (max-height:700px){
+  .cm-board{width:min(88vw,360px,30vh)}
+  .cm-board-wrap{margin:6px 0}
+  .cm-count{margin-top:4px;font-size:11px}
+  .cm-prog-label{margin:4px 2px 2px;font-size:10px}
+  .cm-program{min-height:36px;padding:6px}
+  .cm-pad{margin-top:6px}
+  .cm-pad .btn{padding:10px 4px;font-size:13px}
+  .cm-actions{position:sticky;bottom:0;z-index:6;background:#0c1320;padding:8px 0 4px;box-shadow:0 -6px 14px rgba(0,0,0,.45)}
+}
 
 /* ===== 食物链沙盘 ===== */
 .fw-row{margin:10px 0}

@@ -286,14 +286,14 @@
       var glow=(mr>0&&D.RARITIES&&D.RARITIES[mr-1])?D.RARITIES[mr-1].color:"";
       keySprite(src, function(keyed){ if(keyed&&pimg.isConnected){ pimg.src=keyed; } if(glow&&pimg.isConnected)pimg.style.filter=(pf?pf+" ":"")+"drop-shadow(0 0 3px "+glow+")"; });
     } })();
-    $("cmBack").addEventListener("click", function () { stop(); render(); });
+    $("cmBack").addEventListener("click", render);   // render 入口已 stop
     view.querySelectorAll(".cm-pad button").forEach(function (b) {
       b.addEventListener("click", function () { addCmd(b.getAttribute("data-cmd")); });
     });
     $("cmRun").addEventListener("click", function () { if (running) pause(); else run(); });
     $("cmStep").addEventListener("click", stepOnce);
     $("cmReset").addEventListener("click", resetRun);
-    $("cmClear").addEventListener("click", function () { program = []; drawProgram(); resetRun(); });
+    $("cmClear").addEventListener("click", function () { if (running) pause(); program = []; drawProgram(); resetRun(); });
     drawProgram();
     placeDino(g.start.x, g.start.y, g.start.dir || 0);
   }
