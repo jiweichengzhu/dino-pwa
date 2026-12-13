@@ -458,9 +458,13 @@
      加载完只重绘首页+刷新头部恐龙，不打断进行中的游戏/答题。 */
   function loadSpritesLazy() {
     var files = ["js/sprite-data-c.js", "js/sprite-data-a.js", "js/sprite-data-b.js"];
+    var left = files.length;
     function done() {
-      /* 每块到就渐进上屏（首页），不等全部——慢网下先看到部分恐龙 */
+      /* 每块到就广播 dp-sprites：已开视图的占位原地升级成黏土立绘（不降矢量）；
+         首页渐进重绘。全部到齐置 DP_SPRITES_READY，此后真缺键才允许矢量兜底。 */
       try {
+        window.dispatchEvent(new Event("dp-sprites"));
+        if (--left === 0) window.DP_SPRITES_READY = true;
         if (curTab === "home") App.go("home");
         App.refreshHeader();
       } catch (e) {}

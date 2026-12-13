@@ -96,6 +96,13 @@
       return (imgs && (imgs[plan + "_adult"] || imgs["cute_" + plan])) || "";
     } catch (e) { return ""; }
   }
+  /* v138：贴图懒加载到了原地回填玩家脸，不闪 emoji/矢量 */
+  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () {
+    var pl = document.getElementById("islPlayer"); if (!pl) return;
+    var s = playerSprite(); if (!s) return;
+    var im = pl.querySelector("img");
+    if (im) im.src = s; else pl.innerHTML = '<img src="' + s + '" alt="">';
+  });
   /* 该坐标属于哪个地形（取包含它且面积最大的区域） */
   function biomeAt(x, y) {
     var hit = "grass", area = 0;

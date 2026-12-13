@@ -568,23 +568,25 @@
     });
     applyCamera();
     placePlayer();
-    /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji */
-    var face = view.querySelector("#egPlayerFace");
-    if (face && window.Dino && Dino.thumb) {
-      var pa = S.getActive();
-      var psrc = Dino.thumb(pa.id, S.shownStage ? S.shownStage(pa) : pa.stage);
-      if (psrc) {
-        face.innerHTML = '<img src="' + psrc + '" alt="">';
-        /* v114：跟首页同染色 + 最高稀有度描边，孩子一眼认亲 */
-        var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
-        /* v114：滤镜只写内层 img，描边留容器——否则 hue-rotate 会把稀有度光环也染变色 */
-        var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
-        var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
-        if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
-      }
-    }
+    /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji；v138 懒加载到了回填 */
+    paintEgFace();
     updateHints();
   }
+
+  /* v138：玩家脸立绘附着（贴图懒加载到了原地回填） */
+  function paintEgFace() {
+    var face = document.getElementById("egPlayerFace");
+    if (!face || !window.Dino || !Dino.thumb) return;
+    var pa = S.getActive();
+    var psrc = Dino.thumb(pa.id, S.shownStage ? S.shownStage(pa) : pa.stage);
+    if (!psrc) return;
+    face.innerHTML = '<img src="' + psrc + '" alt="">';
+    var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
+    var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
+    var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+    if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
+  }
+  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () { if (document.getElementById("egPlayerFace")) paintEgFace(); });
 
   function decorate() {
     var deco = $("egDeco");

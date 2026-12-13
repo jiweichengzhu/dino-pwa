@@ -5107,6 +5107,19 @@
   var layers = [window.Dino6, window.Dino2].filter(function (L) { return L && L._geometry; });
   var NAMES = ["realistic", "bitmap"];
   if (!layers.length) return;
+  /* v138：贴图懒加载未就绪时 mount 不降矢量——留占位+登记，
+     贴图到（dp-sprites）原地重 mount 升级成黏土立绘，避免运动会等视图闪矢量。 */
+  var waitQueue = [];
+  function queueMount(box, opts) {
+    try { box.innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px;opacity:.5">🦕</div>'; } catch (e) {}
+    waitQueue.push({ box: box, opts: opts });
+  }
+  window.addEventListener("dp-sprites", function () {
+    var q = waitQueue.splice(0, waitQueue.length);
+    q.forEach(function (it) {
+      try { if (it.box && it.box.isConnected) window.Dino.mount(it.box, it.opts); } catch (e) {}
+    });
+  });
   function safe(fnName) {
     return function () {
       var args = arguments;
@@ -5117,6 +5130,10 @@
           var r = fn.apply(layers[i], args);
           if (r && typeof r === "object" && r.fallback === true) {
             window.__RENDER_STATS.fails[NAMES[i]]++;
+            if (fnName === "mount" && !window.DP_SPRITES_READY && args[0]) {
+              queueMount(args[0], args[1]);
+              return r;   // 贴图未到：占位等待，不降矢量
+            }
           } else {
             window.__RENDER_ENGINE = NAMES[i];
             window.__RENDER_STATS[NAMES[i]]++;
@@ -5884,13 +5901,8 @@
       "</div>";
 
     /* v114：迷宫主角用首页同一只恐龙缩略立绘；v124：运行时抠掉灰影棚底+按透明包围盒裁切，
-       让恐龙真「站」在格子里，而不是一张灰底贴纸照片 */
-    (function(){ var el=$("cmDino"); var a=S.getActive(); var src=window.Dino&&Dino.thumb?Dino.thumb(a.id, S.shownStage?S.shownStage(a):a.stage):""; if(el&&src){ el.innerHTML='<img src="'+src+'" alt="">';
-      var pf=window.Dino&&Dino.paintFilterOf?Dino.paintFilterOf(a.id):""; var pimg=el.querySelector("img"); if(pf&&pimg)pimg.style.filter=pf;
-      var mr=0; Object.keys(a.equip||{}).forEach(function(sl){ var it=D.gearById&&D.gearById(a.equip[sl]); if(it&&it.tier>mr)mr=it.tier; });
-      var glow=(mr>0&&D.RARITIES&&D.RARITIES[mr-1])?D.RARITIES[mr-1].color:"";
-      keySprite(src, function(keyed){ if(keyed&&pimg.isConnected){ pimg.src=keyed; } if(glow&&pimg.isConnected)pimg.style.filter=(pf?pf+" ":"")+"drop-shadow(0 0 3px "+glow+")"; });
-    } })();
+       让恐龙真「站」在格子里，而不是一张灰底贴纸照片；v138：贴图懒加载到了原地回填 */
+    paintMazeDino();
     $("cmBack").addEventListener("click", render);   // render 入口已 stop
     view.querySelectorAll(".cm-pad button").forEach(function (b) {
       b.addEventListener("click", function () { addCmd(b.getAttribute("data-cmd")); });
@@ -5981,6 +5993,21 @@
     im.onerror = function () { cb(null); };
     im.src = src;
   }
+
+  /* v138：主角立绘附着（懒加载贴图到了原地回填，不闪 emoji/矢量） */
+  function paintMazeDino() {
+    var el = $("cmDino"); if (!el) return;
+    var a = S.getActive();
+    var src = window.Dino && Dino.thumb ? Dino.thumb(a.id, S.shownStage ? S.shownStage(a) : a.stage) : "";
+    if (!src) return;
+    el.innerHTML = '<img src="' + src + '" alt="">';
+    var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(a.id) : "";
+    var pimg = el.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
+    var mr = 0; Object.keys(a.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(a.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+    var glow = (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) ? D.RARITIES[mr - 1].color : "";
+    keySprite(src, function (keyed) { if (keyed && pimg.isConnected) { pimg.src = keyed; } if (glow && pimg.isConnected) pimg.style.filter = (pf ? pf + " " : "") + "drop-shadow(0 0 3px " + glow + ")"; });
+  }
+  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () { if ($("cmDino")) paintMazeDino(); });
 
   function placeDino(x, y, dir) {
     var board = $("cmBoard"), dino = $("cmDino");
@@ -7729,23 +7756,25 @@
     });
     applyCamera();
     placePlayer();
-    /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji */
-    var face = view.querySelector("#egPlayerFace");
-    if (face && window.Dino && Dino.thumb) {
-      var pa = S.getActive();
-      var psrc = Dino.thumb(pa.id, S.shownStage ? S.shownStage(pa) : pa.stage);
-      if (psrc) {
-        face.innerHTML = '<img src="' + psrc + '" alt="">';
-        /* v114：跟首页同染色 + 最高稀有度描边，孩子一眼认亲 */
-        var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
-        /* v114：滤镜只写内层 img，描边留容器——否则 hue-rotate 会把稀有度光环也染变色 */
-        var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
-        var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
-        if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
-      }
-    }
+    /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji；v138 懒加载到了回填 */
+    paintEgFace();
     updateHints();
   }
+
+  /* v138：玩家脸立绘附着（贴图懒加载到了原地回填） */
+  function paintEgFace() {
+    var face = document.getElementById("egPlayerFace");
+    if (!face || !window.Dino || !Dino.thumb) return;
+    var pa = S.getActive();
+    var psrc = Dino.thumb(pa.id, S.shownStage ? S.shownStage(pa) : pa.stage);
+    if (!psrc) return;
+    face.innerHTML = '<img src="' + psrc + '" alt="">';
+    var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
+    var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
+    var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+    if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
+  }
+  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () { if (document.getElementById("egPlayerFace")) paintEgFace(); });
 
   function decorate() {
     var deco = $("egDeco");
@@ -17929,6 +17958,13 @@
       return (imgs && (imgs[plan + "_adult"] || imgs["cute_" + plan])) || "";
     } catch (e) { return ""; }
   }
+  /* v138：贴图懒加载到了原地回填玩家脸，不闪 emoji/矢量 */
+  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () {
+    var pl = document.getElementById("islPlayer"); if (!pl) return;
+    var s = playerSprite(); if (!s) return;
+    var im = pl.querySelector("img");
+    if (im) im.src = s; else pl.innerHTML = '<img src="' + s + '" alt="">';
+  });
   /* 该坐标属于哪个地形（取包含它且面积最大的区域） */
   function biomeAt(x, y) {
     var hit = "grass", area = 0;
@@ -20061,9 +20097,13 @@
      加载完只重绘首页+刷新头部恐龙，不打断进行中的游戏/答题。 */
   function loadSpritesLazy() {
     var files = ["js/sprite-data-c.js", "js/sprite-data-a.js", "js/sprite-data-b.js"];
+    var left = files.length;
     function done() {
-      /* 每块到就渐进上屏（首页），不等全部——慢网下先看到部分恐龙 */
+      /* 每块到就广播 dp-sprites：已开视图的占位原地升级成黏土立绘（不降矢量）；
+         首页渐进重绘。全部到齐置 DP_SPRITES_READY，此后真缺键才允许矢量兜底。 */
       try {
+        window.dispatchEvent(new Event("dp-sprites"));
+        if (--left === 0) window.DP_SPRITES_READY = true;
         if (curTab === "home") App.go("home");
         App.refreshHeader();
       } catch (e) {}

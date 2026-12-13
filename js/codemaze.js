@@ -279,13 +279,8 @@
       "</div>";
 
     /* v114：迷宫主角用首页同一只恐龙缩略立绘；v124：运行时抠掉灰影棚底+按透明包围盒裁切，
-       让恐龙真「站」在格子里，而不是一张灰底贴纸照片 */
-    (function(){ var el=$("cmDino"); var a=S.getActive(); var src=window.Dino&&Dino.thumb?Dino.thumb(a.id, S.shownStage?S.shownStage(a):a.stage):""; if(el&&src){ el.innerHTML='<img src="'+src+'" alt="">';
-      var pf=window.Dino&&Dino.paintFilterOf?Dino.paintFilterOf(a.id):""; var pimg=el.querySelector("img"); if(pf&&pimg)pimg.style.filter=pf;
-      var mr=0; Object.keys(a.equip||{}).forEach(function(sl){ var it=D.gearById&&D.gearById(a.equip[sl]); if(it&&it.tier>mr)mr=it.tier; });
-      var glow=(mr>0&&D.RARITIES&&D.RARITIES[mr-1])?D.RARITIES[mr-1].color:"";
-      keySprite(src, function(keyed){ if(keyed&&pimg.isConnected){ pimg.src=keyed; } if(glow&&pimg.isConnected)pimg.style.filter=(pf?pf+" ":"")+"drop-shadow(0 0 3px "+glow+")"; });
-    } })();
+       让恐龙真「站」在格子里，而不是一张灰底贴纸照片；v138：贴图懒加载到了原地回填 */
+    paintMazeDino();
     $("cmBack").addEventListener("click", render);   // render 入口已 stop
     view.querySelectorAll(".cm-pad button").forEach(function (b) {
       b.addEventListener("click", function () { addCmd(b.getAttribute("data-cmd")); });
@@ -376,6 +371,21 @@
     im.onerror = function () { cb(null); };
     im.src = src;
   }
+
+  /* v138：主角立绘附着（懒加载贴图到了原地回填，不闪 emoji/矢量） */
+  function paintMazeDino() {
+    var el = $("cmDino"); if (!el) return;
+    var a = S.getActive();
+    var src = window.Dino && Dino.thumb ? Dino.thumb(a.id, S.shownStage ? S.shownStage(a) : a.stage) : "";
+    if (!src) return;
+    el.innerHTML = '<img src="' + src + '" alt="">';
+    var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(a.id) : "";
+    var pimg = el.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
+    var mr = 0; Object.keys(a.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(a.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+    var glow = (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) ? D.RARITIES[mr - 1].color : "";
+    keySprite(src, function (keyed) { if (keyed && pimg.isConnected) { pimg.src = keyed; } if (glow && pimg.isConnected) pimg.style.filter = (pf ? pf + " " : "") + "drop-shadow(0 0 3px " + glow + ")"; });
+  }
+  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () { if ($("cmDino")) paintMazeDino(); });
 
   function placeDino(x, y, dir) {
     var board = $("cmBoard"), dino = $("cmDino");
