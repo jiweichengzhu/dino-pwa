@@ -458,9 +458,8 @@
      加载完只重绘首页+刷新头部恐龙，不打断进行中的游戏/答题。 */
   function loadSpritesLazy() {
     var files = ["js/sprite-data-c.js", "js/sprite-data-a.js", "js/sprite-data-b.js"];
-    var left = files.length;
     function done() {
-      if (--left > 0) return;
+      /* 每块到就渐进上屏（首页），不等全部——慢网下先看到部分恐龙 */
       try {
         if (curTab === "home") App.go("home");
         App.refreshHeader();

@@ -10,14 +10,14 @@
 <meta name="apple-mobile-web-app-title" content="拼音大冒险">
 <meta name="description" content="恐龙成长大冒险：拼音、识字、古诗、阅读、数学，用写实恐龙养成和战斗激励孩子主动学习。离线可玩，不付费。">
 <title>恐龙成长大冒险</title>
-<link rel="manifest" href="manifest.webmanifest?v135">
+<link rel="manifest" href="manifest.webmanifest?v136">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v135">
-<link rel="stylesheet" href="css/dungeon.css?v135">
-<link rel="stylesheet" href="css/battlefx.css?v135">
-<link rel="stylesheet" href="css/island.css?v135">
-<link rel="stylesheet" href="css/cute.css?v135">
+<link rel="stylesheet" href="css/style.css?v136">
+<link rel="stylesheet" href="css/dungeon.css?v136">
+<link rel="stylesheet" href="css/battlefx.css?v136">
+<link rel="stylesheet" href="css/island.css?v136">
+<link rel="stylesheet" href="css/cute.css?v136">
 </head>
 <body>
 <div id="app">
@@ -43,93 +43,51 @@
 <div id="overlayRoot"></div>
 <div id="fxLayer"></div>
 <div id="toast" class="toast" role="status"></div>
-<script src="js/poems-75.js?v135"></script>
-<script src="js/poems-extra.js?v135"></script>
-<script src="js/char-data.js?v135"></script>
-<script src="js/char-extra.js?v135"></script>
-<script src="js/reading-data.js?v135"></script>
-<script src="js/reading-extra.js?v135"></script>
-<script src="js/data.js?v135"></script>
-<script src="js/species-info.js?v135"></script>
-<script src="js/store.js?v135"></script>
-<script src="js/audio.js?v135"></script>
-<script src="js/speech.js?v135"></script>
-<script src="js/art-config.js?v135"></script>
-<script src="js/render2.js?v135"></script>
-<!-- v135：贴图数据(约7MB base64)改首屏后懒加载，见 app.js loadSpritesLazy；不再阻塞首屏 -->
-<script src="js/sprite-anchors.js?v135"></script>
-<script src="js/render6.js?v135"></script>
-<script>
-/* ===== 渲染管线（v14）：写实精灵（Dino6）→ 位图曲线（Dino2 兜底） =====
- * 每一层独立 try/catch；返回 {fallback:true} 视为失败，继续降级。
- * 同时在窗口记录当前实际引擎，首页徽标/家长面板可一眼看到。 */
-(function () {
-  window.__RENDER_ENGINE = "unknown";
-  window.__RENDER_STATS = { realistic: 0, bitmap: 0, fails: { realistic: 0, bitmap: 0 } };
-  var layers = [window.Dino6, window.Dino2].filter(function (L) { return L && L._geometry; });
-  var NAMES = ["realistic", "bitmap"];
-  if (!layers.length) return;
-  function safe(fnName) {
-    return function () {
-      var args = arguments;
-      for (var i = 0; i < layers.length; i++) {
-        var fn = layers[i][fnName];
-        if (!fn) continue;
-        try {
-          var r = fn.apply(layers[i], args);
-          if (r && typeof r === "object" && r.fallback === true) {
-            window.__RENDER_STATS.fails[NAMES[i]]++;
-          } else {
-            window.__RENDER_ENGINE = NAMES[i];
-            window.__RENDER_STATS[NAMES[i]]++;
-            return r;
-          }
-        } catch (e) { window.__RENDER_STATS.fails[NAMES[i]]++; }
-      }
-      return null;
-    };
-  }
-  window.Dino = {
-    build: safe("build"), buildEnemy: safe("buildEnemy"), mount: safe("mount"),
-    jump: safe("jump"), dance: safe("dance"), react: safe("react"),
-    paintFilterOf: function (spec) { try { if (window.Dino6 && window.Dino6.paintFilterOf) return window.Dino6.paintFilterOf(spec); } catch (e) {} return ""; },
-    thumb: function (spec, stage) {
-      try { if (window.Dino6 && window.Dino6.thumb) return window.Dino6.thumb(spec, stage); } catch (e) {}
-      return "";
-    },
-    stopAll: function () {
-      layers.forEach(function (L) { try { L.stopAll(); } catch (e) {} });
-    }
-  };
-})();
-</script>
-<script src="js/riddles.js?v135"></script>
-<script src="js/quiz.js?v135"></script>
-<script src="js/paint.js?v135"></script>
-<script src="js/codemaze.js?v135"></script>
-<script src="js/olympic-stats.js?v135"></script>
-<script src="js/olympic.js?v135"></script>
-<script src="js/fossil.js?v135"></script>
-<script src="js/eatgame.js?v135"></script>
-<script src="js/place.js?v135"></script>
-<script src="js/story.js?v135"></script>
-<script src="js/wordproblem.js?v135"></script>
-<script src="js/numline.js?v135"></script>
-<script src="js/command.js?v135"></script>
-<script src="js/detective.js?v135"></script>
-<script src="js/express.js?v135"></script>
-<script src="js/foodweb.js?v135"></script>
-<script src="js/species.js?v135"></script>
-<script src="js/learn.js?v135"></script>
-<script src="js/library.js?v135"></script>
-<script src="js/myth.js?v135"></script>
-<script src="js/gacha.js?v135"></script>
-<script src="js/battle.js?v135"></script>
-<script src="js/moves.js?v135"></script>
-<script src="js/battlesfx.js?v135"></script>
-<script src="js/dungeon.js?v135"></script>
-<script src="js/island.js?v135"></script>
-<script src="js/parent.js?v135"></script>
-<script src="js/app.js?v135"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- v136：贴图数据(约7MB base64)改首屏后懒加载，见 app.js loadSpritesLazy；不再阻塞首屏 -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script src="js/bundle.js?v136"></script>
 </body>
 </html>
