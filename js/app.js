@@ -475,6 +475,8 @@
   }
 
   function boot() {
+    var sp = document.getElementById("bootSplash");
+    if (sp && sp.remove) sp.remove();   // v137：bundle 就绪，撤加载splash
     S.load();
     SFX.setEnabled(S.state.sfx);
     Academy.setApp(App);

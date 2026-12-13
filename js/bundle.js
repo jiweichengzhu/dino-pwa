@@ -5098,7 +5098,6 @@
 })(this);
 
 ;
-
 /* ===== 渲染管线（v14）：写实精灵（Dino6）→ 位图曲线（Dino2 兜底） =====
  * 每一层独立 try/catch；返回 {fallback:true} 视为失败，继续降级。
  * 同时在窗口记录当前实际引擎，首页徽标/家长面板可一眼看到。 */
@@ -5141,6 +5140,7 @@
     }
   };
 })();
+
 
 ;
 /* ===== 脑筋急转弯题库（儿童向，答案清晰、有解释） =====
@@ -20078,6 +20078,8 @@
   }
 
   function boot() {
+    var sp = document.getElementById("bootSplash");
+    if (sp && sp.remove) sp.remove();   // v137：bundle 就绪，撤加载splash
     S.load();
     SFX.setEnabled(S.state.sfx);
     Academy.setApp(App);
