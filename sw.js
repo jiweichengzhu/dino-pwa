@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v129";
+var CACHE = "dino-pinyin-v130";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -94,7 +94,19 @@ self.addEventListener("fetch", function (ev) {
       return fetch(req).then(function (res) {
         if (res && res.ok) {
           var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
+          var len = parseInt(res.headers.get("Content-Length") || "0", 10);
+          /* v130：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
+             会永远serve残缺 JPEG（装扮页身体碎块事故）。字节数不符就不缓存。 */
+          copy.arrayBuffer().then(function (buf) {
+            if (!buf.byteLength) return;
+            if (len && buf.byteLength !== len) return;
+            var h = new Headers(res.headers);
+            h.delete("Content-Encoding");
+            h.delete("Content-Length");
+            caches.open(CACHE).then(function (c) {
+              c.put(req, new Response(buf, { status: res.status, statusText: res.statusText, headers: h }));
+            });
+          }).catch(function () {});
         }
         return res;
       }).catch(function () {
