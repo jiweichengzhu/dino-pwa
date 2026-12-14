@@ -19898,18 +19898,26 @@
         "</div>";
     });
     b.innerHTML = html;
+    // v141e：常驻 token 挂棋盘绝对定位，走格只改 left/top，CSS 过渡才生效（不闪移）
+    if (!b.querySelector(".mp-token")) {
+      var tok = document.createElement("div");
+      tok.className = "mp-token";
+      tok.textContent = "🦕";
+      b.appendChild(tok);
+    }
   }
 
   function placeToken() {
-    var old = document.querySelector(".mp-token");
-    if (old) old.remove();
+    var b = $("mpBoard");
+    var tok = b && b.querySelector(".mp-token");
     var tile = $("mpT" + live.pos);
-    if (!tile) return;
-    var tok = document.createElement("div");
-    tok.className = "mp-token";
-    tok.textContent = "🦕";
-    tile.appendChild(tok);
-    tile.classList.add("here");
+    if (!tok || !tile) return;
+    tok.style.left = (tile.offsetLeft + tile.offsetWidth / 2 - 9) + "px";
+    tok.style.top = (tile.offsetTop + tile.offsetHeight / 2 - 9) + "px";
+    RING.forEach(function (_, i) {
+      var t = $("mpT" + i);
+      if (t && t.classList) t.classList.toggle("here", i === live.pos);
+    });
   }
 
   function msg(s) { var m = $("mpMsg"); if (m) m.textContent = s; }
@@ -19952,18 +19960,19 @@
       if (r.coins < t.price) { msg(t.name + " 要 " + t.price + " 🪙，钱不够，先看看别的。"); return; }
       offerBuy(i, t);
     } else if (t.t === "prop" && r.props[i]) {
-      var inc = t.rent;
-      askMath(r.coins, inc, "+", function (ok) {
-        if (ok) { r.coins += inc; msg("回到自己的 " + t.name + "，收租 +" + inc + " 🪙"); }
-        else msg("收租算错了，正确是 " + (r.coins + inc) + "，这次没收到。");
-        syncHud(); save();
+      // v141e：金币与对错解耦 —— 落地即入账，算式是练习（错给线索可重试，不扣东西）
+      var inc = t.rent, beforeInc = r.coins;
+      r.coins += inc; syncHud(); save();
+      msg("回到自己的 " + t.name + "，收租 +" + inc + " 🪙");
+      askMath(beforeInc, inc, "+", function (ok) {
+        msg(ok ? "算对了！收租 +" + inc + " 已入账。" : "收租落地就入账；算式再试一次，可以画格子。");
       });
     } else if (t.t === "npc") {
-      var rent = Math.min(t.rent, r.coins);
-      askMath(r.coins, rent, "−", function (ok) {
-        r.coins -= rent;
-        msg(ok ? "付给 " + t.name + " 租金 −" + rent + " 🪙" : "算错了也要付租 −" + rent + " 🪙，正确是 " + (r.coins) + "。下次先算再付。");
-        syncHud(); save();
+      var rent = Math.min(t.rent, r.coins), beforeRent = r.coins;
+      r.coins -= rent; syncHud(); save();
+      msg("付给 " + t.name + " 租金 −" + rent + " 🪙（落地就要付）");
+      askMath(beforeRent, rent, "−", function (ok) {
+        msg(ok ? "算对了！付租 −" + rent + " 已结。" : "租金落地就要付；算式再试一次，可以掰手指。");
       });
     } else if (t.t === "story") {
       drawStory();
@@ -19989,10 +19998,13 @@
     $("mpBuy").onclick = function () {
       stage.classList.remove("show");
       var r = rec();
-      askMath(r.coins, t.price, "−", function (ok, res) {
-        if (ok) { r.coins -= t.price; r.props[i] = true; msg("成交！" + t.name + " 是你的了，−" + t.price + " 🪙"); drawBoard(); placeToken(); }
-        else msg("找零算错了（正确 " + res + "），这次没成交，地还在。");
-        syncHud(); save();
+      // v141e：选择买即成交扣币置地；找零算式是练习，错给线索可重试，不退款不惩罚
+      var beforeBuy = r.coins;
+      r.coins -= t.price; r.props[i] = true;
+      drawBoard(); placeToken(); syncHud(); save();
+      msg("成交！" + t.name + " 是你的了，−" + t.price + " 🪙");
+      askMath(beforeBuy, t.price, "−", function (ok) {
+        msg(ok ? "找零算对了！" : "买地已成交；找零算式再试一次，可以掰手指。");
       });
     };
   }
@@ -20006,7 +20018,7 @@
       '<div class="mp-text">' + esc(s.text) + "</div>" +
       '<div class="mp-moral">💡 ' + esc(s.moral) + "</div>" +
       '<button class="btn blue sm" id="mpRead">🔊 读给我听</button>' +
-      '<div class="mp-feyn">用自己的话讲一遍这个故事（讲给家长或自己听都行）：</div>' +
+      '<div class="mp-feyn">用自己的话讲一遍这个故事（讲给家长听也算）：</div>' +
       '<textarea class="mp-tell" id="mpTell" rows="2" placeholder="我来讲…"></textarea>' +
       '<div class="mp-opts"><button class="mp-opt" id="mpDone">我讲完了 +5 🪙</button><button class="mp-opt" id="mpLater">先存着</button></div></div>';
     stage.classList.add("show");
