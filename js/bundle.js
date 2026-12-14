@@ -1802,7 +1802,7 @@
       /* 小游戏各自的存档命名空间：以前这里没搬，刷新一次就等于清档
        * （"我会算了"清单、化石/运动会/迷宫的进度全在各自的命名空间里）。
        * 各模块自己会在读取时校验形状，所以这里原样带过去即可。 */
-      ["eatgame", "fossil", "olympic", "codemaze", "foodweb", "place", "story", "numline", "command", "detective", "wordproblem", "myth", "talk", "mythBeaten", "island", "monopoly"].forEach(function (k) {
+      ["eatgame", "fossil", "olympic", "codemaze", "foodweb", "place", "story", "numline", "command", "detective", "wordproblem", "myth", "talk", "mythBeaten", "island", "monopoly", "gomoku", "sandbox"].forEach(function (k) {
         if (raw[k] && typeof raw[k] === "object" && !Array.isArray(raw[k])) s[k] = raw[k];
       });
     }
@@ -7324,9 +7324,9 @@
    * 孩子看到的是"活的原野"，可以观察食物链、也可以出手干预 —— 蒙台梭利式观察材料。 */
   var HUNT_R = 520;          // 强龙自主发现弱猎物的半径
   var FLEE_R = 300;          // 弱龙察觉强龙靠近就开始逃
-  var HUNT_RATIO = 0.34;     // 自主捕食速度 = 玩家的 34%
+  var HUNT_RATIO = 0.45;     // 自主捕食速度 = 玩家的 45%（v143b 提速让追猎看得清）
   var FLEE_RATIO = 0.30;     // 逃跑略慢于捕食，追得上才有"捕食"结果
-  var ECO_COOLDOWN = 6000;   // 两次捕食之间的全场间隔，避免原野被吃空
+  var ECO_COOLDOWN = 3500;   // 两次捕食之间的全场间隔（v143b 提高频率让孩子看得到）
   var BITE_CD = 1500;        // 咬完退开一会儿，不会连着啃
   var BITE_MAX = 60;         // 一口最多掉这么多血（防一击毙命）
 
@@ -7579,6 +7579,14 @@
       live.monsters.push(nm);
     }
 
+    // v143b：开场即在孩子视野内安排一场追猎（hunter=本力量、不追孩子；prey=身边小怪）
+    var prey0 = live.monsters.filter(function (m) { return m.alive && m.n < Math.max(1, live.power - 1); }).sort(function (a, b) { return Math.hypot(a.x - live.px, a.y - live.py) - Math.hypot(b.x - live.px, b.y - live.py); })[0];
+    if (prey0) {
+      var hunter0 = makeMon("mob", rnd, { near: { x: live.px, y: live.py, rmin: 120, rmax: 170 }, base: Math.max(1, live.power - 1), lv: 1 });
+      hunter0.hunt = prey0.key;   // 预设猎物的观察龙允许捕食（n=本力量，不追孩子）
+      live.monsters.push(hunter0);
+    }
+
     for (var q = 0; q < 2; q++) live.ruins.push(makeRuin(rnd, { near: { x: live.px, y: live.py, rmin: 200, rmax: 330 } }));
     for (var q2 = 0; q2 < 5; q2++) live.ruins.push(makeRuin(rnd, { avoid: avoid }));
     // 错题本里有题时，头两座遗迹会变成"复习古迹"
@@ -7758,6 +7766,7 @@
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
           '<div class="eg-eco" id="egEco"></div>' +
+          '<div class="eg-huntline" id="egHunt"></div>' +
           '<div class="eg-hints" id="egHints"></div>' +
         "</div>" +
         '<div class="eg-overlay" id="egStage"></div>' +
@@ -8067,10 +8076,26 @@
       }
     });
     // 强龙自主捕食：不依赖玩家靠近；正在追玩家的优先追玩家
-    if (now < (live.ecoCoolUntil || 0)) return;
+    if (now < (live.ecoCoolUntil || 0)) { var h0 = $("egHunt"); if (h0) h0.textContent = ""; return; }
+    // v143b：没在追的强龙主动朝最近弱龙漫游找猎物 —— 原野是活的，不是等触发
+    live.monsters.forEach(function (m) {
+      if (!m.alive || m.aggro || (m.tier === "mob" && !m.hunt) || m.hunt) return;
+      var tgt = null, td = 1e9;
+      live.monsters.forEach(function (p) {
+        if (!p.alive || p === m || p.n >= m.n) return;
+        var d = Math.hypot(m.x - p.x, m.y - p.y);
+        if (d < td) { td = d; tgt = p; }
+      });
+      if (tgt && td > 40) {
+        m.x = clamp(m.x + ((tgt.x - m.x) / td) * live.speed * 0.18 * dt, 24, W - 24);
+        m.y = clamp(m.y + ((tgt.y - m.y) / td) * live.speed * 0.18 * dt, 24, H - 24);
+        m._eco = true;
+        moveEntEl(m);
+      }
+    });
     var hunter = null, prey = null, best = 1e9;
     live.monsters.forEach(function (m) {
-      if (!m.alive || m.aggro || m.tier === "mob") return;
+      if (!m.alive || m.aggro || (m.tier === "mob" && !m.hunt)) return;
       if (now < (m.fullUntil || 0)) return;
       live.monsters.forEach(function (p) {
         if (!p.alive || p === m || p.n >= m.n) return;
@@ -8080,12 +8105,16 @@
     });
     // 锁定目标：目标还活着且没跑远就继续追，避免每帧换猎物走 zigzag
     live.monsters.forEach(function (m) {
-      if (!m.alive || m.aggro || m.tier === "mob" || !m.hunt) return;
+      if (!m.alive || m.aggro || (m.tier === "mob" && !m.hunt) || !m.hunt) return;
       if (now < (m.fullUntil || 0)) return;
       var p = live.monsters.filter(function (x) { return x.alive && x.key === m.hunt && x.n < m.n; })[0];
       if (!p) { m.hunt = null; return; }
       if (Math.hypot(m.x - p.x, m.y - p.y) < HUNT_R * 1.2) { hunter = m; prey = p; }
     });
+    var hl = $("egHunt");
+    var huntVis = false;
+    if (hunter && prey) { var vs0 = viewportSize(); var hsx = hunter.x - live.camX, hsy = hunter.y - live.camY; huntVis = hsx > -40 && hsy > -40 && hsx < vs0.w + 40 && hsy < vs0.h + 40; }
+    if (hl) hl.textContent = (hunter && prey && huntVis) ? ("🦖 " + nameOf(hunter.id) + " 正在追 " + nameOf(prey.id) + " —— 看看谁赢") : "";
     if (!hunter || !prey) return;
     var he = live.elMap && live.elMap[hunter.key], pe2 = live.elMap && live.elMap[prey.key];
     if (he && he.classList) he.classList.add("eg-hunt");
@@ -8104,7 +8133,7 @@
       if (Math.hypot(prey.x - live.px, prey.y - live.py) < radiusOf(prey)) return;
       prey.alive = false;
       hunter.hunt = null;
-      hunter.fullUntil = now + 9000;
+      hunter.fullUntil = now + 5000;
       live.ecoCoolUntil = now + ECO_COOLDOWN;
       // v141d 可见性门：只计孩子真看到的捕食；屏外只补怪不计数不广播
       var vs = viewportSize();
@@ -19528,7 +19557,8 @@
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
     ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
-    ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"]
+    ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
+    ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];
 
   function customCard() {
@@ -19933,6 +19963,7 @@
   function roll() {
     if (!live || live.busy || live.over) return;
     live.busy = true;
+    live.rolls = (live.rolls || 0) + 1;
     var n = 1 + Math.floor(rnd() * 6);
     var dice = $("mpDice");
     dice.disabled = true;
@@ -20025,6 +20056,8 @@
     $("mpRead").onclick = function () { if (window.Speak && Speak.speak) Speak.speak(s.text + " " + s.moral); };
     $("mpLater").onclick = function () { stage.classList.remove("show"); msg("故事存进机会卡，下次再讲。"); };
     $("mpDone").onclick = function () {
+      var tell = $("mpTell");
+      if (!tell || !tell.value.trim()) { msg("先用自己的话讲一句再领币（讲给家长听也算）。"); return; }
       if (r.stories.indexOf(s.id) === -1) r.stories.push(s.id);
       r.coins += 5;
       stage.classList.remove("show");
@@ -20038,12 +20071,13 @@
     stop();
     var r = rec();
     r.runs++;
-    S.grantStars(3, "monopoly-round");
-    if (S.addXP) S.addXP(9);
+    var earned = (live.rolls || 0) >= 3;
+    if (earned) { S.grantStars(3, "monopoly-round"); if (S.addXP) S.addXP(9); }
     save();
     var stage = $("mpStage");
+    if (!stage) return;
     stage.innerHTML = '<div class="mp-modal"><div class="mp-eq"><b>🧺 收工</b></div>' +
-      '<div class="mp-text">这局走了 ' + r.turns + " 步，攒下 " + r.coins + " 🪙、" + Object.keys(r.props).length + " 块地、" + r.stories.length + " 个故事。<br>算对 " + r.right + " 题，最长连对 " + r.streakBest + "。<br>⭐ +3（收工奖励）</div>" +
+      '<div class="mp-text">这局走了 ' + r.turns + " 步，攒下 " + r.coins + " 🪙、" + Object.keys(r.props).length + " 块地、" + r.stories.length + " 个故事。<br>算对 " + r.right + " 题，最长连对 " + r.streakBest + "。<br>" + (earned ? "⭐ +3（收工奖励）" : "这局掷骰不足 3 次，收工不发星——多走几格、多算几题再来收工。") + "</div>" +
       '<div class="mp-opts"><button class="mp-opt" id="mpAgain">再来一局</button><button class="mp-opt" id="mpHome">回首页</button></div></div>';
     stage.classList.add("show");
     $("mpAgain").onclick = function () { stage.classList.remove("show"); render(); };
@@ -20064,6 +20098,479 @@
     _rec: rec, _tiles: TILES, _ring: RING, _stories: STORIES,
     _roll: roll, _land: land, _askMath: askMath
   };
+})();
+;
+/* 恐龙五子棋（v143）—— 蒙台梭利式专注/预判/坐标启蒙
+ *
+ * 9x9 棋盘（格子≈41px 手指好按），五连获胜。两种模式自由选择：和恐龙下(AI)/和家长下(双人)。
+ * 无计时、无惩罚：输了一局给故事道理不羞耻；悔棋允许（自我纠正）；提示可选（观察材料）。
+ * 学习点：坐标数对（列,行）、"再几颗连成五"预判、观察全局。
+ * 奖励口径：整局结束走 grantStars；不落子不发星。
+ */
+(function () {
+  var App = null, S = null;
+  var N = 9, WIN = 5;
+  var live = null;
+  var aiTimer = null;
+  function stop() { if (aiTimer) clearTimeout(aiTimer); aiTimer = null; }
+
+  function rec() {
+    if (!S.state.gomoku) S.state.gomoku = { wins: 0, losses: 0, draws: 0, plays: 0, longest: 0, streak: 0 };
+    return S.state.gomoku;
+  }
+  function save() { if (S.save) S.save(); }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  var END_STORIES = {
+    win: { t: "赢了也要看一眼", m: "赢的时候看看自己哪条线连成了五，下次还能用；也看看对方差一点连成的线，学会尊重对手。" },
+    lose: { t: "输了一局也没关系", m: "输不是笨，是有一条线没挡住。复盘看一眼那条线，下一局你就多了一双眼睛。" },
+    draw: { t: "平局是互相挡住", m: "谁都没连成五，说明你们都在认真挡对方。坚持和观察同样值得骄傲。" }
+  };
+
+  function newGame(mode) {
+    stop();
+    live = { mode: mode, board: [], turn: 1, moves: [], over: false, result: null };
+    for (var i = 0; i < N * N; i++) live.board.push(0);
+    draw();
+    msg(mode === "ai" ? "你执 🐣 先走。点一个空位落子。" : "🐣 先走，轮流落子。");
+  }
+
+  function render() {
+    var view = $("view");
+    var r = rec();
+    var nums = ""; for (var i = 1; i <= N; i++) nums += "<span>" + i + "</span>";
+    
+    view.innerHTML =
+      '<div class="gk-wrap">' +
+      '<button class="btn ghost sm" id="gkBack">← 返回</button>' +
+      '<div class="card gk-head"><b>⚫ 恐龙五子棋</b><span class="sub">五连获胜 · 先观察再落子</span>' +
+      '<div class="gk-mode"><button class="btn blue sm" id="gkAi">🦖 和恐龙下</button><button class="btn ghost sm" id="gkLocal">👨‍👩‍👦 和家长下</button></div>' +
+      '<div class="gk-hud"><span>🏆 <b id="gkWins">' + r.wins + '</b></span><span>🤝 <b id="gkDraws">' + r.draws + '</b></span><span>📏 最长线 <b id="gkLong">' + r.longest + '</b></span><span>🔥 <b id="gkStreak">' + r.streak + '</b></span></div></div>' +
+      '<div class="gk-boardwrap"><div class="gk-cols"><span></span>' + nums + '</div>' +
+      '<div class="gk-boardrow"><div class="gk-rows">' + nums + '</div><div class="gk-board" id="gkBoard"></div></div></div>' +
+      '<div class="gk-msg" id="gkMsg"></div>' +
+      '<div class="gk-actions"><button class="btn ghost sm" id="gkHint">👀 提示</button><button class="btn ghost sm" id="gkUndo">↩️ 悔棋</button><button class="btn ghost sm" id="gkNew">🔄 重开</button></div>' +
+      '<div class="gk-stage" id="gkStage"></div>' +
+      "</div>";
+    $("gkBack").onclick = function () { stop(); App.go("home"); };
+    $("gkAi").onclick = function () { newGame("ai"); };
+    $("gkLocal").onclick = function () { newGame("local"); };
+    $("gkHint").onclick = hint;
+    $("gkUndo").onclick = undo;
+    $("gkNew").onclick = function () { newGame(live ? live.mode : "ai"); };
+    newGame("ai");
+  }
+
+  function draw() {
+    var b = $("gkBoard");
+    if (!b || !live) return;
+    var html = "";
+    for (var y = 0; y < N; y++) {
+      for (var x = 0; x < N; x++) {
+        var v = live.board[y * N + x];
+        var last = live.moves.length && live.moves[live.moves.length - 1];
+        var isLast = last && last.x === x && last.y === y;
+        html += '<button class="gk-cell' + (v ? " p" + v : "") + (isLast ? " last" : "") + '" data-x="' + x + '" data-y="' + y + '" style="grid-column:' + (x + 1) + ";grid-row:" + (y + 1) + '">' +
+          (v === 1 ? "🐣" : v === 2 ? "🦖" : "") + "</button>";
+      }
+    }
+    b.innerHTML = html;
+    Array.prototype.forEach.call(b.children, function (el) {
+      el.onclick = function () { play(+el.getAttribute("data-x"), +el.getAttribute("data-y")); };
+    });
+  }
+
+  function msg(s) { var m = $("gkMsg"); if (m) m.textContent = s; }
+  function syncHud() {
+    var r = rec();
+    if ($("gkWins")) $("gkWins").textContent = r.wins;
+    if ($("gkDraws")) $("gkDraws").textContent = r.draws;
+    if ($("gkLong")) $("gkLong").textContent = r.longest;
+    if ($("gkStreak")) $("gkStreak").textContent = r.streak;
+  }
+
+  function lineLen(x, y, who) {
+    var best = 1;
+    var dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    dirs.forEach(function (d) {
+      var c = 1, i;
+      for (i = 1; i < WIN; i++) { var nx = x + d[0] * i, ny = y + d[1] * i; if (nx < 0 || ny < 0 || nx >= N || ny >= N || live.board[ny * N + nx] !== who) break; c++; }
+      for (i = 1; i < WIN; i++) { var px = x - d[0] * i, py = y - d[1] * i; if (px < 0 || py < 0 || px >= N || py >= N || live.board[py * N + px] !== who) break; c++; }
+      if (c > best) best = c;
+    });
+    return best;
+  }
+
+  function play(x, y, byAi) {
+    if (!live || live.over) return;
+    if (live.mode === "ai" && live.turn === 2 && !byAi) return;   // AI 思考时孩子不能替它落子
+    if (live.board[y * N + x]) return;
+    var who = live.turn;
+    live.board[y * N + x] = who;
+    live.moves.push({ x: x, y: y, who: who });
+    var len = lineLen(x, y, who);
+    var r = rec();
+    if (who === 1 && len > r.longest) { r.longest = len; save(); }
+    draw(); syncHud();
+    if (len >= WIN) return finish(who);
+    if (live.moves.length >= N * N) return finish(0);
+    live.turn = who === 1 ? 2 : 1;
+    if (live.mode === "ai" && live.turn === 2) {
+      msg("恐龙在想…（列" + (x + 1) + "，行" + (y + 1) + "）");
+      aiTimer = setTimeout(aiMove, 420);
+    } else {
+      msg("轮到 " + (live.turn === 1 ? "🐣" : "🦖") + "。上一手（列" + (x + 1) + "，行" + (y + 1) + "），最长 " + len + " 连。");
+    }
+  }
+
+  /* 简单启发式 AI：能赢就赢、该挡就挡、否则延长自己的线 */
+  function scoreCell(x, y, who) {
+    live.board[y * N + x] = who;
+    var len = lineLen(x, y, who);
+    live.board[y * N + x] = 0;
+    return len;
+  }
+  function aiMove() {
+    if (!live || live.over || live.turn !== 2) return;
+    var best = null, bestScore = -1;
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      if (live.board[y * N + x]) continue;
+      var atk = scoreCell(x, y, 2), def = scoreCell(x, y, 1);
+      var s = atk * 10 + def * 9 + (Math.abs(x - 4) + Math.abs(y - 4)) * -0.1;
+      if (atk >= WIN) s += 1000;
+      if (def >= WIN) s += 500;
+      if (s > bestScore) { bestScore = s; best = { x: x, y: y }; }
+    }
+    if (best) play(best.x, best.y, true);
+  }
+
+  function hint() {
+    if (!live || live.over) return;
+    if (live.mode === "ai" && live.turn === 2) return;   // 只在孩子回合给提示
+    var who = live.turn, best = null, bs = -1;
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      if (live.board[y * N + x]) continue;
+      var s = scoreCell(x, y, who) * 10 + scoreCell(x, y, who === 1 ? 2 : 1) * 9;
+      if (s > bs) { bs = s; best = { x: x, y: y }; }
+    }
+    if (best) {
+      msg("👀 看看（列" + (best.x + 1) + "，行" + (best.y + 1) + "）：想想放这里能连几颗、对方会不会连成五。");
+      var b = $("gkBoard"), el = b && b.querySelector('[data-x="' + best.x + '"][data-y="' + best.y + '"]');
+      if (el) { el.classList.add("last"); setTimeout(function () { el.classList.remove("last"); }, 1500); }
+    }
+  }
+
+  function undo() {
+    if (!live || live.over || !live.moves.length) return;
+    stop();
+    var n = live.mode === "ai" ? (live.moves.length % 2 === 1 ? 1 : 2) : 1;
+    for (var i = 0; i < n && live.moves.length; i++) {
+      var m = live.moves.pop();
+      live.board[m.y * N + m.x] = 0;
+    }
+    live.turn = 1;
+    draw();
+    msg("悔棋一步，重新想。没关系，想清楚再落。");
+  }
+  function winCells(x, y, who) {
+    var dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    for (var k = 0; k < dirs.length; k++) {
+      var d = dirs[k], cells = [[x, y]], i;
+      for (i = 1; i < WIN; i++) { var nx = x + d[0] * i, ny = y + d[1] * i; if (nx < 0 || ny < 0 || nx >= N || ny >= N || live.board[ny * N + nx] !== who) break; cells.push([nx, ny]); }
+      for (i = 1; i < WIN; i++) { var px = x - d[0] * i, py = y - d[1] * i; if (px < 0 || py < 0 || px >= N || py >= N || live.board[py * N + px] !== who) break; cells.unshift([px, py]); }
+      if (cells.length >= WIN) return cells.slice(0, WIN);
+    }
+    return [];
+  }
+
+  function finish(winner) {
+    live.over = true;
+    var r = rec();
+    r.plays++;
+    var key;
+    if (winner === 0) { r.draws++; key = "draw"; }
+    else if (live.mode === "ai") { if (winner === 1) { r.wins++; r.streak++; key = "win"; } else { r.losses++; r.streak = 0; key = "lose"; } }
+    else { key = winner === 1 ? "win" : "lose"; if (winner === 1) r.wins++; else r.losses++; }
+    var childMoves = live.mode === "ai" ? live.moves.filter(function (m) { return m.who === 1; }).length : live.moves.length;
+    if (childMoves >= 5) { S.grantStars(2, "gomoku-game"); if (S.addXP) S.addXP(6); }
+    save(); syncHud();
+    var st = END_STORIES[key];
+    var stage = $("gkStage");
+    if (!stage) return;
+    if (winner !== 0 && live.moves.length) {
+      var lm = live.moves[live.moves.length - 1], wc = winCells(lm.x, lm.y, winner), b = $("gkBoard");
+      if (b) wc.forEach(function (c) { var el = b.querySelector('[data-x="' + c[0] + '"][data-y="' + c[1] + '"]'); if (el) el.classList.add("gk-win"); });
+    }
+    stage.innerHTML = '<div class="gk-modal"><div class="gk-eq"><b>' + (winner === 0 ? "🤝 平局" : winner === 1 ? "🐣 赢了" : "🦖 赢了") + '</b></div>' +
+      '<div class="gk-story"><b>' + esc(st.t) + "</b><br>" + esc(st.m) + "</div>" +
+      '<button class="btn blue sm" id="gkRead">🔊 读给我听</button>' +
+      '<div class="gk-opts"><button class="gk-opt" id="gkAgain">再来一局</button><button class="gk-opt" id="gkHome">回首页</button></div></div>';
+    stage.classList.add("show");
+    $("gkRead").onclick = function () { if (window.Speak && Speak.speak) Speak.speak(st.t + "。" + st.m); };
+    $("gkAgain").onclick = function () { stage.classList.remove("show"); newGame(live.mode); };
+    $("gkHome").onclick = function () { stop(); stage.classList.remove("show"); App.go("home"); };
+  }
+
+  function setApp(a) { App = a; S = a.Store || window.Store; }
+  window.Gomoku = { render: render, setApp: setApp, stop: stop, _live: function () { return live; }, _rec: rec, _play: play, _lineLen: lineLen, _new: newGame, _undo: undo };
+})();
+;
+/* 沙盒岛（v143）—— 我的世界式自由建造 + 蒙台梭利感官/数感
+ *
+ * 20x14 格世界：点哪走哪（BFS 逐步走，水/建筑挡路）。走到树/石/莓自动采集；
+ * 选材料点空地放置；合成要算对总数（四选一，错给线索可重试不惩罚）；踩到化石丘发现故事。
+ * 无目标无计时不失败：想采集就采集、想盖就盖、想逛就逛。库存/世界/发现全持久化。
+ * 奖励口径：合成第一次就对 addStars；发现化石 grantStars；放置/采集不发星（避免刷）。
+ */
+(function () {
+  var App = null, S = null;
+  var W = 20, H = 14;
+  var live = null, walkTimer = null;
+  var pending = null, pendTimer = null, newArm = false, newTimer = null;
+
+  /* tile: 0草 1水 2沙 3石 4树 5莓 6化石丘 7木墙 8石墙 9木板 */
+  var TILE_E = ["", "🌊", "", "🪨", "🌳", "🫐", "", "🪵", "🧱", "🟫"];
+  var MATS = [{ id: "wood", code: 7, e: "🪵", n: "木墙" }, { id: "stone", code: 8, e: "🧱", n: "石墙" }, { id: "plank", code: 9, e: "🟫", n: "木板" }];
+  var RECIPES = [{ out: "plank", cost: { wood: 2 }, n: "2 木 → 1 木板", a: 2, b: 1, op: "+" }];
+  var DISC_STORIES = [
+    { t: "化石丘", m: "挖到一块骨头化石。它曾是真恐龙的一部分——慢慢挖、轻轻刷，耐心才能看见完整的样子。" },
+    { t: "琥珀", m: "琥珀里封着一只小虫。树脂滴落的一瞬间被保存了千万年——观察细小的东西，会有大发现。" },
+    { t: "脚印", m: "一串脚印通向湖边。跟着证据走，就能猜出谁去过哪里——先观察再下结论。" }
+  ];
+
+  function rec() {
+    if (!S.state.sandbox) S.state.sandbox = null;
+    if (!S.state.sandbox) {
+      var w = genWorld();
+      S.state.sandbox = { world: w, inv: { wood: 0, stone: 0, berry: 0, plank: 0 }, px: 2, py: 2, placed: 0, collected: 0, discovered: [], sel: "wood" };
+    }
+    return S.state.sandbox;
+  }
+  function save() { if (S.save) S.save(); }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function rnd() { return Math.random(); }
+
+  function genWorld() {
+    var w = [];
+    for (var i = 0; i < W * H; i++) {
+      var r = rnd();
+      w.push(r < 0.10 ? 1 : r < 0.18 ? 2 : r < 0.26 ? 3 : r < 0.36 ? 4 : r < 0.42 ? 5 : r < 0.45 ? 6 : 0);
+    }
+    w[2 * W + 2] = 0;
+    return w;
+  }
+
+  function render() {
+    stop();
+    var r = rec();
+    live = { busy: false };
+    var view = $("view");
+    view.innerHTML =
+      '<div class="sb-wrap">' +
+      '<button class="btn ghost sm" id="sbBack">← 返回</button>' +
+      '<div class="card sb-head"><b>🏝️ 沙盒岛</b><span class="sub">点哪走哪 · 采集 · 放置 · 合成 · 探索</span>' +
+      '<div class="sb-inv" id="sbInv"></div>' +
+      '<div class="sb-hud"><span>🧱 放置 <b id="sbPlaced">' + r.placed + '</b></span><span>🧺 采集 <b id="sbCollected">' + r.collected + '</b></span><span>🦴 发现 <b id="sbDisc">' + r.discovered.length + "</b></span></div></div>" +
+      '<div class="sb-mats" id="sbMats"></div>' +
+      '<div class="sb-board" id="sbBoard"></div>' +
+      '<div class="sb-msg" id="sbMsg">点一个格子走过去；走到树/石/莓自动采集，选材料点空地放置。</div>' +
+      '<div class="sb-actions"><button class="btn blue sm" id="sbCraft">🔨 合成</button><button class="btn ghost sm" id="sbNew">🌍 新岛</button></div>' +
+      '<div class="sb-stage" id="sbStage"></div>' +
+      "</div>";
+    $("sbBack").onclick = function () { stop(); App.go("home"); };
+    $("sbCraft").onclick = craft;
+    $("sbNew").onclick = function () {
+      if (!newArm) { newArm = true; msg("再点一次「🌍 新岛」换新岛（材料和发现都保留）。"); clearTimeout(newTimer); newTimer = setTimeout(function () { newArm = false; }, 2000); return; }
+      clearTimeout(newTimer); newArm = false;
+      var old = rec(), keepInv = old.inv, keepDisc = old.discovered.slice();
+      S.state.sandbox = null; var nr = rec(); nr.inv = keepInv; nr.discovered = keepDisc; save(); render();
+    };
+    drawMats(); drawInv(); drawBoard();
+  }
+
+  function drawInv() {
+    var r = rec();
+    var el = $("sbInv");
+    if (el) el.innerHTML = "🪵" + r.inv.wood + " 🪨" + r.inv.stone + " 🫐" + r.inv.berry + " 🟫" + r.inv.plank;
+  }
+  function drawMats() {
+    var r = rec();
+    var el = $("sbMats");
+    if (!el) return;
+    el.innerHTML = MATS.map(function (m) {
+      return '<button class="sb-mat' + (r.sel === m.id ? " on" : "") + '" data-m="' + m.id + '">' + m.e + " " + m.n + "（" + r.inv[m.id] + "）</button>";
+    }).join("");
+    Array.prototype.forEach.call(el.children, function (b) {
+      b.onclick = function () { r.sel = b.getAttribute("data-m"); save(); drawMats(); msg("已选 " + b.textContent + "，点空地放置。"); };
+    });
+  }
+  function drawBoard() {
+    var r = rec();
+    var b = $("sbBoard");
+    if (!b) return;
+    var tiles = $("sbTiles");
+    if (!tiles) { b.innerHTML = '<div class="sb-tiles" id="sbTiles"></div><div class="sb-token" id="sbToken">🦕</div>'; tiles = $("sbTiles"); }
+    var html = "";
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var t = r.world[y * W + x];
+      html += '<button class="sb-tile t' + t + '" data-x="' + x + '" data-y="' + y + '" style="grid-column:' + (x + 1) + ";grid-row:" + (y + 1) + '">' +
+        (t === 6 ? "❓" : TILE_E[t]) + "</button>";
+    }
+    tiles.innerHTML = html;
+    Array.prototype.forEach.call(tiles.children, function (el) {
+      el.onclick = function () { tileClick(+el.getAttribute("data-x"), +el.getAttribute("data-y")); };
+    });
+    moveToken();
+  }
+  function moveToken() {
+    var r = rec(), tk = $("sbToken");
+    if (tk) { tk.style.left = ((r.px + 0.5) / W * 100) + "%"; tk.style.top = ((r.py + 0.5) / H * 100) + "%"; }
+  }
+  function clearPend() {
+    var el = document.querySelector(".sb-tile.sb-pend"); if (el) el.classList.remove("sb-pend");
+    pending = null;
+  }
+  function tileClick(x, y) {
+    var r = rec();
+    if (pending && pending.x === x && pending.y === y) { clearTimeout(pendTimer); clearPend(); goTo(x, y); return; }
+    clearPend(); pending = { x: x, y: y };
+    var el = document.querySelector('.sb-tile[data-x="' + x + '"][data-y="' + y + '"]'); if (el) el.classList.add("sb-pend");
+    var t = r.world[y * W + x], sel = MATS.filter(function (m) { return m.id === r.sel; })[0];
+    var act = t === 4 ? "走过去采木" : t === 3 ? "走过去采石" : t === 5 ? "走过去采莓" : t === 6 ? "走过去挖化石" : (t === 7 || t === 8 || t === 9) ? "拆掉它收回材料" : (t === 0 || t === 2) ? "走过去 / 放" + (sel ? sel.n : "材料") : "走过去";
+    msg("再点一次同一格：" + act + "。");
+    clearTimeout(pendTimer); pendTimer = setTimeout(clearPend, 2000);
+  }
+  function msg(s) { var m = $("sbMsg"); if (m) m.textContent = s; }
+  function syncHud() {
+    var r = rec();
+    if ($("sbPlaced")) $("sbPlaced").textContent = r.placed;
+    if ($("sbCollected")) $("sbCollected").textContent = r.collected;
+    if ($("sbDisc")) $("sbDisc").textContent = r.discovered.length;
+    drawInv(); drawMats();
+  }
+
+  function blocked(t) { return t === 1 || t === 7 || t === 8 || t === 9; }
+  function bfs(sx, sy, tx, ty) {
+    var r = rec();
+    if (blocked(r.world[ty * W + tx])) return null;
+    var prev = {}, q = [[sx, sy]], seen = {};
+    seen[sy * W + sx] = true;
+    while (q.length) {
+      var c = q.shift(), x = c[0], y = c[1];
+      if (x === tx && y === ty) {
+        var path = [], k = ty * W + tx;
+        while (k !== sy * W + sx) { path.unshift([k % W, Math.floor(k / W)]); k = prev[k]; }
+        return path;
+      }
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+        var nx = x + d[0], ny = y + d[1];
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) return;
+        var nk = ny * W + nx;
+        if (seen[nk] || blocked(r.world[nk])) return;
+        seen[nk] = true; prev[nk] = y * W + x; q.push([nx, ny]);
+      });
+    }
+    return null;
+  }
+
+  function goTo(tx, ty) {
+    var r = rec();
+    if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; }
+    var path = bfs(r.px, r.py, tx, ty);
+    if (!path) { var tt = r.world[ty * W + tx]; if (tt === 7 || tt === 8 || tt === 9) { act(tx, ty); return; } msg("那里走不过去（水或建筑挡路），换个点试试。"); return; }
+    if (!path.length) { act(tx, ty); return; }
+    live.busy = true;
+    var i = 0;
+    function step() {
+      if (!live) return;
+      if (i >= path.length) { live.busy = false; act(tx, ty); return; }
+      r.px = path[i][0]; r.py = path[i][1]; i++;
+      moveToken();
+      walkTimer = setTimeout(step, 160);
+    }
+    step();
+  }
+
+  function act(tx, ty) {
+    var r = rec();
+    var t = r.world[ty * W + tx];
+    if (t === 4) { r.inv.wood++; r.collected++; r.world[ty * W + tx] = 0; msg("🪵 采到木头 +1（共 " + r.inv.wood + "）"); }
+    else if (t === 3) { r.inv.stone++; r.collected++; r.world[ty * W + tx] = 0; msg("🪨 采到石头 +1（共 " + r.inv.stone + "）"); }
+    else if (t === 5) { r.inv.berry++; r.collected++; r.world[ty * W + tx] = 0; msg("🫐 采到莓果 +1（共 " + r.inv.berry + "）"); }
+    else if (t === 6) {
+      r.world[ty * W + tx] = 0;
+      r.digs = (r.digs || 0) + 1;
+      var d = DISC_STORIES[(r.digs - 1) % DISC_STORIES.length];
+      var isNew = r.discovered.indexOf(d.t) === -1;
+      if (isNew) { r.discovered.push(d.t); S.grantStars(2, "sandbox-discovery"); }
+      showStory(d);
+      msg(isNew ? "🦴 新发现：" + d.t + "！" : "🦴 又见到「" + d.t + "」，故事还记得吗？（重复发现不再发星）");
+    }
+    else if (t === 7 || t === 8 || t === 9) {
+      var back = t === 7 ? "wood" : t === 8 ? "stone" : "plank";
+      r.world[ty * W + tx] = 0; r.inv[back]++; r.placed = Math.max(0, r.placed - 1);
+      msg("🧹 拆掉了，材料收回。可以重新规划，不用换新岛。");
+    }
+    else if (t === 0 || t === 2) {
+      var m = MATS.filter(function (x) { return x.id === r.sel; })[0];
+      if (tx === r.px && ty === r.py) { msg("先走开一格再放，别把自己封进墙里。"); }
+      else if (r.inv[m.id] > 0) { r.inv[m.id]--; r.world[ty * W + tx] = m.code; r.placed++; msg("🧱 放下 " + m.n + "（剩 " + r.inv[m.id] + "）"); }
+      else msg("没有 " + m.n + " 了，先去采对应材料（木墙←树、石墙←石、木板←合成）。");
+    }
+    save(); drawBoard(); syncHud();
+  }
+
+  function showStory(d) {
+    var stage = $("sbStage");
+    stage.innerHTML = '<div class="sb-modal"><div class="sb-eq"><b>🦴 ' + esc(d.t) + '</b></div><div class="sb-text">' + esc(d.m) + "</div>" +
+      '<div class="sb-opts"><button class="sb-opt" id="sbOk">记住啦</button></div></div>';
+    stage.classList.add("show");
+    $("sbOk").onclick = function () { stage.classList.remove("show"); };
+  }
+
+  function craft() {
+    var r = rec();
+    var rc = RECIPES[0];
+    if (r.inv.wood < rc.cost.wood) { msg("合成木板要 2 木，你现在 " + r.inv.wood + " 木，先去采树。"); return; }
+    var stage = $("sbStage");
+    if (!stage) return;
+    var have = r.inv.wood, use = rc.cost.wood;
+    var res = have - use;
+    var opts = [res], g = 0;
+    while (opts.length < 4 && g++ < 60) { var d = res + (Math.floor(rnd() * 7) - 3); if (d !== res && d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
+    while (opts.length < 4) opts.push(res + opts.length + 1);
+    opts.sort(function () { return rnd() - 0.5; });
+    var first = true;
+    stage.innerHTML = '<div class="sb-modal"><div class="sb-eq"><b>' + have + '</b><span class="sb-op">−</span><b>' + use + '</b><span class="sb-op">=</span><b class="sb-res">?</b></div>' +
+      '<div class="sb-text">你有 ' + have + ' 木，合成木板用掉 ' + use + ' 木，还剩几木？</div>' +
+      '<div class="sb-opts">' + opts.map(function (o) { return '<button class="sb-opt" data-v="' + o + '">' + o + "</button>"; }).join("") + "</div>" +
+      '<div class="sb-fb"></div>' +
+      '<button class="btn ghost sm" id="sbCraftCancel" style="margin-top:8px">先不合成</button></div>';
+    stage.classList.add("show");
+    $("sbCraftCancel").onclick = function () { stage.classList.remove("show"); msg("先不合成，材料都还在。"); };
+    Array.prototype.forEach.call(stage.querySelectorAll(".sb-opt"), function (btn) {
+      btn.onclick = function () {
+        var v = +btn.getAttribute("data-v");
+        if (v === res) {
+          if (first) { S.addStars(1, "sandbox-craft"); }
+          r.inv.wood -= rc.cost.wood; r.inv.plank++;
+          save(); syncHud();
+          stage.classList.remove("show");
+          msg("🔨 合成成功：木板 +1（共 " + r.inv.plank + "）");
+        } else {
+          first = false;
+          stage.querySelector(".sb-fb").textContent = "再想想：" + have + " − " + use + "。可以掰手指。";
+          btn.disabled = true;
+        }
+      };
+    });
+  }
+
+  function stop() { if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; } if (live) live.busy = false; }
+  function setApp(a) { App = a; S = a.Store || window.Store; }
+  window.Sandbox = { render: render, stop: stop, setApp: setApp, _rec: rec, _goTo: goTo, _act: act, _bfs: bfs, _craft: craft, _live: function () { return live; } };
 })();
 ;
 /* ===== 应用主控：路由 / 首页成长中心 / 顶栏 / 特效 / 进化庆祝 / PWA 安装提示 =====
@@ -20097,6 +20604,8 @@
       if (window.Command && window.Command.cleanup) window.Command.cleanup();
       if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
       if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
+      if (window.Sandbox && window.Sandbox.stop) window.Sandbox.stop();
+      if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
@@ -20342,6 +20851,8 @@
         T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
         T("btnMonopoly", "🎲", "恐龙大富翁", "掷骰走格 · 买地算租 · 故事机会", "orange") +
+        T("btnGomoku", "⚫", "恐龙五子棋", "五连获胜 · 先观察再落子", "ghost") +
+        T("btnSandbox", "🏝️", "沙盒岛", "采集 · 放置 · 合成 · 自由探索", "green") +
         T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
         T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +
@@ -20421,6 +20932,16 @@
     if (mpBtn) mpBtn.addEventListener("click", function () {
       SFX.click();
       if (window.Monopoly) window.Monopoly.render();
+    });
+    var gkBtn = view.querySelector("#btnGomoku");
+    if (gkBtn) gkBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Gomoku) window.Gomoku.render();
+    });
+    var sbBtn = view.querySelector("#btnSandbox");
+    if (sbBtn) sbBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Sandbox) window.Sandbox.render();
     });
     var wbBtn = view.querySelector("#btnWardrobe");
     if (wbBtn) wbBtn.addEventListener("click", function () {
@@ -20542,6 +21063,8 @@
     if (window.PaintShop && window.PaintShop.setApp) window.PaintShop.setApp(App);
     if (window.CodeMaze && window.CodeMaze.setApp) window.CodeMaze.setApp(App);
     if (window.Monopoly && window.Monopoly.setApp) window.Monopoly.setApp(App);
+    if (window.Gomoku && window.Gomoku.setApp) window.Gomoku.setApp(App);
+    if (window.Sandbox && window.Sandbox.setApp) window.Sandbox.setApp(App);
     if (window.FoodWeb && window.FoodWeb.setApp) window.FoodWeb.setApp(App);
     if (window.Olympic && window.Olympic.setApp) window.Olympic.setApp(App);
     if (window.Fossil && window.Fossil.setApp) window.Fossil.setApp(App);

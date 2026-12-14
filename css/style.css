@@ -1741,5 +1741,76 @@ input[type=number]{font-weight:800}
 /* v141b 生态可视：追/逃徽章 + 独立生态播报顶行 */
 .eg-ent.eg-hunt::after{content:"🎯";position:absolute;top:-14px;right:-6px;font-size:12px}
 .eg-ent.eg-flee::after{content:"💨";position:absolute;top:-14px;left:-6px;font-size:12px}
-.eg-eco{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:rgba(30,45,35,.82);color:#dff0d8;font-size:12px;border-radius:999px;padding:4px 12px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30;white-space:nowrap}
+.eg-eco{position:absolute;top:6px;right:10px;left:auto;transform:none;background:rgba(30,45,35,.82);color:#dff0d8;font-size:12px;border-radius:999px;padding:4px 12px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30;white-space:nowrap}
 .eg-eco.show{opacity:1}
+
+/* v143b 持续追猎横幅：让孩子一眼看到"谁在追谁" */
+.eg-huntline{position:absolute;top:30px;left:50%;transform:translateX(-50%);background:rgba(120,60,20,.85);color:#ffe8c8;font-size:12px;border-radius:999px;padding:4px 12px;pointer-events:none;z-index:30;white-space:nowrap}
+.eg-huntline:empty{display:none}
+
+/* ===== v143 恐龙五子棋 ===== */
+.gk-wrap{padding:12px;max-width:560px;margin:0 auto}
+.gk-head{display:flex;flex-direction:column;gap:8px;padding:12px}
+.gk-mode{display:flex;gap:8px}
+.gk-hud{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+.gk-hud b{color:var(--gold)}
+.gk-board{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);gap:2px;aspect-ratio:1;margin:10px auto;max-width:min(92vw,420px);background:#d9c9a3;border:1px solid #2a3550;border-radius:10px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.gk-cell{border:none;background:rgba(255,255,255,.35);border-radius:6px;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;min-height:0}
+.gk-cell.last{outline:2px solid #f5a623;outline-offset:-2px}
+.gk-boardwrap{max-width:min(92vw,420px);margin:10px auto}
+.gk-cols{display:grid;grid-template-columns:16px repeat(9,1fr);gap:2px;padding-left:4px}
+.gk-cols span{text-align:center;font-size:11px;color:var(--sub)}
+.gk-boardrow{display:flex;gap:2px}
+.gk-rows{display:grid;grid-template-rows:repeat(9,1fr);gap:2px;width:16px;padding:4px 0}
+.gk-rows span{display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--sub)}
+.gk-boardwrap .gk-board{flex:1;margin:0;max-width:none}
+.gk-cell.gk-win{box-shadow:0 0 0 3px var(--gold) inset;background:rgba(245,166,35,.5)}
+@media (max-height:700px){.gk-boardwrap{max-width:min(92vw,420px,52vh)}}
+.gk-msg{font-size:13px;color:var(--sub);text-align:center;min-height:20px;margin:6px 0}
+.gk-actions{display:flex;gap:8px;justify-content:center;margin:6px 0}
+.gk-stage{position:fixed;inset:0;background:rgba(20,30,25,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.gk-stage.show{display:flex}
+.gk-modal{background:#fff;border:1px solid #2a3550;box-shadow:0 6px 20px rgba(0,0,0,.45);border-radius:14px;padding:16px;max-width:340px;width:100%;display:flex;flex-direction:column;gap:10px}
+.gk-eq{font-size:20px;text-align:center}
+.gk-story{font-size:14px;line-height:1.8;color:#345}
+.gk-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gk-opt{min-height:48px;border-radius:10px;border:1px solid #cfd8cf;background:#f4f8f2;font-size:16px;font-weight:600;color:#345;cursor:pointer}
+
+/* ===== v143 沙盒岛 ===== */
+.sb-wrap{padding:12px;max-width:640px;margin:0 auto}
+.sb-head{display:flex;flex-direction:column;gap:6px;padding:12px}
+.sb-inv{font-size:14px;color:var(--gold);font-weight:600}
+.sb-hud{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+.sb-hud b{color:var(--gold)}
+.sb-mats{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.sb-mat{min-height:44px;border-radius:10px;border:1px solid #cfd8cf;background:#f4f8f2;font-size:13px;font-weight:600;color:#345;cursor:pointer;padding:6px 10px}
+.sb-mat.on{background:#d9efd9;border-color:#8fc98f}
+.sb-board{position:relative;aspect-ratio:20/14;margin:8px 0;background:#141b30;border:1px solid #2a3550;border-radius:10px;padding:3px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.sb-tiles{display:grid;grid-template-columns:repeat(20,1fr);grid-template-rows:repeat(14,1fr);gap:1px;width:100%;height:100%}
+.sb-token{position:absolute;transform:translate(-50%,-50%);font-size:15px;line-height:1;pointer-events:none;z-index:2;transition:left .16s linear,top .16s linear;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.sb-tile{border:none;border-radius:3px;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;min-height:0;background:#79b06a}
+.sb-tile.t1{background:#3f7fbf}
+.sb-tile.t2{background:#e0d090}
+.sb-tile.t3{background:#9aa3ad}
+.sb-tile.t4{background:#4c8f4c}
+.sb-tile.t5{background:#8fbf72}
+.sb-tile.t6{background:#c9b28a}
+.sb-tile.t7{background:#a3703f}
+.sb-tile.t8{background:#7d8590}
+.sb-tile.t9{background:#c98f4f}
+.sb-tile.here{outline:2px solid #f5a623;outline-offset:-1px}
+.sb-tile.sb-pend{outline:2px solid #f5a623;outline-offset:-1px;box-shadow:0 0 6px rgba(245,166,35,.8)}
+.sb-msg{font-size:12px;color:var(--sub);min-height:18px;margin:6px 0}
+.sb-actions{display:flex;gap:8px;justify-content:center;margin:6px 0}
+.sb-stage{position:fixed;inset:0;background:rgba(20,30,25,.45);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.sb-stage.show{display:flex}
+.sb-modal{background:#fff;border:1px solid #2a3550;box-shadow:0 6px 20px rgba(0,0,0,.45);border-radius:14px;padding:16px;max-width:340px;width:100%;display:flex;flex-direction:column;gap:10px}
+.sb-eq{display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px}
+.sb-op{color:#f5a623;font-weight:700}
+.sb-res{color:#f5a623}
+.sb-text{font-size:14px;line-height:1.8;color:#345}
+.sb-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sb-opt{min-height:48px;border-radius:10px;border:1px solid #cfd8cf;background:#f4f8f2;font-size:16px;font-weight:600;color:#345;cursor:pointer}
+.sb-opt:disabled{opacity:.4}
+.sb-fb{font-size:13px;color:#567;min-height:16px}
+@media (max-height:700px){.sb-board{max-width:min(94vw,420px,52vh);margin:6px auto}}

@@ -127,9 +127,9 @@
    * 孩子看到的是"活的原野"，可以观察食物链、也可以出手干预 —— 蒙台梭利式观察材料。 */
   var HUNT_R = 520;          // 强龙自主发现弱猎物的半径
   var FLEE_R = 300;          // 弱龙察觉强龙靠近就开始逃
-  var HUNT_RATIO = 0.34;     // 自主捕食速度 = 玩家的 34%
+  var HUNT_RATIO = 0.45;     // 自主捕食速度 = 玩家的 45%（v143b 提速让追猎看得清）
   var FLEE_RATIO = 0.30;     // 逃跑略慢于捕食，追得上才有"捕食"结果
-  var ECO_COOLDOWN = 6000;   // 两次捕食之间的全场间隔，避免原野被吃空
+  var ECO_COOLDOWN = 3500;   // 两次捕食之间的全场间隔（v143b 提高频率让孩子看得到）
   var BITE_CD = 1500;        // 咬完退开一会儿，不会连着啃
   var BITE_MAX = 60;         // 一口最多掉这么多血（防一击毙命）
 
@@ -382,6 +382,14 @@
       live.monsters.push(nm);
     }
 
+    // v143b：开场即在孩子视野内安排一场追猎（hunter=本力量、不追孩子；prey=身边小怪）
+    var prey0 = live.monsters.filter(function (m) { return m.alive && m.n < Math.max(1, live.power - 1); }).sort(function (a, b) { return Math.hypot(a.x - live.px, a.y - live.py) - Math.hypot(b.x - live.px, b.y - live.py); })[0];
+    if (prey0) {
+      var hunter0 = makeMon("mob", rnd, { near: { x: live.px, y: live.py, rmin: 120, rmax: 170 }, base: Math.max(1, live.power - 1), lv: 1 });
+      hunter0.hunt = prey0.key;   // 预设猎物的观察龙允许捕食（n=本力量，不追孩子）
+      live.monsters.push(hunter0);
+    }
+
     for (var q = 0; q < 2; q++) live.ruins.push(makeRuin(rnd, { near: { x: live.px, y: live.py, rmin: 200, rmax: 330 } }));
     for (var q2 = 0; q2 < 5; q2++) live.ruins.push(makeRuin(rnd, { avoid: avoid }));
     // 错题本里有题时，头两座遗迹会变成"复习古迹"
@@ -561,6 +569,7 @@
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
           '<div class="eg-eco" id="egEco"></div>' +
+          '<div class="eg-huntline" id="egHunt"></div>' +
           '<div class="eg-hints" id="egHints"></div>' +
         "</div>" +
         '<div class="eg-overlay" id="egStage"></div>' +
@@ -870,10 +879,26 @@
       }
     });
     // 强龙自主捕食：不依赖玩家靠近；正在追玩家的优先追玩家
-    if (now < (live.ecoCoolUntil || 0)) return;
+    if (now < (live.ecoCoolUntil || 0)) { var h0 = $("egHunt"); if (h0) h0.textContent = ""; return; }
+    // v143b：没在追的强龙主动朝最近弱龙漫游找猎物 —— 原野是活的，不是等触发
+    live.monsters.forEach(function (m) {
+      if (!m.alive || m.aggro || (m.tier === "mob" && !m.hunt) || m.hunt) return;
+      var tgt = null, td = 1e9;
+      live.monsters.forEach(function (p) {
+        if (!p.alive || p === m || p.n >= m.n) return;
+        var d = Math.hypot(m.x - p.x, m.y - p.y);
+        if (d < td) { td = d; tgt = p; }
+      });
+      if (tgt && td > 40) {
+        m.x = clamp(m.x + ((tgt.x - m.x) / td) * live.speed * 0.18 * dt, 24, W - 24);
+        m.y = clamp(m.y + ((tgt.y - m.y) / td) * live.speed * 0.18 * dt, 24, H - 24);
+        m._eco = true;
+        moveEntEl(m);
+      }
+    });
     var hunter = null, prey = null, best = 1e9;
     live.monsters.forEach(function (m) {
-      if (!m.alive || m.aggro || m.tier === "mob") return;
+      if (!m.alive || m.aggro || (m.tier === "mob" && !m.hunt)) return;
       if (now < (m.fullUntil || 0)) return;
       live.monsters.forEach(function (p) {
         if (!p.alive || p === m || p.n >= m.n) return;
@@ -883,12 +908,16 @@
     });
     // 锁定目标：目标还活着且没跑远就继续追，避免每帧换猎物走 zigzag
     live.monsters.forEach(function (m) {
-      if (!m.alive || m.aggro || m.tier === "mob" || !m.hunt) return;
+      if (!m.alive || m.aggro || (m.tier === "mob" && !m.hunt) || !m.hunt) return;
       if (now < (m.fullUntil || 0)) return;
       var p = live.monsters.filter(function (x) { return x.alive && x.key === m.hunt && x.n < m.n; })[0];
       if (!p) { m.hunt = null; return; }
       if (Math.hypot(m.x - p.x, m.y - p.y) < HUNT_R * 1.2) { hunter = m; prey = p; }
     });
+    var hl = $("egHunt");
+    var huntVis = false;
+    if (hunter && prey) { var vs0 = viewportSize(); var hsx = hunter.x - live.camX, hsy = hunter.y - live.camY; huntVis = hsx > -40 && hsy > -40 && hsx < vs0.w + 40 && hsy < vs0.h + 40; }
+    if (hl) hl.textContent = (hunter && prey && huntVis) ? ("🦖 " + nameOf(hunter.id) + " 正在追 " + nameOf(prey.id) + " —— 看看谁赢") : "";
     if (!hunter || !prey) return;
     var he = live.elMap && live.elMap[hunter.key], pe2 = live.elMap && live.elMap[prey.key];
     if (he && he.classList) he.classList.add("eg-hunt");
@@ -907,7 +936,7 @@
       if (Math.hypot(prey.x - live.px, prey.y - live.py) < radiusOf(prey)) return;
       prey.alive = false;
       hunter.hunt = null;
-      hunter.fullUntil = now + 9000;
+      hunter.fullUntil = now + 5000;
       live.ecoCoolUntil = now + ECO_COOLDOWN;
       // v141d 可见性门：只计孩子真看到的捕食；屏外只补怪不计数不广播
       var vs = viewportSize();

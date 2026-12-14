@@ -29,6 +29,8 @@
       if (window.Command && window.Command.cleanup) window.Command.cleanup();
       if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
       if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
+      if (window.Sandbox && window.Sandbox.stop) window.Sandbox.stop();
+      if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
@@ -274,6 +276,8 @@
         T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
         T("btnMonopoly", "🎲", "恐龙大富翁", "掷骰走格 · 买地算租 · 故事机会", "orange") +
+        T("btnGomoku", "⚫", "恐龙五子棋", "五连获胜 · 先观察再落子", "ghost") +
+        T("btnSandbox", "🏝️", "沙盒岛", "采集 · 放置 · 合成 · 自由探索", "green") +
         T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
         T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +
@@ -353,6 +357,16 @@
     if (mpBtn) mpBtn.addEventListener("click", function () {
       SFX.click();
       if (window.Monopoly) window.Monopoly.render();
+    });
+    var gkBtn = view.querySelector("#btnGomoku");
+    if (gkBtn) gkBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Gomoku) window.Gomoku.render();
+    });
+    var sbBtn = view.querySelector("#btnSandbox");
+    if (sbBtn) sbBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Sandbox) window.Sandbox.render();
     });
     var wbBtn = view.querySelector("#btnWardrobe");
     if (wbBtn) wbBtn.addEventListener("click", function () {
@@ -474,6 +488,8 @@
     if (window.PaintShop && window.PaintShop.setApp) window.PaintShop.setApp(App);
     if (window.CodeMaze && window.CodeMaze.setApp) window.CodeMaze.setApp(App);
     if (window.Monopoly && window.Monopoly.setApp) window.Monopoly.setApp(App);
+    if (window.Gomoku && window.Gomoku.setApp) window.Gomoku.setApp(App);
+    if (window.Sandbox && window.Sandbox.setApp) window.Sandbox.setApp(App);
     if (window.FoodWeb && window.FoodWeb.setApp) window.FoodWeb.setApp(App);
     if (window.Olympic && window.Olympic.setApp) window.Olympic.setApp(App);
     if (window.Fossil && window.Fossil.setApp) window.Fossil.setApp(App);

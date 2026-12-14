@@ -200,7 +200,8 @@
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
     ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
-    ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"]
+    ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
+    ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];
 
   function customCard() {
