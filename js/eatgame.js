@@ -123,6 +123,13 @@
   var AGGRO_R = 430;         // 进到这么近就盯上你
   var GIVE_UP_R = 780;       // 跑这么远它就放弃，走回原地
   var CHASE_RATIO = 0.5;     // 追的速度 = 玩家的一半
+  /* v140 自主生态：强龙不等你靠近，自己会猎弱龙；弱龙看见强龙就逃。
+   * 孩子看到的是"活的原野"，可以观察食物链、也可以出手干预 —— 蒙台梭利式观察材料。 */
+  var HUNT_R = 520;          // 强龙自主发现弱猎物的半径
+  var FLEE_R = 300;          // 弱龙察觉强龙靠近就开始逃
+  var HUNT_RATIO = 0.34;     // 自主捕食速度 = 玩家的 34%
+  var FLEE_RATIO = 0.30;     // 逃跑略慢于捕食，追得上才有"捕食"结果
+  var ECO_COOLDOWN = 6000;   // 两次捕食之间的全场间隔，避免原野被吃空
   var BITE_CD = 1500;        // 咬完退开一会儿，不会连着啃
   var BITE_MAX = 60;         // 一口最多掉这么多血（防一击毙命）
 
@@ -176,7 +183,7 @@
     if (!r.kinds || typeof r.kinds !== "object") r.kinds = {};
     if (!r.grad || typeof r.grad !== "object") r.grad = {};
     if (!Array.isArray(r.miss)) r.miss = [];
-    ["runs", "rights", "wrongs", "streakBest", "bestSum", "gradTotal", "eaten"].forEach(function (k) {
+    ["runs", "rights", "wrongs", "streakBest", "bestSum", "gradTotal", "eaten", "ecoEaten"].forEach(function (k) {
       if (typeof r[k] !== "number") r[k] = 0;
     });
     return r;
@@ -429,8 +436,8 @@
     live.acts += 1;
     if (live.acts % GROW_EVERY !== 0) return;
     growAll();
-    var alive = live.monsters.filter(function (m) { return m.alive; }).length;
-    if (alive < MIN_MON) {
+    live.monsters = live.monsters.filter(function (m) { return m.alive; });   // v141c：压缩玩家吃掉的尸位
+    if (live.monsters.length < MIN_MON) {
       live.monsters.push(makeMon(z_bottomTier(live.zone), live.rnd, { lv: 1 + Math.floor(live.round / 2) }));
       renderEnts();
     }
@@ -511,7 +518,9 @@
           '<div class="eg-rec-i"><span>算过的最大和</span><b>' + r.bestSum + "</b></div>" +
           '<div class="eg-rec-i"><span>累计算对</span><b>' + r.rights + "</b></div>" +
           '<div class="eg-rec-i"><span>毕业总数</span><b>' + r.gradTotal + "</b></div>" +
+          '<div class="eg-rec-i"><span>你看到的大吃小</span><b>' + (r.ecoEaten || 0) + "</b></div>" +
         "</div>" +
+        '<div class="sub" style="font-size:12px;margin-top:6px">🌿 原野是活的：强龙会追弱龙、弱龙会逃。你也可以赶在强龙前面吃掉弱龙 —— 停下来看看谁在追谁。</div>' +
         (r.miss.length ? '<div class="card eg-misscard"><div class="eg-sec">📕 错题本 <b>' + r.miss.length + "</b></div>" +
           r.miss.slice(0, 3).map(function (m) {
             return '<div class="eg-miss">' + m.a + (m.op === "−" ? " − " : " + ") + m.b + " = ?<span>" + esc(kindLabel(m.kind)) + "</span></div>";
@@ -551,6 +560,7 @@
           '<div class="eg-where">' + z.icon + " " + esc(z.name) + " · " + esc(z.desc) + "</div>" +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
+          '<div class="eg-eco" id="egEco"></div>' +
           '<div class="eg-hints" id="egHints"></div>' +
         "</div>" +
         '<div class="eg-overlay" id="egStage"></div>' +
@@ -689,8 +699,9 @@
       else if (Math.abs(dy) > Math.abs(dx) * 2) arrow = dy < 0 ? "↑" : "↓";
       else arrow = dx < 0 ? (dy < 0 ? "↖" : "↙") : (dy < 0 ? "↗" : "↘");
       var eat = o.m.n < live.power;
+      var st = o.m.hunt ? "·追" : (o.m.flee ? "·逃" : "");
       html += '<div class="eg-hint ' + (eat ? "is-eat" : "is-flee") + '" style="left:' +
-        Math.round(x) + "px;top:" + Math.round(y) + 'px"><i>' + arrow + "</i>" + o.m.n + "</div>";
+        Math.round(x) + "px;top:" + Math.round(y) + 'px"><i>' + arrow + "</i>" + o.m.n + st + "</div>";
     });
     box.innerHTML = html;
   }
@@ -784,6 +795,7 @@
       applyCamera();
     }
     chaseUpdate(dt);
+    ecologyUpdate(dt);
     if (!live.busy) checkContact();
     if (Date.now() - hintAt > 180) { hintAt = Date.now(); updateHints(); }
   }
@@ -813,8 +825,8 @@
           var dmg = Math.min(BITE_MAX, Math.max(1, Math.round(m.n / 5)));
           if (dmg > maxDmg) { maxDmg = dmg; biter = m; }
         }
-      } else if (Math.abs(m.x - m.ax) > 1 || Math.abs(m.y - m.ay) > 1) {
-        // 慢慢走回自己的窝
+      } else if (!m._eco && (Math.abs(m.x - m.ax) > 1 || Math.abs(m.y - m.ay) > 1)) {
+        // 慢慢走回自己的窝（v141d：正在逃/追的怪豁免，否则回窝把生态位移抵消成原地颤）
         var hx = m.ax - m.x, hy = m.ay - m.y, hd = Math.hypot(hx, hy) || 1;
         m.x += (hx / hd) * speed * 0.6 * dt;
         m.y += (hy / hd) * speed * 0.6 * dt;
@@ -822,6 +834,103 @@
       }
     });
     if (biter && !live.busy) bite(biter, maxDmg);
+  }
+
+  /* ---------- v140 自主生态：强龙主动猎弱龙、弱龙逃 ---------- */
+  function ecologyUpdate(dt) {
+    // v141b：答题/结算时原野静止 —— 遮罩盖住的事件不该计入"观察到的捕食"，也给低头算题的孩子一个安静世界
+    if (!live || live.over || live.busy) return;
+    var now = Date.now();
+    var hs = live.speed * HUNT_RATIO, fs = live.speed * FLEE_RATIO;
+    // 每帧先清追/逃标记，再按本帧状态重挂（小屏上一眼读懂谁在追谁）
+    live.monsters.forEach(function (m) {
+      m.flee = false;
+      m._eco = false;
+      var el = live.elMap && live.elMap[m.key];
+      if (el && el.classList) { el.classList.remove("eg-hunt"); el.classList.remove("eg-flee"); }
+    });
+    // 弱龙逃开附近的强龙（只逃 NPC，不逃孩子 —— 孩子要抓得到它们）
+    live.monsters.forEach(function (p) {
+      if (!p.alive) return;
+      var threat = null, td = 1e9;
+      live.monsters.forEach(function (q) {
+        if (!q.alive || q === p || q.n <= p.n) return;
+        var d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < FLEE_R && d < td) { td = d; threat = q; }
+      });
+      if (threat) {
+        var ux = p.x - threat.x, uy = p.y - threat.y, l = Math.hypot(ux, uy) || 1;
+        p.x = clamp(p.x + (ux / l) * fs * dt, 24, W - 24);
+        p.y = clamp(p.y + (uy / l) * fs * dt, 24, H - 24);
+        moveEntEl(p);
+        p.flee = true;
+        p._eco = true;
+        var pe = live.elMap && live.elMap[p.key];
+        if (pe && pe.classList) pe.classList.add("eg-flee");
+      }
+    });
+    // 强龙自主捕食：不依赖玩家靠近；正在追玩家的优先追玩家
+    if (now < (live.ecoCoolUntil || 0)) return;
+    var hunter = null, prey = null, best = 1e9;
+    live.monsters.forEach(function (m) {
+      if (!m.alive || m.aggro || m.tier === "mob") return;
+      if (now < (m.fullUntil || 0)) return;
+      live.monsters.forEach(function (p) {
+        if (!p.alive || p === m || p.n >= m.n) return;
+        var d = Math.hypot(m.x - p.x, m.y - p.y);
+        if (d < HUNT_R && d < best) { best = d; hunter = m; prey = p; }
+      });
+    });
+    // 锁定目标：目标还活着且没跑远就继续追，避免每帧换猎物走 zigzag
+    live.monsters.forEach(function (m) {
+      if (!m.alive || m.aggro || m.tier === "mob" || !m.hunt) return;
+      if (now < (m.fullUntil || 0)) return;
+      var p = live.monsters.filter(function (x) { return x.alive && x.key === m.hunt && x.n < m.n; })[0];
+      if (!p) { m.hunt = null; return; }
+      if (Math.hypot(m.x - p.x, m.y - p.y) < HUNT_R * 1.2) { hunter = m; prey = p; }
+    });
+    if (!hunter || !prey) return;
+    var he = live.elMap && live.elMap[hunter.key], pe2 = live.elMap && live.elMap[prey.key];
+    if (he && he.classList) he.classList.add("eg-hunt");
+    if (pe2 && pe2.classList) pe2.classList.add("eg-flee");
+    prey.flee = true;
+    hunter._eco = true;
+    prey._eco = true;
+    var dx = prey.x - hunter.x, dy = prey.y - hunter.y, d = Math.hypot(dx, dy) || 1;
+    if (d > radiusOf(hunter) * 0.9) {
+      hunter.x += (dx / d) * hs * dt;
+      hunter.y += (dy / d) * hs * dt;
+      hunter.hunt = prey.key;
+      moveEntEl(hunter);
+    } else {
+      // v141d 抢食门：孩子接触半径内的猎物不可被生态抢走（主体性）
+      if (Math.hypot(prey.x - live.px, prey.y - live.py) < radiusOf(prey)) return;
+      prey.alive = false;
+      hunter.hunt = null;
+      hunter.fullUntil = now + 9000;
+      live.ecoCoolUntil = now + ECO_COOLDOWN;
+      // v141d 可见性门：只计孩子真看到的捕食；屏外只补怪不计数不广播
+      var vs = viewportSize();
+      var sx = prey.x - live.camX, sy = prey.y - live.camY;
+      var seen = sx > 0 && sx < vs.w && sy > 0 && sy < vs.h;
+      if (seen) {
+        rec().ecoEaten = (rec().ecoEaten || 0) + 1;
+        ecoFloat("🦖 " + nameOf(hunter.id) + " 捕食了 " + nameOf(prey.id));
+        if (window.SFX) SFX.click();
+      }
+      // v141c 原位替换 + v141d 按 prey.tier 补，守住本区量级承诺
+      live.monsters[live.monsters.indexOf(prey)] = makeMon(prey.tier, live.rnd, { lv: 1 });
+      renderEnts();
+    }
+  }
+
+  /* 生态播报走独立顶行，不占孩子自己的 +血/算对飘字槽 */
+  function ecoFloat(text) {
+    var f = $("egEco");
+    if (!f) return;
+    f.textContent = text;
+    f.classList.add("show");
+    setTimeout(function () { if (f.classList) f.classList.remove("show"); }, 2200);
   }
 
   /* 咬掉多少血：它的数字 ÷ 5（20 点 → 4 点）。传数字或传怪物都行 */
@@ -1407,7 +1516,9 @@
           '<div class="eg-rec-i"><span>算过的最大和</span><b>' + r.bestSum + "</b></div>" +
           '<div class="eg-rec-i"><span>会了几类</span><b>' + kindsDoneCount() + " / " + KINDS.length + "</b></div>" +
           '<div class="eg-rec-i"><span>毕业总数</span><b>' + r.gradTotal + "</b></div>" +
+          '<div class="eg-rec-i"><span>你看到的大吃小</span><b>' + (r.ecoEaten || 0) + "</b></div>" +
         "</div>" +
+        '<div class="sub" style="font-size:12px;margin-top:6px">🌿 原野是活的：强龙会追弱龙、弱龙会逃。你也可以赶在强龙前面吃掉弱龙 —— 停下来看看谁在追谁。</div>' +
         '<button class="btn green" id="egAgain">再来一趟 ▶</button>' +
         (window.Express ? window.Express.linkHTML("eatgame") : "") +
         '<button class="btn ghost block" id="egHome" style="margin-top:8px">回到原野地图</button>' +
@@ -1452,6 +1563,7 @@
     _healAmount: healAmount,
     _atCap: atCap,
     _boostHunters: boostHunters,
+    _ecology: ecologyUpdate,
     _hints: updateHints,
     _bite: bite,
     _const: { CONTACT: CONTACT, GROW_EVERY: GROW_EVERY, BITE_HP: BITE_HP, MIN_POWER: MIN_POWER,

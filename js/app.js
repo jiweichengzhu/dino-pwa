@@ -28,6 +28,7 @@
       Battle.cleanup();
       if (window.Command && window.Command.cleanup) window.Command.cleanup();
       if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
+      if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
@@ -272,6 +273,7 @@
         T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
         T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
+        T("btnMonopoly", "🎲", "恐龙大富翁", "掷骰走格 · 买地算租 · 故事机会", "orange") +
         T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
         T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +
@@ -346,6 +348,11 @@
     if (mzBtn) mzBtn.addEventListener("click", function () {
       SFX.click();
       if (window.CodeMaze) window.CodeMaze.render();
+    });
+    var mpBtn = view.querySelector("#btnMonopoly");
+    if (mpBtn) mpBtn.addEventListener("click", function () {
+      SFX.click();
+      if (window.Monopoly) window.Monopoly.render();
     });
     var wbBtn = view.querySelector("#btnWardrobe");
     if (wbBtn) wbBtn.addEventListener("click", function () {
@@ -466,6 +473,7 @@
     if (window.Island) window.Island.setApp(App);
     if (window.PaintShop && window.PaintShop.setApp) window.PaintShop.setApp(App);
     if (window.CodeMaze && window.CodeMaze.setApp) window.CodeMaze.setApp(App);
+    if (window.Monopoly && window.Monopoly.setApp) window.Monopoly.setApp(App);
     if (window.FoodWeb && window.FoodWeb.setApp) window.FoodWeb.setApp(App);
     if (window.Olympic && window.Olympic.setApp) window.Olympic.setApp(App);
     if (window.Fossil && window.Fossil.setApp) window.Fossil.setApp(App);
