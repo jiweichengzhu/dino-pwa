@@ -194,7 +194,7 @@
         '<div class="sub">四象 · 龙生九子 · 上古凶兽</div>' +
         '<div class="sub" style="font-size:11px">已唤醒 <b style="color:var(--gold)">' + own + " / " + D.MYTH_LIST.length + "</b> 位" +
           " · 唤醒后成为你的恐龙（可出战 / 装扮 / 换形象）</div>" +
-        '<div class="sub" style="font-size:11px;color:#8e9db4">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
+        '<div class="sub" style="font-size:11px;color:#62737d">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
       "</div>" +
       rows +
     "</div>";

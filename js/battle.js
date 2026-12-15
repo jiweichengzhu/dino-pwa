@@ -97,7 +97,7 @@
         modeRow("🗼", "爬塔", "5 环一层 · 每 2 层精英 · 每 5 层首领 · 每 7 层上古凶兽", "btnAdv", "第 " + st.layer + " 层") +
         modeRow("🧭", "远征", "10 环 · 3 波怪物 · 奖励更丰厚", "btnExpedition", "") +
         modeRow("🐲", "首领", "暗影魔龙 · 8 环 · 精英难度 · 奖励最丰厚", "btnBoss", "") +
-        '<div class="sub" style="text-align:center;font-size:12px;margin-top:8px">🔥 下一只神话级 boss：<b style="color:#ffd27a">' +
+        '<div class="sub" style="text-align:center;font-size:12px;margin-top:8px">🔥 下一只神话级 boss：<b style="color:#9a5700">' +
           esc((D.MYTH[mythOfLayer(Math.ceil((st.layer + 1) / 7) * 7)] || {}).name || "上古凶兽") + "</b>（第 " +
           Math.ceil((st.layer + 1) / 7) * 7 + " 层）· 打赢它，它就认你</div>" +
         '<button class="btn ghost block" id="btnMythLobby" style="margin-top:10px">🌟 去神兽阁看六只上古凶兽</button>' +
@@ -780,7 +780,7 @@
         '<div class="sub">' + ratingTxt + "</div>" +
         '<div class="hit-target" id="winDino" style="max-width:280px;margin:0 auto"></div>' +
         '<div class="char-big" style="color:var(--gold)">+⭐ ' + got + "</div>" +
-        (mythRes ? '<div class="sub" style="color:' + (mythRes.owned ? '#7be3a9' : '#ffd27a') + '">🐲 ' +
+        (mythRes ? '<div class="sub" style="color:' + (mythRes.owned ? '#1e7a48' : '#9a5700') + '">🐲 ' +
           (mythRes.owned ? "你打赢了「" + esc(mythRes.name) + "」，它认你了 —— 已经收服，去神兽阁看看它"
                          : "你打赢了「" + esc(mythRes.name) + "」，可它还没服气：把它的功课做完再来找它") + "</div>" : "") +
         (f.mode === "adv" ? '<div class="sub">🗼 冒险层数 +1，现在是第 ' + S.state.layer + " 层</div>" : "") +

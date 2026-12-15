@@ -102,6 +102,8 @@
 
   /* ---------- 当前这一局的临时状态（不写存档：刷新就重新拼） ---------- */
   var live = { id: null, placed: {}, sel: null, wrong: 0 };
+  /* v144：两个人合作拼（轮流放骨头，不打分不比赛） */
+  var fossilDuo = false;
 
   /* ---------- 界面：标本清单 ---------- */
   function render() {
@@ -124,12 +126,20 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🦴 化石骨骼拼图</h2>" +
           '<div class="sub">把石头里的骨头一块块拼回恐龙身上</div>' +
-          '<div class="sub" style="font-size:11px">已拼好 <b style="color:var(--gold)">' + done + " / " + FOSSILS.length + "</b> 副骨架</div>" +
+          '<div class="sub" style="font-size:12px">已拼好 <b style="color:var(--gold)">' + done + " / " + FOSSILS.length + "</b> 副骨架</div>" +
         "</div>" +
+        '<div class="card"><div class="fossil-duo-row">' +
+          '<button class="fossil-duo-btn' + (fossilDuo ? "" : " on") + '" id="fossilModeSolo">👤 一个人拼</button>' +
+          '<button class="fossil-duo-btn' + (fossilDuo ? " on" : "") + '" id="fossilModeDuo">👨‍👩‍👦 两个人合作拼</button>' +
+        '</div><div class="sub" style="font-size:12px;margin:6px 0 0">两个人玩：轮流放一块骨头，一起把骨架拼好（不打分、不比赛）。</div>' +
+        '</div>' +
         '<div class="card">' + cards + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">拼图不排名次也不计时，慢慢拼就好</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">拼图不排名次也不计时，慢慢拼就好</div>' +
       "</div>";
 
+    var ms = view.querySelector("#fossilModeSolo"), md = view.querySelector("#fossilModeDuo");
+    if (ms) ms.addEventListener("click", function () { fossilDuo = false; render(); });
+    if (md) md.addEventListener("click", function () { fossilDuo = true; render(); });
     var rows = view.querySelectorAll(".fossil-row");
     Array.prototype.forEach.call(rows, function (el) {
       el.addEventListener("click", function () {
@@ -150,7 +160,7 @@
     var view = $("view");
     if (!view) return;
     var lay = LAYOUT[f.lay];
-    live = { id: id, placed: {}, sel: null, wrong: 0 };
+    live = { id: id, placed: {}, sel: null, duo: fossilDuo, turn: 0 };
 
     var slotSvg = KINDS.map(function (k) {
       var p = lay[k];
@@ -170,7 +180,8 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🦴 " + esc(nameOf(id)) + "</h2>" +
           '<div class="sub">挖掘现场：' + esc(f.where) + "</div>" +
-          '<div class="sub" style="font-size:11px">点一块骨头，再点骨架上的虚线位置</div>' +
+          '<div class="sub" style="font-size:12px">点一块骨头，再点骨架上的虚线位置</div>' +
+          (fossilDuo ? '<div class="fossil-turn" id="fossilTurn">轮到 🐣 玩家1 放一块骨头</div>' : "") +
         "</div>" +
         '<div class="fossil-board-wrap">' +
           '<svg class="fossil-board" id="fossilBoard" viewBox="0 0 100 50">' + slotSvg + "</svg>" +
@@ -194,11 +205,6 @@
     var pieceEls = view.querySelectorAll(".fossil-piece");
     Array.prototype.forEach.call(pieceEls, function (el) {
       el.addEventListener("click", function () { selectPiece(el); });
-    });
-    var board = view.querySelector("#fossilBoard");
-    if (board) board.addEventListener("click", function (e) {
-      var slot = closest(e.target, ".fossil-slot");
-      if (slot && !live.placed[slot.getAttribute("data-kind")]) tryPlace(slot.getAttribute("data-kind"), slot);
     });
     var trayEl = view.querySelector("#fossilTray");
     if (trayEl) trayEl.addEventListener("click", function (e) {
@@ -242,7 +248,6 @@
     }
     if (kind !== live.sel) {
       // 放错：只弹一下，不扣分
-      live.wrong++;
       slotEl.classList.remove("shake");
       void slotEl.offsetWidth;
       slotEl.classList.add("shake");
@@ -275,6 +280,11 @@
     var placedN = Object.keys(live.placed).length;
     var cnt = $("fossilCount");
     if (cnt) cnt.textContent = String(placedN);
+    if (live.duo) {
+      live.turn = 1 - live.turn;
+      var ft = $("fossilTurn");
+      if (ft) ft.textContent = "轮到 " + (live.turn === 0 ? "🐣 玩家1" : "🦖 玩家2") + " 放一块骨头";
+    }
     if (placedN >= KINDS.length) finish();
   }
 
@@ -331,9 +341,9 @@
     _kinds: KINDS,
     _layout: LAYOUT,
     _bone: BONE,
+    _setDuo: function (v) { fossilDuo = !!v; },
     _rec: rec,
-    _live: live,
-    _done: doneCount
+    _live: function () { return live; }
   };
   if (typeof window !== "undefined") window.Fossil = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

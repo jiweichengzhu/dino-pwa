@@ -6957,6 +6957,8 @@
 
   /* ---------- 当前这一局的临时状态（不写存档：刷新就重新拼） ---------- */
   var live = { id: null, placed: {}, sel: null, wrong: 0 };
+  /* v144：两个人合作拼（轮流放骨头，不打分不比赛） */
+  var fossilDuo = false;
 
   /* ---------- 界面：标本清单 ---------- */
   function render() {
@@ -6979,12 +6981,20 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🦴 化石骨骼拼图</h2>" +
           '<div class="sub">把石头里的骨头一块块拼回恐龙身上</div>' +
-          '<div class="sub" style="font-size:11px">已拼好 <b style="color:var(--gold)">' + done + " / " + FOSSILS.length + "</b> 副骨架</div>" +
+          '<div class="sub" style="font-size:12px">已拼好 <b style="color:var(--gold)">' + done + " / " + FOSSILS.length + "</b> 副骨架</div>" +
         "</div>" +
+        '<div class="card"><div class="fossil-duo-row">' +
+          '<button class="fossil-duo-btn' + (fossilDuo ? "" : " on") + '" id="fossilModeSolo">👤 一个人拼</button>' +
+          '<button class="fossil-duo-btn' + (fossilDuo ? " on" : "") + '" id="fossilModeDuo">👨‍👩‍👦 两个人合作拼</button>' +
+        '</div><div class="sub" style="font-size:12px;margin:6px 0 0">两个人玩：轮流放一块骨头，一起把骨架拼好（不打分、不比赛）。</div>' +
+        '</div>' +
         '<div class="card">' + cards + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">拼图不排名次也不计时，慢慢拼就好</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">拼图不排名次也不计时，慢慢拼就好</div>' +
       "</div>";
 
+    var ms = view.querySelector("#fossilModeSolo"), md = view.querySelector("#fossilModeDuo");
+    if (ms) ms.addEventListener("click", function () { fossilDuo = false; render(); });
+    if (md) md.addEventListener("click", function () { fossilDuo = true; render(); });
     var rows = view.querySelectorAll(".fossil-row");
     Array.prototype.forEach.call(rows, function (el) {
       el.addEventListener("click", function () {
@@ -7005,7 +7015,7 @@
     var view = $("view");
     if (!view) return;
     var lay = LAYOUT[f.lay];
-    live = { id: id, placed: {}, sel: null, wrong: 0 };
+    live = { id: id, placed: {}, sel: null, duo: fossilDuo, turn: 0 };
 
     var slotSvg = KINDS.map(function (k) {
       var p = lay[k];
@@ -7025,7 +7035,8 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🦴 " + esc(nameOf(id)) + "</h2>" +
           '<div class="sub">挖掘现场：' + esc(f.where) + "</div>" +
-          '<div class="sub" style="font-size:11px">点一块骨头，再点骨架上的虚线位置</div>' +
+          '<div class="sub" style="font-size:12px">点一块骨头，再点骨架上的虚线位置</div>' +
+          (fossilDuo ? '<div class="fossil-turn" id="fossilTurn">轮到 🐣 玩家1 放一块骨头</div>' : "") +
         "</div>" +
         '<div class="fossil-board-wrap">' +
           '<svg class="fossil-board" id="fossilBoard" viewBox="0 0 100 50">' + slotSvg + "</svg>" +
@@ -7049,11 +7060,6 @@
     var pieceEls = view.querySelectorAll(".fossil-piece");
     Array.prototype.forEach.call(pieceEls, function (el) {
       el.addEventListener("click", function () { selectPiece(el); });
-    });
-    var board = view.querySelector("#fossilBoard");
-    if (board) board.addEventListener("click", function (e) {
-      var slot = closest(e.target, ".fossil-slot");
-      if (slot && !live.placed[slot.getAttribute("data-kind")]) tryPlace(slot.getAttribute("data-kind"), slot);
     });
     var trayEl = view.querySelector("#fossilTray");
     if (trayEl) trayEl.addEventListener("click", function (e) {
@@ -7097,7 +7103,6 @@
     }
     if (kind !== live.sel) {
       // 放错：只弹一下，不扣分
-      live.wrong++;
       slotEl.classList.remove("shake");
       void slotEl.offsetWidth;
       slotEl.classList.add("shake");
@@ -7130,6 +7135,11 @@
     var placedN = Object.keys(live.placed).length;
     var cnt = $("fossilCount");
     if (cnt) cnt.textContent = String(placedN);
+    if (live.duo) {
+      live.turn = 1 - live.turn;
+      var ft = $("fossilTurn");
+      if (ft) ft.textContent = "轮到 " + (live.turn === 0 ? "🐣 玩家1" : "🦖 玩家2") + " 放一块骨头";
+    }
     if (placedN >= KINDS.length) finish();
   }
 
@@ -7186,9 +7196,9 @@
     _kinds: KINDS,
     _layout: LAYOUT,
     _bone: BONE,
+    _setDuo: function (v) { fossilDuo = !!v; },
     _rec: rec,
-    _live: live,
-    _done: doneCount
+    _live: function () { return live; }
   };
   if (typeof window !== "undefined") window.Fossil = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -13535,7 +13545,7 @@
           '<button class="btn ghost block" id="tkPeek">👀 我先看老师的讲法</button>' +
         "</div>" +
         (canVoice ? "" : '<div class="sub" style="font-size:11px;text-align:left;margin-top:6px">这台设备现在不能听写，用打字讲也一样算数。</div>') +
-        (live.voiceNote ? '<div class="sub" style="font-size:11px;text-align:left;color:#ffd27a">' + esc(live.voiceNote) + "</div>" : "") +
+        (live.voiceNote ? '<div class="sub" style="font-size:11px;text-align:left;color:#9a5700">' + esc(live.voiceNote) + "</div>" : "") +
       "</div>";
     }
 
@@ -15593,7 +15603,7 @@
         '<div class="sub">四象 · 龙生九子 · 上古凶兽</div>' +
         '<div class="sub" style="font-size:11px">已唤醒 <b style="color:var(--gold)">' + own + " / " + D.MYTH_LIST.length + "</b> 位" +
           " · 唤醒后成为你的恐龙（可出战 / 装扮 / 换形象）</div>" +
-        '<div class="sub" style="font-size:11px;color:#8e9db4">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
+        '<div class="sub" style="font-size:11px;color:#62737d">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
       "</div>" +
       rows +
     "</div>";
@@ -16358,7 +16368,7 @@
         modeRow("🗼", "爬塔", "5 环一层 · 每 2 层精英 · 每 5 层首领 · 每 7 层上古凶兽", "btnAdv", "第 " + st.layer + " 层") +
         modeRow("🧭", "远征", "10 环 · 3 波怪物 · 奖励更丰厚", "btnExpedition", "") +
         modeRow("🐲", "首领", "暗影魔龙 · 8 环 · 精英难度 · 奖励最丰厚", "btnBoss", "") +
-        '<div class="sub" style="text-align:center;font-size:12px;margin-top:8px">🔥 下一只神话级 boss：<b style="color:#ffd27a">' +
+        '<div class="sub" style="text-align:center;font-size:12px;margin-top:8px">🔥 下一只神话级 boss：<b style="color:#9a5700">' +
           esc((D.MYTH[mythOfLayer(Math.ceil((st.layer + 1) / 7) * 7)] || {}).name || "上古凶兽") + "</b>（第 " +
           Math.ceil((st.layer + 1) / 7) * 7 + " 层）· 打赢它，它就认你</div>" +
         '<button class="btn ghost block" id="btnMythLobby" style="margin-top:10px">🌟 去神兽阁看六只上古凶兽</button>' +
@@ -17041,7 +17051,7 @@
         '<div class="sub">' + ratingTxt + "</div>" +
         '<div class="hit-target" id="winDino" style="max-width:280px;margin:0 auto"></div>' +
         '<div class="char-big" style="color:var(--gold)">+⭐ ' + got + "</div>" +
-        (mythRes ? '<div class="sub" style="color:' + (mythRes.owned ? '#7be3a9' : '#ffd27a') + '">🐲 ' +
+        (mythRes ? '<div class="sub" style="color:' + (mythRes.owned ? '#1e7a48' : '#9a5700') + '">🐲 ' +
           (mythRes.owned ? "你打赢了「" + esc(mythRes.name) + "」，它认你了 —— 已经收服，去神兽阁看看它"
                          : "你打赢了「" + esc(mythRes.name) + "」，可它还没服气：把它的功课做完再来找它") + "</div>" : "") +
         (f.mode === "adv" ? '<div class="sub">🗼 冒险层数 +1，现在是第 ' + S.state.layer + " 层</div>" : "") +
@@ -19788,9 +19798,10 @@
 })(this);
 
 ;
-/* 恐龙大富翁（v141）—— 蒙台梭利式"真实决策"算术 board game
+/* 恐龙大富翁（v144）—— 蒙台梭利式"真实决策"算术 board game
  *
- * 加减法不是刷题，而是买地 / 付租 / 领收入的真实后果：算对了才成交。
+ * 加减法不是刷题，而是买地 / 付租 / 领收入里的真实数字（先结算，再算式练习，错给线索不扣东西）。
+ * 两种模式：一个人玩（金币/地产长期存）或两个人玩（同屏轮流，各自 30 金币、各攒各的地）。
  * 掷骰走格练专注与预判；机会卡嵌故事道理 + 费曼复述；化石格鼓励探索。
  * 红线：无计时、无排名、不惩罚（算错只给线索不扣东西）、孩子自由选择买/不买/收工。
  * 奖励口径：答题第一次就对走 Store.addStars；整局收工走 Store.grantStars。
@@ -19799,6 +19810,7 @@
   var App = null, S = null;
   var live = null;
   var moveTimer = null;
+  var curMode = "solo";
 
   /* 6x6 外圈 20 格 */
   var RING = (function () {
@@ -19853,6 +19865,22 @@
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
+  /* ---------- 当前行动玩家：单人是存档里的自己，双人是轮到的那位 ---------- */
+  function isDuo() { return live && live.mode === "duo"; }
+  function cur() { return isDuo() ? live.players[live.active] : null; }
+  function getCoins() { return isDuo() ? cur().coins : rec().coins; }
+  function setCoins(v) { if (isDuo()) cur().coins = v; else rec().coins = v; }
+  function getProps() { return isDuo() ? cur().props : rec().props; }
+  function getPos() { return isDuo() ? cur().pos : live.pos; }
+  function setPos(p) { if (isDuo()) cur().pos = p; else live.pos = p; }
+  function ownerOf(i) {
+    if (!isDuo()) return rec().props[i] ? 0 : -1;
+    for (var k = 0; k < live.players.length; k++) if (live.players[k].props[i]) return k;
+    return -1;
+  }
+  function mkPlayer(emoji, name) { return { emoji: emoji, name: name, coins: 30, props: {}, pos: 0 }; }
+  function diceLabel() { return isDuo() ? "🎲 " + cur().name + " 掷骰" : "🎲 掷骰子"; }
+
   /* ---------- 数学题：四选一，第一次就对才记星 ---------- */
   function askMath(a, b, op, onDone) {
     var res = op === "+" ? a + b : a - b;
@@ -19866,7 +19894,9 @@
     opts.sort(function () { return rnd() - 0.5; });
     var first = true;
     var stage = $("mpStage");
-    stage.innerHTML = '<div class="mp-modal"><div class="mp-eq"><b>' + a + '</b><span class="mp-op">' + op + '</span><b>' + b + '</b><span class="mp-op">=</span><b class="mp-res">?</b></div>' +
+    stage.innerHTML = '<div class="mp-modal">' +
+      (isDuo() ? '<div class="mp-who">轮到 ' + cur().emoji + " " + cur().name + "</div>" : "") +
+      '<div class="mp-eq"><b>' + a + '</b><span class="mp-op">' + op + '</span><b>' + b + '</b><span class="mp-op">=</span><b class="mp-res">?</b></div>' +
       '<div class="mp-opts">' + opts.map(function (o) { return '<button class="mp-opt" data-v="' + o + '">' + o + "</button>"; }).join("") + "</div>" +
       '<div class="mp-fb"></div></div>';
     stage.classList.add("show");
@@ -19875,14 +19905,13 @@
         var v = +btn.getAttribute("data-v");
         var fb = stage.querySelector(".mp-fb");
         if (v === res) {
-          if (first) { S.addStars(1, "monopoly"); rec().right++; rec().streak++; if (rec().streak > rec().streakBest) rec().streakBest = rec().streak; }
-          else { rec().right++; rec().streak = 0; }
-          save();
+          if (first) S.addStars(1, "monopoly");
+          countMath(true, first);
           stage.classList.remove("show");
           onDone(true, res);
         } else {
           first = false;
-          rec().wrong++; rec().streak = 0; save();
+          countMath(false);
           fb.textContent = "再想想：" + a + " " + op + " " + b + "。可以掰手指或画格子。";
           btn.disabled = true;
         }
@@ -19890,73 +19919,160 @@
     });
   }
 
+  /* 单人写存档账；双人只记本局 live.stats，不污染单人持久账 */
+  function countMath(ok, first) {
+    var st = live && live.stats;
+    if (st) {
+      if (ok) {
+        st.right++;
+        if (first) { st.streak++; if (st.streak > st.streakBest) st.streakBest = st.streak; }
+        else st.streak = 0;
+      } else { st.wrong++; st.streak = 0; }
+    }
+    if (isDuo()) return;
+    var r = rec();
+    if (ok) {
+      r.right++;
+      if (first) { r.streak++; if (r.streak > r.streakBest) r.streakBest = r.streak; }
+      else r.streak = 0;
+    } else { r.wrong++; r.streak = 0; }
+    save();
+  }
+
   /* ---------- 渲染 ---------- */
-  function render() {
+  function render(mode) {
     stop();
+    if (mode === "solo" || mode === "duo") curMode = mode;
     var view = $("view");
     var r = rec();
+    live = {
+      mode: curMode, pos: 0, rnd: Math.random, busy: false, over: false, rolls: 0, active: 0,
+      stats: { right: 0, wrong: 0, streak: 0, streakBest: 0, turns: 0 }, storyIds: [],
+      players: curMode === "duo" ? [mkPlayer("🐣", "玩家1"), mkPlayer("🦖", "玩家2")] : null
+    };
     view.innerHTML =
       '<div class="mp-wrap">' +
-      '<button class="btn ghost sm" id="mpBack">← 返回</button>' +
-      '<div class="card mp-head"><b>🎲 恐龙大富翁</b><span class="sub">掷骰走格 · 买地算租 · 故事机会</span>' +
-      '<div class="mp-hud"><span>🪙 <b id="mpCoins">' + r.coins + '</b></span><span>🏠 <b id="mpProps">' + Object.keys(r.props).length + '</b></span><span>🎴 <b id="mpStories">' + r.stories.length + '</b></span><span>🔥 <b id="mpStreak">' + r.streak + '</b></span></div></div>' +
+      '<div class="mp-toprow"><button class="btn ghost sm" id="mpBack">← 返回</button><button class="btn ghost sm" id="mpEnd">🧺 收工</button></div>' +
+      '<div class="card mp-head"><div class="mp-title"><h2>🎲 恐龙大富翁</h2><span class="sub">掷骰走格 · 买地算租 · 故事机会</span></div>' +
+      '<div class="mp-mode"><button class="mp-mbtn' + (live.mode === "solo" ? " on" : "") + '" id="mpSolo">👤 一个人玩</button><button class="mp-mbtn' + (live.mode === "duo" ? " on" : "") + '" id="mpDuo">👨‍👩‍👦 两个人玩</button></div>' +
+      (live.mode === "duo"
+        ? '<div class="mp-duo-hud">' + live.players.map(function (p, i) {
+            return '<div class="mp-pcard' + (live.active === i ? " on" : "") + '" id="mpPc' + i + '"><div class="mp-pname">' + p.emoji + " " + p.name + '</div><div class="mp-pcoins">🪙 <b id="mpPcCoins' + i + '">' + p.coins + '</b></div><div class="mp-pprops">🏠 <span id="mpPcProps' + i + '">0</span></div></div>';
+          }).join("") + "</div>"
+        : '<div class="mp-hud"><span>🪙 <b id="mpCoins">' + r.coins + '</b></span><span>🏠 <b id="mpProps">' + Object.keys(r.props).length + '</b></span><span>🎴 <b id="mpStories">' + r.stories.length + '</b></span><span>🔥 <b id="mpStreak">' + r.streak + "</b></span></div>") +
+      "</div>" +
       '<div class="mp-board" id="mpBoard"></div>' +
-      '<div class="mp-center"><button class="btn blue" id="mpDice">🎲 掷骰子</button><div class="mp-msg" id="mpMsg">点骰子出发，走到哪格就处理哪格。</div></div>' +
-      '<div class="mp-actions"><button class="btn ghost sm" id="mpEnd">🧺 收工</button></div>' +
+      '<div class="mp-center"><button class="btn blue" id="mpDice">' + diceLabel() + '</button><div class="mp-msg" id="mpMsg">' + (live.mode === "duo" ? "两个人轮流掷骰子：轮流走格、各自攒金币和地。" : "点骰子出发，走到哪格就处理哪格。") + "</div></div>" +
       '<div class="mp-stage" id="mpStage"></div>' +
       "</div>";
     $("mpBack").onclick = function () { stop(); App.go("home"); };
+    $("mpSolo").onclick = function () { switchMode("solo"); };
+    $("mpDuo").onclick = function () { switchMode("duo"); };
     $("mpDice").onclick = roll;
     $("mpEnd").onclick = endRound;
     drawBoard();
-    live = { pos: 0, rnd: Math.random, busy: false, over: false };
+    syncHud();
     placeToken();
+  }
+
+  /* 切换模式：点当前模式不重建；双人已开掷时换单人先确认，避免静默清空整局 */
+  function switchMode(to) {
+    if (live && live.mode === to && !live.over) return;
+    if (live && live.mode === "duo" && !live.over && (live.rolls || 0) > 0) {
+      var stage = $("mpStage");
+      stage.innerHTML = '<div class="mp-modal"><div class="mp-eq"><b>这局双人还在进行中</b></div>' +
+        '<div class="mp-text">两个人已经掷了 ' + live.rolls + ' 次骰子。换成一个人玩，这局双人的金币和地会清空。</div>' +
+        '<div class="mp-opts"><button class="mp-opt" id="mpKeepDuo">继续双人这局</button><button class="mp-opt" id="mpDropDuo">换一个人玩</button></div></div>';
+      stage.classList.add("show");
+      $("mpKeepDuo").onclick = function () { stage.classList.remove("show"); };
+      $("mpDropDuo").onclick = function () { stage.classList.remove("show"); render("solo"); };
+      return;
+    }
+    render(to);
   }
 
   function drawBoard() {
     var b = $("mpBoard");
-    var r = rec();
+    if (!b) return;
     var html = "";
     RING.forEach(function (xy, i) {
       var t = TILES[i];
-      var owned = !!r.props[i];
-      var cls = "mp-tile t-" + t.t + (owned ? " owned" : "");
+      var owner = ownerOf(i);
+      var cls = "mp-tile t-" + t.t + (owner >= 0 ? " owned" + (isDuo() ? " owner-" + (owner + 1) : "") : "");
+      var priceTxt = "";
+      if (t.t === "prop") {
+        if (owner < 0) priceTxt = t.price;
+        else priceTxt = isDuo() ? live.players[owner].emoji : "我的";
+      }
+      if (t.t === "npc") priceTxt = "租" + t.rent;
       html += '<div class="' + cls + '" id="mpT' + i + '" style="grid-column:' + (xy[0] + 1) + ";grid-row:" + (xy[1] + 1) + '">' +
         '<span class="mp-e">' + t.e + '</span><span class="mp-n">' + esc(t.name) + "</span>" +
-        (t.t === "prop" ? '<span class="mp-p">' + (owned ? "我的" : t.price) + "</span>" : "") +
-        (t.t === "npc" ? '<span class="mp-p">租' + t.rent + "</span>" : "") +
+        (priceTxt !== "" ? '<span class="mp-p">' + priceTxt + "</span>" : "") +
         "</div>";
     });
     b.innerHTML = html;
     // v141e：常驻 token 挂棋盘绝对定位，走格只改 left/top，CSS 过渡才生效（不闪移）
     if (!b.querySelector(".mp-token")) {
-      var tok = document.createElement("div");
-      tok.className = "mp-token";
-      tok.textContent = "🦕";
-      b.appendChild(tok);
+      if (isDuo()) {
+        for (var k = 0; k < 2; k++) {
+          var tk = document.createElement("div");
+          tk.className = "mp-token p" + (k + 1);
+          tk.textContent = k === 0 ? "🦕" : "🦖";
+          b.appendChild(tk);
+        }
+      } else {
+        var tok = document.createElement("div");
+        tok.className = "mp-token";
+        tok.textContent = "🦕";
+        b.appendChild(tok);
+      }
     }
   }
 
   function placeToken() {
     var b = $("mpBoard");
+    if (!b) return;
+    RING.forEach(function (_, i) {
+      var t = $("mpT" + i);
+      if (t && t.classList) t.classList.toggle("here", i === getPos());
+    });
+    if (isDuo()) {
+      ["p1", "p2"].forEach(function (cl, idx) {
+        var tok = b.querySelector(".mp-token." + cl);
+        var p = live.players[idx];
+        var tile = $("mpT" + p.pos);
+        if (!tok || !tile) return;
+        tok.style.left = ((tile.offsetLeft || 0) + (tile.offsetWidth || 0) / 2 - 9) + "px";
+        tok.style.top = ((tile.offsetTop || 0) + (tile.offsetHeight || 0) / 2 - 9) + "px";
+        if (tok.classList) tok.classList.toggle("active", idx === live.active);
+      });
+      return;
+    }
     var tok = b && b.querySelector(".mp-token");
     var tile = $("mpT" + live.pos);
     if (!tok || !tile) return;
-    tok.style.left = (tile.offsetLeft + tile.offsetWidth / 2 - 9) + "px";
-    tok.style.top = (tile.offsetTop + tile.offsetHeight / 2 - 9) + "px";
-    RING.forEach(function (_, i) {
-      var t = $("mpT" + i);
-      if (t && t.classList) t.classList.toggle("here", i === live.pos);
-    });
+    tok.style.left = ((tile.offsetLeft || 0) + (tile.offsetWidth || 0) / 2 - 9) + "px";
+    tok.style.top = ((tile.offsetTop || 0) + (tile.offsetHeight || 0) / 2 - 9) + "px";
   }
 
   function msg(s) { var m = $("mpMsg"); if (m) m.textContent = s; }
   function syncHud() {
     var r = rec();
-    if ($("mpCoins")) $("mpCoins").textContent = r.coins;
-    if ($("mpProps")) $("mpProps").textContent = Object.keys(r.props).length;
-    if ($("mpStories")) $("mpStories").textContent = r.stories.length;
-    if ($("mpStreak")) $("mpStreak").textContent = r.streak;
+    if (isDuo()) {
+      live.players.forEach(function (p, i) {
+        if ($("mpPcCoins" + i)) $("mpPcCoins" + i).textContent = p.coins;
+        if ($("mpPcProps" + i)) $("mpPcProps" + i).textContent = Object.keys(p.props).length;
+        var card = $("mpPc" + i);
+        if (card && card.classList) card.classList.toggle("on", live.active === i);
+      });
+      var dice = $("mpDice");
+      if (dice && !live.busy) dice.textContent = diceLabel();
+    } else {
+      if ($("mpCoins")) $("mpCoins").textContent = r.coins;
+      if ($("mpProps")) $("mpProps").textContent = Object.keys(r.props).length;
+      if ($("mpStories")) $("mpStories").textContent = r.stories.length;
+      if ($("mpStreak")) $("mpStreak").textContent = r.streak;
+    }
   }
 
   /* ---------- 掷骰 + 逐步走格 ---------- */
@@ -19968,101 +20084,149 @@
     var dice = $("mpDice");
     dice.disabled = true;
     dice.textContent = "🎲 " + n;
-    msg("掷出 " + n + "，一步一步走…");
+    msg((isDuo() ? cur().emoji + " " + cur().name + " " : "") + "掷出 " + n + "，一步一步走…");
     var steps = 0;
     function step() {
       if (!live) return;
-      if (steps >= n) { live.busy = false; dice.disabled = false; dice.textContent = "🎲 掷子"; land(); return; }
+      if (steps >= n) { live.busy = false; dice.disabled = false; dice.textContent = diceLabel(); land(); return; }
       steps++;
-      var prev = $("mpT" + live.pos); if (prev) prev.classList.remove("here");
-      live.pos = (live.pos + 1) % RING.length;
-      if (live.pos === 0) { rec().coins += 20; msg("经过起点，领 20 🪙"); syncHud(); save(); }
+      var curPos = getPos();
+      var prev = $("mpT" + curPos); if (prev) prev.classList.remove("here");
+      var np = (curPos + 1) % RING.length;
+      setPos(np);
+      if (np === 0) { setCoins(getCoins() + 20); msg((isDuo() ? cur().emoji + " " + cur().name + " " : "") + "经过起点，领 20 🪙"); syncHud(); save(); }
       placeToken();
       moveTimer = setTimeout(step, 260);
     }
     moveTimer = setTimeout(step, 200);
   }
 
+  /* ---------- 换人（仅双人模式） ---------- */
+  function endTurn() {
+    if (!live || live.mode !== "duo" || live.over) return;
+    live.active = 1 - live.active;
+    live.busy = false;
+    var dice = $("mpDice");
+    if (dice) { dice.disabled = false; }
+    syncHud(); placeToken();
+    var p = cur();
+    msg("轮到 " + p.emoji + " " + p.name + "：点骰子出发！");
+  }
+
   /* ---------- 落地处理 ---------- */
   function land() {
-    var i = live.pos, t = TILES[i], r = rec();
-    r.turns++;
-    if (t.t === "prop" && !r.props[i]) {
-      if (r.coins < t.price) { msg(t.name + " 要 " + t.price + " 🪙，钱不够，先看看别的。"); return; }
+    var i = getPos(), t = TILES[i], r = rec();
+    var own = ownerOf(i);
+    var meIdx = isDuo() ? live.active : 0;
+    if (live && live.stats) live.stats.turns++;
+    if (!isDuo()) r.turns++;
+    if (t.t === "prop" && own < 0) {
+      if (getCoins() < t.price) { msg((isDuo() ? cur().emoji + " " + cur().name + "：" : "") + t.name + " 要 " + t.price + " 🪙，钱不够，先看看别的。"); endTurn(); return; }
       offerBuy(i, t);
-    } else if (t.t === "prop" && r.props[i]) {
+    } else if (t.t === "prop" && own === meIdx) {
       // v141e：金币与对错解耦 —— 落地即入账，算式是练习（错给线索可重试，不扣东西）
-      var inc = t.rent, beforeInc = r.coins;
-      r.coins += inc; syncHud(); save();
+      var inc = t.rent, beforeInc = getCoins();
+      setCoins(beforeInc + inc); syncHud(); save();
       msg("回到自己的 " + t.name + "，收租 +" + inc + " 🪙");
       askMath(beforeInc, inc, "+", function (ok) {
         msg(ok ? "算对了！收租 +" + inc + " 已入账。" : "收租落地就入账；算式再试一次，可以画格子。");
+        endTurn();
       });
+    } else if (t.t === "prop") {
+      // 双人：踩到对方的地，付租金给那位玩家
+      var owner = ownerOf(i), other = live.players[owner];
+      var rentO = Math.min(t.rent, getCoins()), beforeO = getCoins();
+      if (rentO > 0) {
+        setCoins(beforeO - rentO); other.coins += rentO; syncHud(); save();
+        msg("落地付给 " + other.emoji + " " + other.name + " 租金 −" + rentO + " 🪙（" + cur().emoji + " " + cur().name + "）");
+        askMath(beforeO, rentO, "−", function (ok) {
+          msg(ok ? "算对了！租金 −" + rentO + " 已付。" : "租金落地就要付；算式再试一次，可以掰手指。");
+          endTurn();
+        });
+      } else { msg("落地踩到 " + other.emoji + " " + other.name + " 的 " + t.name + "，金币不够，这回合不用付租金。"); endTurn(); }
     } else if (t.t === "npc") {
-      var rent = Math.min(t.rent, r.coins), beforeRent = r.coins;
-      r.coins -= rent; syncHud(); save();
+      var rent = Math.min(t.rent, getCoins()), beforeRent = getCoins();
+      setCoins(beforeRent - rent); syncHud(); save();
       msg("付给 " + t.name + " 租金 −" + rent + " 🪙（落地就要付）");
       askMath(beforeRent, rent, "−", function (ok) {
         msg(ok ? "算对了！付租 −" + rent + " 已结。" : "租金落地就要付；算式再试一次，可以掰手指。");
+        endTurn();
       });
     } else if (t.t === "story") {
       drawStory();
     } else if (t.t === "fossil") {
       var gain = 5 + Math.floor(rnd() * 8);
-      r.coins += gain; r.fossils++;
+      setCoins(getCoins() + gain); if (!isDuo()) r.fossils++;
       msg("🦴 挖到化石！奖励 +" + gain + " 🪙（探索发现）");
-      syncHud(); save();
+      syncHud(); save(); endTurn();
     } else if (t.t === "rest") {
       msg("⛺ 休息站，喘口气，不扣任何东西。");
+      endTurn();
     } else {
       msg("🏁 起点，准备下一圈。");
+      endTurn();
     }
   }
 
   function offerBuy(i, t) {
     var stage = $("mpStage");
-    stage.innerHTML = '<div class="mp-modal"><div class="mp-eq"><b>' + t.e + " " + esc(t.name) + '</b></div>' +
+    stage.innerHTML = '<div class="mp-modal">' +
+      (isDuo() ? '<div class="mp-who">轮到 ' + cur().emoji + " " + cur().name + "</div>" : "") +
+      '<div class="mp-eq"><b>' + t.e + " " + esc(t.name) + '</b></div>' +
       '<div class="mp-opts"><button class="mp-opt" id="mpBuy">买（' + t.price + ' 🪙）</button><button class="mp-opt" id="mpSkip">不买</button></div>' +
-      '<div class="mp-fb">买地要算对找零才成交；不买也完全没关系。</div></div>';
+      '<div class="mp-fb">买就成交，再算找零：找零算式是练习，答对得星，答错只给线索、不扣币；不买也完全没关系。</div></div>';
     stage.classList.add("show");
-    $("mpSkip").onclick = function () { stage.classList.remove("show"); msg("没买 " + t.name + "，继续走。"); };
+    $("mpSkip").onclick = function () { stage.classList.remove("show"); msg("没买 " + t.name + "，继续走。"); endTurn(); };
     $("mpBuy").onclick = function () {
       stage.classList.remove("show");
-      var r = rec();
       // v141e：选择买即成交扣币置地；找零算式是练习，错给线索可重试，不退款不惩罚
-      var beforeBuy = r.coins;
-      r.coins -= t.price; r.props[i] = true;
+      var beforeBuy = getCoins();
+      setCoins(beforeBuy - t.price); getProps()[i] = true;
       drawBoard(); placeToken(); syncHud(); save();
       msg("成交！" + t.name + " 是你的了，−" + t.price + " 🪙");
       askMath(beforeBuy, t.price, "−", function (ok) {
         msg(ok ? "找零算对了！" : "买地已成交；找零算式再试一次，可以掰手指。");
+        endTurn();
       });
     };
   }
 
   function drawStory() {
-    var r = rec();
-    var pool = STORIES.filter(function (s) { return r.stories.indexOf(s.id) === -1; });
+    var seen = isDuo() ? live.storyIds : rec().stories;
+    var pool = STORIES.filter(function (s) { return seen.indexOf(s.id) === -1; });
     var s = pool.length ? pool[Math.floor(rnd() * pool.length)] : STORIES[Math.floor(rnd() * STORIES.length)];
     var stage = $("mpStage");
-    stage.innerHTML = '<div class="mp-modal mp-story"><div class="mp-eq"><b>🎴 ' + esc(s.title) + '</b></div>' +
+    stage.innerHTML = '<div class="mp-modal mp-story">' +
+      (isDuo() ? '<div class="mp-who">轮到 ' + cur().emoji + " " + cur().name + " 抽到机会卡</div>" : "") +
+      '<div class="mp-eq"><b>🎴 ' + esc(s.title) + '</b></div>' +
       '<div class="mp-text">' + esc(s.text) + "</div>" +
       '<div class="mp-moral">💡 ' + esc(s.moral) + "</div>" +
       '<button class="btn blue sm" id="mpRead">🔊 读给我听</button>' +
       '<div class="mp-feyn">用自己的话讲一遍这个故事（讲给家长听也算）：</div>' +
       '<textarea class="mp-tell" id="mpTell" rows="2" placeholder="我来讲…"></textarea>' +
-      '<div class="mp-opts"><button class="mp-opt" id="mpDone">我讲完了 +5 🪙</button><button class="mp-opt" id="mpLater">先存着</button></div></div>';
+      '<div class="mp-fb" id="mpStoryFb"></div>' +
+      '<div class="mp-opts"><button class="mp-opt" id="mpDone">我讲完了 +5 🪙</button><button class="mp-opt" id="mpLater">先跳过</button></div></div>';
     stage.classList.add("show");
     $("mpRead").onclick = function () { if (window.Speak && Speak.speak) Speak.speak(s.text + " " + s.moral); };
-    $("mpLater").onclick = function () { stage.classList.remove("show"); msg("故事存进机会卡，下次再讲。"); };
+    $("mpLater").onclick = function () {
+      if (window.Speak && Speak.stop) Speak.stop();
+      stage.classList.remove("show");
+      msg("这次先跳过，下次抽到再讲。");
+      endTurn();
+    };
     $("mpDone").onclick = function () {
       var tell = $("mpTell");
-      if (!tell || !tell.value.trim()) { msg("先用自己的话讲一句再领币（讲给家长听也算）。"); return; }
-      if (r.stories.indexOf(s.id) === -1) r.stories.push(s.id);
-      r.coins += 5;
+      if (!tell || !tell.value.trim()) {
+        var sfb = $("mpStoryFb");
+        if (sfb) sfb.textContent = "先用自己的话讲一句再领币（讲给家长听也算）。";
+        return;
+      }
+      if (seen.indexOf(s.id) === -1) seen.push(s.id);
+      setCoins(getCoins() + 5);
+      if (window.Speak && Speak.stop) Speak.stop();
       stage.classList.remove("show");
       msg("讲得好！+5 🪙，道理记心里了。");
-      syncHud(); save();
+      syncHud(); if (!isDuo()) save(); endTurn();
     };
   }
 
@@ -20070,19 +20234,29 @@
     if (!live) return;
     stop();
     var r = rec();
-    r.runs++;
+    if (!isDuo()) r.runs++;
     var earned = (live.rolls || 0) >= 3;
     if (earned) { S.grantStars(3, "monopoly-round"); if (S.addXP) S.addXP(9); }
-    save();
+    if (!isDuo()) save();
     var stage = $("mpStage");
     if (!stage) return;
+    var st = live.stats || { right: 0, streakBest: 0, turns: 0 };
+    var detail;
+    if (isDuo()) {
+      detail = "这一局掷了 " + (live.rolls || 0) + " 次骰子：<br>" + live.players.map(function (p) {
+        return p.emoji + " " + p.name + " 攒了 " + p.coins + " 🪙、" + Object.keys(p.props).length + " 块地";
+      }).join("<br>") + "<br>算对 " + st.right + " 题，最长连对 " + st.streakBest + "。";
+    } else {
+      detail = "这局走了 " + st.turns + " 步，攒下 " + r.coins + " 🪙、" + Object.keys(r.props).length + " 块地、" + r.stories.length + " 个故事。<br>算对 " + st.right + " 题，最长连对 " + st.streakBest + "。";
+    }
+    var modeAtEnd = live.mode;
+    live.over = true;
     stage.innerHTML = '<div class="mp-modal"><div class="mp-eq"><b>🧺 收工</b></div>' +
-      '<div class="mp-text">这局走了 ' + r.turns + " 步，攒下 " + r.coins + " 🪙、" + Object.keys(r.props).length + " 块地、" + r.stories.length + " 个故事。<br>算对 " + r.right + " 题，最长连对 " + r.streakBest + "。<br>" + (earned ? "⭐ +3（收工奖励）" : "这局掷骰不足 3 次，收工不发星——多走几格、多算几题再来收工。") + "</div>" +
+      '<div class="mp-text">' + detail + "<br>" + (earned ? "⭐ +3（收工奖励）" : "这局掷骰不足 3 次，收工不发星——多走几格、多算几题再来收工。") + "</div>" +
       '<div class="mp-opts"><button class="mp-opt" id="mpAgain">再来一局</button><button class="mp-opt" id="mpHome">回首页</button></div></div>';
     stage.classList.add("show");
-    $("mpAgain").onclick = function () { stage.classList.remove("show"); render(); };
+    $("mpAgain").onclick = function () { stage.classList.remove("show"); render(modeAtEnd); };
     $("mpHome").onclick = function () { stop(); App.go("home"); };
-    live.over = true;
   }
 
   function stop() {
@@ -20095,24 +20269,26 @@
   window.Monopoly = {
     render: render, stop: stop, setApp: setApp,
     _live: function () { return live; },
-    _rec: rec, _tiles: TILES, _ring: RING, _stories: STORIES,
-    _roll: roll, _land: land, _askMath: askMath
+    _rec: rec, _roll: roll, _askMath: askMath
   };
 })();
+
 ;
-/* 恐龙五子棋（v143）—— 蒙台梭利式专注/预判/坐标启蒙
+/* 恐龙五子棋（v144）—— 蒙台梭利式专注/预判/坐标启蒙
  *
- * 9x9 棋盘（格子≈41px 手指好按），五连获胜。两种模式自由选择：和恐龙下(AI)/和家长下(双人)。
+ * 9x9 棋盘，五连获胜。两种模式自由选择：和恐龙下(AI) / 和家长下(双人同一台手机)。
  * 无计时、无惩罚：输了一局给故事道理不羞耻；悔棋允许（自我纠正）；提示可选（观察材料）。
  * 学习点：坐标数对（列,行）、"再几颗连成五"预判、观察全局。
+ * 双人模式：🐣 玩家1（先手）与 🦖 玩家2（后手）轮流落子，顶部亮着「轮到谁」。
  * 奖励口径：整局结束走 grantStars；不落子不发星。
  */
 (function () {
   var App = null, S = null;
   var N = 9, WIN = 5;
   var live = null;
-  var aiTimer = null;
-  function stop() { if (aiTimer) clearTimeout(aiTimer); aiTimer = null; }
+  var aiTimer = null, hintTimer = null;
+  var curMode = "ai";
+  function stop() { if (aiTimer) clearTimeout(aiTimer); aiTimer = null; if (hintTimer) { clearTimeout(hintTimer); hintTimer = null; } }
 
   function rec() {
     if (!S.state.gomoku) S.state.gomoku = { wins: 0, losses: 0, draws: 0, plays: 0, longest: 0, streak: 0 };
@@ -20125,28 +20301,42 @@
   var END_STORIES = {
     win: { t: "赢了也要看一眼", m: "赢的时候看看自己哪条线连成了五，下次还能用；也看看对方差一点连成的线，学会尊重对手。" },
     lose: { t: "输了一局也没关系", m: "输不是笨，是有一条线没挡住。复盘看一眼那条线，下一局你就多了一双眼睛。" },
-    draw: { t: "平局是互相挡住", m: "谁都没连成五，说明你们都在认真挡对方。坚持和观察同样值得骄傲。" }
+    draw: { t: "平局是互相挡住", m: "谁都没连成五，说明你们都在认真挡对方。坚持和观察同样值得骄傲。" },
+    local: { t: "连成五啦", m: "一起看看这条五连线，也看看对方差一点连成的线。轮流下，下一局换个人先手也行。" }
   };
+
+  function playerName(who) {
+    if (who === 1) return live && live.mode === "local" ? "🐣 玩家1（先手）" : "🐣 你";
+    return live && live.mode === "local" ? "🦖 玩家2（后手）" : "🦖 恐龙";
+  }
+  function shortName(who) {
+    if (who === 1) return live && live.mode === "local" ? "🐣 玩家1" : "🐣 你";
+    return live && live.mode === "local" ? "🦖 玩家2" : "🦖 恐龙";
+  }
 
   function newGame(mode) {
     stop();
-    live = { mode: mode, board: [], turn: 1, moves: [], over: false, result: null };
+    curMode = mode || curMode || "ai";
+    live = { mode: curMode, board: [], turn: 1, moves: [], over: false, result: null };
     for (var i = 0; i < N * N; i++) live.board.push(0);
     draw();
-    msg(mode === "ai" ? "你执 🐣 先走。点一个空位落子。" : "🐣 先走，轮流落子。");
+    syncTurn();
+    msg(live.mode === "ai" ? "你执 🐣 先走。点一个空位落子。" : "🐣 玩家1 先走，两个人轮流落子。");
   }
 
   function render() {
+    stop();
     var view = $("view");
     var r = rec();
     var nums = ""; for (var i = 1; i <= N; i++) nums += "<span>" + i + "</span>";
-    
+
     view.innerHTML =
       '<div class="gk-wrap">' +
-      '<button class="btn ghost sm" id="gkBack">← 返回</button>' +
-      '<div class="card gk-head"><b>⚫ 恐龙五子棋</b><span class="sub">五连获胜 · 先观察再落子</span>' +
-      '<div class="gk-mode"><button class="btn blue sm" id="gkAi">🦖 和恐龙下</button><button class="btn ghost sm" id="gkLocal">👨‍👩‍👦 和家长下</button></div>' +
-      '<div class="gk-hud"><span>🏆 <b id="gkWins">' + r.wins + '</b></span><span>🤝 <b id="gkDraws">' + r.draws + '</b></span><span>📏 最长线 <b id="gkLong">' + r.longest + '</b></span><span>🔥 <b id="gkStreak">' + r.streak + '</b></span></div></div>' +
+      '<div class="card gk-head"><div class="gk-title-row"><button class="btn ghost sm" id="gkBack">← 返回</button><div class="gk-title"><h2>⚫ 恐龙五子棋</h2><span class="sub">五子连成一条线就赢 · 先观察再落子</span></div></div>' +
+      '<div class="gk-mode"><button class="btn blue sm" id="gkAi">🦖 和恐龙下</button><button class="btn ghost sm" id="gkLocal">👨‍👩‍👦 两个人下</button></div>' +
+      '<div class="gk-turn" id="gkTurn"></div>' +
+      '<div class="gk-hud" id="gkHud"><span>🏆 胜局 <b id="gkWins">' + r.wins + '</b></span><span>🤝 平局 <b id="gkDraws">' + r.draws + '</b></span><span>📏 最长线 <b id="gkLong">' + r.longest + '</b></span><span>🔥 连胜 <b id="gkStreak">' + r.streak + '</b></span></div>' +
+      '<div class="gk-local-note" id="gkLocalNote" style="display:none">两个人下：不记输赢，轮流落子；连成五就是最棒的。</div></div>' +
       '<div class="gk-boardwrap"><div class="gk-cols"><span></span>' + nums + '</div>' +
       '<div class="gk-boardrow"><div class="gk-rows">' + nums + '</div><div class="gk-board" id="gkBoard"></div></div></div>' +
       '<div class="gk-msg" id="gkMsg"></div>' +
@@ -20158,8 +20348,8 @@
     $("gkLocal").onclick = function () { newGame("local"); };
     $("gkHint").onclick = hint;
     $("gkUndo").onclick = undo;
-    $("gkNew").onclick = function () { newGame(live ? live.mode : "ai"); };
-    newGame("ai");
+    $("gkNew").onclick = function () { newGame(live ? live.mode : curMode); };
+    newGame(curMode);
   }
 
   function draw() {
@@ -20189,6 +20379,32 @@
     if ($("gkLong")) $("gkLong").textContent = r.longest;
     if ($("gkStreak")) $("gkStreak").textContent = r.streak;
   }
+  function syncTurn() {
+    if (!live) return;
+    var t = $("gkTurn");
+    if (t) {
+      var n1 = live.mode === "local" ? "🐣 玩家1" : "🐣 你";
+      var n2 = live.mode === "local" ? "🦖 玩家2" : "🦖 恐龙";
+      t.innerHTML =
+        '<span class="gk-who p1' + (live.turn === 1 && !live.over ? " on" : "") + '">' + n1 + "</span>" +
+        '<span class="gk-vs">VS</span>' +
+        '<span class="gk-who p2' + (live.turn === 2 && !live.over ? " on" : "") + '">' + n2 + "</span>";
+    }
+    var ai = $("gkAi"), lo = $("gkLocal");
+    if (ai && ai.classList) {
+      ai.classList.toggle("is-on", live.mode === "ai");
+      ai.classList.toggle("blue", live.mode === "ai");
+      ai.classList.toggle("ghost", live.mode !== "ai");
+    }
+    if (lo && lo.classList) {
+      lo.classList.toggle("is-on", live.mode === "local");
+      lo.classList.toggle("blue", live.mode === "local");
+      lo.classList.toggle("ghost", live.mode !== "local");
+    }
+    var hud = $("gkHud"), note = $("gkLocalNote");
+    if (hud && hud.style) hud.style.display = live.mode === "local" ? "none" : "";
+    if (note && note.style) note.style.display = live.mode === "local" ? "" : "none";
+  }
 
   function lineLen(x, y, who) {
     var best = 1;
@@ -20205,22 +20421,24 @@
   function play(x, y, byAi) {
     if (!live || live.over) return;
     if (live.mode === "ai" && live.turn === 2 && !byAi) return;   // AI 思考时孩子不能替它落子
+    if (x < 0 || y < 0 || x >= N || y >= N) return;
     if (live.board[y * N + x]) return;
     var who = live.turn;
     live.board[y * N + x] = who;
     live.moves.push({ x: x, y: y, who: who });
     var len = lineLen(x, y, who);
     var r = rec();
-    if (who === 1 && len > r.longest) { r.longest = len; save(); }
+    if (len > r.longest) { r.longest = len; save(); }
     draw(); syncHud();
     if (len >= WIN) return finish(who);
     if (live.moves.length >= N * N) return finish(0);
     live.turn = who === 1 ? 2 : 1;
+    syncTurn();
     if (live.mode === "ai" && live.turn === 2) {
-      msg("恐龙在想…（列" + (x + 1) + "，行" + (y + 1) + "）");
+      msg("恐龙在想…（你刚下在列" + (x + 1) + "，行" + (y + 1) + "）");
       aiTimer = setTimeout(aiMove, 420);
     } else {
-      msg("轮到 " + (live.turn === 1 ? "🐣" : "🦖") + "。上一手（列" + (x + 1) + "，行" + (y + 1) + "），最长 " + len + " 连。");
+      msg("轮到 " + shortName(live.turn) + " 落子。上一手（列" + (x + 1) + "，行" + (y + 1) + "），最长 " + len + " 连。");
     }
   }
 
@@ -20257,7 +20475,7 @@
     if (best) {
       msg("👀 看看（列" + (best.x + 1) + "，行" + (best.y + 1) + "）：想想放这里能连几颗、对方会不会连成五。");
       var b = $("gkBoard"), el = b && b.querySelector('[data-x="' + best.x + '"][data-y="' + best.y + '"]');
-      if (el) { el.classList.add("last"); setTimeout(function () { el.classList.remove("last"); }, 1500); }
+      if (el) { el.classList.add("last"); if (hintTimer) clearTimeout(hintTimer); hintTimer = setTimeout(function () { el.classList.remove("last"); hintTimer = null; }, 1500); }
     }
   }
 
@@ -20265,12 +20483,14 @@
     if (!live || live.over || !live.moves.length) return;
     stop();
     var n = live.mode === "ai" ? (live.moves.length % 2 === 1 ? 1 : 2) : 1;
+    var lastWho = 0;
     for (var i = 0; i < n && live.moves.length; i++) {
       var m = live.moves.pop();
       live.board[m.y * N + m.x] = 0;
+      lastWho = m.who;
     }
-    live.turn = 1;
-    draw();
+    live.turn = live.mode === "ai" ? 1 : (lastWho || 1);
+    draw(); syncTurn();
     msg("悔棋一步，重新想。没关系，想清楚再落。");
   }
   function winCells(x, y, who) {
@@ -20289,12 +20509,16 @@
     var r = rec();
     r.plays++;
     var key;
-    if (winner === 0) { r.draws++; key = "draw"; }
-    else if (live.mode === "ai") { if (winner === 1) { r.wins++; r.streak++; key = "win"; } else { r.losses++; r.streak = 0; key = "lose"; } }
-    else { key = winner === 1 ? "win" : "lose"; if (winner === 1) r.wins++; else r.losses++; }
+    if (live.mode === "ai") {
+      if (winner === 0) { r.draws++; key = "draw"; }
+      else if (winner === 1) { r.wins++; r.streak++; key = "win"; }
+      else { r.losses++; r.streak = 0; key = "lose"; }
+    } else {
+      key = winner === 0 ? "draw" : "local";
+    }
     var childMoves = live.mode === "ai" ? live.moves.filter(function (m) { return m.who === 1; }).length : live.moves.length;
     if (childMoves >= 5) { S.grantStars(2, "gomoku-game"); if (S.addXP) S.addXP(6); }
-    save(); syncHud();
+    save(); syncHud(); syncTurn();
     var st = END_STORIES[key];
     var stage = $("gkStage");
     if (!stage) return;
@@ -20302,7 +20526,8 @@
       var lm = live.moves[live.moves.length - 1], wc = winCells(lm.x, lm.y, winner), b = $("gkBoard");
       if (b) wc.forEach(function (c) { var el = b.querySelector('[data-x="' + c[0] + '"][data-y="' + c[1] + '"]'); if (el) el.classList.add("gk-win"); });
     }
-    stage.innerHTML = '<div class="gk-modal"><div class="gk-eq"><b>' + (winner === 0 ? "🤝 平局" : winner === 1 ? "🐣 赢了" : "🦖 赢了") + '</b></div>' +
+    var title = winner === 0 ? "🤝 平局" : playerName(winner) + " 赢了";
+    stage.innerHTML = '<div class="gk-modal"><div class="gk-eq"><b>' + title + '</b></div>' +
       '<div class="gk-story"><b>' + esc(st.t) + "</b><br>" + esc(st.m) + "</div>" +
       '<button class="btn blue sm" id="gkRead">🔊 读给我听</button>' +
       '<div class="gk-opts"><button class="gk-opt" id="gkAgain">再来一局</button><button class="gk-opt" id="gkHome">回首页</button></div></div>';
@@ -20313,39 +20538,68 @@
   }
 
   function setApp(a) { App = a; S = a.Store || window.Store; }
-  window.Gomoku = { render: render, setApp: setApp, stop: stop, _live: function () { return live; }, _rec: rec, _play: play, _lineLen: lineLen, _new: newGame, _undo: undo };
+  window.Gomoku = { render: render, setApp: setApp, stop: stop, _live: function () { return live; }, _rec: rec, _play: play, _new: newGame, _undo: undo };
 })();
+
 ;
-/* 沙盒岛（v143）—— 我的世界式自由建造 + 蒙台梭利感官/数感
+/* 沙盒岛（v144）—— 我的世界式自由建造 + 蒙台梭利感官/数感
  *
- * 20x14 格世界：点哪走哪（BFS 逐步走，水/建筑挡路）。走到树/石/莓自动采集；
- * 选材料点空地放置；合成要算对总数（四选一，错给线索可重试不惩罚）；踩到化石丘发现故事。
- * 无目标无计时不失败：想采集就采集、想盖就盖、想逛就逛。库存/世界/发现全持久化。
- * 奖励口径：合成第一次就对 addStars；发现化石 grantStars；放置/采集不发星（避免刷）。
+ * 10x8 格小岛：格子够大看得清。底部「🚶 走路」或选材料，点一格再点一次同一格确认：
+ *   - 走路模式：点同一格两次走过去；到树/石/莓果上自动采集，到化石丘挖故事；点墙可拆回材料
+ *   - 建造模式：选「木墙/石墙/木板」，连点两下草地或沙地就放上去（材料不够会提示去哪采）
+ *   - 合成：用库存里真实的木头做减法，答对第一次才发星；可「先不合成」退出
+ *   - 莓果可以喂恐龙（纯互动，不发星）
+ * 无目标无计时不失败；全部持久化。奖励口径：合成第一次就对 addStars；化石首次发现 grantStars；
+ * 放置/采集/喂食不发星（避免刷）。
  */
 (function () {
   var App = null, S = null;
-  var W = 20, H = 14;
+  var W = 10, H = 8;
   var live = null, walkTimer = null;
   var pending = null, pendTimer = null, newArm = false, newTimer = null;
 
   /* tile: 0草 1水 2沙 3石 4树 5莓 6化石丘 7木墙 8石墙 9木板 */
-  var TILE_E = ["", "🌊", "", "🪨", "🌳", "🫐", "", "🪵", "🧱", "🟫"];
+  var TILE_E = ["", "🌊", "", "🪨", "🌳", "🫐", "🦴", "🪵", "🧱", "🟫"];
+  var TILE_N = ["草地", "水", "沙地", "石头", "树", "莓果丛", "化石丘", "木墙", "石墙", "木板"];
   var MATS = [{ id: "wood", code: 7, e: "🪵", n: "木墙" }, { id: "stone", code: 8, e: "🧱", n: "石墙" }, { id: "plank", code: 9, e: "🟫", n: "木板" }];
-  var RECIPES = [{ out: "plank", cost: { wood: 2 }, n: "2 木 → 1 木板", a: 2, b: 1, op: "+" }];
+  var RECIPES = [{ cost: { wood: 2 } }];
   var DISC_STORIES = [
     { t: "化石丘", m: "挖到一块骨头化石。它曾是真恐龙的一部分——慢慢挖、轻轻刷，耐心才能看见完整的样子。" },
     { t: "琥珀", m: "琥珀里封着一只小虫。树脂滴落的一瞬间被保存了千万年——观察细小的东西，会有大发现。" },
     { t: "脚印", m: "一串脚印通向湖边。跟着证据走，就能猜出谁去过哪里——先观察再下结论。" }
   ];
+  var GUIDE_STEPS = [
+    ["👆", "点一个格子 → 再点一次同一格", "「🚶 走路」模式下，恐龙就一步步走过去。"],
+    ["🌳", "连点两下树 / 石头 / 莓果", "恐龙走过去自动采集：树→🪵木头，石头→🪨石头，莓果→🫐莓果。"],
+    ["🧱", "选一个材料，连点两下草地", "就能放墙（木墙 / 石墙 / 木板）；连点两下墙可以拆掉，收回材料。"],
+    ["🔨", "点「合成木板」", "算一算：用掉 2 根木头，还剩几根？答对就多一块木板。"],
+    ["🦴", "走到化石丘上", "挖出一段古生物的小故事——第一次发现还送 ⭐2。"]
+  ];
 
   function rec() {
-    if (!S.state.sandbox) S.state.sandbox = null;
-    if (!S.state.sandbox) {
+    var sb = S.state.sandbox;
+    if (!sb || !Array.isArray(sb.world) || sb.world.length !== W * H) {
+      // 旧版 20x14 存档：换新岛，但保留仓库 / 发现 / 计数
+      var keep = sb || {};
       var w = genWorld();
-      S.state.sandbox = { world: w, inv: { wood: 0, stone: 0, berry: 0, plank: 0 }, px: 2, py: 2, placed: 0, collected: 0, discovered: [], sel: "wood" };
+      sb = {
+        world: w, inv: keep.inv || { wood: 0, stone: 0, berry: 0, plank: 0 },
+        px: 2, py: 2, placed: keep.placed || 0, collected: keep.collected || 0,
+        discovered: keep.discovered || [], digs: keep.digs || 0, fed: keep.fed || 0,
+        sel: "walk", seenGuide: keep.seenGuide || false, craftWrong: !!keep.craftWrong
+      };
+      S.state.sandbox = sb;
+      if (S && S.save) S.save();
     }
-    return S.state.sandbox;
+    if (!sb.inv) sb.inv = { wood: 0, stone: 0, berry: 0, plank: 0 };
+    if (!sb.inv.berry && sb.inv.berry !== 0) sb.inv.berry = 0;
+    if (["walk", "wood", "stone", "plank"].indexOf(sb.sel) === -1) sb.sel = "walk";
+    if (!sb.discovered) sb.discovered = [];
+    if (typeof sb.placed !== "number") sb.placed = 0;
+    if (typeof sb.collected !== "number") sb.collected = 0;
+    if (typeof sb.fed !== "number") sb.fed = 0;
+    if (typeof sb.craftWrong !== "boolean") sb.craftWrong = false;
+    return sb;
   }
   function save() { if (S.save) S.save(); }
   function $(id) { return document.getElementById(id); }
@@ -20356,54 +20610,85 @@
     var w = [];
     for (var i = 0; i < W * H; i++) {
       var r = rnd();
-      w.push(r < 0.10 ? 1 : r < 0.18 ? 2 : r < 0.26 ? 3 : r < 0.36 ? 4 : r < 0.42 ? 5 : r < 0.45 ? 6 : 0);
+      w.push(r < 0.08 ? 1 : r < 0.18 ? 2 : r < 0.28 ? 3 : r < 0.41 ? 4 : r < 0.48 ? 5 : r < 0.53 ? 6 : 0);
     }
-    w[2 * W + 2] = 0;
+    // 出生点 (2,2) 周围 2x2 清成草地，保证起步不会被水/树围住
+    w[2 * W + 2] = 0; w[2 * W + 3] = 0; w[3 * W + 2] = 0; w[3 * W + 3] = 0;
     return w;
   }
 
   function render() {
     stop();
+    if (pendTimer) { clearTimeout(pendTimer); pendTimer = null; }
+    pending = null;
     var r = rec();
     live = { busy: false };
     var view = $("view");
     view.innerHTML =
       '<div class="sb-wrap">' +
-      '<button class="btn ghost sm" id="sbBack">← 返回</button>' +
-      '<div class="card sb-head"><b>🏝️ 沙盒岛</b><span class="sub">点哪走哪 · 采集 · 放置 · 合成 · 探索</span>' +
+      '<div class="card sb-head"><div class="sb-titlerow"><button class="btn ghost sm" id="sbBack">← 返回</button><div class="sb-title"><h2>🏝️ 沙盒岛</h2><span class="sub">采集 · 建造 · 合成 · 探索</span></div><button class="btn ghost sm" id="sbHow">❓ 怎么玩</button></div>' +
       '<div class="sb-inv" id="sbInv"></div>' +
-      '<div class="sb-hud"><span>🧱 放置 <b id="sbPlaced">' + r.placed + '</b></span><span>🧺 采集 <b id="sbCollected">' + r.collected + '</b></span><span>🦴 发现 <b id="sbDisc">' + r.discovered.length + "</b></span></div></div>" +
+      '<div class="sb-hud"><span>🧱 放墙 <b id="sbPlaced">' + r.placed + '</b></span><span>🧺 采集 <b id="sbCollected">' + r.collected + '</b></span><span>🦴 发现 <b id="sbDisc">' + r.discovered.length + "</b></span></div></div>" +
       '<div class="sb-mats" id="sbMats"></div>' +
       '<div class="sb-board" id="sbBoard"></div>' +
-      '<div class="sb-msg" id="sbMsg">点一个格子走过去；走到树/石/莓自动采集，选材料点空地放置。</div>' +
-      '<div class="sb-actions"><button class="btn blue sm" id="sbCraft">🔨 合成</button><button class="btn ghost sm" id="sbNew">🌍 新岛</button></div>' +
+      '<div class="sb-legend" id="sbLegend"><span>🌊 水不能走</span><span>🌳 树→🪵</span><span>🪨 石头：走过去采 +1</span><span>🫐 莓果→喂恐龙</span><span>🦴 化石→故事</span><span>🧱 墙可拆</span></div>' +
+      '<div class="sb-msg" id="sbMsg">点格子两次确认：走路去采集，选材料再点两下放墙。</div>' +
+      '<div class="sb-actions"><button class="btn blue sm" id="sbCraft">🔨 合成木板</button><button class="btn ghost sm" id="sbFeed">🫐 喂恐龙</button><button class="btn ghost sm" id="sbNew">🌍 新岛</button></div>' +
       '<div class="sb-stage" id="sbStage"></div>' +
       "</div>";
     $("sbBack").onclick = function () { stop(); App.go("home"); };
-    $("sbCraft").onclick = craft;
+    $("sbHow").onclick = function () { if (live && live.busy) { msg("🦕 正在走过去，等它走到再点。"); return; } showGuide(); };
+    $("sbCraft").onclick = function () { if (live && live.busy) { msg("🦕 正在走过去，等它走到再点。"); return; } craft(); };
+    $("sbFeed").onclick = function () { if (live && live.busy) { msg("🦕 正在走过去，等它走到再点。"); return; } feed(); };
     $("sbNew").onclick = function () {
       if (!newArm) { newArm = true; msg("再点一次「🌍 新岛」换新岛（材料和发现都保留）。"); clearTimeout(newTimer); newTimer = setTimeout(function () { newArm = false; }, 2000); return; }
       clearTimeout(newTimer); newArm = false;
       var old = rec(), keepInv = old.inv, keepDisc = old.discovered.slice();
-      S.state.sandbox = null; var nr = rec(); nr.inv = keepInv; nr.discovered = keepDisc; save(); render();
+      S.state.sandbox = null; var nr = rec(); nr.inv = keepInv; nr.discovered = keepDisc; nr.seenGuide = true; save(); render();
     };
     drawMats(); drawInv(); drawBoard();
+    if (!r.seenGuide) { r.seenGuide = true; save(); showGuide(); }
+  }
+
+  function showGuide() {
+    var stage = $("sbStage");
+    if (!stage) return;
+    stage.innerHTML = '<div class="sb-modal sb-guide"><div class="sb-eq"><b>🏝️ 怎么玩沙盒岛</b></div>' +
+      '<div class="sb-guide-list">' + GUIDE_STEPS.map(function (g) {
+        return '<div class="sb-guide-row"><span class="sb-guide-ico">' + g[0] + '</span><div><b>' + esc(g[1]) + "</b><small>" + esc(g[2]) + "</small></div></div>";
+      }).join("") + "</div>" +
+      '<div class="sb-text">没有时间限制，也不会失败——想采集就采集，想盖就盖，想逛就逛。</div>' +
+      '<div class="sb-opts"><button class="sb-opt sb-go" id="sbGuideOk">开始探索 ▶</button></div></div>';
+    stage.classList.add("show");
+    $("sbGuideOk").onclick = function () { stage.classList.remove("show"); msg("先点一个格子，再点一次同一格确认。"); };
   }
 
   function drawInv() {
     var r = rec();
     var el = $("sbInv");
-    if (el) el.innerHTML = "🪵" + r.inv.wood + " 🪨" + r.inv.stone + " 🫐" + r.inv.berry + " 🟫" + r.inv.plank;
+    if (!el) return;
+    el.innerHTML =
+      '<span class="sb-inv-item">🪵 木头 <b>' + r.inv.wood + '</b></span>' +
+      '<span class="sb-inv-item">🪨 石头 <b>' + r.inv.stone + '</b></span>' +
+      '<span class="sb-inv-item">🫐 莓果 <b>' + r.inv.berry + '</b></span>' +
+      '<span class="sb-inv-item">🟫 木板 <b>' + r.inv.plank + '</b></span>';
   }
   function drawMats() {
     var r = rec();
     var el = $("sbMats");
     if (!el) return;
-    el.innerHTML = MATS.map(function (m) {
-      return '<button class="sb-mat' + (r.sel === m.id ? " on" : "") + '" data-m="' + m.id + '">' + m.e + " " + m.n + "（" + r.inv[m.id] + "）</button>";
+    var html = '<button class="sb-mat sb-walk' + (r.sel === "walk" ? " on" : "") + '" data-m="walk">🚶 走路</button>';
+    html += MATS.map(function (m) {
+      return '<button class="sb-mat' + (r.sel === m.id ? " on" : "") + '" data-m="' + m.id + '">' + m.e + " " + m.n + " ×" + r.inv[m.id] + "</button>";
     }).join("");
+    el.innerHTML = html;
     Array.prototype.forEach.call(el.children, function (b) {
-      b.onclick = function () { r.sel = b.getAttribute("data-m"); save(); drawMats(); msg("已选 " + b.textContent + "，点空地放置。"); };
+      b.onclick = function () {
+        clearPend();
+        r.sel = b.getAttribute("data-m"); save(); drawMats();
+        var m = MATS.filter(function (x) { return x.id === r.sel; })[0];
+        msg(m ? "现在是建造模式：连点两下草地/沙地放「" + m.n + "」（现在有 " + m.n + " ×" + r.inv[m.id] + "）；点「🚶 走路」回去走动。" : "现在是走路模式：点一个格子，再点一次走过去。");
+      };
     });
   }
   function drawBoard() {
@@ -20415,8 +20700,8 @@
     var html = "";
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
       var t = r.world[y * W + x];
-      html += '<button class="sb-tile t' + t + '" data-x="' + x + '" data-y="' + y + '" style="grid-column:' + (x + 1) + ";grid-row:" + (y + 1) + '">' +
-        (t === 6 ? "❓" : TILE_E[t]) + "</button>";
+      html += '<button class="sb-tile t' + t + (r.px === x && r.py === y ? " here" : "") + '" data-x="' + x + '" data-y="' + y + '" style="grid-column:' + (x + 1) + ";grid-row:" + (y + 1) + '" aria-label="' + TILE_N[t] + '">' +
+        TILE_E[t] + "</button>";
     }
     tiles.innerHTML = html;
     Array.prototype.forEach.call(tiles.children, function (el) {
@@ -20427,20 +20712,54 @@
   function moveToken() {
     var r = rec(), tk = $("sbToken");
     if (tk) { tk.style.left = ((r.px + 0.5) / W * 100) + "%"; tk.style.top = ((r.py + 0.5) / H * 100) + "%"; }
+    var tiles = $("sbTiles");
+    if (tiles) Array.prototype.forEach.call(tiles.children, function (el) {
+      if (el.classList) el.classList.toggle("here", +el.getAttribute("data-x") === r.px && +el.getAttribute("data-y") === r.py);
+    });
   }
   function clearPend() {
-    var el = document.querySelector(".sb-tile.sb-pend"); if (el) el.classList.remove("sb-pend");
+    if (pendTimer) { clearTimeout(pendTimer); pendTimer = null; }
+    var el = document.querySelector(".sb-tile.sb-pend"); if (el && el.classList) el.classList.remove("sb-pend");
     pending = null;
   }
+  function markPend(x, y) {
+    var el = document.querySelector('.sb-tile[data-x="' + x + '"][data-y="' + y + '"]');
+    if (el && el.classList) el.classList.add("sb-pend");
+  }
+  function planFor(x, y, t, r) {
+    if (t === 7 || t === 8 || t === 9) {
+      var back = t === 7 ? "木墙→木头" : t === 8 ? "石墙→石头" : "木板→木板";
+      return { label: "拆掉" + TILE_N[t] + "（" + back + "收回）", run: function () { act(x, y); } };
+    }
+    if (t === 4) return { label: "走过去采木头 +1 🪵", run: function () { goTo(x, y); } };
+    if (t === 3) return { label: "走过去采石头 +1 🪨", run: function () { goTo(x, y); } };
+    if (t === 5) return { label: "走过去采莓果 +1 🫐", run: function () { goTo(x, y); } };
+    if (t === 6) return { label: "走过去挖化石、听故事", run: function () { goTo(x, y); } };
+    // t === 0 草地 / 2 沙地
+    if (r.sel !== "walk") {
+      var m = MATS.filter(function (z) { return z.id === r.sel; })[0];
+      if (x === r.px && y === r.py) return { noArm: true, run: function () { msg("你正站在这格上，先走到别处再放材料。"); } };
+      if (r.inv[m.id] <= 0) return { noArm: true, run: function () { msg("没有" + m.n + "了——先去采材料（树→木头、石头→石头），或用「🔨 合成木板」。"); } };
+      return { label: "放下" + m.n + "（用 1，库存 " + r.inv[m.id] + "）", run: function () { act(x, y); } };
+    }
+    return { label: "走过去（" + TILE_N[t] + "）", run: function () { goTo(x, y); } };
+  }
   function tileClick(x, y) {
+    if (!live) return;
     var r = rec();
-    if (pending && pending.x === x && pending.y === y) { clearTimeout(pendTimer); clearPend(); goTo(x, y); return; }
-    clearPend(); pending = { x: x, y: y };
-    var el = document.querySelector('.sb-tile[data-x="' + x + '"][data-y="' + y + '"]'); if (el) el.classList.add("sb-pend");
-    var t = r.world[y * W + x], sel = MATS.filter(function (m) { return m.id === r.sel; })[0];
-    var act = t === 4 ? "走过去采木" : t === 3 ? "走过去采石" : t === 5 ? "走过去采莓" : t === 6 ? "走过去挖化石" : (t === 7 || t === 8 || t === 9) ? "拆掉它收回材料" : (t === 0 || t === 2) ? "走过去 / 放" + (sel ? sel.n : "材料") : "走过去";
-    msg("再点一次同一格：" + act + "。");
-    clearTimeout(pendTimer); pendTimer = setTimeout(clearPend, 2000);
+    if (pending && pending.x === x && pending.y === y) {
+      var run = pending.run; clearTimeout(pendTimer); clearPend(); run(); return;
+    }
+    clearPend();
+    var t = r.world[y * W + x];
+    if (t === 1) { msg("🌊 那是水，走不过去哦。换个格子试试。"); return; }
+    var plan = planFor(x, y, t, r);
+    if (!plan) return;
+    if (plan.noArm) { plan.run(); return; }
+    pending = { x: x, y: y, run: plan.run };
+    markPend(x, y);
+    msg("再点一次同一格：" + plan.label + "。");
+    clearTimeout(pendTimer); pendTimer = setTimeout(clearPend, 2500);
   }
   function msg(s) { var m = $("sbMsg"); if (m) m.textContent = s; }
   function syncHud() {
@@ -20454,6 +20773,7 @@
   function blocked(t) { return t === 1 || t === 7 || t === 8 || t === 9; }
   function bfs(sx, sy, tx, ty) {
     var r = rec();
+    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return null;
     if (blocked(r.world[ty * W + tx])) return null;
     var prev = {}, q = [[sx, sy]], seen = {};
     seen[sy * W + sx] = true;
@@ -20476,10 +20796,16 @@
   }
 
   function goTo(tx, ty) {
+    if (!live) return;
     var r = rec();
     if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; }
     var path = bfs(r.px, r.py, tx, ty);
-    if (!path) { var tt = r.world[ty * W + tx]; if (tt === 7 || tt === 8 || tt === 9) { act(tx, ty); return; } msg("那里走不过去（水或建筑挡路），换个点试试。"); return; }
+    if (!path) {
+      var tt = r.world[ty * W + tx];
+      if (tt === 7 || tt === 8 || tt === 9) { act(tx, ty); return; }
+      msg("那里走不过去（水或墙挡路），换个格子试试。");
+      return;
+    }
     if (!path.length) { act(tx, ty); return; }
     live.busy = true;
     var i = 0;
@@ -20488,19 +20814,20 @@
       if (i >= path.length) { live.busy = false; act(tx, ty); return; }
       r.px = path[i][0]; r.py = path[i][1]; i++;
       moveToken();
-      walkTimer = setTimeout(step, 160);
+      walkTimer = setTimeout(step, 150);
     }
     step();
   }
 
   function act(tx, ty) {
     var r = rec();
-    var t = r.world[ty * W + tx];
-    if (t === 4) { r.inv.wood++; r.collected++; r.world[ty * W + tx] = 0; msg("🪵 采到木头 +1（共 " + r.inv.wood + "）"); }
-    else if (t === 3) { r.inv.stone++; r.collected++; r.world[ty * W + tx] = 0; msg("🪨 采到石头 +1（共 " + r.inv.stone + "）"); }
-    else if (t === 5) { r.inv.berry++; r.collected++; r.world[ty * W + tx] = 0; msg("🫐 采到莓果 +1（共 " + r.inv.berry + "）"); }
+    var idx = ty * W + tx;
+    var t = r.world[idx];
+    if (t === 4) { r.inv.wood++; r.collected++; r.world[idx] = 0; msg("🪵 采到木头 +1（共 " + r.inv.wood + "）"); }
+    else if (t === 3) { r.inv.stone++; r.collected++; r.world[idx] = 0; msg("🪨 采到石头 +1（共 " + r.inv.stone + "）"); }
+    else if (t === 5) { r.inv.berry++; r.collected++; r.world[idx] = 0; msg("🫐 采到莓果 +1（共 " + r.inv.berry + "）"); }
     else if (t === 6) {
-      r.world[ty * W + tx] = 0;
+      r.world[idx] = 0;
       r.digs = (r.digs || 0) + 1;
       var d = DISC_STORIES[(r.digs - 1) % DISC_STORIES.length];
       var isNew = r.discovered.indexOf(d.t) === -1;
@@ -20510,22 +20837,32 @@
     }
     else if (t === 7 || t === 8 || t === 9) {
       var back = t === 7 ? "wood" : t === 8 ? "stone" : "plank";
-      r.world[ty * W + tx] = 0; r.inv[back]++; r.placed = Math.max(0, r.placed - 1);
-      msg("🧹 拆掉了，材料收回。可以重新规划，不用换新岛。");
+      r.world[idx] = 0; r.inv[back]++; r.placed = Math.max(0, r.placed - 1);
+      msg("🧹 拆掉了，材料收回（现在 " + (back === "wood" ? "木头 " + r.inv.wood : back === "stone" ? "石头 " + r.inv.stone : "木板 " + r.inv.plank) + "）。可以重新规划，不用换新岛。");
     }
     else if (t === 0 || t === 2) {
       var m = MATS.filter(function (x) { return x.id === r.sel; })[0];
-      if (tx === r.px && ty === r.py) { msg("先走开一格再放，别把自己封进墙里。"); }
-      else if (r.inv[m.id] > 0) { r.inv[m.id]--; r.world[ty * W + tx] = m.code; r.placed++; msg("🧱 放下 " + m.n + "（剩 " + r.inv[m.id] + "）"); }
-      else msg("没有 " + m.n + " 了，先去采对应材料（木墙←树、石墙←石、木板←合成）。");
+      if (!m) { msg("走到了" + TILE_N[t] + "。"); }
+      else if (tx === r.px && ty === r.py) { msg("你正站在这格上，先走开一格再放，别把自己封进墙里。"); }
+      else if (r.inv[m.id] > 0) { r.inv[m.id]--; r.world[idx] = m.code; r.placed++; msg("🧱 放下 " + m.n + "（剩 " + r.inv[m.id] + "）"); }
+      else msg("没有 " + m.n + " 了——树给木头、石头给石头，木板要合成（🔨）。");
     }
     save(); drawBoard(); syncHud();
   }
 
+  function feed() {
+    var r = rec();
+    if (r.inv.berry <= 0) { msg("还没有莓果——走到 🫐 莓果丛上采一些，再来喂恐龙。"); return; }
+    r.inv.berry--; r.fed = (r.fed || 0) + 1; save(); syncHud();
+    msg("🦕 啊呜！真好吃～ 已经喂了 " + r.fed + " 颗莓果。");
+    if (App && App.hearts) { try { App.hearts(); } catch (e) {} }
+  }
+
   function showStory(d) {
     var stage = $("sbStage");
+    if (!stage) return;
     stage.innerHTML = '<div class="sb-modal"><div class="sb-eq"><b>🦴 ' + esc(d.t) + '</b></div><div class="sb-text">' + esc(d.m) + "</div>" +
-      '<div class="sb-opts"><button class="sb-opt" id="sbOk">记住啦</button></div></div>';
+      '<div class="sb-opts"><button class="sb-opt sb-go" id="sbOk">记住啦</button></div></div>';
     stage.classList.add("show");
     $("sbOk").onclick = function () { stage.classList.remove("show"); };
   }
@@ -20533,7 +20870,7 @@
   function craft() {
     var r = rec();
     var rc = RECIPES[0];
-    if (r.inv.wood < rc.cost.wood) { msg("合成木板要 2 木，你现在 " + r.inv.wood + " 木，先去采树。"); return; }
+    if (r.inv.wood < rc.cost.wood) { msg("合成木板要 2 根木头，你现在只有 " + r.inv.wood + " 根——先去采树（🌳）。"); return; }
     var stage = $("sbStage");
     if (!stage) return;
     var have = r.inv.wood, use = rc.cost.wood;
@@ -20542,9 +20879,9 @@
     while (opts.length < 4 && g++ < 60) { var d = res + (Math.floor(rnd() * 7) - 3); if (d !== res && d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
     while (opts.length < 4) opts.push(res + opts.length + 1);
     opts.sort(function () { return rnd() - 0.5; });
-    var first = true;
+    var first = !r.craftWrong;
     stage.innerHTML = '<div class="sb-modal"><div class="sb-eq"><b>' + have + '</b><span class="sb-op">−</span><b>' + use + '</b><span class="sb-op">=</span><b class="sb-res">?</b></div>' +
-      '<div class="sb-text">你有 ' + have + ' 木，合成木板用掉 ' + use + ' 木，还剩几木？</div>' +
+      '<div class="sb-text">你有 ' + have + ' 根木头，合成木板用掉 ' + use + ' 根，还剩几根？</div>' +
       '<div class="sb-opts">' + opts.map(function (o) { return '<button class="sb-opt" data-v="' + o + '">' + o + "</button>"; }).join("") + "</div>" +
       '<div class="sb-fb"></div>' +
       '<button class="btn ghost sm" id="sbCraftCancel" style="margin-top:8px">先不合成</button></div>';
@@ -20555,12 +20892,14 @@
         var v = +btn.getAttribute("data-v");
         if (v === res) {
           if (first) { S.addStars(1, "sandbox-craft"); }
+          r.craftWrong = false;
           r.inv.wood -= rc.cost.wood; r.inv.plank++;
           save(); syncHud();
           stage.classList.remove("show");
           msg("🔨 合成成功：木板 +1（共 " + r.inv.plank + "）");
         } else {
           first = false;
+          r.craftWrong = true; save();
           stage.querySelector(".sb-fb").textContent = "再想想：" + have + " − " + use + "。可以掰手指。";
           btn.disabled = true;
         }
@@ -20568,10 +20907,14 @@
     });
   }
 
-  function stop() { if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; } if (live) live.busy = false; }
+  function stop() { if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; } if (pendTimer) { clearTimeout(pendTimer); pendTimer = null; } if (newTimer) { clearTimeout(newTimer); newTimer = null; } pending = null; newArm = false; if (live) { live.busy = false; } }
   function setApp(a) { App = a; S = a.Store || window.Store; }
-  window.Sandbox = { render: render, stop: stop, setApp: setApp, _rec: rec, _goTo: goTo, _act: act, _bfs: bfs, _craft: craft, _live: function () { return live; } };
+  window.Sandbox = {
+    render: render, stop: stop, setApp: setApp, _rec: rec, _goTo: goTo, _act: act, _bfs: bfs, _craft: craft,
+    _feed: feed, _W: W, _H: H
+  };
 })();
+
 ;
 /* ===== 应用主控：路由 / 首页成长中心 / 顶栏 / 特效 / 进化庆祝 / PWA 安装提示 =====
  * 设计原则（蒙台梭利 + 游戏化）：
@@ -20817,14 +21160,14 @@
       if (it && it.tier > topRarity) topRarity = it.tier;
     });
     if (eqCount >= 2 || topRarity >= 3) {
-      stageBadge += ' <span class="stage-badge s3" style="border-color:#a87a2e;color:#ffd08a">🛡 战甲形态</span>';
+      stageBadge += ' <span class="stage-badge s3" style="border-color:#e8a25a;color:#b2530b">🛡 战甲形态</span>';
     }
 
     var view = document.getElementById("view");
     view.innerHTML =
-      '<div class="view">' +
-      '<div class="card" style="text-align:center">' +
-        '<div class="sub">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
+      '<div class="view home-v144">' +
+      '<div class="card home-hero" style="text-align:center">' +
+        '<div class="hero-kicker">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
         '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
         stageBadge +
         growthRoad(stage, d.xp) +
@@ -20850,9 +21193,9 @@
         T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
         T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
-        T("btnMonopoly", "🎲", "恐龙大富翁", "掷骰走格 · 买地算租 · 故事机会", "orange") +
-        T("btnGomoku", "⚫", "恐龙五子棋", "五连获胜 · 先观察再落子", "ghost") +
-        T("btnSandbox", "🏝️", "沙盒岛", "采集 · 放置 · 合成 · 自由探索", "green") +
+        T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
+        T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
+        T("btnSandbox", "🏝️", "沙盒岛", "点格子采集 · 放墙 · 合成木板", "green") +
         T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
         T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +

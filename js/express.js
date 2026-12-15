@@ -464,7 +464,7 @@
           '<button class="btn ghost block" id="tkPeek">👀 我先看老师的讲法</button>' +
         "</div>" +
         (canVoice ? "" : '<div class="sub" style="font-size:11px;text-align:left;margin-top:6px">这台设备现在不能听写，用打字讲也一样算数。</div>') +
-        (live.voiceNote ? '<div class="sub" style="font-size:11px;text-align:left;color:#ffd27a">' + esc(live.voiceNote) + "</div>" : "") +
+        (live.voiceNote ? '<div class="sub" style="font-size:11px;text-align:left;color:#9a5700">' + esc(live.voiceNote) + "</div>" : "") +
       "</div>";
     }
 

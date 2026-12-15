@@ -242,14 +242,14 @@
       if (it && it.tier > topRarity) topRarity = it.tier;
     });
     if (eqCount >= 2 || topRarity >= 3) {
-      stageBadge += ' <span class="stage-badge s3" style="border-color:#a87a2e;color:#ffd08a">🛡 战甲形态</span>';
+      stageBadge += ' <span class="stage-badge s3" style="border-color:#e8a25a;color:#b2530b">🛡 战甲形态</span>';
     }
 
     var view = document.getElementById("view");
     view.innerHTML =
-      '<div class="view">' +
-      '<div class="card" style="text-align:center">' +
-        '<div class="sub">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
+      '<div class="view home-v144">' +
+      '<div class="card home-hero" style="text-align:center">' +
+        '<div class="hero-kicker">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
         '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
         stageBadge +
         growthRoad(stage, d.xp) +
@@ -275,9 +275,9 @@
         T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
         T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
         T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
-        T("btnMonopoly", "🎲", "恐龙大富翁", "掷骰走格 · 买地算租 · 故事机会", "orange") +
-        T("btnGomoku", "⚫", "恐龙五子棋", "五连获胜 · 先观察再落子", "ghost") +
-        T("btnSandbox", "🏝️", "沙盒岛", "采集 · 放置 · 合成 · 自由探索", "green") +
+        T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
+        T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
+        T("btnSandbox", "🏝️", "沙盒岛", "点格子采集 · 放墙 · 合成木板", "green") +
         T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
         T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
       "</div>" +
