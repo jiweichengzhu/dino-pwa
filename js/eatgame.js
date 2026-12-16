@@ -458,6 +458,9 @@
       try { window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); } catch (e2) {}
     };
   }
+  function cheerPlayer(name) {
+    if (e3d && e3d.player && window.G3D && window.G3D.playAnim) window.G3D.playAnim(e3d.player, name || "attack", { once: true });
+  }
   function update3D(dt) {
     if (!e3d || !live || !e3d.view) return;
     dt = dt || 0;
@@ -1569,6 +1572,7 @@
       renderEnts();
       floatText("😋 吃掉了！");
       live.eaten += 1;
+      cheerPlayer("attack");
       rec().eaten = (rec().eaten || 0) + 1;
       var heal = healAmount(gain);                       // 吃掉小的能回血：它的一半，最多 HEAL_MAX
       healBy(heal);
@@ -1663,6 +1667,7 @@
           live.ruinCount += 1;
           var just = markRight(before, out.n, "+", res);
           live.busy = false;
+          cheerPlayer("jump");
           var topped = addPower(out.n);
           syncHud();
           tip("遗迹里是宝库：力量 " + before + " → " + live.power);
@@ -1705,6 +1710,7 @@
         live.traps += 1;
         var just = markRight(before, taken, "−", res);
         live.busy = false;
+        cheerPlayer("jump");
         syncHud();
         tip("遗迹里是陷阱：力量 " + before + " → " + live.power + "（力量最少留 " + MIN_POWER + " 点）");
         floatText("💥 力量 −" + taken);
@@ -1743,6 +1749,7 @@
         clearMiss(miss.a, miss.b, miss.op);
         var just = markRight(miss.a, miss.b, miss.op, res);
         live.busy = false;
+        cheerPlayer("attack");
         var topped = addPower(live.reviewBonus);
         syncHud();
         tip("复习古迹：这道题你算对了！力量 +" + live.reviewBonus + "（错题本里划掉一条）");

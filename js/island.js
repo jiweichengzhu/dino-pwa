@@ -1353,6 +1353,7 @@
     if (!c || G.paused) return;
     G.paused = true;
     if (window.FX) FX.play("pickup");
+    if (view3d && view3d.player && window.G3D && G3D.playAnim) G3D.playAnim(view3d.player, "jump", { once: true });
     var loot = rollChest();
     G.chests.splice(i, 1);
     S.addGrowth("小岛宝箱开出了奖励", "🎁");

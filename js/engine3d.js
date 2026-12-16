@@ -119,8 +119,15 @@
   /* 把动态对象子树里由本引擎创建的几何体释放掉（模板 prim 未标 owned，不会被误删） */
   G3D.disposeObj = function (obj) {
     if (!obj) return;
+    if (obj.userData) obj.userData._disposed = true;
     obj.traverse(function (o) {
       if (o.geometry && o.geometry.__owned) { try { o.geometry.dispose(); } catch (e) {} }
+      if (o.material) {
+        var ms = Array.isArray(o.material) ? o.material : [o.material];
+        for (var i = 0; i < ms.length; i++) {
+          if (ms[i] && ms[i].__owned) { try { ms[i].dispose(); } catch (e2) {} }
+        }
+      }
     });
   };
 
@@ -389,6 +396,221 @@
     return root;
   }
 
+  /* ===== v149：CC0 真实恐龙 GLB 模型（Quaternius / Gobkit）按需加载与替换 =====
+   * 模型随 PWA 本地打包在 assets/models/dinos/，由 Service Worker 运行时缓存；离线/无 WebGL/
+   * 加载失败时保留程序化低模恐龙。加载完成后在后台把同一只恐龙的可见模型换成带骨骼动画的真模型，
+   * 不阻塞进场，也不改任何游戏数值/规则。 */
+  var MODEL_DEF = {
+    ther: { file: "Trex.glb", h: 1.85 },
+    rapt: { file: "Velociraptor.glb", h: 1.25 },
+    cera: { file: "Triceratops.glb", h: 1.55 },
+    steg: { file: "Stegosaurus.glb", h: 1.45 },
+    saur: { file: "Apatosaurus.glb", h: 1.6 },
+    anky: { file: "Ankylosaurus_gobkit.glb", h: 1.15 },
+    spin: { file: "Spinosaurus_gobkit.glb", h: 1.75 },
+    pter: { file: "Pterodactylus_gobkit.glb", h: 1.45 }
+  };
+  var MODEL_DIR = "assets/models/dinos/";
+  var modelTpl = {}, modelPending = {}, modelBroken = {};
+  var MODEL_GEAR_NOMINAL = {
+    headwear: [0, 0.32, 0.02], weapon: [0.5, 1.32, 0.52], back: [0, 1.16, -0.78],
+    tail: [0, 0.02, -0.34], badge: [0, 1.1, 0.92], handheld: [-0.52, 1.06, 0.44]
+  };
+  function canUseModels() {
+    return !!(T && T.GLTFLoader && T.SkeletonUtils && GLOBAL.location &&
+      /^https?:$/.test(GLOBAL.location.protocol || "") && typeof GLOBAL.fetch === "function");
+  }
+  function loadDinoModel(plan) {
+    var def = MODEL_DEF[plan];
+    if (!def) return Promise.reject(new Error("no model plan"));
+    if (modelTpl[plan]) return Promise.resolve(modelTpl[plan]);
+    if (modelBroken[plan]) return Promise.reject(modelBroken[plan]);
+    if (modelPending[plan]) return modelPending[plan];
+    modelPending[plan] = new Promise(function (resolve, reject) {
+      try {
+        new T.GLTFLoader().load(MODEL_DIR + def.file, function (gltf) {
+          modelTpl[plan] = gltf; delete modelPending[plan]; resolve(gltf);
+        }, undefined, function (err) {
+          modelBroken[plan] = err || new Error("load failed"); delete modelPending[plan]; reject(modelBroken[plan]);
+        });
+      } catch (e) { modelBroken[plan] = e; delete modelPending[plan]; reject(e); }
+    });
+    return modelPending[plan];
+  }
+  function clipRole(name) {
+    var n = String(name || "").toLowerCase();
+    if (n.indexOf("idle") >= 0) return "idle";
+    if (n.indexOf("run") >= 0) return "run";
+    if (n.indexOf("walk") >= 0) return "walk";
+    if (n.indexOf("jump") >= 0) return "jump";
+    if (n.indexOf("attack") >= 0) return "attack";
+    if (n.indexOf("death") >= 0 || n.indexOf("dead") >= 0) return "death";
+    return null;
+  }
+  function rigMaterial(pal, m) {
+    var nm;
+    if (m && m.map) {
+      nm = new T.MeshLambertMaterial({ map: m.map, color: mixHex(0xffffff, pal.body, 0.34) });
+    } else {
+      var c = (m && m.color) || new T.Color(0x888888);
+      var mx = Math.max(c.r, c.g, c.b);
+      var col;
+      if (mx < 0.025) col = 0x1b1b22;
+      else if (c.r > c.g * 1.7 && c.r > c.b * 1.7) col = mixHex(pal.accent, 0xc0392b, 0.35);
+      else if (mx > 0.33) col = pal.belly;
+      else if (mx > 0.095) col = pal.body;
+      else col = mixHex(pal.body, pal.accent, 0.55);
+      nm = new T.MeshLambertMaterial({ color: col });
+    }
+    nm.skinning = true;
+    nm.__owned = true;
+    return nm;
+  }
+  function makeRig(rootObj, plan, opts, gltf, pal) {
+    var def = MODEL_DEF[plan];
+    var u = rootObj.userData;
+    var model = T.SkeletonUtils.clone(gltf.scene);
+    model.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(model);
+    var size = box.getSize(new T.Vector3());
+    var k = def.h / Math.max(0.001, size.y);
+    var wrap = new T.Group(), holder = new T.Group();
+    holder.add(model);
+    model.scale.setScalar(k);
+    model.position.set(-(box.min.x + box.max.x) * 0.5 * k, -box.min.y * k, 0);
+    wrap.add(holder);
+    model.traverse(function (o) {
+      if (!o.isMesh) return;
+      if (Array.isArray(o.material)) o.material = o.material.map(function (m) { return rigMaterial(pal, m); });
+      else o.material = rigMaterial(pal, o.material);
+    });
+    var mixer = new T.AnimationMixer(model);
+    var actions = {};
+    (gltf.animations || []).forEach(function (clip) {
+      var role = clipRole(clip.name);
+      if (role && !actions[role]) actions[role] = mixer.clipAction(clip);
+    });
+    if (!actions.run && actions.walk) actions.run = actions.walk;
+    if (!actions.jump && actions.attack) actions.jump = actions.attack;
+    if (actions.idle) actions.idle.play();
+    var bones = {};
+    model.traverse(function (o) { if (o.isBone) bones[String(o.name || "").toLowerCase()] = o; });
+    function pick(names) { for (var i = 0; i < names.length; i++) if (bones[names[i]]) return bones[names[i]]; return null; }
+    var rig = {
+      model: model, holder: holder, wrap: wrap, mixer: mixer, actions: actions,
+      current: actions.idle ? "idle" : "", currentAction: actions.idle || null,
+      animTime: 0, lastT: null, oneShot: null,
+      dims: { w: size.x * k, h: def.h, d: size.z * k },
+      gearScale: clamp(def.h / 1.7, 0.62, 1.15),
+      boneList: {
+        head: pick(["head"]),
+        spine: pick(["torso", "spine", "shoulders", "hips", "root"]),
+        hips: pick(["hips", "root"]),
+        tail: pick(["tail1", "tail"]),
+        handR: pick(["frontfootr", "righthand", "frontlowlegr", "backlowlegr"]),
+        handL: pick(["frontfootl", "lefthand", "frontlowlegl", "backlowlegl"])
+      }
+    };
+    if (u.inner) u.inner.visible = false;
+    rootObj.add(wrap);
+    u.rigged = rig;
+    if (u._gearSlots) buildRigGear(rootObj, rig);
+    updateRigGear(rootObj);
+    return rig;
+  }
+  function buildRigGear(rootObj, rig) {
+    var u = rootObj.userData, slots = u._gearSlots || {};
+    var grp = new T.Group(), any = false;
+    rig.gearSlots = {};
+    for (var slot in slots) {
+      if (!slots[slot] || !slots[slot].length) continue;
+      var nm = MODEL_GEAR_NOMINAL[slot] || [0, 0, 0];
+      var geo = merge(slots[slot]);
+      geo.translate(-nm[0], -nm[1], -nm[2]);
+      var sg = new T.Group();
+      sg.add(new T.Mesh(geo, vcMat));
+      sg.scale.setScalar(rig.gearScale);
+      grp.add(sg);
+      rig.gearSlots[slot] = sg;
+      any = true;
+    }
+    if (any) { rootObj.add(grp); rig.gearRoot = grp; }
+  }
+  function updateRigGear(rootObj) {
+    var u = rootObj.userData, rig = u.rigged;
+    if (!rig || !rig.gearRoot) return;
+    rootObj.updateMatrixWorld(true);
+    var wrap = rig.wrap, dims = rig.dims, bl = rig.boneList, sg = rig.gearSlots;
+    function bp(b) { if (!b) return null; var v = new T.Vector3(); b.getWorldPosition(v); wrap.worldToLocal(v); return v; }
+    var head = bp(bl.head), spine = bp(bl.spine) || bp(bl.hips);
+    var tail = bp(bl.tail), hr = bp(bl.handR), hl = bp(bl.handL);
+    if (sg.headwear) {
+      var hp = head || new T.Vector3(0, dims.h * 0.82, dims.d * 0.15);
+      sg.headwear.position.set(hp.x, hp.y + dims.h * 0.075, hp.z);
+    }
+    if (sg.back) {
+      var sp = spine || new T.Vector3(0, dims.h * 0.55, 0);
+      sg.back.position.set(sp.x, sp.y + dims.h * 0.05, sp.z - dims.d * 0.16);
+    }
+    if (sg.badge) {
+      var sb = spine || new T.Vector3(0, dims.h * 0.55, 0);
+      sg.badge.position.set(sb.x, sb.y + dims.h * 0.01, sb.z + dims.d * 0.15);
+    }
+    if (sg.weapon) {
+      var wp = hr || new T.Vector3(dims.w * 0.45, dims.h * 0.45, dims.d * 0.12);
+      sg.weapon.position.set(wp.x, wp.y, wp.z);
+    }
+    if (sg.handheld) {
+      var hh = hl || new T.Vector3(-dims.w * 0.45, dims.h * 0.45, dims.d * 0.12);
+      sg.handheld.position.set(hh.x, hh.y, hh.z);
+    }
+    if (sg.tail) {
+      var tp = tail || new T.Vector3(0, dims.h * 0.45, -dims.d * 0.35);
+      sg.tail.position.set(tp.x, tp.y, tp.z - dims.d * 0.04);
+    }
+  }
+  function upgradeDino(rootObj, plan, opts, gltf, pal) {
+    var u = rootObj && rootObj.userData;
+    if (!u || u._disposed || u.rigged || u.rigFailed) return;
+    try { makeRig(rootObj, plan, opts, gltf, pal || paletteFor(plan, opts.seed, opts.hue)); }
+    catch (e) { u.rigFailed = true; }
+  }
+  function queueModelUpgrade(rootObj, plan, opts, pal) {
+    if (modelTpl[plan]) { upgradeDino(rootObj, plan, opts, modelTpl[plan], pal); return; }
+    loadDinoModel(plan).then(function (gltf) {
+      upgradeDino(rootObj, plan, opts, gltf, pal);
+    }).catch(function () { /* 加载失败保留程序化模型 */ });
+  }
+  function playRigClip(rig, name, once, speed) {
+    var act = rig.actions[name] || (name === "run" ? rig.actions.walk : null) || (name === "jump" ? rig.actions.attack : null) || rig.actions.idle;
+    if (!act) return false;
+    if (!once && rig.current === name && rig.currentAction === act && !rig.oneShot) return true;
+    if (rig.currentAction && rig.currentAction !== act) { try { rig.currentAction.fadeOut(0.16); } catch (e) {} }
+    act.reset();
+    act.setEffectiveTimeScale(speed || 1);
+    if (once) { act.setLoop(T.LoopOnce, 1); act.clampWhenFinished = true; }
+    else { act.setLoop(T.LoopRepeat, Infinity); act.clampWhenFinished = false; }
+    act.fadeIn(0.16).play();
+    rig.current = name; rig.currentAction = act;
+    return true;
+  }
+  G3D.playAnim = function (rootObj, name, opts) {
+    var u = rootObj && rootObj.userData;
+    if (!u || !u.rigged) return false;
+    var rig = u.rigged;
+    var act = rig.actions[name] || (name === "attack" ? rig.actions.jump : null) || rig.actions.attack || rig.actions.jump;
+    if (!act) return false;
+    var dur = (act.getClip && act.getClip().duration) || 1;
+    var ts = (opts && opts.timeScale) || 1;
+    playRigClip(rig, name, true, ts);
+    rig.oneShot = { until: rig.animTime + dur / ts };
+    return true;
+  };
+  G3D.modelStats = function () {
+    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF) };
+  };
+  G3D.modelForPlan = function (plan) { return MODEL_DEF[plan] ? MODEL_DIR + MODEL_DEF[plan].file : null; };
+
   G3D.dino = function (plan, opts) {
     opts = opts || {};
     var pal = opts.pal || paletteFor(plan, opts.seed, opts.hue);
@@ -533,7 +755,7 @@
     }
 
     /* ---------- 装备：7 槽圆润简模，合进已有分组几何（不增 draw call，动画自动带上） ---------- */
-    var gearList = [], gBody = [], gHead = [], gTail = [], auraHex = null;
+    var gearList = [], gBody = [], gHead = [], gTail = [], gearSlots = {}, auraHex = null;
     if (opts.equip && GLOBAL.DATA && GLOBAL.DATA.gearById) {
       var slotOrder = ["weapon", "back", "badge", "handheld", "headwear", "tail", "aura"];
       for (var gi = 0; gi < slotOrder.length; gi++) {
@@ -548,6 +770,7 @@
       var baseC = new T.Color(gg.item.color || "#9aa7c7").getHex();
       var glowC = new T.Color(gg.item.glow || gg.item.color || "#ffd86a").getHex();
       var steelC = mixHex("#cfd8e6", baseC, 0.28);
+      var __s0 = gHead.length, __s1 = gTail.length, __s2 = gBody.length;
       if (slot === "headwear") {
         gHead.push({ g: prim.cyl(0.29, 0.31, 0.09, 14), c: steelC, p: [0, 0.3, -0.02], r: [0.06, 0, 0] });
         var tips = tier >= 4 ? 5 : (tier >= 2 ? 3 : 1);
@@ -601,6 +824,7 @@
       } else if (slot === "aura") {
         auraHex = glowC;
       }
+      gearSlots[slot] = slot === "headwear" ? gHead.slice(__s0) : (slot === "tail" ? gTail.slice(__s1) : (slot === "aura" ? [] : gBody.slice(__s2)));
     }
     for (var bi = 0; bi < gBody.length; bi++) bp.push(gBody[bi]);
     var bodyMesh = new T.Mesh(merge(bp), vcMat);
@@ -821,14 +1045,31 @@
       dino: true, inner: inner, head: headMesh, tail: tailGroup, legs: legs,
       wings: wings, plan: plan, scale: finalScale, stage: stage, tired: !!opts.tired,
       phase: (hashStr(plan || "d") % 100) / 17,
-      gear: gearInfo, aura: auraMesh
+      gear: gearInfo, aura: auraMesh,
+      _gearSlots: gearSlots, _auraHex: auraHex
     };
+    if (stage !== 0 && opts.model !== false && canUseModels()) queueModelUpgrade(root, plan, opts, pal);
     return root;
   };
 
   G3D.animateDino = function (rootObj, t, moving, speed) {
     var u = rootObj && rootObj.userData;
     if (!u || !u.dino) return;
+    if (u.rigged) {
+      var r = u.rigged;
+      var dt = r.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - r.lastT));
+      r.lastT = t; r.animTime += dt;
+      if (r.oneShot && r.animTime >= r.oneShot.until) { r.oneShot = null; r.current = ""; }
+      if (!r.oneShot) {
+        var want = "idle";
+        if (moving) want = (speed != null && speed > 1.05 && r.actions.run) ? "run" : "walk";
+        if (u.tired) want = "idle";
+        if (r.current !== want) playRigClip(r, want, false, 1);
+      }
+      if (r.mixer) r.mixer.update(dt);
+      if (r.gearRoot) updateRigGear(rootObj);
+      return;
+    }
     if (u.egg) {
       u.inner.position.y = moving ? Math.abs(Math.sin(t * 7)) * 0.12 : Math.sin(t * 2) * 0.035;
       u.inner.rotation.z = moving ? Math.sin(t * 7) * 0.1 : 0;
