@@ -265,6 +265,269 @@
   var live = null;
   var rafId = null, lastT = 0;
 
+  /* ===== v148：大吃小 3D 猎场 =====
+   * 规则/数值/结算一律不动，只把 2D 猎场画面升级成第三人称 3D：
+   * 每片原野有自己的地形、天空、植被；玩家和怪物用同一套 G3D 恐龙模型（带装备）。
+   * WebGL 不可用（老设备 / Node 测试）自动回退到原来的 2D DOM 猎场，逻辑完全不变。
+   */
+  var e3d = null;
+  var SCALE = 30;
+  var ZONE3D = {
+    meadow: { sky: 0x9ed8ff, fog: 0xcfeaff, fogNear: 62, fogFar: 150, hemi: 0.95, sun: 1.0,
+      ground: [0x7cc965, 0x68b75a, 0x8fd56b], deco: ["broad", "bush", "bush", "rock", "broad", "pine"] },
+    rocks: { sky: 0xb9d1e6, fog: 0xd6e1e8, fogNear: 58, fogFar: 142, hemi: 0.95, sun: 1.0,
+      ground: [0xa79b86, 0x938672, 0xb8aa8e], deco: ["rock", "rock", "pine", "bone", "rock", "bush"] },
+    swamp: { sky: 0x9fc4b4, fog: 0xb9d3c4, fogNear: 42, fogFar: 118, hemi: 0.9, sun: 0.85,
+      ground: [0x5f9373, 0x517f67, 0x6e9f7c], deco: ["bush", "palm", "rock", "bush", "broad", "bone"] },
+    ash: { sky: 0xc79a86, fog: 0xd6b09c, fogNear: 45, fogFar: 125, hemi: 0.9, sun: 0.95,
+      ground: [0x7d6258, 0x6a5048, 0x8c6c5c], deco: ["rock", "bone", "pine", "rock", "bush", "rock"] }
+  };
+  function toX(px) { return (px - W / 2) / SCALE; }
+  function toZ(py) { return (py - H / 2) / SCALE; }
+  function groundH3(px, py) {
+    /* 很浅的起伏：只做立体感，不影响 2D 判定 */
+    return 0.11 * Math.sin(px / 175 + 0.6) + 0.08 * Math.cos(py / 150 - 0.4);
+  }
+  function destroy3D() {
+    if (!e3d) return;
+    try { if (e3d._camCleanup) e3d._camCleanup(); } catch (e0) {}
+    try { if (e3d._glLost) e3d._glLost(); } catch (e0b) {}
+    try { if (e3d.view && e3d.view.dispose) e3d.view.dispose(); } catch (e1) {}
+    e3d = null;
+  }
+  function init3D() {
+    destroy3D();
+    var canvas = $("eg3dCanvas");
+    if (!canvas || !window.G3D || !window.G3D.create || typeof window.THREE === "undefined") return false;
+    var G3D = window.G3D, T = window.THREE;
+    var z = live && live.zone ? live.zone : ZONES[0];
+    var th = ZONE3D[z.id] || ZONE3D.meadow;
+    var view = G3D.create(canvas, { sky: th.sky, fog: { color: th.fog, near: th.fogNear, far: th.fogFar }, fov: 55, maxDpr: 1.5, hemi: th.hemi, sun: th.sun });
+    if (!view) return false;
+    var vp = $("egViewport");
+    if (vp && vp.classList) vp.classList.add("is-3d");
+    var vs = viewportSize();
+    view.resize(vs.w, vs.h);
+    var scene = view.scene;
+    // 地形（每片原野不同底色 + 轻微起伏；世界中心为原点）
+    scene.add(new T.Mesh(G3D.terrain({
+      size: 84, seg: 60,
+      heightAt: function (x, z) { return groundH3(x * SCALE + W / 2, z * SCALE + H / 2); },
+      colorAt: function (x, zc) {
+        var px = x * SCALE + W / 2, py = zc * SCALE + H / 2;
+        var pal = th.ground;
+        var k = (Math.sin(px * 0.014 + py * 0.01) + Math.cos(px * 0.009 - py * 0.013)) * 0.5;
+        var idx = Math.max(0, Math.min(pal.length - 1, Math.floor((k + 1) * 0.5 * pal.length)));
+        var c = new T.Color(pal[idx]);
+        c.offsetHSL(0, 0, Math.sin(px * 0.031) * Math.cos(py * 0.027) * 0.025);
+        return c;
+      }
+    }), G3D.vcMat));
+    // 静态植被/石头/骨头：按原野主题与种子布景
+    var batch = G3D.batch();
+    var drnd = mulberry32((live.seed || 1) ^ 0x9e3779b9);
+    for (var i = 0; i < 46; i++) {
+      var px = 90 + drnd() * (W - 180), py = 90 + drnd() * (H - 180);
+      var kind = th.deco[Math.floor(drnd() * th.deco.length) % th.deco.length];
+      var x = toX(px), zz = toZ(py), gy = groundH3(px, py);
+      var sc = 0.7 + drnd() * 0.55;
+      if (kind === "broad") G3D.addTree(batch, "broad", x, gy, zz, sc, i + 3);
+      else if (kind === "pine") G3D.addTree(batch, "pine", x, gy, zz, sc, i + 5);
+      else if (kind === "palm") G3D.addTree(batch, "palm", x, gy, zz, sc, i + 7);
+      else if (kind === "bush") G3D.addBush(batch, x, gy, zz, sc, i + 11, i % 4 === 0 ? 1 : 0);
+      else if (kind === "bone") G3D.addBone(batch, x, gy, zz, sc);
+      else G3D.addRock(batch, x, gy, zz, sc, i + 13, i % 5 === 0);
+    }
+    scene.add(new T.Mesh(batch.geometry(), G3D.vcMat));
+    var clouds = G3D.clouds({ n: 10, radius: 70, y: 26 });
+    scene.add(clouds);
+    scene.add(G3D.sunDisc([48, 58, 18]));
+    // 玩家：和首页/小岛同一只恐龙，带着装备
+    var active = (S && S.getActive) ? S.getActive() : null;
+    var asp = (active && DATA() && DATA().SPECIES && DATA().SPECIES[active.id]) || {};
+    var plan = asp.plan || "rapt";
+    var stg = (active && S.shownStage) ? S.shownStage(active) : 2;
+    var stages = [0.82, 0.9, 1.0, 1.08, 1.16];
+    var player = G3D.dino(plan, { scale: stages[stg] || 1, stage: stg, seed: (active && active.id) || "p", hue: asp.hue, p: asp.p, flags: asp.flags, equip: (active && active.equip) || null });
+    scene.add(player);
+    e3d = {
+      view: view, rig: G3D.rig(view.camera, { yaw: 0, pitch: 0.5, dist: 14, minDist: 8, maxDist: 28, maxPitch: 1.05 }),
+      player: player, mons: {}, monList: [], ruinList: [],
+      clouds: clouds, t: 0, lastFacing: null, lastDragAt: 0, _camCleanup: null, _glLost: null, w: vs.w, h: vs.h
+    };
+    e3d.rig.setTarget(toX(live.px), groundH3(live.px, live.py) + 1.25, toZ(live.py));
+    e3d.rig.snap();
+    e3d.rig.update(0.016);
+    /* WebGL 上下文丢失：立刻退回 2D 猎场，不能停在冻住的画面上 */
+    var onLost = function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var cur = $("egViewport");
+      if (cur && cur.classList) cur.classList.remove("is-3d");
+      destroy3D();
+      if (live && !live.over) {
+        renderEnts();
+        applyCamera();
+        placePlayer();
+        updateHints();
+      }
+    };
+    canvas.addEventListener("webglcontextlost", onLost, false);
+    e3d._glLost = function () { try { canvas.removeEventListener("webglcontextlost", onLost, false); } catch (e0) {} };
+    bindCamera();
+    return true;
+  }
+  function syncEnts3D() {
+    if (!e3d || !live) return;
+    var G3D = window.G3D, scene = e3d.view.scene;
+    (e3d.monList || []).forEach(function (o) { scene.remove(o); if (G3D.disposeObj) G3D.disposeObj(o); });
+    (e3d.ruinList || []).forEach(function (o) { scene.remove(o); if (G3D.disposeObj) G3D.disposeObj(o); });
+    e3d.mons = {}; e3d.monList = []; e3d.ruinList = [];
+    var d = DATA();
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var sp = (d && d.SPECIES && d.SPECIES[m.id]) || {};
+      var tierScale = (TIERS[m.tier] && TIERS[m.tier].scale) || 1;
+      var obj = G3D.dino(sp.plan || "rapt", { scale: 0.76 * tierScale, stage: 2, seed: m.id + ":" + m.key, hue: sp.hue, p: sp.p, flags: sp.flags });
+      obj.position.set(toX(m.x), groundH3(m.x, m.y) + 0.02, toZ(m.y));
+      obj.userData._lx = m.x; obj.userData._ly = m.y;
+      if (m.aggro) obj.rotation.y = Math.atan2(live.px - m.x, live.py - m.y);
+      scene.add(obj);
+      e3d.mons[m.key] = obj; e3d.monList.push(obj);
+    });
+    live.ruins.forEach(function (r) {
+      if (!r.alive) return;
+      var g = new window.THREE.Group();
+      var mesh = new window.THREE.Mesh(G3D.buildingGeo("🏛️"), G3D.vcMat);
+      mesh.scale.setScalar(0.42);
+      g.add(mesh);
+      if (r.review) {
+        var mk = G3D.star(true);
+        mk.position.set(0, 2.15, 0);
+        g.add(mk);
+      }
+      g.position.set(toX(r.x), groundH3(r.x, r.y) + 0.02, toZ(r.y));
+      scene.add(g);
+      e3d.ruinList.push(g);
+    });
+  }
+  function bindCamera() {
+    if (!e3d || !e3d.view) return;
+    var vp = $("egViewport");
+    if (!vp || !vp.addEventListener) return;
+    var pointers = {}, drag = null, pinch = null;
+    function down(ev) {
+      if (!e3d || !live) return;
+      var tg = ev.target;
+      if (tg && tg.closest && tg.closest(".eg-stick,.eg-hud2,.eg-overlay,.eg-where,button")) return;
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      var ids = Object.keys(pointers);
+      if (ids.length === 1) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false }; pinch = null; }
+      else if (ids.length >= 2) { drag = null; var a = pointers[ids[0]], b = pointers[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+    }
+    function move(ev) {
+      if (!e3d || !pointers[ev.pointerId]) return;
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      var ids = Object.keys(pointers);
+      if (pinch && ids.length >= 2) {
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > 10) { e3d.rig.zoomBy((pinch.d - d) * 0.035); pinch.d = d; e3d.lastDragAt = Date.now(); }
+        return;
+      }
+      if (drag && ev.pointerId === drag.id) {
+        var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 5) { drag.moved = true; e3d.lastDragAt = Date.now(); }
+        if (drag.moved) {
+          e3d.rig.rotate(dx * 0.007, dy * 0.0045);
+          drag.x = ev.clientX; drag.y = ev.clientY;
+        }
+      }
+    }
+    function up(ev) {
+      delete pointers[ev.pointerId];
+      if (drag && drag.id === ev.pointerId) drag = null;
+      if (Object.keys(pointers).length < 2) pinch = null;
+    }
+    vp.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    e3d._camCleanup = function () {
+      try { vp.removeEventListener("pointerdown", down); } catch (e0) {}
+      try { window.removeEventListener("pointermove", move); } catch (e1) {}
+      try { window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); } catch (e2) {}
+    };
+  }
+  function update3D(dt) {
+    if (!e3d || !live || !e3d.view) return;
+    dt = dt || 0;
+    var G3D = window.G3D, vs = viewportSize();
+    if (vs.w !== e3d.w || vs.h !== e3d.h) {
+      e3d.w = vs.w; e3d.h = vs.h;
+      e3d.view.resize(vs.w, vs.h);
+    }
+    var t = e3d.t += dt;
+    var pl = e3d.player;
+    if (pl) {
+      pl.position.set(toX(live.px), groundH3(live.px, live.py) + 0.02, toZ(live.py));
+      if (live.moving && live._mx != null && (Math.abs(live._mx) > 0.001 || Math.abs(live._my) > 0.001)) {
+        var tyaw = Math.atan2(live._mx, live._my);
+        if (e3d.lastFacing == null) e3d.lastFacing = tyaw;
+        var diff = tyaw - e3d.lastFacing;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        e3d.lastFacing += diff * Math.min(1, (dt || 0.016) * 12);
+      }
+      pl.rotation.y = e3d.lastFacing || 0;
+      G3D.animateDino(pl, t, !!live.moving, live.moving ? 1 : 0.5);
+    }
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var obj = e3d.mons[m.key];
+      if (!obj) return;
+      obj.position.set(toX(m.x), groundH3(m.x, m.y) + 0.02, toZ(m.y));
+      var ud = obj.userData;
+      var mvx = m.x - (ud._lx == null ? m.x : ud._lx), mvy = m.y - (ud._ly == null ? m.y : ud._ly);
+      ud._lx = m.x; ud._ly = m.y;
+      var moved = Math.hypot(mvx, mvy) > 0.15;
+      if (moved) obj.rotation.y = Math.atan2(mvx, mvy);
+      else if (m.aggro) obj.rotation.y = Math.atan2(live.px - m.x, live.py - m.y);
+      G3D.animateDino(obj, t + (obj.userData.phase || 0), moved || !!m.aggro, m.aggro ? 1.15 : (moved ? 0.85 : 0.45));
+    });
+    function place3(el, px, py, height) {
+      if (!el) return;
+      var p = e3d.view.project({ x: toX(px), y: groundH3(px, py) + height, z: toZ(py) });
+      if (p.behind) { el.style.visibility = "hidden"; return; }
+      el.style.left = Math.round(p.x) + "px";
+      el.style.top = Math.round(p.y) + "px";
+      el.style.opacity = p.x < -60 || p.x > vs.w + 60 || p.y < -60 || p.y > vs.h + 60 ? "0.15" : "1";
+      el.style.visibility = "visible";
+    }
+    if (live.elMap) {
+      live.monsters.forEach(function (m) {
+        var el = live.elMap[m.key];
+        if (!el) return;
+        var sc = (e3d.mons[m.key] && e3d.mons[m.key].userData.scale) || 1;
+        place3(el, m.x, m.y, 1.95 * sc + 0.25);
+      });
+      live.ruins.forEach(function (r) {
+        var el = live.elMap[r.key];
+        if (el) place3(el, r.x, r.y, 1.85);
+      });
+    }
+    var pel = $("egPlayer");
+    if (pel) {
+      var psc = (pl && pl.userData && pl.userData.scale) || 1;
+      place3(pel, live.px, live.py, 2.0 * psc + 0.3);
+    }
+    live.camX = live.px - vs.w / 2;
+    live.camY = live.py - vs.h / 2;
+    e3d.rig.setTarget(toX(live.px), groundH3(live.px, live.py) + 1.25, toZ(live.py));
+    e3d.rig.update(dt || 0.016);
+    if (e3d.clouds) e3d.clouds.rotation.y = t * 0.003;
+    e3d.view.render();
+  }
+
   /* 长大：按每个怪物自己的天花板封顶，不会在本区无限变大 */
   function nOf(base, lv, tier, hi) {
     var n = base + (lv - 1) * TIERS[tier].step;
@@ -482,6 +745,7 @@
   /* ---------- 首页：四片原野 + 我会算了 ---------- */
   function renderHome() {
     stopLoop();
+    destroy3D();
     live = null;
     var view = $("view");
     if (!view) return;
@@ -547,11 +811,12 @@
   function renderWorld() {
     var view = $("view");
     if (!view || !live) return;
+    destroy3D();
     var z = live.zone;
     view.innerHTML =
       '<div class="view eg-view">' +
         '<div class="eg-hud2">' +
-          '<div class="eg-hud-item"><span>力量 / 上限</span><b id="egPower">' + live.power + " <i>/" + live.cap + "</i></b></div>" +
+          '<div class="eg-hud-item"><span>力量</span><b id="egPower">' + live.power + " <i>/" + live.cap + "</i></b></div>" +
           '<div class="eg-hud-item"><span>吃掉</span><b id="egQuota">' + live.eaten + " <i>/" + live.quota + "</i></b></div>" +
           '<div class="eg-hud-item eg-hpbox" id="egHpBox"><span>血量</span><b id="egHp">' + live.hp + "%</b>" +
             '<i class="eg-hpbar"><u id="egHpBar" style="width:' + Math.max(0, Math.min(100, live.hp)) + '%"></u></i></div>' +
@@ -560,12 +825,14 @@
           '<button class="eg-exit" id="egBack">收工</button>' +
         "</div>" +
         '<div class="eg-viewport eg-sky-' + z.id + '" id="egViewport">' +
+          '<canvas class="eg3d-canvas" id="eg3dCanvas"></canvas>' +
           '<div class="eg-world" id="egWorld" style="width:' + W + "px;height:" + H + 'px">' +
             '<div class="eg-deco" id="egDeco"></div>' +
             '<div class="eg-ents" id="egEnts"></div>' +
             '<div class="eg-player" id="egPlayer"><i id="egPlayerFace">🦕</i><b id="egPlayerNum">' + live.power + "</b></div>" +
           "</div>" +
           '<div class="eg-where">' + z.icon + " " + esc(z.name) + " · " + esc(z.desc) + "</div>" +
+          '<div class="eg-3dhint">按住画面拖动转视角 · 双指缩放</div>' +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
           '<div class="eg-eco" id="egEco"></div>' +
@@ -575,6 +842,7 @@
         '<div class="eg-overlay" id="egStage"></div>' +
         '<div class="eg-tip" id="egTip">走到谁身边就碰上谁 —— 先算清楚，再决定靠不靠近</div>' +
       "</div>";
+    init3D();
     decorate();
     renderEnts();
     bindStick();
@@ -589,6 +857,7 @@
     placePlayer();
     /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji；v138 懒加载到了回填 */
     paintEgFace();
+    if (e3d) update3D(0);
     updateHints();
   }
 
@@ -602,14 +871,15 @@
     face.innerHTML = '<img src="' + psrc + '" alt="">';
     var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
     var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
-    var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
-    if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
+    var DD = DATA() || {};
+    var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = DD.gearById && DD.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+    if (mr > 0 && DD.RARITIES && DD.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + DD.RARITIES[mr - 1].color; }
   }
   if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () { if (document.getElementById("egPlayerFace")) paintEgFace(); });
 
   function decorate() {
     var deco = $("egDeco");
-    if (!deco || !live) return;
+    if (!deco || !live || e3d) return;
     var rnd = mulberry32(live.seed ^ 0x5f3759df);
     var props = live.zone.props;
     var html = "";
@@ -649,10 +919,11 @@
       var k = el.getAttribute && el.getAttribute("data-key");
       if (k) live.elMap[k] = el;
     });
+    if (e3d) syncEnts3D();
   }
 
   function moveEntEl(m) {
-    if (!live || !live.elMap) return;
+    if (!live || !live.elMap || e3d) return;
     var el = live.elMap[m.key];
     if (!el) return;
     el.style.left = Math.round(m.x) + "px";
@@ -660,6 +931,7 @@
   }
 
   function placePlayer() {
+    if (e3d) return;
     var el = $("egPlayer");
     if (!el || !live) return;
     el.style.left = Math.round(live.px) + "px";
@@ -673,6 +945,7 @@
     return { w: w || 400, h: h || 500 };
   }
   function applyCamera() {
+    if (e3d) return;
     var world = $("egWorld");
     if (!world || !live) return;
     var vs = viewportSize();
@@ -694,6 +967,18 @@
     var outs = [];
     live.monsters.forEach(function (m) {
       if (!m.alive) return;
+      if (e3d) {
+        var d3 = e3d.mons && e3d.mons[m.key];
+        var sc3 = (d3 && d3.userData && d3.userData.scale) || 1;
+        var pr = e3d.view.project({ x: toX(m.x), y: groundH3(m.x, m.y) + 1.95 * sc3 + 0.25, z: toZ(m.y) });
+        if (pr.in && !pr.behind && pr.x > 18 && pr.x < vs.w - 18 && pr.y > 18 && pr.y < vs.h - 18) return;
+        var yaw3 = e3d.rig.yaw;
+        var dx3 = toX(m.x) - toX(live.px), dz3 = toZ(m.y) - toZ(live.py);
+        var sr3 = dx3 * Math.cos(yaw3) + dz3 * (-Math.sin(yaw3));
+        var su3 = dx3 * (-Math.sin(yaw3)) + dz3 * (-Math.cos(yaw3));
+        outs.push({ m: m, sx: vs.w / 2 + sr3 * (vs.w / 3), sy: vs.h / 2 - su3 * (vs.h / 3), d: Math.hypot(m.x - live.px, m.y - live.py) });
+        return;
+      }
       var sx = m.x - live.camX, sy = m.y - live.camY;
       if (sx > 12 && sx < vs.w - 12 && sy > 12 && sy < vs.h - 12) return;
       outs.push({ m: m, sx: sx, sy: sy, d: Math.hypot(m.x - live.px, m.y - live.py) });
@@ -767,6 +1052,14 @@
       if (!live || live.busy || live.over) return;
       var t = ev.target;
       if (t && t.closest && t.closest(".eg-stick,.eg-hud2,.eg-overlay,.eg-where")) return;
+      if (e3d) {
+        if (e3d.lastDragAt && Date.now() - e3d.lastDragAt < 280) return;
+        var cv = $("egViewport");
+        var rect = cv && cv.getBoundingClientRect ? cv.getBoundingClientRect() : null;
+        var hit = e3d.view.pickPlane(ev.clientX, ev.clientY, rect, 0.08);
+        if (hit) setMove(hit.x * SCALE + W / 2, hit.z * SCALE + H / 2);
+        return;
+      }
       var world = $("egWorld");
       if (!world || !world.getBoundingClientRect) return;
       var r = world.getBoundingClientRect();
@@ -786,6 +1079,12 @@
     if (live.stick.active) {
       dx = live.stick.x * live.stick.mag;
       dy = live.stick.y * live.stick.mag;
+      if (e3d) {
+        /* 摇杆方向跟着镜头走：摇杆上 = 远离镜头 */
+        var yaw0 = e3d.rig.yaw, sdx = dx, sdy = dy;
+        dx = Math.cos(yaw0) * sdx + Math.sin(yaw0) * sdy;
+        dy = -Math.sin(yaw0) * sdx + Math.cos(yaw0) * sdy;
+      }
     } else if (live.moveTarget) {
       var tx = live.moveTarget.x - live.px, ty = live.moveTarget.y - live.py;
       var d = Math.sqrt(tx * tx + ty * ty);
@@ -793,20 +1092,26 @@
       else { dx = tx / d; dy = ty / d; }
     }
     var len = Math.sqrt(dx * dx + dy * dy);
+    live.moving = false;
     if (len > 0.001) {
       if (len > 1) { dx /= len; dy /= len; }
       /* v113：答题/结算时彻底停脚。原来留 25% 速度，孩子低头算题时角色还会自己滑进怪物嘴里。 */
       var sp = live.busy || live.over ? 0 : live.speed;
-      live.px = clamp(live.px + dx * sp * dt, 24, W - 24);
-      live.py = clamp(live.py + dy * sp * dt, 24, H - 24);
-      if (Math.abs(dx) > 0.05) live.dir = dx < 0 ? -1 : 1;
-      placePlayer();
-      applyCamera();
+      if (sp > 0) {
+        live.px = clamp(live.px + dx * sp * dt, 24, W - 24);
+        live.py = clamp(live.py + dy * sp * dt, 24, H - 24);
+        if (Math.abs(dx) > 0.05) live.dir = dx < 0 ? -1 : 1;
+        live._mx = dx; live._my = dy;
+        live.moving = true;
+        placePlayer();
+        applyCamera();
+      }
     }
     chaseUpdate(dt);
     ecologyUpdate(dt);
     if (!live.busy) checkContact();
     if (Date.now() - hintAt > 180) { hintAt = Date.now(); updateHints(); }
+    if (e3d) update3D(dt);
   }
 
   /* ---------- 追击：比你大的恐龙会跟上来 ---------- */
@@ -843,6 +1148,17 @@
       }
     });
     if (biter && !live.busy) bite(biter, maxDmg);
+  }
+
+  /* 现在这一帧到底看不看得到（2D 降级用相机矩形，3D 用投影；v148） */
+  function inViewNow(px, py) {
+    var vs = viewportSize();
+    if (e3d) {
+      var p = e3d.view.project({ x: toX(px), y: groundH3(px, py) + 1.1, z: toZ(py) });
+      return !p.behind && p.x >= 0 && p.x <= vs.w && p.y >= 0 && p.y <= vs.h;
+    }
+    var sx = px - live.camX, sy = py - live.camY;
+    return sx > 0 && sx < vs.w && sy > 0 && sy < vs.h;
   }
 
   /* ---------- v140 自主生态：强龙主动猎弱龙、弱龙逃 ---------- */
@@ -916,7 +1232,7 @@
     });
     var hl = $("egHunt");
     var huntVis = false;
-    if (hunter && prey) { var vs0 = viewportSize(); var hsx = hunter.x - live.camX, hsy = hunter.y - live.camY; huntVis = hsx > -40 && hsy > -40 && hsx < vs0.w + 40 && hsy < vs0.h + 40; }
+    if (hunter && prey) huntVis = inViewNow(hunter.x, hunter.y);
     if (hl) hl.textContent = (hunter && prey && huntVis) ? ("🦖 " + nameOf(hunter.id) + " 正在追 " + nameOf(prey.id) + " —— 看看谁赢") : "";
     if (!hunter || !prey) return;
     var he = live.elMap && live.elMap[hunter.key], pe2 = live.elMap && live.elMap[prey.key];
@@ -939,9 +1255,7 @@
       hunter.fullUntil = now + 5000;
       live.ecoCoolUntil = now + ECO_COOLDOWN;
       // v141d 可见性门：只计孩子真看到的捕食；屏外只补怪不计数不广播
-      var vs = viewportSize();
-      var sx = prey.x - live.camX, sy = prey.y - live.camY;
-      var seen = sx > 0 && sx < vs.w && sy > 0 && sy < vs.h;
+      var seen = inViewNow(prey.x, prey.y);
       if (seen) {
         rec().ecoEaten = (rec().ecoEaten || 0) + 1;
         ecoFloat("🦖 " + nameOf(hunter.id) + " 捕食了 " + nameOf(prey.id));
@@ -1518,6 +1832,7 @@
     if (!live) return;
     live.over = true;
     stopLoop();
+    destroy3D();
     closeStage();
     var r = rec();
     r.runs += 1;
@@ -1637,7 +1952,9 @@
     _checkMilestones: checkMilestones,
     _milestones: MILESTONES,
     _settle: settle,
-    _stopLoop: stopLoop
+    _stopLoop: stopLoop,
+    _three: function () { return !!(e3d && e3d.view); },
+    exit: function () { stopLoop(); destroy3D(); }
   };
   if (typeof window !== "undefined") window.EatGame = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

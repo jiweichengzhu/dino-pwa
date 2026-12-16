@@ -33,6 +33,7 @@
       if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
       if (window.Dungeon && window.Dungeon.exit) window.Dungeon.exit();
       if (window.Island && window.Island.exit) window.Island.exit();
+      if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
@@ -268,7 +269,7 @@
       '<div class="section-title">🎮 玩什么</div>' +
       '<div class="tile-grid">' +
         T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
-        T("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
+        T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
         T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
         T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
         T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +

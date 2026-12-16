@@ -7472,6 +7472,269 @@
   var live = null;
   var rafId = null, lastT = 0;
 
+  /* ===== v148：大吃小 3D 猎场 =====
+   * 规则/数值/结算一律不动，只把 2D 猎场画面升级成第三人称 3D：
+   * 每片原野有自己的地形、天空、植被；玩家和怪物用同一套 G3D 恐龙模型（带装备）。
+   * WebGL 不可用（老设备 / Node 测试）自动回退到原来的 2D DOM 猎场，逻辑完全不变。
+   */
+  var e3d = null;
+  var SCALE = 30;
+  var ZONE3D = {
+    meadow: { sky: 0x9ed8ff, fog: 0xcfeaff, fogNear: 62, fogFar: 150, hemi: 0.95, sun: 1.0,
+      ground: [0x7cc965, 0x68b75a, 0x8fd56b], deco: ["broad", "bush", "bush", "rock", "broad", "pine"] },
+    rocks: { sky: 0xb9d1e6, fog: 0xd6e1e8, fogNear: 58, fogFar: 142, hemi: 0.95, sun: 1.0,
+      ground: [0xa79b86, 0x938672, 0xb8aa8e], deco: ["rock", "rock", "pine", "bone", "rock", "bush"] },
+    swamp: { sky: 0x9fc4b4, fog: 0xb9d3c4, fogNear: 42, fogFar: 118, hemi: 0.9, sun: 0.85,
+      ground: [0x5f9373, 0x517f67, 0x6e9f7c], deco: ["bush", "palm", "rock", "bush", "broad", "bone"] },
+    ash: { sky: 0xc79a86, fog: 0xd6b09c, fogNear: 45, fogFar: 125, hemi: 0.9, sun: 0.95,
+      ground: [0x7d6258, 0x6a5048, 0x8c6c5c], deco: ["rock", "bone", "pine", "rock", "bush", "rock"] }
+  };
+  function toX(px) { return (px - W / 2) / SCALE; }
+  function toZ(py) { return (py - H / 2) / SCALE; }
+  function groundH3(px, py) {
+    /* 很浅的起伏：只做立体感，不影响 2D 判定 */
+    return 0.11 * Math.sin(px / 175 + 0.6) + 0.08 * Math.cos(py / 150 - 0.4);
+  }
+  function destroy3D() {
+    if (!e3d) return;
+    try { if (e3d._camCleanup) e3d._camCleanup(); } catch (e0) {}
+    try { if (e3d._glLost) e3d._glLost(); } catch (e0b) {}
+    try { if (e3d.view && e3d.view.dispose) e3d.view.dispose(); } catch (e1) {}
+    e3d = null;
+  }
+  function init3D() {
+    destroy3D();
+    var canvas = $("eg3dCanvas");
+    if (!canvas || !window.G3D || !window.G3D.create || typeof window.THREE === "undefined") return false;
+    var G3D = window.G3D, T = window.THREE;
+    var z = live && live.zone ? live.zone : ZONES[0];
+    var th = ZONE3D[z.id] || ZONE3D.meadow;
+    var view = G3D.create(canvas, { sky: th.sky, fog: { color: th.fog, near: th.fogNear, far: th.fogFar }, fov: 55, maxDpr: 1.5, hemi: th.hemi, sun: th.sun });
+    if (!view) return false;
+    var vp = $("egViewport");
+    if (vp && vp.classList) vp.classList.add("is-3d");
+    var vs = viewportSize();
+    view.resize(vs.w, vs.h);
+    var scene = view.scene;
+    // 地形（每片原野不同底色 + 轻微起伏；世界中心为原点）
+    scene.add(new T.Mesh(G3D.terrain({
+      size: 84, seg: 60,
+      heightAt: function (x, z) { return groundH3(x * SCALE + W / 2, z * SCALE + H / 2); },
+      colorAt: function (x, zc) {
+        var px = x * SCALE + W / 2, py = zc * SCALE + H / 2;
+        var pal = th.ground;
+        var k = (Math.sin(px * 0.014 + py * 0.01) + Math.cos(px * 0.009 - py * 0.013)) * 0.5;
+        var idx = Math.max(0, Math.min(pal.length - 1, Math.floor((k + 1) * 0.5 * pal.length)));
+        var c = new T.Color(pal[idx]);
+        c.offsetHSL(0, 0, Math.sin(px * 0.031) * Math.cos(py * 0.027) * 0.025);
+        return c;
+      }
+    }), G3D.vcMat));
+    // 静态植被/石头/骨头：按原野主题与种子布景
+    var batch = G3D.batch();
+    var drnd = mulberry32((live.seed || 1) ^ 0x9e3779b9);
+    for (var i = 0; i < 46; i++) {
+      var px = 90 + drnd() * (W - 180), py = 90 + drnd() * (H - 180);
+      var kind = th.deco[Math.floor(drnd() * th.deco.length) % th.deco.length];
+      var x = toX(px), zz = toZ(py), gy = groundH3(px, py);
+      var sc = 0.7 + drnd() * 0.55;
+      if (kind === "broad") G3D.addTree(batch, "broad", x, gy, zz, sc, i + 3);
+      else if (kind === "pine") G3D.addTree(batch, "pine", x, gy, zz, sc, i + 5);
+      else if (kind === "palm") G3D.addTree(batch, "palm", x, gy, zz, sc, i + 7);
+      else if (kind === "bush") G3D.addBush(batch, x, gy, zz, sc, i + 11, i % 4 === 0 ? 1 : 0);
+      else if (kind === "bone") G3D.addBone(batch, x, gy, zz, sc);
+      else G3D.addRock(batch, x, gy, zz, sc, i + 13, i % 5 === 0);
+    }
+    scene.add(new T.Mesh(batch.geometry(), G3D.vcMat));
+    var clouds = G3D.clouds({ n: 10, radius: 70, y: 26 });
+    scene.add(clouds);
+    scene.add(G3D.sunDisc([48, 58, 18]));
+    // 玩家：和首页/小岛同一只恐龙，带着装备
+    var active = (S && S.getActive) ? S.getActive() : null;
+    var asp = (active && DATA() && DATA().SPECIES && DATA().SPECIES[active.id]) || {};
+    var plan = asp.plan || "rapt";
+    var stg = (active && S.shownStage) ? S.shownStage(active) : 2;
+    var stages = [0.82, 0.9, 1.0, 1.08, 1.16];
+    var player = G3D.dino(plan, { scale: stages[stg] || 1, stage: stg, seed: (active && active.id) || "p", hue: asp.hue, p: asp.p, flags: asp.flags, equip: (active && active.equip) || null });
+    scene.add(player);
+    e3d = {
+      view: view, rig: G3D.rig(view.camera, { yaw: 0, pitch: 0.5, dist: 14, minDist: 8, maxDist: 28, maxPitch: 1.05 }),
+      player: player, mons: {}, monList: [], ruinList: [],
+      clouds: clouds, t: 0, lastFacing: null, lastDragAt: 0, _camCleanup: null, _glLost: null, w: vs.w, h: vs.h
+    };
+    e3d.rig.setTarget(toX(live.px), groundH3(live.px, live.py) + 1.25, toZ(live.py));
+    e3d.rig.snap();
+    e3d.rig.update(0.016);
+    /* WebGL 上下文丢失：立刻退回 2D 猎场，不能停在冻住的画面上 */
+    var onLost = function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var cur = $("egViewport");
+      if (cur && cur.classList) cur.classList.remove("is-3d");
+      destroy3D();
+      if (live && !live.over) {
+        renderEnts();
+        applyCamera();
+        placePlayer();
+        updateHints();
+      }
+    };
+    canvas.addEventListener("webglcontextlost", onLost, false);
+    e3d._glLost = function () { try { canvas.removeEventListener("webglcontextlost", onLost, false); } catch (e0) {} };
+    bindCamera();
+    return true;
+  }
+  function syncEnts3D() {
+    if (!e3d || !live) return;
+    var G3D = window.G3D, scene = e3d.view.scene;
+    (e3d.monList || []).forEach(function (o) { scene.remove(o); if (G3D.disposeObj) G3D.disposeObj(o); });
+    (e3d.ruinList || []).forEach(function (o) { scene.remove(o); if (G3D.disposeObj) G3D.disposeObj(o); });
+    e3d.mons = {}; e3d.monList = []; e3d.ruinList = [];
+    var d = DATA();
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var sp = (d && d.SPECIES && d.SPECIES[m.id]) || {};
+      var tierScale = (TIERS[m.tier] && TIERS[m.tier].scale) || 1;
+      var obj = G3D.dino(sp.plan || "rapt", { scale: 0.76 * tierScale, stage: 2, seed: m.id + ":" + m.key, hue: sp.hue, p: sp.p, flags: sp.flags });
+      obj.position.set(toX(m.x), groundH3(m.x, m.y) + 0.02, toZ(m.y));
+      obj.userData._lx = m.x; obj.userData._ly = m.y;
+      if (m.aggro) obj.rotation.y = Math.atan2(live.px - m.x, live.py - m.y);
+      scene.add(obj);
+      e3d.mons[m.key] = obj; e3d.monList.push(obj);
+    });
+    live.ruins.forEach(function (r) {
+      if (!r.alive) return;
+      var g = new window.THREE.Group();
+      var mesh = new window.THREE.Mesh(G3D.buildingGeo("🏛️"), G3D.vcMat);
+      mesh.scale.setScalar(0.42);
+      g.add(mesh);
+      if (r.review) {
+        var mk = G3D.star(true);
+        mk.position.set(0, 2.15, 0);
+        g.add(mk);
+      }
+      g.position.set(toX(r.x), groundH3(r.x, r.y) + 0.02, toZ(r.y));
+      scene.add(g);
+      e3d.ruinList.push(g);
+    });
+  }
+  function bindCamera() {
+    if (!e3d || !e3d.view) return;
+    var vp = $("egViewport");
+    if (!vp || !vp.addEventListener) return;
+    var pointers = {}, drag = null, pinch = null;
+    function down(ev) {
+      if (!e3d || !live) return;
+      var tg = ev.target;
+      if (tg && tg.closest && tg.closest(".eg-stick,.eg-hud2,.eg-overlay,.eg-where,button")) return;
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      var ids = Object.keys(pointers);
+      if (ids.length === 1) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, moved: false }; pinch = null; }
+      else if (ids.length >= 2) { drag = null; var a = pointers[ids[0]], b = pointers[ids[1]]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; }
+    }
+    function move(ev) {
+      if (!e3d || !pointers[ev.pointerId]) return;
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      var ids = Object.keys(pointers);
+      if (pinch && ids.length >= 2) {
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > 10) { e3d.rig.zoomBy((pinch.d - d) * 0.035); pinch.d = d; e3d.lastDragAt = Date.now(); }
+        return;
+      }
+      if (drag && ev.pointerId === drag.id) {
+        var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 5) { drag.moved = true; e3d.lastDragAt = Date.now(); }
+        if (drag.moved) {
+          e3d.rig.rotate(dx * 0.007, dy * 0.0045);
+          drag.x = ev.clientX; drag.y = ev.clientY;
+        }
+      }
+    }
+    function up(ev) {
+      delete pointers[ev.pointerId];
+      if (drag && drag.id === ev.pointerId) drag = null;
+      if (Object.keys(pointers).length < 2) pinch = null;
+    }
+    vp.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    e3d._camCleanup = function () {
+      try { vp.removeEventListener("pointerdown", down); } catch (e0) {}
+      try { window.removeEventListener("pointermove", move); } catch (e1) {}
+      try { window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); } catch (e2) {}
+    };
+  }
+  function update3D(dt) {
+    if (!e3d || !live || !e3d.view) return;
+    dt = dt || 0;
+    var G3D = window.G3D, vs = viewportSize();
+    if (vs.w !== e3d.w || vs.h !== e3d.h) {
+      e3d.w = vs.w; e3d.h = vs.h;
+      e3d.view.resize(vs.w, vs.h);
+    }
+    var t = e3d.t += dt;
+    var pl = e3d.player;
+    if (pl) {
+      pl.position.set(toX(live.px), groundH3(live.px, live.py) + 0.02, toZ(live.py));
+      if (live.moving && live._mx != null && (Math.abs(live._mx) > 0.001 || Math.abs(live._my) > 0.001)) {
+        var tyaw = Math.atan2(live._mx, live._my);
+        if (e3d.lastFacing == null) e3d.lastFacing = tyaw;
+        var diff = tyaw - e3d.lastFacing;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        e3d.lastFacing += diff * Math.min(1, (dt || 0.016) * 12);
+      }
+      pl.rotation.y = e3d.lastFacing || 0;
+      G3D.animateDino(pl, t, !!live.moving, live.moving ? 1 : 0.5);
+    }
+    live.monsters.forEach(function (m) {
+      if (!m.alive) return;
+      var obj = e3d.mons[m.key];
+      if (!obj) return;
+      obj.position.set(toX(m.x), groundH3(m.x, m.y) + 0.02, toZ(m.y));
+      var ud = obj.userData;
+      var mvx = m.x - (ud._lx == null ? m.x : ud._lx), mvy = m.y - (ud._ly == null ? m.y : ud._ly);
+      ud._lx = m.x; ud._ly = m.y;
+      var moved = Math.hypot(mvx, mvy) > 0.15;
+      if (moved) obj.rotation.y = Math.atan2(mvx, mvy);
+      else if (m.aggro) obj.rotation.y = Math.atan2(live.px - m.x, live.py - m.y);
+      G3D.animateDino(obj, t + (obj.userData.phase || 0), moved || !!m.aggro, m.aggro ? 1.15 : (moved ? 0.85 : 0.45));
+    });
+    function place3(el, px, py, height) {
+      if (!el) return;
+      var p = e3d.view.project({ x: toX(px), y: groundH3(px, py) + height, z: toZ(py) });
+      if (p.behind) { el.style.visibility = "hidden"; return; }
+      el.style.left = Math.round(p.x) + "px";
+      el.style.top = Math.round(p.y) + "px";
+      el.style.opacity = p.x < -60 || p.x > vs.w + 60 || p.y < -60 || p.y > vs.h + 60 ? "0.15" : "1";
+      el.style.visibility = "visible";
+    }
+    if (live.elMap) {
+      live.monsters.forEach(function (m) {
+        var el = live.elMap[m.key];
+        if (!el) return;
+        var sc = (e3d.mons[m.key] && e3d.mons[m.key].userData.scale) || 1;
+        place3(el, m.x, m.y, 1.95 * sc + 0.25);
+      });
+      live.ruins.forEach(function (r) {
+        var el = live.elMap[r.key];
+        if (el) place3(el, r.x, r.y, 1.85);
+      });
+    }
+    var pel = $("egPlayer");
+    if (pel) {
+      var psc = (pl && pl.userData && pl.userData.scale) || 1;
+      place3(pel, live.px, live.py, 2.0 * psc + 0.3);
+    }
+    live.camX = live.px - vs.w / 2;
+    live.camY = live.py - vs.h / 2;
+    e3d.rig.setTarget(toX(live.px), groundH3(live.px, live.py) + 1.25, toZ(live.py));
+    e3d.rig.update(dt || 0.016);
+    if (e3d.clouds) e3d.clouds.rotation.y = t * 0.003;
+    e3d.view.render();
+  }
+
   /* 长大：按每个怪物自己的天花板封顶，不会在本区无限变大 */
   function nOf(base, lv, tier, hi) {
     var n = base + (lv - 1) * TIERS[tier].step;
@@ -7689,6 +7952,7 @@
   /* ---------- 首页：四片原野 + 我会算了 ---------- */
   function renderHome() {
     stopLoop();
+    destroy3D();
     live = null;
     var view = $("view");
     if (!view) return;
@@ -7754,11 +8018,12 @@
   function renderWorld() {
     var view = $("view");
     if (!view || !live) return;
+    destroy3D();
     var z = live.zone;
     view.innerHTML =
       '<div class="view eg-view">' +
         '<div class="eg-hud2">' +
-          '<div class="eg-hud-item"><span>力量 / 上限</span><b id="egPower">' + live.power + " <i>/" + live.cap + "</i></b></div>" +
+          '<div class="eg-hud-item"><span>力量</span><b id="egPower">' + live.power + " <i>/" + live.cap + "</i></b></div>" +
           '<div class="eg-hud-item"><span>吃掉</span><b id="egQuota">' + live.eaten + " <i>/" + live.quota + "</i></b></div>" +
           '<div class="eg-hud-item eg-hpbox" id="egHpBox"><span>血量</span><b id="egHp">' + live.hp + "%</b>" +
             '<i class="eg-hpbar"><u id="egHpBar" style="width:' + Math.max(0, Math.min(100, live.hp)) + '%"></u></i></div>' +
@@ -7767,12 +8032,14 @@
           '<button class="eg-exit" id="egBack">收工</button>' +
         "</div>" +
         '<div class="eg-viewport eg-sky-' + z.id + '" id="egViewport">' +
+          '<canvas class="eg3d-canvas" id="eg3dCanvas"></canvas>' +
           '<div class="eg-world" id="egWorld" style="width:' + W + "px;height:" + H + 'px">' +
             '<div class="eg-deco" id="egDeco"></div>' +
             '<div class="eg-ents" id="egEnts"></div>' +
             '<div class="eg-player" id="egPlayer"><i id="egPlayerFace">🦕</i><b id="egPlayerNum">' + live.power + "</b></div>" +
           "</div>" +
           '<div class="eg-where">' + z.icon + " " + esc(z.name) + " · " + esc(z.desc) + "</div>" +
+          '<div class="eg-3dhint">按住画面拖动转视角 · 双指缩放</div>' +
           '<div class="eg-stick" id="egStick"><i id="egKnob"></i></div>' +
           '<div class="eg-float" id="egFloat"></div>' +
           '<div class="eg-eco" id="egEco"></div>' +
@@ -7782,6 +8049,7 @@
         '<div class="eg-overlay" id="egStage"></div>' +
         '<div class="eg-tip" id="egTip">走到谁身边就碰上谁 —— 先算清楚，再决定靠不靠近</div>' +
       "</div>";
+    init3D();
     decorate();
     renderEnts();
     bindStick();
@@ -7796,6 +8064,7 @@
     placePlayer();
     /* v114：玩家角色用首页同一只恐龙的缩略立绘，不再硬编码 emoji；v138 懒加载到了回填 */
     paintEgFace();
+    if (e3d) update3D(0);
     updateHints();
   }
 
@@ -7809,14 +8078,15 @@
     face.innerHTML = '<img src="' + psrc + '" alt="">';
     var pf = window.Dino && Dino.paintFilterOf ? Dino.paintFilterOf(pa.id) : "";
     var pimg = face.querySelector("img"); if (pf && pimg) pimg.style.filter = pf;
-    var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = D.gearById && D.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
-    if (mr > 0 && D.RARITIES && D.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + D.RARITIES[mr - 1].color; }
+    var DD = DATA() || {};
+    var mr = 0; Object.keys(pa.equip || {}).forEach(function (sl) { var it = DD.gearById && DD.gearById(pa.equip[sl]); if (it && it.tier > mr) mr = it.tier; });
+    if (mr > 0 && DD.RARITIES && DD.RARITIES[mr - 1]) { face.style.borderRadius = "12px"; face.style.boxShadow = "0 0 0 2px " + DD.RARITIES[mr - 1].color; }
   }
   if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () { if (document.getElementById("egPlayerFace")) paintEgFace(); });
 
   function decorate() {
     var deco = $("egDeco");
-    if (!deco || !live) return;
+    if (!deco || !live || e3d) return;
     var rnd = mulberry32(live.seed ^ 0x5f3759df);
     var props = live.zone.props;
     var html = "";
@@ -7856,10 +8126,11 @@
       var k = el.getAttribute && el.getAttribute("data-key");
       if (k) live.elMap[k] = el;
     });
+    if (e3d) syncEnts3D();
   }
 
   function moveEntEl(m) {
-    if (!live || !live.elMap) return;
+    if (!live || !live.elMap || e3d) return;
     var el = live.elMap[m.key];
     if (!el) return;
     el.style.left = Math.round(m.x) + "px";
@@ -7867,6 +8138,7 @@
   }
 
   function placePlayer() {
+    if (e3d) return;
     var el = $("egPlayer");
     if (!el || !live) return;
     el.style.left = Math.round(live.px) + "px";
@@ -7880,6 +8152,7 @@
     return { w: w || 400, h: h || 500 };
   }
   function applyCamera() {
+    if (e3d) return;
     var world = $("egWorld");
     if (!world || !live) return;
     var vs = viewportSize();
@@ -7901,6 +8174,18 @@
     var outs = [];
     live.monsters.forEach(function (m) {
       if (!m.alive) return;
+      if (e3d) {
+        var d3 = e3d.mons && e3d.mons[m.key];
+        var sc3 = (d3 && d3.userData && d3.userData.scale) || 1;
+        var pr = e3d.view.project({ x: toX(m.x), y: groundH3(m.x, m.y) + 1.95 * sc3 + 0.25, z: toZ(m.y) });
+        if (pr.in && !pr.behind && pr.x > 18 && pr.x < vs.w - 18 && pr.y > 18 && pr.y < vs.h - 18) return;
+        var yaw3 = e3d.rig.yaw;
+        var dx3 = toX(m.x) - toX(live.px), dz3 = toZ(m.y) - toZ(live.py);
+        var sr3 = dx3 * Math.cos(yaw3) + dz3 * (-Math.sin(yaw3));
+        var su3 = dx3 * (-Math.sin(yaw3)) + dz3 * (-Math.cos(yaw3));
+        outs.push({ m: m, sx: vs.w / 2 + sr3 * (vs.w / 3), sy: vs.h / 2 - su3 * (vs.h / 3), d: Math.hypot(m.x - live.px, m.y - live.py) });
+        return;
+      }
       var sx = m.x - live.camX, sy = m.y - live.camY;
       if (sx > 12 && sx < vs.w - 12 && sy > 12 && sy < vs.h - 12) return;
       outs.push({ m: m, sx: sx, sy: sy, d: Math.hypot(m.x - live.px, m.y - live.py) });
@@ -7974,6 +8259,14 @@
       if (!live || live.busy || live.over) return;
       var t = ev.target;
       if (t && t.closest && t.closest(".eg-stick,.eg-hud2,.eg-overlay,.eg-where")) return;
+      if (e3d) {
+        if (e3d.lastDragAt && Date.now() - e3d.lastDragAt < 280) return;
+        var cv = $("egViewport");
+        var rect = cv && cv.getBoundingClientRect ? cv.getBoundingClientRect() : null;
+        var hit = e3d.view.pickPlane(ev.clientX, ev.clientY, rect, 0.08);
+        if (hit) setMove(hit.x * SCALE + W / 2, hit.z * SCALE + H / 2);
+        return;
+      }
       var world = $("egWorld");
       if (!world || !world.getBoundingClientRect) return;
       var r = world.getBoundingClientRect();
@@ -7993,6 +8286,12 @@
     if (live.stick.active) {
       dx = live.stick.x * live.stick.mag;
       dy = live.stick.y * live.stick.mag;
+      if (e3d) {
+        /* 摇杆方向跟着镜头走：摇杆上 = 远离镜头 */
+        var yaw0 = e3d.rig.yaw, sdx = dx, sdy = dy;
+        dx = Math.cos(yaw0) * sdx + Math.sin(yaw0) * sdy;
+        dy = -Math.sin(yaw0) * sdx + Math.cos(yaw0) * sdy;
+      }
     } else if (live.moveTarget) {
       var tx = live.moveTarget.x - live.px, ty = live.moveTarget.y - live.py;
       var d = Math.sqrt(tx * tx + ty * ty);
@@ -8000,20 +8299,26 @@
       else { dx = tx / d; dy = ty / d; }
     }
     var len = Math.sqrt(dx * dx + dy * dy);
+    live.moving = false;
     if (len > 0.001) {
       if (len > 1) { dx /= len; dy /= len; }
       /* v113：答题/结算时彻底停脚。原来留 25% 速度，孩子低头算题时角色还会自己滑进怪物嘴里。 */
       var sp = live.busy || live.over ? 0 : live.speed;
-      live.px = clamp(live.px + dx * sp * dt, 24, W - 24);
-      live.py = clamp(live.py + dy * sp * dt, 24, H - 24);
-      if (Math.abs(dx) > 0.05) live.dir = dx < 0 ? -1 : 1;
-      placePlayer();
-      applyCamera();
+      if (sp > 0) {
+        live.px = clamp(live.px + dx * sp * dt, 24, W - 24);
+        live.py = clamp(live.py + dy * sp * dt, 24, H - 24);
+        if (Math.abs(dx) > 0.05) live.dir = dx < 0 ? -1 : 1;
+        live._mx = dx; live._my = dy;
+        live.moving = true;
+        placePlayer();
+        applyCamera();
+      }
     }
     chaseUpdate(dt);
     ecologyUpdate(dt);
     if (!live.busy) checkContact();
     if (Date.now() - hintAt > 180) { hintAt = Date.now(); updateHints(); }
+    if (e3d) update3D(dt);
   }
 
   /* ---------- 追击：比你大的恐龙会跟上来 ---------- */
@@ -8050,6 +8355,17 @@
       }
     });
     if (biter && !live.busy) bite(biter, maxDmg);
+  }
+
+  /* 现在这一帧到底看不看得到（2D 降级用相机矩形，3D 用投影；v148） */
+  function inViewNow(px, py) {
+    var vs = viewportSize();
+    if (e3d) {
+      var p = e3d.view.project({ x: toX(px), y: groundH3(px, py) + 1.1, z: toZ(py) });
+      return !p.behind && p.x >= 0 && p.x <= vs.w && p.y >= 0 && p.y <= vs.h;
+    }
+    var sx = px - live.camX, sy = py - live.camY;
+    return sx > 0 && sx < vs.w && sy > 0 && sy < vs.h;
   }
 
   /* ---------- v140 自主生态：强龙主动猎弱龙、弱龙逃 ---------- */
@@ -8123,7 +8439,7 @@
     });
     var hl = $("egHunt");
     var huntVis = false;
-    if (hunter && prey) { var vs0 = viewportSize(); var hsx = hunter.x - live.camX, hsy = hunter.y - live.camY; huntVis = hsx > -40 && hsy > -40 && hsx < vs0.w + 40 && hsy < vs0.h + 40; }
+    if (hunter && prey) huntVis = inViewNow(hunter.x, hunter.y);
     if (hl) hl.textContent = (hunter && prey && huntVis) ? ("🦖 " + nameOf(hunter.id) + " 正在追 " + nameOf(prey.id) + " —— 看看谁赢") : "";
     if (!hunter || !prey) return;
     var he = live.elMap && live.elMap[hunter.key], pe2 = live.elMap && live.elMap[prey.key];
@@ -8146,9 +8462,7 @@
       hunter.fullUntil = now + 5000;
       live.ecoCoolUntil = now + ECO_COOLDOWN;
       // v141d 可见性门：只计孩子真看到的捕食；屏外只补怪不计数不广播
-      var vs = viewportSize();
-      var sx = prey.x - live.camX, sy = prey.y - live.camY;
-      var seen = sx > 0 && sx < vs.w && sy > 0 && sy < vs.h;
+      var seen = inViewNow(prey.x, prey.y);
       if (seen) {
         rec().ecoEaten = (rec().ecoEaten || 0) + 1;
         ecoFloat("🦖 " + nameOf(hunter.id) + " 捕食了 " + nameOf(prey.id));
@@ -8725,6 +9039,7 @@
     if (!live) return;
     live.over = true;
     stopLoop();
+    destroy3D();
     closeStage();
     var r = rec();
     r.runs += 1;
@@ -8844,7 +9159,9 @@
     _checkMilestones: checkMilestones,
     _milestones: MILESTONES,
     _settle: settle,
-    _stopLoop: stopLoop
+    _stopLoop: stopLoop,
+    _three: function () { return !!(e3d && e3d.view); },
+    exit: function () { stopLoop(); destroy3D(); }
   };
   if (typeof window !== "undefined") window.EatGame = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -18028,6 +18345,7 @@
 (function (root) {
   "use strict";
   var T = root.THREE;
+  var GLOBAL = root;
   var G3D = { ready: !!(T && root.document) };
   if (!G3D.ready) { root.G3D = G3D; return; }
 
@@ -18056,8 +18374,13 @@
   function cached(key, make) {
     if (!tplCache[key]) {
       var g = make();
-      if (g.index) g = g.toNonIndexed();
-      g.computeVertexNormals();
+      if (g.index) {
+        /* v148：先在索引态算平滑法线，再展开为非索引——球/圆柱才有黏土玩具的圆润感（旧版展开后再算全是硬块面） */
+        g.computeVertexNormals();
+        g = g.toNonIndexed();
+      } else {
+        g.computeVertexNormals();
+      }
       tplCache[key] = g;
     }
     return tplCache[key];
@@ -18069,6 +18392,7 @@
     sph: function (r, ws, hs) { ws = ws || 7; hs = hs || 5; return cached("s" + r + "_" + ws + "_" + hs, function () { return new T.SphereGeometry(r, ws, hs); }); },
     ico: function (r, det) { det = det || 0; return cached("i" + r + "_" + det, function () { return new T.IcosahedronGeometry(r, det); }); },
     oct: function (r) { return cached("o" + r, function () { return new T.OctahedronGeometry(r, 0); }); },
+    torus: function (r, tube, rs, ts) { rs = rs || 6; ts = ts || 14; return cached("t" + r + "_" + tube + "_" + rs + "_" + ts, function () { return new T.TorusGeometry(r, tube, rs, ts); }); },
     circle: function (r, seg) { seg = seg || 16; return cached("p" + r + "_" + seg, function () { return new T.CircleGeometry(r, seg); }); }
   };
   G3D.prim = prim;
@@ -18110,7 +18434,7 @@
       if (!src) continue;
       var g = src.clone();
       applyTRS(g, part.p, part.r, part.s);
-      g.computeVertexNormals();
+      /* v148：保留模板的平滑法线，不再在非索引态重算成硬块面 */
       var pa = g.attributes.position.array, na = g.attributes.normal.array;
       var c = new T.Color(part.c != null ? part.c : 0xffffff);
       var tint = part.tint == null ? 1 : part.tint;
@@ -18165,6 +18489,8 @@
     } catch (e) { return null; }
     if (!renderer) return null;
     renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, opts.maxDpr || 1.5));
+    /* v148：sRGB 输出让黏土配色更通透（旧版线性输出偏灰发闷） */
+    if (T.sRGBEncoding != null && "outputEncoding" in renderer) renderer.outputEncoding = T.sRGBEncoding;
     var scene = new T.Scene();
     scene.background = new T.Color(opts.sky != null ? opts.sky : 0x9fd8ff);
     if (opts.fog) scene.fog = new T.Fog(opts.fog.color, opts.fog.near, opts.fog.far);
@@ -18343,16 +18669,43 @@
   }
   function paletteFor(plan, seed, hue) {
     var base = PAL[plan] || PAL[PLAN_KEYS[hashStr(plan || seed || "x") % PLAN_KEYS.length]];
-    var h = hashStr(seed != null ? seed : (plan || "x"));
-    var dh = (((h % 1000) / 1000) - 0.5) * 0.09;
-    var dl = ((((h >> 10) % 1000) / 1000) - 0.5) * 0.1;
-    if (hue != null && isFinite(hue)) dh = (Number(hue) / 360 - 0.5) * 0.07;
+    var hsh = hashStr(seed != null ? seed : (plan || "x"));
+    var dl = ((((hsh >> 10) % 1000) / 1000) - 0.5) * 0.05;
+    /* v148：物种色相直接决定主色（和 2D 立绘的色相口径一致），同骨架 24 种兽脚类不再一个颜色 */
+    if (hue != null && isFinite(hue)) {
+      var h = (((Number(hue) % 360) + 360) % 360) / 360;
+      var cb = new T.Color().setHSL(h, 0.5, 0.49 + dl);
+      var cl = new T.Color().setHSL((h + 0.02) % 1, 0.36, 0.78 + dl * 0.4);
+      var ca = new T.Color().setHSL((h + 0.08) % 1, 0.48, 0.36 + dl * 0.5);
+      return { body: cb.getHex(), belly: cl.getHex(), accent: ca.getHex(), horn: base.horn };
+    }
+    var dh = (((hsh % 1000) / 1000) - 0.5) * 0.09;
+    var dl2 = dl;
     return {
-      body: tintHex(base.body, dh, 0, dl),
-      belly: tintHex(base.belly, dh * 0.4, 0, dl * 0.4),
-      accent: tintHex(base.accent, dh, 0, dl * 0.5),
+      body: tintHex(base.body, dh, 0, dl2),
+      belly: tintHex(base.belly, dh * 0.4, 0, dl2 * 0.4),
+      accent: tintHex(base.accent, dh, 0, dl2 * 0.5),
       horn: base.horn
     };
+  }
+
+  function mixHex(a, b, t) {
+    return new T.Color(a).lerp(new T.Color(b), t).getHex();
+  }
+  function addSeg(parts, ax, ay, az, bx, by, bz, rA, rB, color, seg) {
+    var dx = bx - ax, dy = by - ay, dz = bz - az;
+    var len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1e-4) return;
+    parts.push({
+      g: prim.cyl(rB, rA, len, seg || 8), c: color,
+      p: [(ax + bx) / 2, (ay + by) / 2, (az + bz) / 2],
+      r: [Math.atan2(dz, dy), 0, Math.atan2(-dx, Math.sqrt(dy * dy + dz * dz))]
+    });
+  }
+  var auraCache = {};
+  function auraMat(hex) {
+    if (!auraCache[hex]) auraCache[hex] = new T.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.55, depthWrite: false });
+    return auraCache[hex];
   }
 
   /* ---------- 恐龙（低多边形黏土风，可动画） ---------- */
@@ -18381,132 +18734,433 @@
     var s = opts.scale || 1;
     var stage = opts.stage == null ? 2 : opts.stage;
     if (stage === 0) return buildEgg(pal, s);
+    var P = opts.p || {}, F = opts.flags || {};
     var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    var isSaur = plan === "saur";
+    var speciesScale = clamp(P.s || 1, 0.78, 1.18);
+    var legScale = clamp(P.leg || 1, 0.82, 1.15);
+    var headScaleP = clamp(P.head || 1, 0.75, 1.38);
+    var tailScaleP = clamp(P.tail || 1, 0.7, 1.45);
+    var armP = P.arm == null ? 1 : clamp(P.arm, 0.4, 1.4);
+    var neckLenP = clamp(P.neckLen || 1, 0.75, 1.55);
     var root = new T.Group();
     var inner = new T.Group();
     root.add(inner);
 
-    // 影子
-    var sh = new T.Mesh(prim.circle(0.9, 16), blobMat);
-    sh.rotation.x = -Math.PI / 2;
-    sh.position.y = 0.035;
+    var bodyC = pal.body, bellyC = pal.belly, accC = pal.accent, hornC = pal.horn;
+    var darkC = mixHex(accC, 0x24160f, 0.55);
+    var clawC = mixHex(hornC, 0xffffff, 0.3);
+    var blushC = mixHex(bellyC, 0xef8f93, 0.5);
+
+    // 影子（椭圆软影）
+    var sh = new T.Mesh(prim.circle(0.66, 18), blobMat);
+    sh.rotation.x = -Math.PI / 2; sh.scale.set(1.0, 1.18, 1);
+    sh.position.y = 0.03;
     root.add(sh);
 
-    var longNeck = plan === "saur";
-    var headY = longNeck ? 1.95 : 1.52;
-    var headZ = longNeck ? 0.93 : 0.78;
-    var bodyParts = [
-      { g: prim.sph(1, 8, 6), c: pal.body, p: [0, 1.0, 0], s: [0.52, 0.46, 0.78] },
-      { g: prim.sph(1, 7, 5), c: pal.belly, p: [0, 0.87, 0.16], s: [0.4, 0.35, 0.56] },
-      { g: prim.sph(1, 7, 5), c: pal.body, p: [0, 0.98, -0.5], s: [0.42, 0.4, 0.5] }
-    ];
-    // 脖子（把身体与头部连起来）
-    var nb = [null, 1.12, 0.42], nt = [null, headY - 0.1, headZ - 0.12];
-    var ndy = nt[1] - nb[1], ndz = nt[2] - nb[2];
-    var nlen = Math.sqrt(ndy * ndy + ndz * ndz);
-    bodyParts.push({ g: prim.cyl(0.19, 0.3, nlen, 6), c: pal.body, p: [0, (nb[1] + nt[1]) / 2, (nb[2] + nt[2]) / 2], r: [Math.atan2(ndz, ndy), 0, 0] });
+    var headY = isSaur ? (1.5 + 0.5 * neckLenP) : 1.6;
+    var headZ = isSaur ? (0.84 + 0.1 * neckLenP) : 0.84;
+    var headR = 0.38;
 
-    // 身体特征
+    /* ---------- 躯干（圆润黏土体积：胸 + 腰臀 + 软肚皮） ---------- */
+    var bp = [];
+    bp.push({ g: prim.sph(1, 14, 10), c: bodyC, p: [0, 1.04, 0.02], s: [0.53, 0.47, 0.82] });
+    bp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, 1.1, 0.38], s: [0.47, 0.43, 0.5] });
+    bp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, 1.01, -0.42], s: [0.46, 0.42, 0.48] });
+    bp.push({ g: prim.sph(1, 12, 9), c: bellyC, p: [0, 0.97, 0.24], s: [0.44, 0.37, 0.62] });
+
+    // 脖子：身体到头圆滑过渡；蜥脚类三段长颈，长度读物种参数 neckLen
+    if (isSaur) {
+      var ny0 = 1.2, nz0 = 0.42, ny1 = headY - 0.06, nz1 = headZ - 0.12;
+      var prevN = [0, ny0, nz0];
+      for (var nk = 1; nk <= 3; nk++) {
+        var nf = nk / 3;
+        var cy = ny0 + (ny1 - ny0) * nf, cz = nz0 + (nz1 - nz0) * nf + 0.04 * Math.sin(nf * Math.PI);
+        addSeg(bp, prevN[0], prevN[1], prevN[2], 0, cy, cz, 0.33 - 0.05 * (nk - 1), 0.29 - 0.05 * nk, bodyC, 10);
+        prevN = [0, cy, cz];
+      }
+    } else {
+      addSeg(bp, 0, 1.16, 0.44, 0, headY - 0.12, headZ - 0.16, 0.32, 0.22, bodyC, 10);
+      addSeg(bp, 0, headY - 0.16, headZ - 0.2, 0, headY - 0.04, headZ - 0.08, 0.22, 0.2, bodyC, 10);
+    }
+
+    // 各 plan + flags 的身体专属件（同骨架不同物种不再一样）
     if (plan === "steg") {
-      for (var pi = 0; pi < 5; pi++) {
-        var pz = -0.5 + pi * 0.26;
-        bodyParts.push({ g: prim.cone(0.2, 0.44, 4), c: pal.accent, p: [0, 1.38 + (pi === 1 || pi === 3 ? 0.05 : 0), pz], s: [0.45, 1, 1] });
+      var platesN = Math.max(2, Math.min(7, F.plates || 5));
+      var pStyle = F.plateStyle || 0;
+      for (var pi = 0; pi < platesN; pi++) {
+        var pf = platesN === 1 ? 0.5 : pi / (platesN - 1);
+        var pz = 0.48 - pf * 1.24;
+        var pbig = (pi % 2 === 0);
+        if (pStyle === 1) {
+          bp.push({ g: prim.oct(pbig ? 0.26 : 0.21, 0), c: accC, p: [0, 1.56 + (pbig ? 0.03 : 0), pz], s: [0.3, 1.15, 0.72], r: [0, 0, 0] });
+        } else {
+          bp.push({ g: prim.cone(pbig ? 0.24 : 0.19, pStyle === 2 ? (pbig ? 0.58 : 0.46) : (pbig ? 0.5 : 0.4), 4), c: accC, p: [0, 1.44 + (pbig ? 0.06 : 0.02), pz], s: [0.28, 1, 1] });
+        }
       }
     } else if (plan === "spin") {
-      bodyParts.push({ g: prim.cone(0.58, 0.78, 5), c: pal.accent, p: [0, 1.52, -0.15], s: [0.16, 1, 1.05] });
+      var sailP = clamp(P.sail || 1, 0.5, 1.2);
+      bp.push({ g: prim.sph(1, 12, 8), c: accC, p: [0, 1.06 + 0.58 * sailP, -0.05], s: [0.07, 0.62 * sailP, 0.58] });
+      for (var si = 0; si < 4; si++) {
+        var shh = (0.5 + (si === 1 || si === 2 ? 0.16 : 0)) * sailP;
+        bp.push({ g: prim.cone(0.05, shh, 4), c: darkC, p: [0, 1.12 + shh * 0.6, 0.24 - si * 0.18], s: [0.6, 1, 1] });
+      }
     } else if (plan === "anky") {
-      for (var ai = 0; ai < 5; ai++) {
-        bodyParts.push({ g: prim.cone(0.13, 0.24, 4), c: pal.accent, p: [0, 1.36, -0.55 + ai * 0.26] });
-        bodyParts.push({ g: prim.sph(0.18, 2, 2), c: pal.accent, p: [0.3, 1.2, -0.45 + ai * 0.24], s: [0.5, 0.6, 1.1] });
-        bodyParts.push({ g: prim.sph(0.18, 2, 2), c: pal.accent, p: [-0.3, 1.2, -0.45 + ai * 0.24], s: [0.5, 0.6, 1.1] });
+      var spikesN = (F.spikes != null ? F.spikes : 2);
+      for (var ai = 0; ai < 3; ai++) {
+        var az = 0.3 - ai * 0.32;
+        bp.push({ g: prim.sph(1, 10, 6), c: accC, p: [0, 1.36, az], s: [0.43, 0.16, 0.26] });
+        if (ai < Math.min(3, spikesN)) {
+          for (var sd = -1; sd <= 1; sd += 2) {
+            bp.push({ g: prim.cone(0.07, 0.22, 4), c: hornC, p: [sd * 0.42, 1.24, az], r: [0, 0, sd * -1.15] });
+          }
+        }
+      }
+      for (var ai2 = 0; ai2 < 3; ai2++) {
+        bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 1.14 + ai2 * 0.04, 0.28 - ai2 * 0.24], s: [0.3, 0.12, 0.2] });
       }
     } else if (plan === "ther") {
-      for (var ti = 0; ti < 3; ti++) bodyParts.push({ g: prim.cone(0.11, 0.24, 2), c: pal.accent, p: [0, 1.42, -0.28 + ti * 0.24] });
-    } else if (plan === "pter") {
-      bodyParts.push({ g: prim.box(0.95, 0.05, 0.48), c: pal.accent, p: [0.56, 1.18, -0.05], r: [0, 0.2, -0.32] });
-      bodyParts.push({ g: prim.box(0.95, 0.05, 0.48), c: pal.accent, p: [-0.56, 1.18, -0.05], r: [0, -0.2, 0.32] });
-      bodyParts.push({ g: prim.sph(0.16, 5, 3), c: pal.accent, p: [0, 0.86, 0.3], s: [0.7, 0.5, 1.6] });
-    }
-    if (biped) {
-      var armLen = plan === "rapt" ? 0.5 : (plan === "ther" ? 0.3 : 0.38);
-      bodyParts.push({ g: prim.cone(0.09, armLen, 5), c: pal.body, p: [0.37, 1.12, 0.46], r: [1.05, 0, -0.25] });
-      bodyParts.push({ g: prim.cone(0.09, armLen, 5), c: pal.body, p: [-0.37, 1.12, 0.46], r: [1.05, 0, 0.25] });
-    }
-    if (stage >= 3) {
-      bodyParts.push({ g: prim.box(0.36, 0.12, 1.15), c: 0x9aa7b0, p: [0, 1.4, -0.15], r: [0.06, 0, 0] });
-      bodyParts.push({ g: prim.cyl(0.42, 0.42, 0.1, 8), c: 0x9aa7b0, p: [0, 1.24, 0.52], r: [Math.PI / 2, 0, 0] });
-      if (stage >= 4) {
-        bodyParts.push({ g: prim.cone(0.14, 0.5, 5), c: 0x7fe0ff, p: [0, 1.68, 0.05] });
-        bodyParts.push({ g: prim.cone(0.12, 0.42, 5), c: 0xffe066, p: [0, 1.62, -0.36] });
-        bodyParts.push({ g: prim.cone(0.1, 0.34, 5), c: 0x7fe0ff, p: [0, 1.56, -0.7] });
+      if (F.spikes) {
+        for (var ti = 0; ti < 5; ti++) {
+          bp.push({ g: prim.cone(0.075, 0.2 + (ti === 1 || ti === 2 ? 0.06 : 0), 4), c: accC, p: [0, 1.48 - ti * 0.012, 0.3 - ti * 0.22] });
+        }
+      }
+    } else if (plan === "rapt") {
+      var rapFeather = !!F.feather;
+      for (var ri = 0; ri < (rapFeather ? 4 : 2); ri++) {
+        bp.push({ g: prim.cone(0.06, rapFeather ? 0.26 : 0.16, 4), c: accC, p: [0, 1.47 - ri * 0.015, 0.28 - ri * 0.2], r: [-0.45, 0, 0] });
+      }
+    } else if (plan === "cera") {
+      for (var ci = 0; ci < 3; ci++) {
+        bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 1.42, 0.2 - ci * 0.24], s: [0.16, 0.1, 0.16] });
       }
     }
-    var bodyMesh = new T.Mesh(merge(bodyParts), vcMat);
+
+    // 双足前肢
+    if (biped && plan !== "pter") {
+      var armL = (plan === "rapt" ? 0.5 : (plan === "ther" ? 0.32 : 0.4)) * (0.7 + 0.3 * armP);
+      if (F.claw) armL *= 1.25;
+      for (var as = -1; as <= 1; as += 2) {
+        var sx0 = as * 0.38, sy0 = 1.14, sz0 = 0.42;
+        var ex = as * (0.44 + armL * 0.18), ey = sy0 - armL * 0.42, ez = sz0 + armL * 0.4;
+        addSeg(bp, sx0, sy0, sz0, ex, ey, ez, 0.085, 0.07, bodyC, 7);
+        bp.push({ g: prim.sph(0.075, 7, 5), c: bodyC, p: [ex, ey, ez] });
+        bp.push({ g: prim.cone(0.035, 0.1, 4), c: clawC, p: [ex + as * 0.02, ey - 0.04, ez + 0.09], r: [Math.PI / 2, 0, 0] });
+        bp.push({ g: prim.cone(0.03, 0.085, 4), c: clawC, p: [ex + as * 0.06, ey - 0.03, ez + 0.08], r: [Math.PI / 2, 0, 0.4 * as] });
+        if (stage >= 3) bp.push({ g: prim.cyl(0.09, 0.095, 0.06, 9), c: 0x7fe0ff, p: [ex, ey + 0.02, ez - 0.01], r: [0.6, 0, 0] });
+      }
+    }
+
+    // 机甲（stage3）：贴背曲线的中线青条 + 腕踝四环；头/颈/胸/尾留白给装备（与 2D 立绘约定一致）
+    if (stage >= 3) {
+      for (var sl = 0; sl < 5; sl++) {
+        var sfz = 0.42 - sl * 0.23;
+        var top = 1.04 + 0.47 * Math.sqrt(Math.max(0.06, 1 - Math.pow((sfz - 0.02) / 0.82, 2)));
+        bp.push({ g: prim.box(0.065, 0.035, 0.25), c: 0x7fe0ff, p: [0, top + 0.008, sfz], r: [0.03, 0, 0] });
+      }
+    }
+    if (stage >= 4) {
+      var crys = [
+        { z: 0.32, h: 0.46, r: 0.1, c: 0x7fe0ff },
+        { z: 0.05, h: 0.42, r: 0.09, c: 0xffe066 },
+        { z: -0.24, h: 0.36, r: 0.085, c: 0x7fe0ff },
+        { z: -0.54, h: 0.3, r: 0.075, c: 0xffe066 }
+      ];
+      for (var ck = 0; ck < crys.length; ck++) {
+        bp.push({ g: prim.cone(crys[ck].r, crys[ck].h, 5), c: crys[ck].c, p: [0, 1.38 + crys[ck].h * 0.45, crys[ck].z] });
+      }
+    }
+
+    /* ---------- 装备：7 槽圆润简模，合进已有分组几何（不增 draw call，动画自动带上） ---------- */
+    var gearList = [], gBody = [], gHead = [], gTail = [], auraHex = null;
+    if (opts.equip && GLOBAL.DATA && GLOBAL.DATA.gearById) {
+      var slotOrder = ["weapon", "back", "badge", "handheld", "headwear", "tail", "aura"];
+      for (var gi = 0; gi < slotOrder.length; gi++) {
+        var gslot = slotOrder[gi], gid = opts.equip[gslot];
+        if (!gid) continue;
+        var item = GLOBAL.DATA.gearById(gid);
+        if (item) gearList.push({ slot: gslot, item: item, tier: item.tier || 1 });
+      }
+    }
+    for (var gj = 0; gj < gearList.length; gj++) {
+      var gg = gearList[gj], slot = gg.slot, tier = gg.tier;
+      var baseC = new T.Color(gg.item.color || "#9aa7c7").getHex();
+      var glowC = new T.Color(gg.item.glow || gg.item.color || "#ffd86a").getHex();
+      var steelC = mixHex("#cfd8e6", baseC, 0.28);
+      if (slot === "headwear") {
+        gHead.push({ g: prim.cyl(0.29, 0.31, 0.09, 14), c: steelC, p: [0, 0.3, -0.02], r: [0.06, 0, 0] });
+        var tips = tier >= 4 ? 5 : (tier >= 2 ? 3 : 1);
+        for (var k = 0; k < tips; k++) {
+          var ang = tips === 1 ? 0 : (-0.85 + 1.7 * k / (tips - 1));
+          gHead.push({ g: prim.cone(0.05, 0.14 + tier * 0.022, 5), c: glowC, p: [Math.sin(ang) * 0.25, 0.4 + (tier >= 3 ? 0.02 : 0), 0.14 + Math.cos(ang) * 0.1] });
+        }
+        if (tier >= 2) gHead.push({ g: prim.oct(0.07 + 0.012 * tier), c: glowC, p: [0, 0.37, 0.21] });
+        if (tier >= 4) {
+          gHead.push({ g: prim.cone(0.08, 0.24, 5), c: baseC, p: [0.34, 0.36, -0.02], r: [0, 0, -0.65] });
+          gHead.push({ g: prim.cone(0.08, 0.24, 5), c: baseC, p: [-0.34, 0.36, -0.02], r: [0, 0, 0.65] });
+        }
+        if (tier >= 5) gHead.push({ g: prim.torus(0.23, 0.025, 6, 16), c: glowC, p: [0, 0.6, -0.02], r: [Math.PI / 2, 0, 0] });
+      } else if (slot === "back") {
+        /* v148b：背饰整体外移 0.14 / 上移 0.04，不再被臀部球体埋住（审美官采样 54% 在体内） */
+        if (tier <= 1) {
+          gBody.push({ g: prim.sph(1, 10, 8), c: baseC, p: [0, 1.32, -0.9], s: [0.23, 0.27, 0.16] });
+          gBody.push({ g: prim.torus(0.11, 0.022, 5, 12), c: steelC, p: [0, 1.51, -0.9], r: [Math.PI / 2, 0, 0] });
+        } else {
+          gBody.push({ g: prim.sph(1, 12, 8), c: baseC, p: [0, 1.04, -0.94], s: [0.36, 0.4, 0.05], r: [0.16, 0, 0] });
+          gBody.push({ g: prim.sph(1, 8, 6), c: glowC, p: [0, 1.38, -0.9], s: [0.2, 0.055, 0.08] });
+          if (tier >= 3) {
+            var wspan = 0.9 + 0.18 * (tier - 3);
+            for (var ws = -1; ws <= 1; ws += 2) {
+              gBody.push({ g: prim.sph(1, 10, 6), c: baseC, p: [ws * 0.46, 1.4, -0.56], s: [0.34 * wspan, 0.05, 0.2], r: [0.1, ws * -0.4, ws * 0.35] });
+              gBody.push({ g: prim.cone(0.06, 0.28, 5), c: glowC, p: [ws * 0.75, 1.56, -0.74], r: [0, 0, ws * -0.55] });
+            }
+          }
+        }
+      } else if (slot === "weapon") {
+        var wx = 0.55, wy = 1.14, wz = 0.42;
+        gBody.push({ g: prim.cyl(0.035, 0.042, 0.26, 7), c: 0x6b4a2f, p: [wx, wy, wz], r: [0.2, 0, -0.18] });
+        gBody.push({ g: prim.sph(1, 9, 6), c: steelC, p: [wx - 0.03, wy + 0.15, wz + 0.04], s: [0.15, 0.04, 0.055], r: [0.2, 0, -0.18] });
+        gBody.push({ g: prim.sph(1, 9, 7), c: steelC, p: [wx - 0.1, wy + 0.43 + 0.03 * tier, wz + 0.12], s: [0.06, 0.3 + 0.03 * tier, 0.035], r: [0.2, 0, -0.18] });
+        gBody.push({ g: prim.cone(0.055, 0.16, 5), c: glowC, p: [wx - 0.16, wy + 0.78 + 0.06 * tier, wz + 0.2], r: [0.2, 0, -0.18] });
+        if (tier >= 3) gBody.push({ g: prim.oct(0.07), c: glowC, p: [wx - 0.02, wy + 0.15, wz + 0.05] });
+      } else if (slot === "handheld") {
+        var hx = -0.52, hy = 1.06, hz = 0.44;
+        gBody.push({ g: prim.sph(0.15 + 0.012 * tier, 11, 9), c: baseC, p: [hx, hy, hz] });
+        gBody.push({ g: prim.torus(0.17 + 0.012 * tier, 0.022, 6, 14), c: glowC, p: [hx, hy, hz], r: [0.5, 0.35, 0] });
+        gBody.push({ g: prim.sph(0.04, 6, 5), c: 0xffffff, p: [hx - 0.04, hy + 0.06, hz + 0.1] });
+      } else if (slot === "badge") {
+        gBody.push({ g: prim.torus(0.155 + 0.01 * tier, 0.02, 6, 16), c: steelC, p: [0, 1.1, 0.92], s: [0.9, 1.1, 0.5] });
+        gBody.push({ g: prim.oct(0.13 + 0.01 * tier), c: baseC, p: [0, 1.1, 0.92], s: [0.85, 1.1, 0.35] });
+        gBody.push({ g: prim.oct(0.075 + 0.008 * tier), c: glowC, p: [0, 1.1, 0.98], s: [0.8, 1, 0.3] });
+      } else if (slot === "tail") {
+        var tz = -0.34;
+        gTail.push({ g: prim.torus(0.25, 0.05, 6, 14), c: baseC, p: [0, 0.02, tz] });
+        gTail.push({ g: prim.sph(0.075, 7, 6), c: glowC, p: [0, -0.29, tz] });
+        if (tier >= 3) gTail.push({ g: prim.cone(0.08, 0.28, 5), c: glowC, p: [0, 0.26, tz], r: [0.2, 0, 0] });
+      } else if (slot === "aura") {
+        auraHex = glowC;
+      }
+    }
+    for (var bi = 0; bi < gBody.length; bi++) bp.push(gBody[bi]);
+    var bodyMesh = new T.Mesh(merge(bp), vcMat);
     inner.add(bodyMesh);
 
-    // 头部
-    var hp = [
-      { g: prim.sph(0.34, 8, 6), c: pal.body, s: [1, 0.92, 1.06] },
-      { g: prim.sph(0.28, 7, 5), c: pal.belly, p: [0, -0.07, 0.26], s: [0.85, 0.68, 0.9] },
-      { g: prim.sph(0.055, 5, 4), c: 0x1b1b22, p: [0.165, 0.1, 0.3] },
-      { g: prim.sph(0.055, 5, 4), c: 0x1b1b22, p: [-0.165, 0.1, 0.3] }
-    ];
-    if (plan === "cera") {
-      hp.push({ g: prim.cyl(0.44, 0.44, 0.09, 9), c: pal.accent, p: [0, 0.08, -0.28], r: [Math.PI / 2, 0, 0] });
-      hp.push({ g: prim.cone(0.08, 0.36, 5), c: pal.horn, p: [0, 0.36, 0.06] });
-      hp.push({ g: prim.cone(0.07, 0.32, 5), c: pal.horn, p: [0.21, 0.3, 0.02], r: [0, 0, -0.45] });
-      hp.push({ g: prim.cone(0.07, 0.32, 5), c: pal.horn, p: [-0.21, 0.3, 0.02], r: [0, 0, 0.45] });
-    } else if (plan === "ther") {
-      hp.push({ g: prim.cone(0.07, 0.26, 4), c: pal.accent, p: [0.17, 0.3, 0.17], r: [-0.5, 0, 0] });
-      hp.push({ g: prim.cone(0.07, 0.26, 4), c: pal.accent, p: [-0.17, 0.3, 0.17], r: [-0.5, 0, 0] });
-    } else if (plan === "rapt") {
-      hp.push({ g: prim.cone(0.09, 0.34, 4), c: pal.accent, p: [0, 0.4, -0.05], r: [-0.5, 0, 0] });
-    } else if (plan === "pter") {
-      hp.push({ g: prim.cone(0.14, 0.42, 5), c: pal.horn, p: [0, -0.06, 0.42], r: [Math.PI / 2, 0, 0] });
-      hp.push({ g: prim.cone(0.1, 0.28, 4), c: pal.accent, p: [0, 0.28, -0.2], r: [-0.9, 0, 0] });
-    } else if (plan === "anky") {
-      hp.push({ g: prim.cone(0.06, 0.2, 4), c: pal.horn, p: [0.19, 0.24, 0.1], r: [0, 0, -0.5] });
-      hp.push({ g: prim.cone(0.06, 0.2, 4), c: pal.horn, p: [-0.19, 0.24, 0.1], r: [0, 0, 0.5] });
-    } else if (plan === "steg") {
-      hp.push({ g: prim.cone(0.06, 0.18, 4), c: pal.horn, p: [0, 0.3, 0.14] });
+    /* ---------- 头部（本地坐标：原点=头心，+z 朝前） ---------- */
+    var hp = [];
+    hp.push({ g: prim.sph(headR, 14, 11), c: bodyC, s: [1.02, 0.94, 1.04] });
+    var snoutLen = plan === "spin" ? 0.46 : (plan === "pter" ? 0.42 : (plan === "rapt" ? 0.38 : 0.34));
+    var snoutW = plan === "spin" ? 0.21 : (plan === "ther" ? 0.29 : 0.25);
+    var snoutZ = 0.32 + snoutLen * 0.22;
+    hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.08, snoutZ + 0.06], s: [snoutW, 0.2, snoutLen * 0.62] });
+    hp.push({ g: prim.sph(1, 10, 7), c: bellyC, p: [0, -0.25, snoutZ + 0.04], s: [snoutW * 0.82, 0.085, snoutLen * 0.5] });
+    hp.push({ g: prim.box(snoutW * 1.95, 0.06, snoutLen * 0.9), c: 0x3a2420, p: [0, -0.185, snoutZ + 0.05] });
+    hp.push({ g: prim.sph(0.021, 6, 4), c: 0x2a1a16, p: [0.07, -0.015, snoutZ + snoutLen * 0.38] });
+    hp.push({ g: prim.sph(0.021, 6, 4), c: 0x2a1a16, p: [-0.07, -0.015, snoutZ + snoutLen * 0.38] });
+    // 大眼睛（眼白 + 瞳孔 + 高光 + 小腮红）
+    for (var es = -1; es <= 1; es += 2) {
+      hp.push({ g: prim.sph(0.095, 10, 8), c: 0xffffff, p: [es * 0.2, 0.09, 0.32], s: [0.72, 1, 0.6] });
+      hp.push({ g: prim.sph(0.06, 9, 7), c: 0x1a1418, p: [es * 0.195, 0.085, 0.365], s: [0.8, 1, 0.55] });
+      hp.push({ g: prim.sph(0.022, 6, 5), c: 0xffffff, p: [es * 0.18, 0.115, 0.39] });
+      hp.push({ g: prim.sph(0.05, 7, 5), c: blushC, p: [es * 0.295, -0.03, 0.23], s: [0.8, 0.55, 0.35] });
     }
+    var carn = (plan === "ther" || plan === "rapt" || plan === "spin");
+    if (carn) {
+      /* v148b：牙按吻宽/吻长比例摆在口缝外侧，不再埋进下颌或飘在吻外（审美官采样） */
+      var teethZ = [0.30, 0.48];
+      for (var tsd = -1; tsd <= 1; tsd += 2) {
+        for (var tk = 0; tk < 2; tk++) {
+          hp.push({ g: prim.cone(0.032, 0.09, 4), c: 0xfff8e8, p: [tsd * snoutW * (tk ? 0.58 : 0.28), -0.2, snoutZ + snoutLen * teethZ[tk]], r: [Math.PI, 0, 0] });
+        }
+      }
+      hp.push({ g: prim.cone(0.03, 0.085, 4), c: 0xfff8e8, p: [0.05, -0.2, snoutZ + snoutLen * 0.55], r: [Math.PI, 0, 0] });
+      hp.push({ g: prim.cone(0.03, 0.085, 4), c: 0xfff8e8, p: [-0.05, -0.2, snoutZ + snoutLen * 0.55], r: [Math.PI, 0, 0] });
+    }
+    if (plan === "cera") {
+      var frill = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
+      var hornsN = (F.horns != null ? F.horns : 3);
+      if (frill >= 0.45) {
+        hp.push({ g: prim.cyl(0.53 * frill, 0.53 * frill, 0.1, 14), c: accC, p: [0, 0.08, -0.26], r: [Math.PI / 2, 0, 0] });
+        for (var fi = 0; fi < 5; fi++) {
+          var fa = 0.5 + fi * 0.55;
+          hp.push({ g: prim.sph(0.065, 7, 5), c: hornC, p: [Math.cos(fa) * 0.47 * frill, 0.08 + Math.sin(fa) * 0.47 * frill, -0.3] });
+        }
+      } else {
+        hp.push({ g: prim.sph(0.4, 12, 9), c: accC, p: [0, 0.2, -0.02], s: [1.0, 0.78, 1.05] });
+      }
+      if (hornsN >= 2) {
+        hp.push({ g: prim.cone(0.075, 0.4, 5), c: hornC, p: [0.2, 0.3, 0.2], r: [-0.45, 0, -0.28] });
+        hp.push({ g: prim.cone(0.075, 0.4, 5), c: hornC, p: [-0.2, 0.3, 0.2], r: [-0.45, 0, 0.28] });
+      }
+      if (hornsN >= 1) {
+        hp.push({ g: prim.cone(hornsN >= 3 ? 0.065 : 0.05, hornsN >= 3 ? 0.24 : 0.16, 5), c: hornC, p: [0, 0.03, 0.58], r: [0.35, 0, 0] });
+      }
+      hp.push({ g: prim.cone(0.1, 0.24, 5), c: hornC, p: [0, -0.14, 0.64], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "ther") {
+      if (F.brow) {
+        hp.push({ g: prim.cone(0.07, 0.22, 4), c: accC, p: [0.2, 0.3, 0.22], r: [-0.5, 0, -0.3] });
+        hp.push({ g: prim.cone(0.07, 0.22, 4), c: accC, p: [-0.2, 0.3, 0.22], r: [-0.5, 0, 0.3] });
+      }
+      if (F.crest) {
+        hp.push({ g: prim.cone(0.14, 0.3, 5), c: accC, p: [0.13, 0.34, 0.14], s: [0.3, 1, 1.1] });
+        hp.push({ g: prim.cone(0.14, 0.3, 5), c: accC, p: [-0.13, 0.34, 0.14], s: [0.3, 1, 1.1] });
+      }
+      if (F.horn) hp.push({ g: prim.cone(0.07, 0.2, 5), c: hornC, p: [0, 0.04, 0.57], r: [0.35, 0, 0] });
+    } else if (plan === "rapt") {
+      if (F.feather || F.crest) {
+        hp.push({ g: prim.cone(0.065, 0.3, 4), c: accC, p: [0, 0.33, -0.1], r: [-1.0, 0, 0] });
+        hp.push({ g: prim.cone(0.055, 0.26, 4), c: accC, p: [0.12, 0.29, -0.13], r: [-1.0, 0, -0.3] });
+        hp.push({ g: prim.cone(0.055, 0.26, 4), c: accC, p: [-0.12, 0.29, -0.13], r: [-1.0, 0, 0.3] });
+      } else {
+        hp.push({ g: prim.cone(0.05, 0.18, 4), c: accC, p: [0, 0.34, -0.08], r: [-0.9, 0, 0] });
+      }
+    } else if (plan === "pter") {
+      hp.push({ g: prim.cone(0.1, 0.46, 6), c: hornC, p: [0, -0.1, 0.65], r: [Math.PI / 2, 0, 0] });
+      hp.push({ g: prim.cone(0.075, 0.34, 6), c: hornC, p: [0, -0.21, 0.58], r: [Math.PI / 2, 0, 0] });
+      if (F.crest) {
+        hp.push({ g: prim.cone(0.09 + 0.02 * F.crest, 0.32 + 0.08 * F.crest, 5), c: accC, p: [0, 0.32, -0.18], r: [-1.1, 0, 0] });
+      }
+    } else if (plan === "anky") {
+      hp.push({ g: prim.cone(0.06, 0.2, 4), c: hornC, p: [0.26, 0.18, -0.02], r: [0, 0, -0.9] });
+      hp.push({ g: prim.cone(0.06, 0.2, 4), c: hornC, p: [-0.26, 0.18, -0.02], r: [0, 0, 0.9] });
+      hp.push({ g: prim.cone(0.09, 0.2, 5), c: hornC, p: [0, -0.15, 0.62], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "steg") {
+      hp.push({ g: prim.cone(0.09, 0.2, 5), c: hornC, p: [0, -0.15, 0.62], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "spin") {
+      hp.push({ g: prim.cone(0.05, 0.22, 4), c: accC, p: [0, 0.32, -0.08], r: [-0.8, 0, 0] });
+    } else if (plan === "saur" && F.crest) {
+      hp.push({ g: prim.sph(0.36, 10, 8), c: accC, p: [0, 0.3, -0.04], s: [0.55, 0.42, 0.8] });
+    }
+    for (var hi = 0; hi < gHead.length; hi++) hp.push(gHead[hi]);
     var headMesh = new T.Mesh(merge(hp), vcMat);
     headMesh.position.set(0, headY, headZ);
-    var hs = longNeck ? 0.85 : 1;
-    if (stage === 1) hs *= 1.22;
+    var hs = (isSaur ? 0.86 : 1) * headScaleP;
+    if (stage === 1) hs *= 1.24;
     headMesh.scale.setScalar(hs);
     inner.add(headMesh);
 
-    // 尾巴（独立 pivot，方便摆尾）
-    var tailLen = plan === "saur" ? 1.55 : (plan === "anky" ? 1.15 : 1.25);
-    var tp = [
-      { g: prim.cyl(0.08, 0.27, tailLen, 6), c: pal.body, p: [0, 0, -tailLen / 2], r: [-Math.PI / 2, 0, 0] },
-      { g: prim.sph(0.1, 5, 4), c: pal.body, p: [0, 0, -tailLen] }
-    ];
-    if (plan === "anky") tp.push({ g: prim.sph(0.27, 6, 5), c: pal.accent, p: [0, 0, -tailLen] });
+    /* ---------- 尾巴（三段上翘，长尾读物种参数） ---------- */
+    var tailLen = (isSaur ? 1.75 : (plan === "anky" ? 1.22 : (plan === "pter" ? 0.85 : 1.35))) * tailScaleP;
+    var tp = [];
+    var prev = [0, 0, 0];
+    var rad = [0.27, 0.19, 0.12, 0.045];
+    for (var sj = 0; sj < 3; sj++) {
+      var fr = (sj + 1) / 3;
+      var nz = -tailLen * fr;
+      var nyy = 0.02 + 0.16 * fr * fr;
+      addSeg(tp, prev[0], prev[1], prev[2], 0, nyy, nz, rad[sj], rad[sj + 1], bodyC, 9);
+      prev = [0, nyy, nz];
+    }
+    tp.push({ g: prim.sph(0.07, 8, 6), c: accC, p: [0, prev[1], prev[2] - 0.02] });
+    if (plan === "anky") {
+      if (F.club) {
+        tp.push({ g: prim.sph(0.28, 10, 8), c: accC, p: [0, prev[1], prev[2] - 0.06] });
+        for (var ak = 0; ak < 4; ak++) {
+          var aa = ak * Math.PI / 2 + 0.6;
+          tp.push({ g: prim.cone(0.055, 0.2, 4), c: hornC, p: [Math.cos(aa) * 0.24, prev[1] + Math.sin(aa) * 0.24, prev[2] - 0.06], r: [0, 0, -aa + Math.PI / 2] });
+        }
+      }
+    } else if (plan === "steg") {
+      for (var sk = 0; sk < 4; sk++) {
+        var sf = 0.32 + sk * 0.17;
+        tp.push({ g: prim.cone(0.14 - sk * 0.02, 0.3 - sk * 0.04, 4), c: accC, p: [0, 0.02 + 0.16 * sf * sf + 0.14, -tailLen * sf], s: [0.3, 1, 1] });
+      }
+    } else if (plan === "ther" || plan === "rapt" || plan === "spin") {
+      if (F.spikes || F.feather) {
+        for (var tk2 = 0; tk2 < 3; tk2++) {
+          var tf = 0.28 + tk2 * 0.2;
+          tp.push({ g: prim.cone(0.055, 0.16, 4), c: accC, p: [0, 0.02 + 0.16 * tf * tf + 0.13, -tailLen * tf] });
+        }
+      }
+    } else if (plan === "saur") {
+      for (var ssk = 0; ssk < 3; ssk++) {
+        var ssf = 0.3 + ssk * 0.2;
+        tp.push({ g: prim.cone(0.05, 0.13, 4), c: accC, p: [0, 0.03 + 0.16 * ssf * ssf + 0.12, -tailLen * ssf] });
+      }
+    }
+    if (stage >= 4) {
+      var tz1 = prev[2] + 0.32, tz2 = prev[2] + 0.62;
+      tp.push({ g: prim.cone(0.075, 0.3, 5), c: 0x7fe0ff, p: [0, 0.02 + 0.16 * Math.pow(tz1 / tailLen, 2) + 0.07, tz1] });
+      tp.push({ g: prim.cone(0.065, 0.24, 5), c: 0xffe066, p: [0, 0.02 + 0.16 * Math.pow(tz2 / tailLen, 2) + 0.08, tz2] });
+    }
+    for (var tg = 0; tg < gTail.length; tg++) tp.push(gTail[tg]);
     var tailGroup = new T.Group();
-    tailGroup.position.set(0, 0.98, -0.62);
+    tailGroup.position.set(0, 1.01, -0.62);
     if (stage === 1) tailGroup.scale.setScalar(0.72);
     tailGroup.add(new T.Mesh(merge(tp), vcMat));
     inner.add(tailGroup);
 
-    // 四条腿（独立 pivot 摆动）
-    var legGeo = merge([
-      { g: prim.cyl(0.15, 0.17, 0.66, 6), c: pal.body, p: [0, -0.33, 0] },
-      { g: prim.sph(0.18, 6, 4), c: pal.accent, p: [0, -0.66, 0.07], s: [1, 0.62, 1.25] }
-    ]);
-    var legPos = biped ? [[0.3, 0.7, -0.25], [-0.3, 0.7, -0.25]] : [[0.3, 0.7, 0.42], [-0.3, 0.7, 0.42], [0.3, 0.7, -0.42], [-0.3, 0.7, -0.42]];
+    /* ---------- 腿（大腿 + 小腿 + 脚掌 + 三只爪；腿高读物种参数） ---------- */
+    var legPos, legGeo;
+    if (biped) {
+      var legParts = [
+        { g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.18, 0.02], s: [0.17, 0.27, 0.22] },
+        { g: prim.cyl(0.085, 0.12, 0.38, 9), c: bodyC, p: [0, -0.5, 0.03] },
+        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.73, 0.11], s: [0.145, 0.08, 0.24] },
+        { g: prim.cone(0.042, 0.14, 5), c: clawC, p: [0, -0.76, 0.32], r: [Math.PI / 2, 0, 0] },
+        { g: prim.cone(0.038, 0.13, 5), c: clawC, p: [0.09, -0.76, 0.28], r: [Math.PI / 2, 0, 0.3] },
+        { g: prim.cone(0.038, 0.13, 5), c: clawC, p: [-0.09, -0.76, 0.28], r: [Math.PI / 2, 0, -0.3] }
+      ];
+      if (stage >= 3) legParts.push({ g: prim.cyl(0.135, 0.145, 0.07, 10), c: 0x7fe0ff, p: [0, -0.5, 0.03] });
+      legGeo = merge(legParts);
+      legPos = [[0.3, 0.81, -0.1], [-0.3, 0.81, -0.1]];
+    } else {
+      var qParts = [
+        { g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.15, 0], s: [0.18, 0.23, 0.21] },
+        { g: prim.cyl(0.12, 0.14, 0.36, 9), c: bodyC, p: [0, -0.45, 0] },
+        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.67, 0.05], s: [0.17, 0.09, 0.23] },
+        { g: prim.cone(0.045, 0.12, 5), c: clawC, p: [0, -0.69, 0.28], r: [Math.PI / 2, 0, 0] },
+        { g: prim.cone(0.04, 0.11, 5), c: clawC, p: [0.105, -0.69, 0.24], r: [Math.PI / 2, 0, 0.3] },
+        { g: prim.cone(0.04, 0.11, 5), c: clawC, p: [-0.105, -0.69, 0.24], r: [Math.PI / 2, 0, -0.3] }
+      ];
+      if (stage >= 3) qParts.push({ g: prim.cyl(0.14, 0.15, 0.07, 10), c: 0x7fe0ff, p: [0, -0.45, 0] });
+      legGeo = merge(qParts);
+      legPos = [[0.32, 0.77, 0.44], [-0.32, 0.77, 0.44], [0.32, 0.77, -0.44], [-0.32, 0.77, -0.44]];
+    }
     var legs = legPos.map(function (p) {
       var lg = new T.Mesh(legGeo, vcMat);
-      lg.position.set(p[0], p[1], p[2]);
+      lg.position.set(p[0], p[1] * legScale, p[2]);
+      lg.scale.y = legScale;
       inner.add(lg);
       return lg;
     });
 
-    root.scale.setScalar(s);
+    /* ---------- 翼龙翅膀（独立拍动；翼展读物种 wing 参数） ---------- */
+    var wings = [];
+    if (plan === "pter") {
+      var wingSpan = clamp(P.wing || 1, 0.78, 1.35);
+      var wingGeo = merge([
+        { g: prim.cyl(0.045, 0.065, 0.95, 7), c: bodyC, p: [0.44, 0.12, 0], r: [0, 0, -1.35] },
+        { g: prim.sph(1, 10, 6), c: accC, p: [0.5, 0.02, -0.16], s: [0.38, 0.025, 0.28], r: [0.05, 0.25, 0.08] },
+        { g: prim.sph(1, 10, 6), c: accC, p: [0.82, 0.1, -0.3], s: [0.27, 0.022, 0.2], r: [0.05, 0.55, 0.16] },
+        { g: prim.sph(1, 9, 5), c: bellyC, p: [0.9, 0.18, -0.46], s: [0.18, 0.02, 0.13], r: [0.05, 0.8, 0.22] }
+      ]);
+      var wr = new T.Mesh(wingGeo, vcMat), wl = new T.Mesh(wingGeo, vcMat);
+      var grpR = new T.Group(); grpR.position.set(0.34, 1.18, 0.02); grpR.scale.setScalar(wingSpan); grpR.add(wr);
+      var grpL = new T.Group(); grpL.position.set(-0.34, 1.18, 0.02); grpL.scale.set(-wingSpan, wingSpan, wingSpan); grpL.add(wl);
+      inner.add(grpR); inner.add(grpL);
+      wings = [grpL, grpR];
+    }
+
+    /* ---------- 光环装备：脚下一圈半透明稀有度光 ---------- */
+    var auraMesh = null;
+    if (auraHex != null) {
+      auraMesh = new T.Mesh(prim.torus(0.72, 0.035, 6, 22), auraMat(auraHex));
+      auraMesh.rotation.x = Math.PI / 2;
+      auraMesh.position.y = 0.05;
+      root.add(auraMesh);
+    }
+
+    var gearInfo = null;
+    if (gearList.length) {
+      gearInfo = { slots: gearList.map(function (g) { return g.slot; }), count: gearList.length };
+    }
+    var finalScale = s * speciesScale;
+    root.scale.setScalar(finalScale);
     root.userData = {
       dino: true, inner: inner, head: headMesh, tail: tailGroup, legs: legs,
-      plan: plan, scale: s, stage: stage, tired: !!opts.tired, phase: (hashStr(plan || "d") % 100) / 17
+      wings: wings, plan: plan, scale: finalScale, stage: stage, tired: !!opts.tired,
+      phase: (hashStr(plan || "d") % 100) / 17,
+      gear: gearInfo, aura: auraMesh
     };
     return root;
   };
@@ -18527,6 +19181,12 @@
     }
     u.head.rotation.x = (u.tired ? 0.32 : 0) + Math.sin(t * 2.4 + u.phase) * 0.025;
     u.tail.rotation.y = Math.sin(t * (moving ? 8 : 2.2) + u.phase) * 0.28;
+    if (u.wings && u.wings.length === 2) {
+      var flap = Math.sin(t * (moving ? 9 : 3.2) + u.phase) * (moving ? 0.38 : 0.16) + 0.12;
+      u.wings[0].rotation.z = -flap;
+      u.wings[1].rotation.z = flap;
+    }
+    if (u.aura) u.aura.scale.setScalar(0.96 + Math.sin(t * 2.6 + u.phase) * 0.06);
     if (u.tired) {
       u.inner.scale.set(1, 0.82, 1);
       u.inner.position.y = -0.16 + Math.sin(t * 1.5 + u.phase) * 0.012;
@@ -18904,7 +19564,31 @@
     if (canStand(nx, ny)) { G.px = nx; G.py = ny; return true; }
     if (canStand(nx, G.py)) { G.px = nx; return true; }
     if (canStand(G.px, ny)) { G.py = ny; return true; }
+    /* v148：兜底——万一当前位置已不可站（旧存档/异常落点），允许直接挪动走出水面直到上岸。
+       湖心 lakeFactor 恒为 1，按“离岸更近”判会失效（剃刀官实测），所以这里只要求当前位置可站才拦。 */
+    if (!canStand(G.px, G.py)) { G.px = nx; G.py = ny; return true; }
     return false;
+  }
+  /* v148：战后把玩家从野龙身边挪开——必须落在能站的地方，不能推进湖里/岛外，否则一步都走不了 */
+  function safeShiftAway(w, dist) {
+    if (!G) return;
+    var ox = G.px, oy = G.py;
+    var sx = (w && w.x >= ox) ? -1 : 1;
+    var sy = (w && w.y >= oy) ? -1 : 1;
+    var tries = [
+      [sx * dist, sy * dist],
+      [sx * dist, 0], [0, sy * dist],
+      [-sx * dist, sy * dist], [sx * dist, -sy * dist],
+      [-sx * dist, 0], [0, -sy * dist],
+      [sx * dist * 0.5, sy * dist * 0.5]
+    ];
+    for (var i = 0; i < tries.length; i++) {
+      var nx = Math.max(40, Math.min(MAP_W - 40, ox + tries[i][0]));
+      var ny = Math.max(40, Math.min(MAP_H - 40, oy + tries[i][1]));
+      if (canStand(nx, ny)) { G.px = nx; G.py = ny; return; }
+    }
+    /* 四周都不可站就原地不动，至少不会掉进水里卡死 */
+    G.px = ox; G.py = oy;
   }
   function terrainColor(px, py) {
     var kind = biomeAt(px, py);
@@ -18981,7 +19665,7 @@
     scene.add(clouds);
     scene.add(G3D.sunDisc([72, 96, 40]));
     // 相机：第三人称环绕跟随
-    var rig = G3D.rig(view.camera, { yaw: 0, pitch: 0.42, dist: 16, minDist: 6, maxDist: 34 });
+    var rig = G3D.rig(view.camera, { yaw: 0, pitch: 0.42, dist: 12.5, minDist: 6, maxDist: 34 });
     rig.setTarget(toX(G.px), groundY(G.px, G.py) + 1.4, toZ(G.py));
     rig.snap();
     rig.update(0.016);
@@ -19187,18 +19871,22 @@
     var activeSp = (active && D.SPECIES && D.SPECIES[active.id]) || {};
     var stages = [0.82, 0.9, 1.0, 1.08, 1.16];
     var stageIdx = S.shownStage ? S.shownStage(active) : 2;
-    view3d.player = add(G3D.dino(activePlan(), { scale: stages[stageIdx] || 1, stage: stageIdx, seed: (active && active.id) || "p", hue: activeSp.hue }));
+    view3d.player = add(G3D.dino(activePlan(), { scale: stages[stageIdx] || 1, stage: stageIdx, seed: (active && active.id) || "p", hue: activeSp.hue, p: activeSp.p, flags: activeSp.flags, equip: (active && active.equip) || null }));
     var partyIds = S.partyList();
     view3d.followers = (G.follow || []).map(function (f, i) {
       var sid = partyIds[i];
       var sp = (sid && D.SPECIES[sid]) || {};
-      return add(G3D.dino(sp.plan || "ther", { scale: 0.78, stage: 2, seed: sid || ("f" + i), hue: sp.hue }));
+      var fd = (sid && S.getDino) ? S.getDino(sid) : null;
+      var fst = fd && S.shownStage ? S.shownStage(fd) : 2;
+      var fsc = [0.82, 0.9, 1.0, 1.08, 1.16][fst] || 1;
+      return add(G3D.dino(sp.plan || "ther", { scale: fsc * 0.86, stage: fst, seed: sid || ("f" + i), hue: sp.hue, p: sp.p, flags: sp.flags, equip: (fd && fd.equip) || null }));
     });
     view3d.followPrev = [];
     view3d.wilds = {};
     G.wilds.forEach(function (w) {
       var wsp = (w.speciesId && D.SPECIES[w.speciesId]) || {};
-      view3d.wilds[w.id] = add(G3D.dino(w.plan, { scale: 1.0 + (w.id % 3) * 0.08, stage: 2, seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, tired: w.tired }));
+      var wtier = Math.max(1, Math.min(4, wsp.tier || 1));
+      view3d.wilds[w.id] = add(G3D.dino(w.plan, { scale: 0.85 + (wtier - 1) * 0.15, stage: 2, seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, p: wsp.p, flags: wsp.flags, tired: w.tired }));
     });
     view3d.items = {};
     G.items.forEach(function (it) { view3d.items[it.id] = add(G3D.star(it.rare)); });
@@ -19322,8 +20010,13 @@
     }
 
     if (els) {
-      place(els.player, G.px, G.py, 2.35, 99999);
-      G.wilds.forEach(function (w) { if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.35 : 2.15, 1250); });
+      var plSc = (view3d && view3d.player && view3d.player.userData && view3d.player.userData.scale) || 1;
+      place(els.player, G.px, G.py, 2.15 * plSc + 0.35, 99999);
+      G.wilds.forEach(function (w) {
+        var wd = view3d && view3d.wilds && view3d.wilds[w.id];
+        var wsc = (wd && wd.userData && wd.userData.scale) || 1;
+        if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.35 * wsc : 2.1 * wsc + 0.25, 1250);
+      });
       (G.follow || []).forEach(function (f, i) { if (els.follows[i]) place(els.follows[i], f.x, f.y, 1.85, 1000); });
       G.items.forEach(function (it) { if (els.items[it.id]) place(els.items[it.id], it.x, it.y, 1.55, 950); });
       G.chests.forEach(function (c, i) { if (els.chests[i]) place(els.chests[i], c.x, c.y, 1.05, 1000); });
@@ -20003,7 +20696,6 @@
   function chestLootHTML(out) {
     return out.map(function (l) {
       if (l.type === "xp") return '<div class="isl-chest-row">✨ 经验 +' + l.n + "</div>";
-      if (l.type === "xp") return '<div class="isl-chest-row">📈 经验 +' + l.n + "</div>";
       if (l.type === "egg") return '<div class="isl-chest-row egg">🥚 恐龙蛋 +1（去盲盒孵化）</div>';
       if (l.type === "gear") return '<div class="isl-chest-row gear">🎁 ' + (D.RARITIES && D.RARITIES[l.rarity - 1] ? D.RARITIES[l.rarity - 1].name : "") + "·" + esc(l.item.name) + "（" + esc(l.slot.name) + "）</div>";
       if (l.type === "shard") return '<div class="isl-chest-row">🔩 重复装备 → ' + l.n + " XP</div>";
@@ -20220,13 +20912,11 @@
       S.addGrowth("小岛击败了「" + w.name + "」，它累了", "🏝️");
       if (App) App.toast("💤 「" + w.name + "」打累了，走近可以安抚驯服");
       G.collected++;
-      // 胜利后把玩家挪开一点，避免立刻贴脸
-      G.px = Math.min(MAP_W - 40, Math.max(40, G.px + (w.x >= G.px ? -120 : 120)));
-      G.py = Math.min(MAP_H - 40, Math.max(40, G.py + (w.y >= G.py ? -120 : 120)));
+      // 胜利后把玩家挪开一点，避免立刻贴脸（v148：落点必须能站，不能推进湖里）
+      safeShiftAway(w, 120);
     } else if (w) {
-      // 逃跑/失败：挪开并加冷却，避免马上就再次触发
-      G.px = Math.min(MAP_W - 40, Math.max(40, G.px + (w.x >= G.px ? -90 : 90)));
-      G.py = Math.min(MAP_H - 40, Math.max(40, G.py + (w.y >= G.py ? -90 : 90)));
+      // 逃跑/失败：挪开并加冷却，避免马上就再次触发（v148：同上）
+      safeShiftAway(w, 90);
     }
     G.cooldownUntil = Date.now() + 1500;
     G.activeWild = null;
@@ -20257,12 +20947,13 @@
     }
   }
   function spawnBuildings(n) {
-    var used = {};
-    for (var i = 0; i < n; i++) {
-      var si = rnd(0, STRUCTURES.length - 1);
-      var tries = 0;
-      while (used[si] && tries++ < 10) si = rnd(0, STRUCTURES.length - 1);
-      used[si] = true;
+    /* v148：从未用池里抽，不放回——旧版随机重试有约 31% 概率抽到同名建筑（截图里「探险营地」出现两次） */
+    var pool = [];
+    for (var pi = 0; pi < STRUCTURES.length; pi++) pool.push(pi);
+    var count = Math.min(n, pool.length);
+    for (var i = 0; i < count; i++) {
+      var pick = rnd(0, pool.length - 1);
+      var si = pool.splice(pick, 1)[0];
       var st = STRUCTURES[si];
       var bx = 0, by = 0, bt = 0;
       do { bx = rnd(400, MAP_W - 400); by = rnd(400, MAP_H - 400); } while (inWater(bx, by) && ++bt < 40);
@@ -20400,8 +21091,11 @@
         walkTo: function (x, y) { setMoveTarget(x, y); return G ? G.moveTarget : null; },
         target: function () { return G ? G.moveTarget : null; },
         step: function (dt) { if (G) tick(dt || 0.05); },
+        battleEnd: function (result) { onBattleEnd(result || "win"); },
+        standable: function (x, y) { return canStand(x, y); },
         three: function () { return !!(view3d && view3d.view); },
         terrain: function (x, y) { return groundY(x, y); },
+        water: function (x, y) { return lakeFactor(x, y); },
         action: function () { var a = nearestAction(); return a ? { kind: a.kind, txt: a.txt } : null; },
         interact: function () { doAction(); },
         stageSpeed: function () { return stageSpeed(); },
@@ -22007,6 +22701,7 @@
       if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
       if (window.Dungeon && window.Dungeon.exit) window.Dungeon.exit();
       if (window.Island && window.Island.exit) window.Island.exit();
+      if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
@@ -22242,7 +22937,7 @@
       '<div class="section-title">🎮 玩什么</div>' +
       '<div class="tile-grid">' +
         T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
-        T("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
+        T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
         T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
         T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
         T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +

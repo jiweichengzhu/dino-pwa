@@ -210,7 +210,31 @@
     if (canStand(nx, ny)) { G.px = nx; G.py = ny; return true; }
     if (canStand(nx, G.py)) { G.px = nx; return true; }
     if (canStand(G.px, ny)) { G.py = ny; return true; }
+    /* v148：兜底——万一当前位置已不可站（旧存档/异常落点），允许直接挪动走出水面直到上岸。
+       湖心 lakeFactor 恒为 1，按“离岸更近”判会失效（剃刀官实测），所以这里只要求当前位置可站才拦。 */
+    if (!canStand(G.px, G.py)) { G.px = nx; G.py = ny; return true; }
     return false;
+  }
+  /* v148：战后把玩家从野龙身边挪开——必须落在能站的地方，不能推进湖里/岛外，否则一步都走不了 */
+  function safeShiftAway(w, dist) {
+    if (!G) return;
+    var ox = G.px, oy = G.py;
+    var sx = (w && w.x >= ox) ? -1 : 1;
+    var sy = (w && w.y >= oy) ? -1 : 1;
+    var tries = [
+      [sx * dist, sy * dist],
+      [sx * dist, 0], [0, sy * dist],
+      [-sx * dist, sy * dist], [sx * dist, -sy * dist],
+      [-sx * dist, 0], [0, -sy * dist],
+      [sx * dist * 0.5, sy * dist * 0.5]
+    ];
+    for (var i = 0; i < tries.length; i++) {
+      var nx = Math.max(40, Math.min(MAP_W - 40, ox + tries[i][0]));
+      var ny = Math.max(40, Math.min(MAP_H - 40, oy + tries[i][1]));
+      if (canStand(nx, ny)) { G.px = nx; G.py = ny; return; }
+    }
+    /* 四周都不可站就原地不动，至少不会掉进水里卡死 */
+    G.px = ox; G.py = oy;
   }
   function terrainColor(px, py) {
     var kind = biomeAt(px, py);
@@ -287,7 +311,7 @@
     scene.add(clouds);
     scene.add(G3D.sunDisc([72, 96, 40]));
     // 相机：第三人称环绕跟随
-    var rig = G3D.rig(view.camera, { yaw: 0, pitch: 0.42, dist: 16, minDist: 6, maxDist: 34 });
+    var rig = G3D.rig(view.camera, { yaw: 0, pitch: 0.42, dist: 12.5, minDist: 6, maxDist: 34 });
     rig.setTarget(toX(G.px), groundY(G.px, G.py) + 1.4, toZ(G.py));
     rig.snap();
     rig.update(0.016);
@@ -493,18 +517,22 @@
     var activeSp = (active && D.SPECIES && D.SPECIES[active.id]) || {};
     var stages = [0.82, 0.9, 1.0, 1.08, 1.16];
     var stageIdx = S.shownStage ? S.shownStage(active) : 2;
-    view3d.player = add(G3D.dino(activePlan(), { scale: stages[stageIdx] || 1, stage: stageIdx, seed: (active && active.id) || "p", hue: activeSp.hue }));
+    view3d.player = add(G3D.dino(activePlan(), { scale: stages[stageIdx] || 1, stage: stageIdx, seed: (active && active.id) || "p", hue: activeSp.hue, p: activeSp.p, flags: activeSp.flags, equip: (active && active.equip) || null }));
     var partyIds = S.partyList();
     view3d.followers = (G.follow || []).map(function (f, i) {
       var sid = partyIds[i];
       var sp = (sid && D.SPECIES[sid]) || {};
-      return add(G3D.dino(sp.plan || "ther", { scale: 0.78, stage: 2, seed: sid || ("f" + i), hue: sp.hue }));
+      var fd = (sid && S.getDino) ? S.getDino(sid) : null;
+      var fst = fd && S.shownStage ? S.shownStage(fd) : 2;
+      var fsc = [0.82, 0.9, 1.0, 1.08, 1.16][fst] || 1;
+      return add(G3D.dino(sp.plan || "ther", { scale: fsc * 0.86, stage: fst, seed: sid || ("f" + i), hue: sp.hue, p: sp.p, flags: sp.flags, equip: (fd && fd.equip) || null }));
     });
     view3d.followPrev = [];
     view3d.wilds = {};
     G.wilds.forEach(function (w) {
       var wsp = (w.speciesId && D.SPECIES[w.speciesId]) || {};
-      view3d.wilds[w.id] = add(G3D.dino(w.plan, { scale: 1.0 + (w.id % 3) * 0.08, stage: 2, seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, tired: w.tired }));
+      var wtier = Math.max(1, Math.min(4, wsp.tier || 1));
+      view3d.wilds[w.id] = add(G3D.dino(w.plan, { scale: 0.85 + (wtier - 1) * 0.15, stage: 2, seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, p: wsp.p, flags: wsp.flags, tired: w.tired }));
     });
     view3d.items = {};
     G.items.forEach(function (it) { view3d.items[it.id] = add(G3D.star(it.rare)); });
@@ -628,8 +656,13 @@
     }
 
     if (els) {
-      place(els.player, G.px, G.py, 2.35, 99999);
-      G.wilds.forEach(function (w) { if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.35 : 2.15, 1250); });
+      var plSc = (view3d && view3d.player && view3d.player.userData && view3d.player.userData.scale) || 1;
+      place(els.player, G.px, G.py, 2.15 * plSc + 0.35, 99999);
+      G.wilds.forEach(function (w) {
+        var wd = view3d && view3d.wilds && view3d.wilds[w.id];
+        var wsc = (wd && wd.userData && wd.userData.scale) || 1;
+        if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.35 * wsc : 2.1 * wsc + 0.25, 1250);
+      });
       (G.follow || []).forEach(function (f, i) { if (els.follows[i]) place(els.follows[i], f.x, f.y, 1.85, 1000); });
       G.items.forEach(function (it) { if (els.items[it.id]) place(els.items[it.id], it.x, it.y, 1.55, 950); });
       G.chests.forEach(function (c, i) { if (els.chests[i]) place(els.chests[i], c.x, c.y, 1.05, 1000); });
@@ -1309,7 +1342,6 @@
   function chestLootHTML(out) {
     return out.map(function (l) {
       if (l.type === "xp") return '<div class="isl-chest-row">✨ 经验 +' + l.n + "</div>";
-      if (l.type === "xp") return '<div class="isl-chest-row">📈 经验 +' + l.n + "</div>";
       if (l.type === "egg") return '<div class="isl-chest-row egg">🥚 恐龙蛋 +1（去盲盒孵化）</div>';
       if (l.type === "gear") return '<div class="isl-chest-row gear">🎁 ' + (D.RARITIES && D.RARITIES[l.rarity - 1] ? D.RARITIES[l.rarity - 1].name : "") + "·" + esc(l.item.name) + "（" + esc(l.slot.name) + "）</div>";
       if (l.type === "shard") return '<div class="isl-chest-row">🔩 重复装备 → ' + l.n + " XP</div>";
@@ -1526,13 +1558,11 @@
       S.addGrowth("小岛击败了「" + w.name + "」，它累了", "🏝️");
       if (App) App.toast("💤 「" + w.name + "」打累了，走近可以安抚驯服");
       G.collected++;
-      // 胜利后把玩家挪开一点，避免立刻贴脸
-      G.px = Math.min(MAP_W - 40, Math.max(40, G.px + (w.x >= G.px ? -120 : 120)));
-      G.py = Math.min(MAP_H - 40, Math.max(40, G.py + (w.y >= G.py ? -120 : 120)));
+      // 胜利后把玩家挪开一点，避免立刻贴脸（v148：落点必须能站，不能推进湖里）
+      safeShiftAway(w, 120);
     } else if (w) {
-      // 逃跑/失败：挪开并加冷却，避免马上就再次触发
-      G.px = Math.min(MAP_W - 40, Math.max(40, G.px + (w.x >= G.px ? -90 : 90)));
-      G.py = Math.min(MAP_H - 40, Math.max(40, G.py + (w.y >= G.py ? -90 : 90)));
+      // 逃跑/失败：挪开并加冷却，避免马上就再次触发（v148：同上）
+      safeShiftAway(w, 90);
     }
     G.cooldownUntil = Date.now() + 1500;
     G.activeWild = null;
@@ -1563,12 +1593,13 @@
     }
   }
   function spawnBuildings(n) {
-    var used = {};
-    for (var i = 0; i < n; i++) {
-      var si = rnd(0, STRUCTURES.length - 1);
-      var tries = 0;
-      while (used[si] && tries++ < 10) si = rnd(0, STRUCTURES.length - 1);
-      used[si] = true;
+    /* v148：从未用池里抽，不放回——旧版随机重试有约 31% 概率抽到同名建筑（截图里「探险营地」出现两次） */
+    var pool = [];
+    for (var pi = 0; pi < STRUCTURES.length; pi++) pool.push(pi);
+    var count = Math.min(n, pool.length);
+    for (var i = 0; i < count; i++) {
+      var pick = rnd(0, pool.length - 1);
+      var si = pool.splice(pick, 1)[0];
       var st = STRUCTURES[si];
       var bx = 0, by = 0, bt = 0;
       do { bx = rnd(400, MAP_W - 400); by = rnd(400, MAP_H - 400); } while (inWater(bx, by) && ++bt < 40);
@@ -1706,8 +1737,11 @@
         walkTo: function (x, y) { setMoveTarget(x, y); return G ? G.moveTarget : null; },
         target: function () { return G ? G.moveTarget : null; },
         step: function (dt) { if (G) tick(dt || 0.05); },
+        battleEnd: function (result) { onBattleEnd(result || "win"); },
+        standable: function (x, y) { return canStand(x, y); },
         three: function () { return !!(view3d && view3d.view); },
         terrain: function (x, y) { return groundY(x, y); },
+        water: function (x, y) { return lakeFactor(x, y); },
         action: function () { var a = nearestAction(); return a ? { kind: a.kind, txt: a.txt } : null; },
         interact: function () { doAction(); },
         stageSpeed: function () { return stageSpeed(); },
