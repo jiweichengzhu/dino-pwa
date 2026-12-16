@@ -56,6 +56,7 @@
   var SCALE = 30;                      // 1 个 3D 单位 = 30px（9000px 小岛 → 300×300 单位）
   var HALF = MAP_W / 2;
   var view3d = null;                   // { view, rig, dyn, wilds, ... }
+  var no3D = false;                    // 上下文丢失/运行出错后本轮改用 2D 降级，保证还能走
   var domEls = null;                   // 标签 DOM 映射（3D/降级共用）
   var jump = { y: 0, vy: 0 };
   var keysBound = false;
@@ -71,6 +72,89 @@
   var BASE_SPEED = 360;                 // 成年形态的基础速度 px/s
   var STAGE_SPEED = [0.6, 0.8, 1.0, 1.24, 1.38]; // 蛋 / 幼年 / 成年 / 机甲 / 究极
   var stick = { active: false, x: 0, y: 0, mag: 0 };
+  /* v150：岛上的生态小世界（闲逛/吃草/捕猎追逐），纯表现，不改战斗/奖励/存档 */
+  var eco = { nextHunt: 0, hunter: null, prey: null, huntUntil: 0 };
+  function stepWild(w, ux, uy, dist, keepAway) {
+    if (!G || !w) return false;
+    var nx = w.x + ux * dist, ny = w.y + uy * dist;
+    if (nx < 120 || nx > MAP_W - 120 || ny < 120 || ny > MAP_H - 120) return false;
+    if (w.plan !== "pter" && inWater(nx, ny)) return false;
+    if (keepAway && Math.hypot(nx - G.px, ny - G.py) < 150) return false;
+    w.x = nx; w.y = ny;
+    w.dirX = ux; w.dirY = uy;
+    return true;
+  }
+  function ecologyTick(dt) {
+    if (!G || G.paused || !G.wilds) return;
+    var now = Date.now();
+    var i, w;
+    for (i = 0; i < G.wilds.length; i++) {
+      w = G.wilds[i];
+      if (w && w.hx == null) { w.hx = w.x; w.hy = w.y; }
+      if (w) w._moving = false;
+    }
+    /* 进行中的捕猎：强龙追、弱龙逃，不真的吃掉（保留可玩生态） */
+    if (eco.hunter && eco.prey) {
+      var h = eco.hunter, p = eco.prey;
+      if (now > eco.huntUntil || G.wilds.indexOf(h) === -1 || G.wilds.indexOf(p) === -1 || h.tired || p.tired) {
+        eco.hunter = null; eco.prey = null;
+      } else {
+        var dx = p.x - h.x, dy = p.y - h.y, d = Math.sqrt(dx * dx + dy * dy) || 1;
+        if (d < 62) { eco.hunter = null; eco.prey = null; eco.nextHunt = now + 3500; }
+        else {
+          var movedH = stepWild(h, dx / d, dy / d, 24 * dt, true);
+          var movedP = stepWild(p, -dx / d, -dy / d, 19 * dt, true);
+          if (movedH) h._moving = true;
+          if (movedP) p._moving = true;
+          return;
+        }
+      }
+    }
+    /* 每隔 7-12 秒挑一对照面：食肉龙在离玩家较远处追一只弱一点的草食龙 */
+    if (now >= (eco.nextHunt || 0) && now > (G.cooldownUntil || 0) && !G.activeWild) {
+      eco.nextHunt = now + 7000 + Math.random() * 5000;
+      var pairs = [];
+      for (i = 0; i < G.wilds.length; i++) {
+        w = G.wilds[i];
+        if (!w || w.tired) continue;
+        if (!(w.plan === "ther" || w.plan === "rapt" || w.plan === "spin")) continue;
+        if (Math.hypot(w.x - G.px, w.y - G.py) < 360) continue;
+        for (var j = 0; j < G.wilds.length; j++) {
+          var p2 = G.wilds[j];
+          if (!p2 || p2 === w || p2.tired) continue;
+          if (p2.plan === "ther" || p2.plan === "rapt" || p2.plan === "spin") continue;
+          if (Math.hypot(p2.x - G.px, p2.y - G.py) < 300) continue;
+          var dd = Math.hypot(p2.x - w.x, p2.y - w.y);
+          if (dd > 64 && dd < 340) pairs.push({ h: w, p: p2, d: dd });
+        }
+      }
+      if (pairs.length) {
+        pairs.sort(function (a, b) { return a.d - b.d; });
+        var pick = pairs[Math.min(pairs.length - 1, Math.floor(Math.random() * Math.min(3, pairs.length)))];
+        eco.hunter = pick.h; eco.prey = pick.p; eco.huntUntil = now + 4500;
+      }
+    }
+    /* 其余野龙在窝附近慢慢闲逛；孩子走近就停下，避免莫名撞进战斗 */
+    for (i = 0; i < G.wilds.length; i++) {
+      w = G.wilds[i];
+      if (!w || w.tired || w === G.activeWild || w === eco.hunter || w === eco.prey) continue;
+      if (Math.hypot(w.x - G.px, w.y - G.py) < 230) continue;
+      if (!w._wt) w._wt = now + 1500 + Math.random() * 3500;
+      if (now > w._wt) {
+        var ang = Math.random() * Math.PI * 2, rr = 28 + Math.random() * 78;
+        w._tx = (w.hx != null ? w.hx : w.x) + Math.cos(ang) * rr;
+        w._ty = (w.hy != null ? w.hy : w.y) + Math.sin(ang) * rr;
+        w._wt = now + 3200 + Math.random() * 4500;
+      }
+      if (w._tx != null) {
+        var tx = w._tx - w.x, ty = w._ty - w.y, td = Math.sqrt(tx * tx + ty * ty) || 1;
+        if (td < 8) { w._tx = null; continue; }
+        var sp = (w.plan === "pter" ? 26 : 13) * dt;
+        if (stepWild(w, tx / td, ty / td, sp, false)) w._moving = true;
+        else { w._tx = null; }
+      }
+    }
+  }
   var bindPointerMove = null, bindPointerUp = null;
   var actionShown = null;
 
@@ -257,11 +341,18 @@
     return { w: (r && r.width) || (vp && vp.clientWidth) || 360, h: (r && r.height) || (vp && vp.clientHeight) || 300 };
   }
   function dispose3D() {
+    try {
+      if (view3d && view3d.canvas) {
+        if (view3d._onLost) view3d.canvas.removeEventListener("webglcontextlost", view3d._onLost, false);
+        if (view3d._onRestored) view3d.canvas.removeEventListener("webglcontextrestored", view3d._onRestored, false);
+      }
+    } catch (e0) {}
     if (view3d && view3d.view) { try { view3d.view.dispose(); } catch (e) {} }
     view3d = null;
   }
 
   function init3D() {
+    if (no3D) return false;
     var canvas = document.getElementById("isl3dCanvas");
     if (!canvas || !window.G3D || !window.G3D.create) return false;
     var G3D = window.G3D, T = window.THREE;
@@ -321,16 +412,32 @@
     marker.rotation.x = -Math.PI / 2;
     marker.visible = false;
     scene.add(marker);
-    view3d = { view: view, rig: rig, water: water, clouds: clouds, marker: marker, t: 0, dyn: [], lastFacing: null, lost: false, followPrev: [] };
-    canvas.addEventListener("webglcontextlost", function (ev) {
+    view3d = { view: view, canvas: canvas, rig: rig, water: water, clouds: clouds, marker: marker, t: 0, dyn: [], lastFacing: null, lost: false, followPrev: [], wildPrev: {} };
+    var onLost = function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
-      if (view3d) view3d.lost = true;
-      stopLoop();
-    }, false);
-    canvas.addEventListener("webglcontextrestored", function () {
-      if (!view3d || !view3d.lost || !G) return;
+      if (no3D) return;
+      /* v150b：必须是当前场景的 canvas——战斗/切页时旧画布被 dispose 时异步触发的 lost 不能误伤新场景 */
+      if (!G || !view3d || view3d.canvas !== canvas) return;
+      no3D = true;
+      view3d.lost = true;
+      dispose3D();
+      /* v150：iPhone 上 WebGL 上下文偶尔会丢（特别是换场景/战斗回来）。旧版直接 stopLoop 会整页冻住；
+         现在立刻退回 2D 标签小岛，移动/遭遇/交互照常继续。若正处在战斗/弹窗暂停中，不抢界面，
+         等下一次 render() 自动用 2D 小岛。 */
+      if (G && !G.paused) {
+        keys = {};
+        resetStick();
+        try { render(); } catch (e) {}
+      }
+    };
+    var onRestored = function () {
+      if (!view3d || view3d.canvas !== canvas || !view3d.lost || !G || no3D) return;
       dispose3D(); init3D(); syncWorld(); centerCamera(); renderMinimap(); startLoop();
-    }, false);
+    };
+    view3d._onLost = onLost;
+    view3d._onRestored = onRestored;
+    canvas.addEventListener("webglcontextlost", onLost, false);
+    canvas.addEventListener("webglcontextrestored", onRestored, false);
     if (!resizeBound && window.addEventListener) {
       resizeBound = true;
       window.addEventListener("resize", function () {
@@ -608,12 +715,21 @@
         if (moved) d.rotation.y = Math.atan2(f.x - prev.x, f.y - prev.y);
         G3D.animateDino(d, t + i * 0.4, moved, 0.9);
       });
+      if (!view3d.wildPrev) view3d.wildPrev = {};
       G.wilds.forEach(function (w) {
         var d = view3d.wilds && view3d.wilds[w.id];
         if (!d) return;
-        d.position.set(toX(w.x), groundY(w.x, w.y) + 0.02, toZ(w.y));
+        var prev = view3d.wildPrev[w.id];
+        var mvx = prev ? w.x - prev.x : 0, mvy = prev ? w.y - prev.y : 0;
+        var movedN = Math.abs(mvx) + Math.abs(mvy) > 0.06;
+        view3d.wildPrev[w.id] = { x: w.x, y: w.y };
+        var fly = (w.plan === "pter" && !w.tired);
+        var wy = groundY(w.x, w.y) + (fly ? 0.85 + Math.sin(t * 2.2 + (w.id || 0)) * 0.16 : 0.02);
+        d.position.set(toX(w.x), wy, toZ(w.y));
+        if (movedN) d.rotation.y = Math.atan2(mvx, mvy);
+        else if (fly) d.rotation.y = t * 0.4 + (w.id || 0);
         if (d.userData) d.userData.tired = !!w.tired;
-        G3D.animateDino(d, t, false, 0.4);
+        G3D.animateDino(d, t + ((w.id || 0) % 7) * 0.3, movedN || fly, movedN ? (w === eco.prey ? 0.95 : 1.0) : 0.55);
       });
       G.items.forEach(function (it, i) {
         var d = view3d.items && view3d.items[it.id];
@@ -657,11 +773,13 @@
 
     if (els) {
       var plSc = (view3d && view3d.player && view3d.player.userData && view3d.player.userData.scale) || 1;
-      place(els.player, G.px, G.py, 2.15 * plSc + 0.35, 99999);
+      var plTop = topHeight(view3d && view3d.player, 1.8);
+      place(els.player, G.px, G.py, plTop * plSc + 0.35, 99999);
       G.wilds.forEach(function (w) {
         var wd = view3d && view3d.wilds && view3d.wilds[w.id];
         var wsc = (wd && wd.userData && wd.userData.scale) || 1;
-        if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.35 * wsc : 2.1 * wsc + 0.25, 1250);
+        var wtop = topHeight(wd, 1.75) + ((w.plan === "pter" && !w.tired) ? 0.85 : 0);
+        if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.05 * wsc + 0.15 : wtop * wsc + 0.25, 1250);
       });
       (G.follow || []).forEach(function (f, i) { if (els.follows[i]) place(els.follows[i], f.x, f.y, 1.85, 1000); });
       G.items.forEach(function (it) { if (els.items[it.id]) place(els.items[it.id], it.x, it.y, 1.55, 950); });
@@ -678,11 +796,16 @@
     var view = document.getElementById("view");
     // v146：场景还在（宝箱/驯服弹窗关闭后刷新）→ 只刷新 HUD 和实体，不重建 WebGL 上下文
     if (view3d && !view3d.lost && document.getElementById("isl3dCanvas")) {
-      syncFollow();
-      refreshHud();
-      syncWorld();
-      startLoop();
-      return;
+      try {
+        syncFollow();
+        refreshHud();
+        syncWorld();
+        startLoop();
+        return;
+      } catch (e) {
+        no3D = true;
+        try { dispose3D(); } catch (e0) {}
+      }
     }
     dispose3D();
     G.follow = [];
@@ -741,11 +864,18 @@
       window.addEventListener("keydown", onKeyDown);
       window.addEventListener("keyup", onKeyUp);
     }
-    init3D();
+    try { init3D(); } catch (e3d) { no3D = true; try { dispose3D(); } catch (e3d0) {} }
     var cvs = document.getElementById("isl3dCanvas");
     if (cvs) bindCamera(cvs);
     if (!view3d && jb) jb.style.display = "none";
-    syncWorld();
+    try {
+      syncWorld();
+    } catch (esw) {
+      /* 3D 实体同步失败（例如显存/模型异常）：降级 2D 重来一次，不能让小岛没有事件绑定/循环 */
+      no3D = true;
+      try { dispose3D(); } catch (esw0) {}
+      try { syncWorld(); } catch (esw1) {}
+    }
     centerCamera();
     renderMinimap();
     startLoop();
@@ -1158,9 +1288,20 @@
         if (!last) last = ts;
         var dt = Math.min(0.05, (ts - last) / 1000);
         last = ts;
-        tick(dt);
-        if (!G || G.paused) { rafId = null; return; }
-        updateVisuals(dt);
+        try {
+          tick(dt);
+          if (!G || G.paused) { rafId = null; return; }
+          updateVisuals(dt);
+        } catch (e) {
+          /* v150：一帧渲染出错也不能把循环打断；优先降级到 2D 小岛并自动恢复 */
+          if (!no3D) {
+            no3D = true;
+            try { dispose3D(); } catch (e0) {}
+            if (window.console && console.warn) console.warn("island frame fallback:", e && e.message);
+            try { render(); } catch (e1) {}
+            return;
+          }
+        }
         rafId = requestAnimationFrame(frame);
       }
       rafId = requestAnimationFrame(frame);
@@ -1196,6 +1337,12 @@
 
   function tick(dt) {
     if (!G || G.paused) return;
+    /* v150b：走到建筑/野龙完成任务后，停留 1.5 秒自动换下一个最近目标（不只是开宝箱才换） */
+    if (G.quest && G.quest.done && G.quest.doneAt && Date.now() - G.quest.doneAt > 1500 && !G.activeWild) {
+      G.quest = newQuest();
+      refreshHud();
+    }
+    ecologyTick(dt);
     G.mmAcc = (G.mmAcc || 0) + dt;
     if (G.mmAcc >= 0.12) { G.mmAcc = 0; renderMinimap(); }
     checkBuildings();
@@ -1290,12 +1437,28 @@
     }
   }
 
+  /* 真模型/程序化模型的可见高度（模型本地单位，乘 root.userData.scale 后是世界高度） */
+  function topHeight(obj, fallback) {
+    var u = obj && obj.userData;
+    if (u && u.rigged && u.rigged.dims && u.rigged.dims.h) return u.rigged.dims.h;
+    return fallback || 1.75;
+  }
+  /* 遭遇半径：长脖子/长尾的真模型（如雷龙）不能只量中心点，否则贴着尾巴不会触发 */
+  function wildRadiusPx(w) {
+    var d = view3d && view3d.wilds && view3d.wilds[w.id];
+    var u = d && d.userData;
+    var sc = (u && u.scale) || 1;
+    var dims = u && u.rigged && u.rigged.dims;
+    if (!dims) return 58;
+    return Math.max(58, Math.min(120, Math.max(dims.w, dims.d) * sc * 16.5));
+  }
   function encounterNear() {
     if (G.cooldownUntil && Date.now() < G.cooldownUntil) return;
     for (var i = 0; i < G.wilds.length; i++) {
       var w = G.wilds[i];
       if (w.tired) continue;
-      if (Math.abs(w.x - G.px) < 58 && Math.abs(w.y - G.py) < 58) { startEncounter(w); return; }
+      var r = wildRadiusPx(w);
+      if (Math.abs(w.x - G.px) < r && Math.abs(w.y - G.py) < r) { startEncounter(w); return; }
     }
   }
 
@@ -1356,6 +1519,11 @@
     if (view3d && view3d.player && window.G3D && G3D.playAnim) G3D.playAnim(view3d.player, "jump", { once: true });
     var loot = rollChest();
     G.chests.splice(i, 1);
+    /* v150：开宝箱就算找到任务目标，不再出现"开了宝箱任务还挂在原地" */
+    if (G.quest && !G.quest.done && G.quest.kind === "chest" &&
+        (G.quest.ref === c || Math.sqrt(Math.pow(G.quest.x - c.x, 2) + Math.pow(G.quest.y - c.y, 2)) < 160)) {
+      completeQuest(G.quest);
+    }
     S.addGrowth("小岛宝箱开出了奖励", "🎁");
     var ov = document.getElementById("overlayRoot");
     if (!ov) { G.paused = false; return; }
@@ -1368,6 +1536,7 @@
     ov.querySelector("#islChestOk").addEventListener("click", function () {
       ov.innerHTML = "";
       G.paused = false;
+      if (G.quest && G.quest.done) G.quest = newQuest();
       render();
       // 开箱时若刚好触发进化，庆祝被排在队列里，这里补播
       if (window.App && App.flushPendingOverlay) App.flushPendingOverlay();
@@ -1553,22 +1722,36 @@
     try { if (window.Speak) window.Speak.stop(); } catch (e) {}
     if (!G) return;
     var w = G.activeWild;
-    if (result === "win" && w) {
-      // v34：打赢不是消失，而是打累了——留在地图上等孩子来安抚驯服
-      w.tired = true;
-      S.addGrowth("小岛击败了「" + w.name + "」，它累了", "🏝️");
-      if (App) App.toast("💤 「" + w.name + "」打累了，走近可以安抚驯服");
-      G.collected++;
-      // 胜利后把玩家挪开一点，避免立刻贴脸（v148：落点必须能站，不能推进湖里）
-      safeShiftAway(w, 120);
-    } else if (w) {
-      // 逃跑/失败：挪开并加冷却，避免马上就再次触发（v148：同上）
-      safeShiftAway(w, 90);
+    try {
+      if (result === "win" && w) {
+        // v34：打赢不是消失，而是打累了——留在地图上等孩子来安抚驯服
+        w.tired = true;
+        try { S.addGrowth("小岛击败了「" + w.name + "」，它累了", "🏝️"); } catch (e1) {}
+        if (App) App.toast("💤 「" + w.name + "」打累了，走近可以安抚驯服");
+        G.collected++;
+        // 胜利后把玩家挪开一点，避免立刻贴脸（v148：落点必须能站，不能推进湖里）
+        safeShiftAway(w, 120);
+      } else if (w) {
+        // 逃跑/失败：挪开并加冷却，避免马上就再次触发（v148：同上）
+        safeShiftAway(w, 90);
+      }
+    } finally {
+      /* v150：不管前面发生什么，回岛必须把输入/暂停/目标全部复位，绝不能让小岛停在 frozen 状态 */
+      keys = {};
+      resetStick();
+      if (G) {
+        G.moveTarget = null;
+        G.cooldownUntil = Date.now() + 1500;
+        G.activeWild = null;
+        G.paused = false;
+        try { render(); } catch (err) {
+          no3D = true;
+          try { dispose3D(); } catch (e2) {}
+          if (window.console && console.warn) console.warn("island fallback to 2D:", err && err.message);
+          try { render(); } catch (err2) {}
+        }
+      }
     }
-    G.cooldownUntil = Date.now() + 1500;
-    G.activeWild = null;
-    G.paused = false;
-    render();
   }
 
   function spawnWild(n) {
@@ -1589,6 +1772,7 @@
         name: (sp && sp.name) || "小恐龙",
         habitat: kind,
         tired: false,
+        hx: x, hy: y,
         x: x, y: y
       });
     }
@@ -1653,23 +1837,56 @@
     if (window.Dino) window.Dino.stopAll();
   }
 
-  /* 挑一个目标：优先宝箱（有互动），没有宝箱就建筑，再没有就野生恐龙 */
+  /* 挑一个目标：优先宝箱（有互动），没有宝箱就建筑，再没有就野生恐龙；v150：派离孩子最近的那个 */
   function newQuest() {
     if (!G) return null;
     var kinds = ["chest", "bld", "wild"];
-    for (var i = 0; i < kinds.length; i++) {
-      var k = kinds[i];
-      var list = k === "chest" ? G.chests : (k === "bld" ? G.buildings : G.wilds);
-      if (!list || !list.length) continue;
-      var t = list[rnd(0, list.length - 1)];
-      var q = {
-        kind: k, icon: QUEST_KINDS[k].icon, text: QUEST_KINDS[k].text,
-        x: t.x, y: t.y, sx: G.px, sy: G.py, walked: 0, left: 0, done: false, ref: t
-      };
-      q.left = Math.max(1, Math.round(Math.sqrt(Math.pow(t.x - G.px, 2) + Math.pow(t.y - G.py, 2)) / 30));
-      return q;
+    var ex = G._lastQuestRef || null;
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = 0; i < kinds.length; i++) {
+        var k = kinds[i];
+        var list = k === "chest" ? G.chests : (k === "bld" ? G.buildings : G.wilds);
+        if (!list || !list.length) continue;
+        var t = null, bd = Infinity;
+        for (var j = 0; j < list.length; j++) {
+          var e = list[j];
+          if (!e || (k === "wild" && e.tired)) continue;
+          if (pass === 0 && ex && e === ex) continue;
+          if (pass === 0 && k === "bld" && e.visited) continue;
+          var d = Math.sqrt(Math.pow(e.x - G.px, 2) + Math.pow(e.y - G.py, 2));
+          if (d < bd) { bd = d; t = e; }
+        }
+        if (!t) continue;
+        var q = {
+          kind: k, icon: QUEST_KINDS[k].icon, text: QUEST_KINDS[k].text,
+          x: t.x, y: t.y, sx: G.px, sy: G.py, walked: 0, left: 0, done: false, ref: t
+        };
+        q.left = Math.max(1, Math.round(bd / 30));
+        return q;
+      }
+      if (!ex) break;
     }
     return null;
+  }
+  function completeQuest(q) {
+    if (!G || !q || q.done) return;
+    q.done = true;
+    q.doneAt = Date.now();
+    G._lastQuestRef = q.ref || null;
+    var straight = Math.max(1, Math.sqrt(Math.pow(q.x - q.sx, 2) + Math.pow(q.y - q.sy, 2)));
+    var ratio = Math.round(q.walked / straight * 10) / 10;
+    var st = (S.state.island && typeof S.state.island === "object") ? S.state.island : (S.state.island = { ok: 0, ratioSum: 0, n: 0 });
+    st.ok = (st.ok || 0) + 1;
+    st.n = (st.n || 0) + 1;
+    st.ratioSum = (st.ratioSum || 0) + ratio;
+    st.lastRatio = ratio;
+    /* 绕得少给一点经验（只是鼓励看路，不是排名） */
+    if (S.addXP) S.addXP(ratio <= 1.5 ? 6 : 3);
+    S.save();
+    if (App) App.toast("🎯 找到了！走 " + Math.round(q.walked) + " 步，直线 " + Math.round(straight) + " 步" +
+      (ratio <= 1.5 ? " —— 绕得很少，看得准！" : " —— 再近一点就更好了"));
+    var hd = document.getElementById("islQuest");
+    if (hd) hd.textContent = "✅ 找到了：" + q.text;
   }
   function questTick(moved) {
     if (!G || !G.quest || G.quest.done) return;
@@ -1679,21 +1896,7 @@
     var d = Math.sqrt(dx * dx + dy * dy);
     q.left = Math.max(0, Math.round(d / 30));
     if (d < 70) {
-      q.done = true;
-      var straight = Math.max(1, Math.sqrt(Math.pow(q.x - q.sx, 2) + Math.pow(q.y - q.sy, 2)));
-      var ratio = Math.round(q.walked / straight * 10) / 10;
-      var st = (S.state.island && typeof S.state.island === "object") ? S.state.island : (S.state.island = { ok: 0, ratioSum: 0, n: 0 });
-      st.ok = (st.ok || 0) + 1;
-      st.n = (st.n || 0) + 1;
-      st.ratioSum = (st.ratioSum || 0) + ratio;
-      st.lastRatio = ratio;
-      /* 绕得少给一点经验（只是鼓励看路，不是排名） */
-      if (S.addXP) S.addXP(ratio <= 1.5 ? 6 : 3);
-      S.save();
-      if (App) App.toast("🎯 找到了！走 " + Math.round(q.walked) + " 步，直线 " + Math.round(straight) + " 步" +
-        (ratio <= 1.5 ? " —— 绕得很少，看得准！" : " —— 再近一点就更好了"));
-      var hd = document.getElementById("islQuest");
-      if (hd) hd.textContent = "✅ 找到了：" + q.text;
+      completeQuest(q);
     } else {
       var hd2 = document.getElementById("islQuest");
       if (hd2) hd2.textContent = q.icon + " " + q.text + " · 还有约 " + q.left + " 步";
@@ -1702,6 +1905,8 @@
 
   function start() {
     cleanup();
+    no3D = false;
+    eco.nextHunt = Date.now() + 6000; eco.hunter = null; eco.prey = null;
     G = { px: MAP_W / 2, py: MAP_H / 2, wilds: [], items: [], chests: [], buildings: [], collected: 0, paused: false, decos: [], biomes: [], cooldownUntil: 0, activeWild: null, moveTarget: null, fossils: [], follow: [] };
     buildWorld();
     spawnWild(14);

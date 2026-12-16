@@ -759,6 +759,7 @@
       live.firstTry = false;
       var r = rec();
       r.wrong += 1; live.wrong += 1;
+      if (S.recordAnswer) S.recordAnswer("reading", false);
       noteMiss(q);
       save();
       if (window.SFX) SFX.wrong();
@@ -770,6 +771,7 @@
     live.feed = { why: o.why, src: q.evAt, words: q.evWords };
     var r2 = rec();
     r2.right += 1; live.right += 1;
+    if (S.recordAnswer) S.recordAnswer("reading", true, true);
     if (S.addXP) S.addXP(1);
     if (live.firstTry) {
       var just = noteOk(q.level);
@@ -783,17 +785,12 @@
     renderQ();
   }
 
-  /* 发星走唯一的发奖通道：家长把奖励调成 0 或双倍时这里跟着变 */
+  /* 过关发奖走 grantStars（答题答对已逐题记进今日答对/学科统计，不再重复计） */
   function award(n) {
-    try {
-      if (typeof window !== "undefined" && window.Judge && window.Judge.grantPass) {
-        return window.Judge.grantPass(n, n * 2, "reading-detective");
-      }
-    } catch (e) {}
-    S.grantStars(n);
+    var got = S.grantStars(n, "reading-detective");
     if (S.addXP) S.addXP(n * 2);
     save();
-    return n;
+    return got;
   }
 
   function finishRound() {

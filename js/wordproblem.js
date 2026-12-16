@@ -648,6 +648,7 @@
     live.firstTry = false;
     var r = rec();
     r.wrong += 1; live.wrong += 1;
+    if (S.recordAnswer) S.recordAnswer("math", false);
     noteMiss(q);
     save();
     if (window.SFX) SFX.wrong();
@@ -691,6 +692,7 @@
     }
     live.firstTry = false;
     r.wrong += 1; live.wrong += 1;
+    if (S.recordAnswer) S.recordAnswer("math", false);
     noteMiss(q);
     save();
     live.feed = { title: "这两个数不对", why: q.whyUse };
@@ -717,6 +719,7 @@
     var q = live.q;
     var r = rec();
     r.right += 1; live.right += 1;
+    if (S.recordAnswer) S.recordAnswer("math", true, true);
     if (live.firstTry) {
       var just = noteOk(q.t);
       if (just && App && App.toast) App.toast("✨ 「" + typeById(q.t).name + "」会了！");
@@ -730,16 +733,12 @@
     renderQ();
   }
 
+  /* 过关发奖走 grantStars（答题答对已逐题记进今日答对/学科统计，不再重复计） */
   function award(n) {
-    try {
-      if (typeof window !== "undefined" && window.Judge && window.Judge.grantPass) {
-        return window.Judge.grantPass(n, n * 2, "word-problem-reading");
-      }
-    } catch (e) {}
-    S.grantStars(n);
+    var got = S.grantStars(n, "word-problem-reading");
     if (S.addXP) S.addXP(n * 2);
     save();
-    return n;
+    return got;
   }
 
   function finishRound() {

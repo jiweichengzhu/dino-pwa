@@ -626,6 +626,7 @@
     live.eqFirstOk = false;
     var r = rec();
     r.eqMiss += 1;
+    if (S.recordAnswer) S.recordAnswer("math", false);
     save();
     if (window.SFX) SFX.click();
     var view = $("view");
@@ -649,6 +650,7 @@
     var r = rec();
     if (ok) {
       r.right += 1; live.right += 1;
+      if (S.recordAnswer) S.recordAnswer("math", true, true);
       if (S.addXP) S.addXP(1);
       if (window.SFX) SFX.win();
       if (q.review) clearMiss(q);
@@ -658,6 +660,7 @@
       }
     } else {
       r.wrong += 1;
+      if (S.recordAnswer) S.recordAnswer("math", false);
       if (window.SFX) SFX.click();
       noteMiss(q);
     }

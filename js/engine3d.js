@@ -392,7 +392,7 @@
     ];
     inner.add(new T.Mesh(merge(ep), vcMat));
     root.scale.setScalar(s);
-    root.userData = { dino: true, egg: true, inner: inner, legs: [], plan: "egg" };
+    root.userData = { dino: true, egg: true, inner: inner, legs: [], plan: "egg", stage: 0 };
     return root;
   }
 
@@ -447,42 +447,98 @@
     if (n.indexOf("death") >= 0 || n.indexOf("dead") >= 0) return "death";
     return null;
   }
+  /* v150：骨骼名容错——Quaternius 的 FrontLowLeg.R 与 Gobkit 的 RightHand/LeftHand 统一去符号匹配 */
+  function normBoneName(n) { return String(n == null ? "" : n).toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+  function lightenHex(hex, t) {
+    var c = new T.Color(hex), w = new T.Color(0xffffff);
+    c.lerp(w, t);
+    return c.getHex();
+  }
+  function stagePalette(pal, stage) {
+    if (stage !== 1) return pal;
+    return {
+      body: lightenHex(pal.body, 0.15),
+      belly: lightenHex(pal.belly, 0.08),
+      accent: lightenHex(pal.accent, 0.16),
+      horn: pal.horn
+    };
+  }
   function rigMaterial(pal, m) {
     var nm;
     if (m && m.map) {
-      nm = new T.MeshLambertMaterial({ map: m.map, color: mixHex(0xffffff, pal.body, 0.34) });
+      /* v150：Gobkit 贴图保留，同时把物种 hue 染色从 0.34 提到 0.55（同 plan 不同物种看得出） */
+      nm = new T.MeshLambertMaterial({ map: m.map, color: mixHex(0xffffff, pal.body, 0.55) });
     } else {
       var c = (m && m.color) || new T.Color(0x888888);
       var mx = Math.max(c.r, c.g, c.b);
       var col;
+      /* v150：沿用 2D 立绘配色口径——黑色→眼、红偏→accent、亮色→肚皮、中亮→accent、其余→body */
       if (mx < 0.025) col = 0x1b1b22;
-      else if (c.r > c.g * 1.7 && c.r > c.b * 1.7) col = mixHex(pal.accent, 0xc0392b, 0.35);
-      else if (mx > 0.33) col = pal.belly;
-      else if (mx > 0.095) col = pal.body;
-      else col = mixHex(pal.body, pal.accent, 0.55);
+      else if (c.r > c.g * 1.7 && c.r > c.b * 1.7) col = pal.accent;
+      else if (mx > 0.30) col = pal.belly;
+      else if (mx > 0.09) col = pal.accent;
+      else col = pal.body;
       nm = new T.MeshLambertMaterial({ color: col });
     }
     nm.skinning = true;
     nm.__owned = true;
     return nm;
   }
+  /* 每个骨架的背部顶面高度（原始模型坐标），只算一次，用于把背脊装饰贴在背上而不是埋进身体 */
+  var modelProfile = {};
+  function profileFor(plan, gltf) {
+    if (modelProfile[plan]) return modelProfile[plan];
+    var bins = {};
+    try {
+      var src = gltf.scene;
+      src.updateMatrixWorld(true);
+      var v = new T.Vector3();
+      src.traverse(function (o) {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+        var pa = o.geometry.attributes.position;
+        var step = Math.max(1, Math.floor(pa.count / 700));
+        for (var i = 0; i < pa.count; i += step) {
+          v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+          var k = Math.round(v.z * 2) / 2;
+          if (bins[k] == null || v.y > bins[k]) bins[k] = v.y;
+        }
+      });
+    } catch (e) {}
+    modelProfile[plan] = bins;
+    return bins;
+  }
+  function profileTop(bins, z) {
+    if (!bins) return null;
+    var key = Math.round(z * 2) / 2;
+    if (bins[key] != null) return bins[key];
+    for (var d = 0.5; d <= 5; d += 0.5) {
+      if (bins[key - d] != null) return bins[key - d];
+      if (bins[key + d] != null) return bins[key + d];
+    }
+    return null;
+  }
   function makeRig(rootObj, plan, opts, gltf, pal) {
     var def = MODEL_DEF[plan];
     var u = rootObj.userData;
+    var stage = opts.stage == null ? 2 : opts.stage;
+    var palUse = stagePalette(pal, stage);
     var model = T.SkeletonUtils.clone(gltf.scene);
     model.updateMatrixWorld(true);
     var box = new T.Box3().setFromObject(model);
     var size = box.getSize(new T.Vector3());
     var k = def.h / Math.max(0.001, size.y);
+    /* v150：阶段 1 幼体——整体更圆更矮（x/z 放宽、压低），头骨/尾巴在骨骼上单独调；2 成年保持现状 */
+    var sx = stage === 1 ? 1.07 : 1, sy = stage === 1 ? 0.93 : 1, sz = stage === 1 ? 1.07 : 1;
     var wrap = new T.Group(), holder = new T.Group();
     holder.add(model);
     model.scale.setScalar(k);
     model.position.set(-(box.min.x + box.max.x) * 0.5 * k, -box.min.y * k, 0);
+    holder.scale.set(sx, sy, sz);
     wrap.add(holder);
     model.traverse(function (o) {
       if (!o.isMesh) return;
-      if (Array.isArray(o.material)) o.material = o.material.map(function (m) { return rigMaterial(pal, m); });
-      else o.material = rigMaterial(pal, o.material);
+      if (Array.isArray(o.material)) o.material = o.material.map(function (m) { return rigMaterial(palUse, m); });
+      else o.material = rigMaterial(palUse, o.material);
     });
     var mixer = new T.AnimationMixer(model);
     var actions = {};
@@ -494,28 +550,103 @@
     if (!actions.jump && actions.attack) actions.jump = actions.attack;
     if (actions.idle) actions.idle.play();
     var bones = {};
-    model.traverse(function (o) { if (o.isBone) bones[String(o.name || "").toLowerCase()] = o; });
-    function pick(names) { for (var i = 0; i < names.length; i++) if (bones[names[i]]) return bones[names[i]]; return null; }
+    model.traverse(function (o) {
+      if (!o.isBone) return;
+      var bn = normBoneName(o.name);
+      if (bn && !bones[bn]) bones[bn] = o;
+    });
+    function pick(names) { for (var i = 0; i < names.length; i++) { var b = bones[normBoneName(names[i])]; if (b) return b; } return null; }
+    var tailChain = [pick(["tail1"]), pick(["tail2"]), pick(["tail3"]), pick(["tail4"]), pick(["tail5"])].filter(Boolean);
+    if (!tailChain.length) { var tb = pick(["tail"]); if (tb) tailChain = [tb]; }
+    var ringCands = [
+      ["frontlowlegr", "rightlegf", "rightfootr", "frontfootr", "righthand"],
+      ["frontlowlegl", "leftlegf", "leftfootl", "frontfootl", "lefthand"],
+      ["backlowlegr", "rightlegb", "backfootr", "backhandr"],
+      ["backlowlegl", "leftlegb", "backfootl", "backhandl"]
+    ];
+    var rings = [], ringSeen = {};
+    ringCands.forEach(function (ns) {
+      var b = pick(ns);
+      if (b && !ringSeen[b.uuid]) { ringSeen[b.uuid] = true; rings.push(b); }
+    });
+    var boneList = {
+      head: pick(["head"]),
+      spine: pick(["torso", "spine", "shoulders", "hips", "root"]),
+      hips: pick(["hips", "root"]),
+      back: pick(["back"]),
+      tail: pick(["tail1", "tail"]),
+      tailChain: tailChain,
+      handR: pick(["frontfootr", "righthand", "frontlowlegr", "backlowlegr"]),
+      handL: pick(["frontfootl", "lefthand", "frontlowlegl", "backlowlegl"]),
+      rings: rings
+    };
+    /* v150：阶段 1 幼体——头骨放大、尾巴缩短（动画只含位移/旋转，不改缩放，所以骨骼缩放能保持） */
+    if (stage === 1) {
+      if (boneList.head) boneList.head.scale.multiplyScalar(1.28);
+      if (boneList.tailChain.length) boneList.tailChain[0].scale.multiplyScalar(0.70);
+    }
+    var dims = { w: size.x * k * sx, h: def.h * sy, d: size.z * k * sz };
     var rig = {
       model: model, holder: holder, wrap: wrap, mixer: mixer, actions: actions,
       current: actions.idle ? "idle" : "", currentAction: actions.idle || null,
-      animTime: 0, lastT: null, oneShot: null,
-      dims: { w: size.x * k, h: def.h, d: size.z * k },
+      animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
+      dims: dims, k: k, sx: sx, sy: sy, sz: sz, stage: stage,
       gearScale: clamp(def.h / 1.7, 0.62, 1.15),
-      boneList: {
-        head: pick(["head"]),
-        spine: pick(["torso", "spine", "shoulders", "hips", "root"]),
-        hips: pick(["hips", "root"]),
-        tail: pick(["tail1", "tail"]),
-        handR: pick(["frontfootr", "righthand", "frontlowlegr", "backlowlegr"]),
-        handL: pick(["frontfootl", "lefthand", "frontlowlegl", "backlowlegl"])
-      }
+      headBoost: stage === 1 ? 1.22 : 1,
+      topBins: profileFor(plan, gltf),
+      boneList: boneList, chain: [], decor: null
     };
+    /* 背脊采样链：从肩背到尾巴，按静止姿态 z 从前往后排序；每根骨头缓存「表面高于骨骼多少」 */
+    (function () {
+      var seen = {}, cands = [];
+      function add(b) {
+        if (!b || seen[b.uuid]) return;
+        seen[b.uuid] = true;
+        var v = new T.Vector3(); b.getWorldPosition(v);
+        wrap.worldToLocal(v);
+        var topY = profileTop(rig.topBins, v.z / (k * sz));
+        var off = topY == null ? dims.h * 0.05 : topY * k * sy - v.y;
+        off = clamp(off, dims.h * 0.015, dims.h * 0.32);
+        cands.push({ bone: b, off: off, z: v.z, x: v.x });
+      }
+      add(boneList.spine); add(boneList.back); add(boneList.hips);
+      boneList.tailChain.forEach(add);
+      if (!cands.length) add(boneList.tail);
+      cands.sort(function (a, b) { return b.z - a.z; });
+      var out = [], minGap = Math.max(0.04, dims.d * 0.025);
+      cands.forEach(function (c) {
+        if (out.length && Math.abs(c.z - out[out.length - 1].z) < minGap) return;
+        out.push(c);
+      });
+      /* v150：Gobkit 只有一根 Tail 骨而尾巴网格很长——用尾骨局部锚点补 3 个虚拟背脊点，装饰跟着尾骨摆 */
+      var last = out[out.length - 1];
+      if (last && last.bone) {
+        var rearZ = box.min.z * k * sz;
+        var gapLen = last.z - rearZ;
+        if (gapLen > Math.max(0.08, dims.d * 0.22)) {
+          wrap.updateMatrixWorld(true);
+          var invTail = new T.Matrix4().copy(last.bone.matrixWorld).invert();
+          for (var ei = 1; ei <= 3; ei++) {
+            var ez = last.z + (rearZ * 0.94 - last.z) * (ei / 3);
+            var topY2 = profileTop(rig.topBins, ez / (k * sz));
+            if (topY2 == null) continue;
+            var wp = new T.Vector3(last.x || 0, topY2 * k * sy + dims.h * 0.012, ez);
+            var localP = wp.clone().applyMatrix4(invTail);
+            var anchor = new T.Object3D();
+            anchor.position.copy(localP);
+            last.bone.add(anchor);
+            out.push({ bone: null, anchor: anchor, off: 0, z: ez, x: last.x || 0 });
+          }
+        }
+      }
+      rig.chain = out;
+    })();
     if (u.inner) u.inner.visible = false;
     rootObj.add(wrap);
     u.rigged = rig;
     if (u._gearSlots) buildRigGear(rootObj, rig);
     updateRigGear(rootObj);
+    buildRigDecor(rootObj, rig, plan, stage);
     return rig;
   }
   function buildRigGear(rootObj, rig) {
@@ -546,7 +677,9 @@
     var tail = bp(bl.tail), hr = bp(bl.handR), hl = bp(bl.handL);
     if (sg.headwear) {
       var hp = head || new T.Vector3(0, dims.h * 0.82, dims.d * 0.15);
-      sg.headwear.position.set(hp.x, hp.y + dims.h * 0.075, hp.z);
+      var hb = rig.headBoost || 1;
+      sg.headwear.position.set(hp.x, hp.y + dims.h * 0.075 * hb, hp.z);
+      sg.headwear.scale.setScalar(rig.gearScale * hb);
     }
     if (sg.back) {
       var sp = spine || new T.Vector3(0, dims.h * 0.55, 0);
@@ -567,6 +700,105 @@
     if (sg.tail) {
       var tp = tail || new T.Vector3(0, dims.h * 0.45, -dims.d * 0.35);
       sg.tail.position.set(tp.x, tp.y, tp.z - dims.d * 0.04);
+    }
+  }
+  /* ===== v150：真模型的成长阶段装甲/晶簇（挂骨骼位置，随动画走，不新增外部资源） =====
+   * stage3 机甲：背脊青色中线 + 腕/踝四环；stage4 究极：再加从肩后沿背脊到尾的晶簇（青/黄交替）。
+   * 头部、颈、胸、尾尖留白，给头饰/纹章/手持等装备挂点；装饰尺寸按模型包络缩放。 */
+  function boneWrapPos(rig, b) {
+    if (!b) return null;
+    var v = new T.Vector3();
+    b.getWorldPosition(v);
+    rig.wrap.worldToLocal(v);
+    return v;
+  }
+  function buildRigDecor(rootObj, rig, plan, stage) {
+    if (!rig || stage < 3) return;
+    var dims = rig.dims, grp = new T.Group();
+    rootObj.add(grp);
+    var dec = { root: grp, lineT: [0.12, 0.38, 0.64, 0.92], line: [], rings: [], crystals: [] };
+    var lineGeo = merge([{ g: prim.box(1, 1, 1), c: 0x7fe0ff }]);
+    var lw = Math.max(0.025, dims.w * 0.06), lh = Math.max(0.012, dims.h * 0.015);
+    for (var i = 0; i < dec.lineT.length; i++) {
+      var lm = new T.Mesh(lineGeo, vcMat);
+      lm.scale.set(lw, lh, 0.1);
+      grp.add(lm);
+      dec.line.push(lm);
+    }
+    var ringBones = (rig.boneList && rig.boneList.rings) || [];
+    ringBones.forEach(function (b) {
+      var R = Math.max(0.06, dims.h * 0.075);
+      var rg = merge([{ g: prim.torus(R, R * 0.18, 6, 16), c: 0x7fe0ff, r: [Math.PI / 2, 0, 0] }]);
+      var rm = new T.Mesh(rg, vcMat);
+      grp.add(rm);
+      dec.rings.push({ mesh: rm, bone: b });
+    });
+    if (stage >= 4) {
+      var cols = [0x7fe0ff, 0xffe066, 0x7fe0ff, 0xffe066, 0x7fe0ff];
+      for (var ci = 0; ci < cols.length; ci++) {
+        var cr = Math.max(0.03, dims.h * (0.046 - ci * 0.005));
+        var ch = Math.max(0.12, dims.h * (0.20 - ci * 0.018));
+        var cg = merge([{ g: prim.cone(cr, ch, 5), c: cols[ci] }]);
+        var cm = new T.Mesh(cg, vcMat);
+        cm.userData.crystalH = ch;
+        grp.add(cm);
+        dec.crystals.push(cm);
+      }
+    }
+    rig.decor = dec;
+    updateRigDecor(rootObj);
+  }
+  function updateRigDecor(rootObj) {
+    var u = rootObj && rootObj.userData, rig = u && u.rigged;
+    if (!rig || !rig.decor) return;
+    var dec = rig.decor, ch = rig.chain || [];
+    rootObj.updateMatrixWorld(true);
+    var cps = [];
+    for (var i = 0; i < ch.length; i++) {
+      var v = boneWrapPos(rig, ch[i].bone || ch[i].anchor);
+      if (!v) continue;
+      v.y += ch[i].off || 0;
+      cps.push(v);
+    }
+    function at(t) {
+      if (!cps.length) return null;
+      if (cps.length === 1) return cps[0].clone();
+      var f = clamp(t, 0, 1) * (cps.length - 1);
+      var a = Math.floor(f), r = f - a, bi = Math.min(cps.length - 1, a + 1);
+      return cps[a].clone().lerp(cps[bi], r);
+    }
+    var li, lp, ri, rb, rv, ci, cp, cm, zAxis = new T.Vector3(0, 0, 1);
+    for (li = 0; li < dec.line.length; li++) {
+      var t0 = dec.lineT[li];
+      lp = at(t0);
+      if (!lp) { dec.line[li].visible = false; continue; }
+      dec.line[li].visible = true;
+      dec.line[li].position.copy(lp);
+      /* 沿背脊切线拉长并转向，四段连成一条连续青线（不是四个点） */
+      var tA = li ? (dec.lineT[li - 1] + t0) / 2 : Math.max(0, t0 - 0.08);
+      var tB = li < dec.line.length - 1 ? (t0 + dec.lineT[li + 1]) / 2 : Math.min(1, t0 + 0.08);
+      var pA = at(tA), pB = at(tB);
+      if (pA && pB) {
+        var tg = pB.clone().sub(pA), tl = tg.length();
+        if (tl > 1e-4) {
+          dec.line[li].quaternion.setFromUnitVectors(zAxis, tg.multiplyScalar(1 / tl));
+          dec.line[li].scale.z = tl * 1.12;
+        }
+      }
+    }
+    for (ri = 0; ri < dec.rings.length; ri++) {
+      rb = dec.rings[ri].bone;
+      rv = rb ? boneWrapPos(rig, rb) : null;
+      if (!rv) { dec.rings[ri].mesh.visible = false; continue; }
+      dec.rings[ri].mesh.visible = true;
+      dec.rings[ri].mesh.position.copy(rv);
+    }
+    for (ci = 0; ci < dec.crystals.length; ci++) {
+      cp = at(0.16 + ci * (0.78 / Math.max(1, dec.crystals.length - 1)));
+      if (!cp) { dec.crystals[ci].visible = false; continue; }
+      cm = dec.crystals[ci];
+      cm.visible = true;
+      cm.position.set(cp.x, cp.y + (cm.userData.crystalH || 0.2) * 0.42, cp.z);
     }
   }
   function upgradeDino(rootObj, plan, opts, gltf, pal) {
@@ -596,7 +828,7 @@
   }
   G3D.playAnim = function (rootObj, name, opts) {
     var u = rootObj && rootObj.userData;
-    if (!u || !u.rigged) return false;
+    if (!u || !u.rigged || u.tired) return false;
     var rig = u.rigged;
     var act = rig.actions[name] || (name === "attack" ? rig.actions.jump : null) || rig.actions.attack || rig.actions.jump;
     if (!act) return false;
@@ -610,6 +842,31 @@
     return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF) };
   };
   G3D.modelForPlan = function (plan) { return MODEL_DEF[plan] ? MODEL_DIR + MODEL_DEF[plan].file : null; };
+  /* v150：只读包围尺寸（已含 root.scale 和阶段体型），供小岛/大吃小算标签高度、遭遇半径用；
+   * 真模型返回 rig.dims×scale，程序化模型用 inner 的 Box3；不修改任何状态。 */
+  G3D.rigDims = function (rootObj) {
+    var u = rootObj && rootObj.userData;
+    if (!u) return null;
+    if (u.rigged && u.rigged.dims) {
+      var dm = u.rigged.dims, sc = rootObj.scale || { x: 1, y: 1, z: 1 };
+      return {
+        w: dm.w * Math.abs(sc.x), h: dm.h * Math.abs(sc.y), d: dm.d * Math.abs(sc.z),
+        scale: Math.abs(sc.y) || 1, plan: u.plan || null, stage: u.stage, rigged: true
+      };
+    }
+    if (u.inner && T && T.Box3) {
+      try {
+        rootObj.updateMatrixWorld(true);
+        var box = new T.Box3().setFromObject(u.inner);
+        var sz = box.getSize(new T.Vector3());
+        return {
+          w: sz.x, h: sz.y, d: sz.z, scale: rootObj.scale ? rootObj.scale.y : 1,
+          plan: u.plan || null, stage: u.stage, rigged: false
+        };
+      } catch (e) {}
+    }
+    return null;
+  };
 
   G3D.dino = function (plan, opts) {
     opts = opts || {};
@@ -1060,14 +1317,30 @@
       var dt = r.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - r.lastT));
       r.lastT = t; r.animTime += dt;
       if (r.oneShot && r.animTime >= r.oneShot.until) { r.oneShot = null; r.current = ""; }
-      if (!r.oneShot) {
-        var want = "idle";
-        if (moving) want = (speed != null && speed > 1.05 && r.actions.run) ? "run" : "walk";
-        if (u.tired) want = "idle";
-        if (r.current !== want) playRigClip(r, want, false, 1);
+      if (u.tired) {
+        /* v150：累倒——有 death/dead 就播一次并停在最后一帧；没有就退回 idle；恢复后回 idle */
+        if (!r.tiredAnim) {
+          r.oneShot = null;
+          if (r.actions.death) {
+            playRigClip(r, "death", true, 1);
+            r.current = "death";
+            r.tiredAnim = "death";
+          } else {
+            playRigClip(r, "idle", false, 1);
+            r.tiredAnim = "idle";
+          }
+        }
+      } else {
+        if (r.tiredAnim) { r.tiredAnim = null; r.current = ""; r.oneShot = null; }
+        if (!r.oneShot) {
+          var want = "idle";
+          if (moving) want = (speed != null && speed > 1.05 && r.actions.run) ? "run" : "walk";
+          if (r.current !== want) playRigClip(r, want, false, 1);
+        }
       }
       if (r.mixer) r.mixer.update(dt);
       if (r.gearRoot) updateRigGear(rootObj);
+      if (r.decor) updateRigDecor(rootObj);
       return;
     }
     if (u.egg) {

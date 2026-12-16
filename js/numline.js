@@ -447,6 +447,7 @@
     live.wrongAt = null;
     var r = rec();
     r.right += 1; live.right += 1;
+    if (S.recordAnswer) S.recordAnswer("math", true, true);
     if (S.addXP) S.addXP(1);
     if (q.review) clearMiss(q);
     if (!live.firstWrong) {
@@ -463,6 +464,7 @@
     r.wrong += 1;
     live.wrong += 1;
     live.firstWrong = true;
+    if (S.recordAnswer) S.recordAnswer("math", false);
     noteMiss(live.q);
     save();
     if (window.SFX) SFX.click();

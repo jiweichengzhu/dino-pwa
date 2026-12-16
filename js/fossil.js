@@ -295,6 +295,8 @@
     var first = !r.done[f.id];
     r.done[f.id] = true;
     r.total = doneCount();
+    /* 骨架拼图没有答题，但拼完算一次练习：记入学科统计与「今日答对」（不发额外星） */
+    if (S.recordAnswer) S.recordAnswer("fossil", true, true);
     var award = 0, msgs = [];
     if (first) { award += 2; msgs.push("🦴 拼好了「" + nameOf(f.id) + "」+2 ⭐"); }
     if (first && r.total >= FOSSILS.length) { award += 5; msgs.push("🎖️ 五副骨架全部拼好 +5 ⭐"); }

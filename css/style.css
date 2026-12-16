@@ -2482,3 +2482,67 @@ input:focus{border-color:#e59a2c}
 .eg-where{font-size:12px}
 .eg-viewport.is-3d .eg-ent span{font-size:12px}
 .eg-3dhint{font-size:12px}
+
+/* ===== v150：信息架构减法（设计评审官） ===== */
+/* 首页：3D 探险常驻 + 学本领 / 一起玩折叠 */
+.tile-group-title{display:flex;align-items:baseline;gap:8px;margin:12px 2px 8px}
+.tile-group-title .tgt-main{font-size:15px;font-weight:900;color:#22313e;letter-spacing:.3px}
+.tile-group-title .tgt-note{font-size:12px;font-weight:600;color:#57666f}
+.tile-fold{margin:10px 0 0}
+.tile-group-sum{display:flex;align-items:center;gap:8px;min-height:52px;padding:11px 14px;background:#fff;border:1.5px solid var(--line);border-radius:16px;box-shadow:0 3px 0 #e9e0ce;cursor:pointer;list-style:none;color:#22313e}
+.tile-group-sum::-webkit-details-marker{display:none}
+.tile-group-sum::after{content:"▾";margin-left:auto;font-size:14px;font-weight:900;color:#57666f;transition:transform .2s}
+.tile-fold[open] .tile-group-sum{border-color:#f0b04a;box-shadow:0 0 0 2px rgba(240,176,74,.18),0 3px 0 #e9e0ce}
+.tile-fold[open] .tile-group-sum::after{transform:rotate(180deg)}
+.tile-group-sum .tgs-ico{font-size:20px;line-height:1}
+.tile-group-sum .tgs-main{font-size:15px;font-weight:900;flex:0 0 auto}
+.tile-group-sum .tgs-note{font-size:12px;font-weight:600;color:#57666f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tile-fold .tile-grid{margin-top:10px}
+@media (max-width:360px){.tile-group-sum .tgs-note{display:none}}
+
+/* 孵化（原「图鉴」tab）：图鉴做主入口 */
+.gacha-top{padding-bottom:12px}
+.gacha-album{display:flex;align-items:center;gap:10px;text-align:left;margin:10px 0 8px;min-height:58px;padding:10px 14px;background:linear-gradient(135deg,#4f9bea,#2f7ed1);border:1.5px solid #1f5fa8;box-shadow:0 4px 0 #1f5fa8,0 8px 14px rgba(47,126,209,.22);border-radius:16px}
+.gacha-album .ga-ico{font-size:28px;line-height:1;flex:0 0 auto}
+.gacha-album .ga-txt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3;letter-spacing:0}
+.gacha-album .ga-txt b{font-size:16px;font-weight:900;color:#fff}
+.gacha-album .ga-txt i{font-style:normal;font-size:12px;font-weight:700;color:#eaf3ff}
+.gacha-album .ga-arrow{font-size:20px;font-weight:900;color:#eaf3ff;flex:0 0 auto}
+.gacha-wallet{margin-top:2px}
+.gacha-wallet b{color:#9a5700;font-size:15px}
+
+/* 冒险页：一张「出发」卡 + 短/中/长三档 + 次级入口 */
+.battle-lobby h2{margin-bottom:4px}
+.battle-who{margin-top:4px}
+.battle-go-list{display:flex;flex-direction:column;gap:9px;margin:12px 0 10px}
+.battle-go{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 12px;border-radius:16px;border:1.5px solid var(--line);background:#fff;text-align:left;cursor:pointer;color:#22313e;font-family:inherit;box-shadow:0 3px 0 #e9e0ce;transition:transform .12s ease,box-shadow .12s ease}
+.battle-go:active{transform:translateY(2px);box-shadow:0 1px 0 #e9e0ce}
+.battle-go.blue{background:linear-gradient(180deg,#f7fbff,#e9f3ff);border-color:#b9d3f0;box-shadow:0 3px 0 #c9dbf0}
+.battle-go.green{background:linear-gradient(180deg,#f6fdf8,#e6f7ec);border-color:#b4e0c4;box-shadow:0 3px 0 #c3e6cf}
+.battle-go.red{background:linear-gradient(180deg,#fff8f8,#fdecec);border-color:#f0c0c0;box-shadow:0 3px 0 #f2d2d2}
+.battle-go .bg-ico{width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:24px;line-height:1;background:#eef4ff;flex:0 0 auto}
+.battle-go.green .bg-ico{background:#e1f5e9}
+.battle-go.red .bg-ico{background:#fde8e8}
+.battle-go .bg-txt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3;gap:1px}
+.battle-go .bg-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.battle-go .bg-line b{font-size:16px;font-weight:900;color:#22313e}
+.battle-go .bg-tag{font-style:normal;font-size:12px;font-weight:800;color:#1f5aa8;background:#e4f0fd;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.battle-go small{font-size:12px;font-weight:600;color:#57666f}
+.battle-go .bg-arrow{margin-left:auto;font-size:20px;font-weight:900;color:#8a97a0;flex:0 0 auto}
+.battle-meta{margin-top:2px;line-height:1.6}
+.battle-more{padding:12px 14px}
+.battle-more-title{font-size:13px;font-weight:800;color:#57666f;margin-bottom:8px;letter-spacing:.3px}
+.battle-more-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.battle-more-row .battle-more-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:8px 6px;border-radius:14px;box-shadow:0 2px 0 #e9e0ce;letter-spacing:0;line-height:1.3}
+.battle-more-btn b{font-size:14px;font-weight:800;color:#22313e}
+.battle-more-btn span{font-size:12px;font-weight:600;color:#57666f}
+@media (max-width:360px){.battle-more-row{grid-template-columns:1fr}}
+
+/* v150：375×667 小屏 — 大吃小 3D 猎场别被底栏盖住 */
+@media (max-height:700px){
+  .eg-viewport{height:min(51vh,365px)}
+  .eg-view .eg-tip{margin-top:2px;padding:5px 8px;min-height:0;font-size:12px;line-height:1.3}
+}
+
+/* v150b：无 WebGL/上下文丢失时的 2D 小岛底图（不再像空白蓝屏） */
+.isl-viewport.isl-3d{background:radial-gradient(120% 70% at 50% 0%,#cfeaff 0%,#9ed8ff 38%,#8fd06a 39%,#5fae52 70%,#3f8f45 100%)}

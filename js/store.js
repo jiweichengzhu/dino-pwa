@@ -103,6 +103,8 @@
           var src = raw.dinos.filter(function (r) { return r && r.id === d.id; })[0];
           if (!src) return;
           if (src.nick) d.nick = String(src.nick).slice(0, 8);
+          /* 来源（岛上驯服 / 化石复活）：白名单保留，贴图徽记靠它区分，刷新不能丢 */
+          if (src.from === "island" || src.from === "fossil") d.from = src.from;
           /* 涂装：以前这里没搬，刷新一次颜色就回默认 */
           if (src.paint && typeof src.paint === "object") {
             d.paint = {
@@ -142,8 +144,12 @@
       if (typeof raw.allowAdvance === "boolean") s.allowAdvance = raw.allowAdvance;
       s.challenge = clampNum(raw.challenge, 0, 0, 3);
       if (raw.stats && typeof raw.stats === "object") {
-        ["pinyin","char","math","poem","reading"].forEach(function (k) {
-          if (raw.stats[k]) s.stats[k] = { ok: clampNum(raw.stats[k].ok, 0), no: clampNum(raw.stats[k].no, 0) };
+        /* 所有 {ok,no} 统计域都搬（含 dungeon 等后续新增域）；键名做白名单格式校验 */
+        Object.keys(raw.stats).forEach(function (k) {
+          if (!/^[a-zA-Z][a-zA-Z0-9_]{0,23}$/.test(k)) return;
+          var v = raw.stats[k];
+          if (!v || typeof v !== "object") return;
+          s.stats[k] = { ok: clampNum(v.ok, 0), no: clampNum(v.no, 0) };
         });
       }
       if (raw.growth && Array.isArray(raw.growth)) s.growth = raw.growth.slice(0, 20);
@@ -244,8 +250,9 @@
       n = Math.round(n * rate);            // 家长可以在面板里把奖励调成 0 / 2 倍
       Store.state.stars += n;
       Store._rollToday();
+      /* 答对次数不受奖励倍率影响：家长把 starRate 调成 0 时，每日目标也照样记 */
+      Store.state.today.ok += 1;
       if (n > 0) {
-        Store.state.today.ok += 1;
         Store._emit("stars", { n: n, reason: reason || "" });
       }
       Store.save();
@@ -533,13 +540,16 @@
     recordListen: function (ok) { Store.state.listen[ok ? "ok" : "no"]++; Store.save(); },
     recordMath: function (ok) { Store.state.math[ok ? "ok" : "no"]++; Store.save(); },
     recordBattle: function (win) { Store.state.battles[win ? "win" : "lose"]++; Store.save(); },
-    /* 分领域答题统计（家长面板 / 成长中心 / 自适应难度） */
-    recordAnswer: function (domain, ok) {
+    /* 分领域答题统计（家长面板 / 成长中心 / 自适应难度）
+     * countToday=true：答对同时计入「今日答对」（给「过关才发星」的答题玩法逐题记账用；
+     * 已经用 addStars 记过今日答对的调用方不要再传，避免重复计数）。 */
+    recordAnswer: function (domain, ok, countToday) {
       var st = Store.state.stats || {};
       if (!st[domain]) st[domain] = { ok: 0, no: 0 };
       st[domain][ok ? "ok" : "no"]++;
       Store.state.stats = st;
       Store._rollToday();
+      if (countToday && ok) Store.state.today.ok += 1;
       Store.save();
     },
     domainAccuracy: function (domain) {

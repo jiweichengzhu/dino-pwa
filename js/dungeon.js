@@ -307,7 +307,7 @@
     var fb = document.getElementById("dgnFb");
     if (ok) {
       SFX.correct();
-      S.recordAnswer("dungeon", true);
+      S.recordAnswer("dungeon", true, true);
       dg.combo++;
       if (fb) fb.innerHTML = '<span class="fb-ok">✅ ' + (q.explain ? esc(q.explain) : "答对了！") + "</span>";
       playerAttack();

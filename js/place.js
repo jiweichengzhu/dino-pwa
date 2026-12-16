@@ -602,6 +602,7 @@
     var r = rec();
     if (ok) {
       r.right += 1; live.right += 1;
+      if (S.recordAnswer) S.recordAnswer("math", true, true);
       if (S.addXP) S.addXP(1);
       if (window.SFX) SFX.win();
       lowerWater();                       // 答对把水挡回去一格
@@ -610,6 +611,7 @@
       if (just && App && App.toast) App.toast("✨ 「" + q.kname + "」会了！");
     } else {
       r.wrong += 1; live.wrong += 1;
+      if (S.recordAnswer) S.recordAnswer("math", false);
       if (window.SFX) SFX.click();
       noteMiss(q);
       riseWater(1);                       // 答错水涨一格

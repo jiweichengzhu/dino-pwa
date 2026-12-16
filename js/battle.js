@@ -7,7 +7,7 @@
  */
 (function (root) {
   "use strict";
-  var D = window.DATA, S = window.Store, J = window.Judge, SFX = window.SFX,
+  var D = window.DATA, S = window.Store, SFX = window.SFX,
       Speak = window.Speak, Dino = window.Dino, App = null;
 
   function setApp(a) { App = a; }
@@ -57,12 +57,17 @@
       (tips.length ? '<span class="mate-tips">' + tips.join(" · ") + "</span>" : "") + "</div>";
   }
 
-  function modeRow(ico, name, desc, id, tag) {
-    return '<div class="mode-card" id="' + id + '" style="display:flex;align-items:center;gap:10px;text-align:left">' +
-      '<div class="mi" style="margin:0">' + ico + "</div>" +
-      '<div style="flex:1"><b>' + esc(name) + "</b>" + (tag ? ' <span class="tier-tag">' + esc(tag) + "</span>" : "") +
-      '<div class="sub" style="margin:0;font-size:11px">' + esc(desc) + "</div></div>" +
-      '<span style="opacity:.5">›</span></div>';
+  /* v150：三种长度合并成一张「出发」卡里的三档，按钮保留原 id，孩子一眼看懂短/中/长 */
+  function goBtn(ico, name, desc, id, tag, cls) {
+    return '<button type="button" class="battle-go ' + (cls || "") + '" id="' + id + '">' +
+      '<span class="bg-ico" aria-hidden="true">' + ico + "</span>" +
+      '<span class="bg-txt">' +
+        '<span class="bg-line"><b>' + esc(name) + "</b>" +
+        (tag ? '<i class="bg-tag">' + esc(tag) + "</i>" : "") + "</span>" +
+        "<small>" + esc(desc) + "</small>" +
+      "</span>" +
+      '<span class="bg-arrow" aria-hidden="true">›</span>' +
+      "</button>";
   }
 
   function render() {
@@ -74,35 +79,25 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<div class="card" style="text-align:center">' +
-        "<h2>⚔️ 热血战斗</h2>" +
-        '<div class="sub">每次战斗都会从题库随机抽题（不会一直重复），难度随学习进度逐步变强！</div>' +
-        '<div class="sub" style="margin-top:4px">出战：<b style="color:var(--gold)">' + esc(S.displayName(d.id)) + " · " + esc(D.stageName(d.stage)) + " · ⚔" + power.atk + " ❤" + power.hp + "</b></div>" +
+      '<div class="card battle-lobby">' +
+        "<h2>⚔️ 出发</h2>" +
+        '<div class="sub">答对题就出招；失败不扣星星，连对升难度、连错降回舒适区。</div>' +
+        '<div class="sub battle-who">出战：<b style="color:var(--gold)">' + esc(S.displayName(d.id)) + " · " + esc(D.stageName(d.stage)) + " · ⚔" + power.atk + " ❤" + power.hp + "</b></div>" +
         mateRow("mate-row-lobby") +
-        '<div class="sub" style="font-size:11px">当前难度：<b style="color:var(--gold)">' + rank + " 年级</b>（家长可在面板调整）· 题目：拼音 / 识字 / 数学 / 古诗 / 阅读理解</div>" +
-        '<div style="display:flex;justify-content:center;gap:14px;margin:10px 0">' +
-          '<div><div style="font-size:30px;font-weight:900;color:var(--gold)">第 ' + st.layer + " 层</div><div class=\"sub\">当前冒险层</div></div>" +
-          '<div><div style="font-size:30px;font-weight:900;color:var(--blue)">' + st.battles.win + "</div><div class=\"sub\">胜利</div></div>" +
-          '<div><div style="font-size:30px;font-weight:900;color:var(--sub)">' + st.battles.lose + "</div><div class=\"sub\">挑战</div></div>" +
+        '<div class="battle-go-list">' +
+          goBtn("🗼", "短途 · 爬塔", "5 环一层 · 越爬越高，层数会一直留着", "btnAdv", "第 " + st.layer + " 层", "blue") +
+          goBtn("🧭", "中途 · 远征", "10 环 · 3 波怪物 · 奖励更多", "btnExpedition", "", "green") +
+          goBtn("🐲", "长途 · 首领", "8 环 · 精英难度 · 奖励最丰厚", "btnBoss", "", "red") +
+        "</div>" +
+        '<div class="sub battle-meta">当前难度 <b>' + rank + " 年级</b> · 已胜利 " + st.battles.win + " 次 · 已挑战 " + st.battles.lose + " 次 · 家长可在面板调年级</div>" +
+      "</div>" +
+      '<div class="card battle-more">' +
+        '<div class="battle-more-title">其它玩法</div>' +
+        '<div class="battle-more-row">' +
+          '<button type="button" class="btn ghost battle-more-btn" id="btnDungeon"><b>🗡️ 地下城</b><span>横版闯关 · 掉落装备</span></button>' +
+          '<button type="button" class="btn ghost battle-more-btn" id="btnMythLobby"><b>🌟 神兽阁</b><span>看六只上古凶兽</span></button>' +
         "</div>" +
       "</div>" +
-      '<div class="card" style="text-align:center">' +
-        '<div style="font-size:34px">🗡️</div><h3>地下城</h3>' +
-        '<div class="sub">横版战斗 · 怪物随机 · 掉落装备/装扮（题目含脑筋急转弯）</div>' +
-        '<button class="btn green block" id="btnDungeon">进入地下城</button>' +
-      "</div>" +
-      '<div class="card">' +
-        '<h3 style="text-align:center">🧭 冒险关卡</h3>' +
-        '<div class="sub" style="text-align:center">三种长度，内容一样是答题打怪，选今天想做多久的</div>' +
-        modeRow("🗼", "爬塔", "5 环一层 · 每 2 层精英 · 每 5 层首领 · 每 7 层上古凶兽", "btnAdv", "第 " + st.layer + " 层") +
-        modeRow("🧭", "远征", "10 环 · 3 波怪物 · 奖励更丰厚", "btnExpedition", "") +
-        modeRow("🐲", "首领", "暗影魔龙 · 8 环 · 精英难度 · 奖励最丰厚", "btnBoss", "") +
-        '<div class="sub" style="text-align:center;font-size:12px;margin-top:8px">🔥 下一只神话级 boss：<b style="color:#9a5700">' +
-          esc((D.MYTH[mythOfLayer(Math.ceil((st.layer + 1) / 7) * 7)] || {}).name || "上古凶兽") + "</b>（第 " +
-          Math.ceil((st.layer + 1) / 7) * 7 + " 层）· 打赢它，它就认你</div>" +
-        '<button class="btn ghost block" id="btnMythLobby" style="margin-top:10px">🌟 去神兽阁看六只上古凶兽</button>' +
-      "</div>" +
-      '<div class="sub" style="text-align:center">失败不会扣星星。连续答对会升高难度，连错会降回舒适区。</div>' +
       "</div>";
     view.querySelector("#btnAdv").addEventListener("click", function () { start("adv"); });
     view.querySelector("#btnExpedition").addEventListener("click", function () { start("expedition"); });
@@ -562,7 +557,7 @@
       f.combo++;
       f.correctStreak++;
       f.wrongStreak = 0;
-      S.recordAnswer(domain, true);
+      S.recordAnswer(domain, true, true);
       if (q.kind === "listen") {
         var syl = D.SYLLABLES[q.sylIdx];
         S.recordListen(true);
@@ -748,7 +743,9 @@
     else if (f.mode === "boss") { baseStars = 8 + f.layer * 3; xp = 18; reason = "首领挑战胜利"; }
     else if (f.mode === "expedition") { baseStars = 10 + f.layer * 3; xp = 22; reason = "远征成功"; }
     else { baseStars = 3 + f.layer * 2 + tierBonus; xp = 10 + tierBonus; reason = "爬塔第" + f.layer + "层通关"; }
-    var got = J.grantPass(baseStars, xp, reason);
+    /* 过关发奖走 grantStars；答对已逐题计入「今日答对」（不再按场次重复 +1） */
+    var got = S.grantStars(baseStars, reason);
+    if (xp > 0) S.addXP(xp);
     /* v98：打赢神话级 boss 才谈收服 —— 任务做完是"可以唤醒"，打赢是"它认你"；
      * 两条路都能到手（孩子自己选），但孩子得真打过一场才知道它有多难。 */
     var mythRes = null;

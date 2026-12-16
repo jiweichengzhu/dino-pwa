@@ -239,6 +239,22 @@
     var stageBadge = '<span class="stage-badge s' + stage + '">' + stageInfo(stage).icon + " " + stageInfo(stage).name + "</span>";
     // 装备够多 → 战甲形态标记（外观确实变了）
     var eqCount = Object.keys(d.equip || {}).length;
+    /* v150：三组入口（3D 探险常驻，学本领/一起玩折叠；家长隐藏全部入口时整组不渲染） */
+    var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
+      T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
+      T("btnSandbox", "🏝️", "沙盒岛", "点格子采集 · 放墙 · 合成木板", "green");
+    var gLearn = T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
+      T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
+      T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
+      T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
+      T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
+      T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
+      T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
+      T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
+    var gFun = T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
+      T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
+      T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
+      T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
     var topRarity = 0;
     Object.keys(d.equip || {}).forEach(function (slot) {
       var it = D.gearById && D.gearById(d.equip[slot]);
@@ -265,25 +281,16 @@
       // 藏在第二组里就等于没有（常用功能要首页直达）
       T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " +
         (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
-      // v78：玩法的入口从"一长串小按钮"改成"一眼能扫完的大方块"（每个 76px 高，手指好按）
+      // v150：入口分三组——3D 探险常驻；学本领/一起玩折叠，首页不再是一长串 15 个方块
       '<div class="section-title">🎮 玩什么</div>' +
-      '<div class="tile-grid">' +
-        T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
-        T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
-        T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
-        T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
-        T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
-        T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
-        T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
-        T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
-        T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
-        T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
-        T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
-        T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
-        T("btnSandbox", "🏝️", "沙盒岛", "点格子采集 · 放墙 · 合成木板", "green") +
-        T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost") +
-        T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue") +
-      "</div>" +
+      (g3d ? '<div class="tile-group-title"><span class="tgt-main">3D 探险</span><span class="tgt-note">转着看 · 走着玩</span></div>' +
+        '<div class="tile-grid">' + g3d + "</div>" : "") +
+      (gLearn ? '<details class="tile-fold">' +
+        '<summary class="tile-group-sum"><span class="tgs-ico">📚</span><span class="tgs-main">学本领</span><span class="tgs-note">故事 · 数学 · 阅读 · 思考</span></summary>' +
+        '<div class="tile-grid">' + gLearn + "</div></details>" : "") +
+      (gFun ? '<details class="tile-fold">' +
+        '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动会 · 大富翁 · 五子棋 · 装扮</span></summary>' +
+        '<div class="tile-grid">' + gFun + "</div></details>" : "") +
 
       '<div class="section-title">🌱 今日成长</div>' +
       '<div class="card" style="padding:12px">' +

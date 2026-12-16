@@ -556,6 +556,7 @@
     r.wrong += 1;
     live.wrong += 1;
     live.firstTry = false;
+    if (S.recordAnswer) S.recordAnswer("reading", false);
     save();
     var left = q.goals[firstUndone(q)];
     if (App) App.toast("还差一件事：『" + goalText(left) + "』—— 重来一次试试");
@@ -573,6 +574,7 @@
       if (App) App.toast("这句没让你捡" + name + "，它被放回去了");
       var r = rec();
       r.wrong += 1; live.wrong += 1; live.firstTry = false;
+      if (S.recordAnswer) S.recordAnswer("reading", false);
       save();
       q.forbid = null;                       // 放回地上后不再重复提示
       renderQ();
@@ -595,6 +597,7 @@
     live.moving = false;
     var r = rec();
     r.right += 1; live.right += 1;
+    if (S.recordAnswer) S.recordAnswer("reading", true, true);
     if (S.addXP) S.addXP(1);
     if (live.firstTry) {
       var just = noteOk(q.level);

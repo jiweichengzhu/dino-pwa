@@ -47,12 +47,15 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<div class="card" style="text-align:center">' +
-        "<h2>🎁 星星盲盒</h2>" +
-        '<div class="sub">学习得星 → 抽盲盒 → 养更厉害的恐龙！</div>' +
-        '<div class="char-big" style="color:var(--gold)">⭐ ' + st.stars + "</div>" +
-        '<div class="sub">蛋 🥚 ' + st.eggs + " · 恐龙 " + dinoCount + " / " + D.SPECIES_LIST.length + " 只 · 装扮 " + gearCount + " 件</div>" +
-        '<button class="btn purple sm" id="btnAlbum" style="margin-top:8px">🦕 恐龙图鉴（已集 ' + dinoCount + " / " + D.SPECIES_LIST.length + "）</button>" +
+      '<div class="card gacha-top" style="text-align:center">' +
+        "<h2>🥚 孵化小屋</h2>" +
+        '<div class="sub">孵恐龙蛋、集恐龙、收装扮 —— 学习得星，星星变伙伴！</div>' +
+        '<button type="button" class="btn blue block gacha-album" id="btnAlbum">' +
+          '<span class="ga-ico" aria-hidden="true">🦕</span>' +
+          '<span class="ga-txt"><b>恐龙图鉴</b><i>已集 ' + dinoCount + " / " + D.SPECIES_LIST.length + " 只 · 看看还差谁</i></span>" +
+          '<span class="ga-arrow" aria-hidden="true">›</span>' +
+        "</button>" +
+        '<div class="sub gacha-wallet">⭐ <b>' + st.stars + "</b> 颗星 · 蛋 🥚 " + st.eggs + " 颗 · 恐龙 " + dinoCount + " / " + D.SPECIES_LIST.length + " 只 · 装扮 " + gearCount + " 件</div>" +
       "</div>" +
       '<div class="card gacha-panel">' +
         '<div style="font-size:44px">🥚</div><h3>孵恐龙蛋</h3>' +

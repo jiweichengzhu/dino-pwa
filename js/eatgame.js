@@ -510,8 +510,9 @@
       live.monsters.forEach(function (m) {
         var el = live.elMap[m.key];
         if (!el) return;
-        var sc = (e3d.mons[m.key] && e3d.mons[m.key].userData.scale) || 1;
-        place3(el, m.x, m.y, 1.95 * sc + 0.25);
+        var md = e3d.mons[m.key], msc = (md && md.userData.scale) || 1;
+        var mtop = (md && md.userData.rigged && md.userData.rigged.dims && md.userData.rigged.dims.h) || 1.75;
+        place3(el, m.x, m.y, mtop * msc + 0.25);
       });
       live.ruins.forEach(function (r) {
         var el = live.elMap[r.key];
@@ -521,7 +522,8 @@
     var pel = $("egPlayer");
     if (pel) {
       var psc = (pl && pl.userData && pl.userData.scale) || 1;
-      place3(pel, live.px, live.py, 2.0 * psc + 0.3);
+      var ptop = (pl && pl.userData.rigged && pl.userData.rigged.dims && pl.userData.rigged.dims.h) || 1.8;
+      place3(pel, live.px, live.py, ptop * psc + 0.3);
     }
     live.camX = live.px - vs.w / 2;
     live.camY = live.py - vs.h / 2;
@@ -973,7 +975,8 @@
       if (e3d) {
         var d3 = e3d.mons && e3d.mons[m.key];
         var sc3 = (d3 && d3.userData && d3.userData.scale) || 1;
-        var pr = e3d.view.project({ x: toX(m.x), y: groundH3(m.x, m.y) + 1.95 * sc3 + 0.25, z: toZ(m.y) });
+        var top3 = (d3 && d3.userData.rigged && d3.userData.rigged.dims && d3.userData.rigged.dims.h) || 1.75;
+        var pr = e3d.view.project({ x: toX(m.x), y: groundH3(m.x, m.y) + top3 * sc3 + 0.25, z: toZ(m.y) });
         if (pr.in && !pr.behind && pr.x > 18 && pr.x < vs.w - 18 && pr.y > 18 && pr.y < vs.h - 18) return;
         var yaw3 = e3d.rig.yaw;
         var dx3 = toX(m.x) - toX(live.px), dz3 = toZ(m.y) - toZ(live.py);
@@ -1514,6 +1517,7 @@
     r.rights += 1;
     if (live.streakBest > r.streakBest) r.streakBest = live.streakBest;
     if (res > r.bestSum) r.bestSum = res;
+    if (S.recordAnswer) S.recordAnswer("math", true, true);
     save();
     return learnKind(kindOf(a, b, op));
   }
@@ -1522,6 +1526,7 @@
     live.wrongs += 1;
     live.streak = 0;
     rec().wrongs += 1;
+    if (S.recordAnswer) S.recordAnswer("math", false);
     save();
   }
   function afterKind(kind) {
