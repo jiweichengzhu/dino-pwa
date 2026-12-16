@@ -838,68 +838,68 @@
    * 花纹：0 无 / 1 条纹 / 2 斑点 / 3 菱形
    */
   var SPECIES_DEFS = [
-    // —— 兽脚类（霸王龙骨架）——
-    ["tyranno",    "霸王龙",   4,   8, "ther", { s: 1.02, head: 1.00, tail: 1.00, leg: 1.00, arm: 0.5 }, { brow: 1 }, 1],
-    ["carnotaur",  "食肉牛龙", 3,  12, "ther", { s: 0.98, head: 0.85, tail: 1.05, leg: 1.00, arm: 0.55 }, { brow: 1 }, 0],
-    ["allosaur",   "异特龙",   2, 150, "ther", { s: 1.00, head: 1.10, tail: 1.10, leg: 0.95, arm: 0.6 }, { spikes: 1 }, 2],
-    ["yongchuan",  "永川龙",   3,  25, "ther", { s: 0.95, head: 0.95, tail: 1.00, leg: 1.05, arm: 0.5 }, {}, 1],
-    ["dilopho",    "双脊龙",   1,  55, "ther", { s: 0.9,  head: 0.8,  tail: 0.9,  leg: 1.0,  arm: 0.6 }, { crest: 1 }, 3],
-    ["carchar",    "鲨齿龙",   4, 200, "ther", { s: 1.05, head: 1.25, tail: 0.95, leg: 1.0,  arm: 0.5 }, { brow: 1 }, 1],
-    ["giganto",    "南方巨兽龙", 4, 240, "ther", { s: 1.08, head: 1.3,  tail: 1.00, leg: 1.0,  arm: 0.5 }, { brow: 1, spikes: 1 }, 2],
-    ["tarbosaur",  "特暴龙",   2,  30, "ther", { s: 0.97, head: 1.05, tail: 0.9,  leg: 1.02, arm: 0.5 }, {}, 0],
-    ["cerato",     "角鼻龙",   1, 340, "ther", { s: 0.92, head: 1.0,  tail: 1.0,  leg: 0.98, arm: 0.55 }, { horn: 1 }, 2],
-    ["gorgosaur",  "蛇发女怪龙", 3, 265, "ther", { s: 1.0,  head: 1.15, tail: 1.05, leg: 1.0,  arm: 0.5 }, {}, 3],
+    // —— 兽脚类（霸王龙骨架） ——
+    ["tyranno", "霸王龙", 4, 8, "ther", { s: 1.04, head: 1.06, tail: 1, leg: 1, arm: 0.5 }, { brow: 1, spikes: 1 }, 1],
+    ["carnotaur", "食肉牛龙", 3, 12, "ther", { s: 0.98, head: 0.84, tail: 1.08, leg: 1.02, arm: 0.4 }, { brow: 1, horn: 1 }, 0],
+    ["allosaur", "异特龙", 2, 150, "ther", { s: 1, head: 1.12, tail: 1.12, leg: 0.95, arm: 0.62 }, { brow: 1, crest: 1, spikes: 1 }, 2],
+    ["yongchuan", "永川龙", 3, 25, "ther", { s: 0.95, head: 0.95, tail: 1.02, leg: 1.05, arm: 0.5 }, { brow: 1, spikes: 2 }, 1],
+    ["dilopho", "双脊龙", 1, 55, "ther", { s: 0.9, head: 0.82, tail: 0.9, leg: 1, arm: 0.58 }, { crest: 2 }, 3],
+    ["carchar", "鲨齿龙", 4, 200, "ther", { s: 1.06, head: 1.26, tail: 0.95, leg: 1, arm: 0.48 }, { brow: 1, crest: 1 }, 1],
+    ["giganto", "南方巨兽龙", 4, 240, "ther", { s: 1.08, head: 1.3, tail: 1, leg: 1, arm: 0.5 }, { brow: 1, crest: 1, spikes: 2 }, 2],
+    ["tarbosaur", "特暴龙", 2, 30, "ther", { s: 0.97, head: 1.05, tail: 0.9, leg: 1.02, arm: 0.48 }, { brow: 1, spikes: 1 }, 0],
+    ["cerato", "角鼻龙", 1, 340, "ther", { s: 0.92, head: 1, tail: 1.02, leg: 0.98, arm: 0.55 }, { horn: 1, spikes: 1 }, 2],
+    ["gorgosaur", "蛇发女怪龙", 3, 265, "ther", { s: 1, head: 1.15, tail: 1.05, leg: 1, arm: 0.5 }, { brow: 1, crest: 2 }, 3],
     // —— 迅猛龙骨架 ——
-    ["raptor",     "迅猛龙",   1, 115, "rapt", { s: 0.95, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { feather: 1 }, 1],
-    ["deinonych",  "恐爪龙",   2, 170, "rapt", { s: 1.0,  head: 1.05, tail: 1.05, leg: 1.0,  arm: 1.0 }, { feather: 1, sickle: 1 }, 0],
-    ["utahraptor", "犹他盗龙", 3, 205, "rapt", { s: 1.06, head: 1.1,  tail: 1.0,  leg: 1.02, arm: 1.05 }, {}, 2],
-    ["micro",      "小盗龙",   1, 320, "rapt", { s: 0.82, head: 0.9,  tail: 0.95, leg: 0.95, arm: 1.0 }, { feather: 1 }, 3],
-    ["oviraptor",  "窃蛋龙",   1,  45, "rapt", { s: 0.9,  head: 0.85, tail: 0.9,  leg: 0.98, arm: 1.0 }, { crest: 1 }, 0],
-    ["ornitho",    "似鸟龙",   2,  90, "rapt", { s: 0.96, head: 0.9,  tail: 1.15, leg: 1.08, arm: 1.0 }, { feather: 1 }, 1],
-    ["therizino",  "镰刀龙",   4, 130, "rapt", { s: 1.05, head: 0.95, tail: 0.85, leg: 1.0,  arm: 1.25 }, { claw: 1 }, 2],
-    ["compsognath","美颌龙",   1,  60, "rapt", { s: 0.78, head: 0.85, tail: 1.0,  leg: 0.95, arm: 0.95 }, {}, 3],
-    ["pyroraptor", "火盗龙",   3,  15, "rapt", { s: 0.98, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { feather: 1, sickle: 1 }, 1],
-    ["mononyk",    "单爪龙",   1, 190, "rapt", { s: 0.88, head: 0.95, tail: 0.95, leg: 1.0,  arm: 1.1 }, {}, 0],
+    ["raptor", "迅猛龙", 1, 115, "rapt", { s: 0.95, head: 1, tail: 1, leg: 1, arm: 1 }, { feather: 1, sickle: 1 }, 1],
+    ["deinonych", "恐爪龙", 2, 170, "rapt", { s: 1, head: 1.05, tail: 1.06, leg: 1, arm: 1 }, { feather: 1, sickle: 2 }, 0],
+    ["utahraptor", "犹他盗龙", 3, 205, "rapt", { s: 1.08, head: 1.1, tail: 1, leg: 1.04, arm: 1.05 }, { feather: 2, sickle: 1 }, 2],
+    ["micro", "小盗龙", 1, 320, "rapt", { s: 0.8, head: 0.9, tail: 0.96, leg: 0.95, arm: 1.05 }, { feather: 3 }, 3],
+    ["oviraptor", "窃蛋龙", 1, 45, "rapt", { s: 0.9, head: 0.86, tail: 0.9, leg: 0.98, arm: 1 }, { crest: 2, feather: 1 }, 0],
+    ["ornitho", "似鸟龙", 2, 90, "rapt", { s: 0.96, head: 0.88, tail: 1.18, leg: 1.1, arm: 0.95 }, { feather: 2, crest: 1 }, 1],
+    ["therizino", "镰刀龙", 4, 130, "rapt", { s: 1.05, head: 0.95, tail: 0.85, leg: 1, arm: 1.28 }, { claw: 1, feather: 2 }, 2],
+    ["compsognath", "美颌龙", 1, 60, "rapt", { s: 0.78, head: 0.85, tail: 1.02, leg: 0.96, arm: 0.95 }, { feather: 1 }, 3],
+    ["pyroraptor", "火盗龙", 3, 15, "rapt", { s: 0.98, head: 1, tail: 1.02, leg: 1, arm: 1 }, { feather: 3, sickle: 2 }, 1],
+    ["mononyk", "单爪龙", 1, 190, "rapt", { s: 0.86, head: 0.94, tail: 0.96, leg: 1, arm: 1.12 }, { claw: 2, feather: 1 }, 0],
     // —— 角龙骨架 ——
-    ["tricera",    "三角龙",   3, 140, "cera", { s: 1.05, head: 1.0,  tail: 0.95, leg: 1.0,  arm: 1.0, frill: 1.0 }, { horns: 3 }, 0],
-    ["pentacera",  "五角龙",   4, 250, "cera", { s: 1.08, head: 1.05, tail: 0.95, leg: 1.0,  arm: 1.0, frill: 1.2 }, { horns: 3 }, 1],
-    ["styraco",    "戟龙",     2, 330, "cera", { s: 0.98, head: 0.95, tail: 1.0,  leg: 1.0,  arm: 1.0, frill: 1.0 }, { horns: 1 }, 2],
-    ["chasmo",     "开角龙",   1, 165, "cera", { s: 1.0,  head: 1.0,  tail: 1.0,  leg: 0.98, arm: 1.0, frill: 1.4 }, { horns: 2 }, 0],
-    ["proto",      "原角龙",   1, 200, "cera", { s: 0.88, head: 0.95, tail: 0.9,  leg: 0.95, arm: 1.0, frill: 0.6 }, { horns: 1 }, 0],
-    ["pachy",      "肿头龙",   2, 300, "cera", { s: 0.92, head: 0.9,  tail: 1.0,  leg: 1.0,  arm: 1.0, frill: 0.2 }, { horns: 0 }, 3],
-    ["centrosaur", "尖角龙",   1,  42, "cera", { s: 0.95, head: 0.95, tail: 0.95, leg: 1.0,  arm: 1.0, frill: 0.9 }, { horns: 2 }, 1],
-    ["sinocera",   "中国角龙", 3, 275, "cera", { s: 1.02, head: 1.05, tail: 0.9,  leg: 1.0,  arm: 1.0, frill: 1.1 }, { horns: 2 }, 2],
+    ["tricera", "三角龙", 3, 140, "cera", { s: 1.05, head: 1, tail: 0.95, leg: 1, arm: 1, frill: 1 }, { horns: 3 }, 0],
+    ["pentacera", "五角龙", 4, 250, "cera", { s: 1.08, head: 1.05, tail: 0.95, leg: 1, arm: 1, frill: 1.25 }, { horns: 3 }, 1],
+    ["styraco", "戟龙", 2, 330, "cera", { s: 0.98, head: 0.95, tail: 1, leg: 1, arm: 1, frill: 1.05 }, { horns: 1, spikes: 2 }, 2],
+    ["chasmo", "开角龙", 1, 165, "cera", { s: 1, head: 1, tail: 1, leg: 0.98, arm: 1, frill: 1.38 }, { horns: 2 }, 0],
+    ["proto", "原角龙", 1, 200, "cera", { s: 0.88, head: 0.95, tail: 0.9, leg: 0.95, arm: 1, frill: 0.62 }, { horns: 1 }, 0],
+    ["pachy", "肿头龙", 2, 300, "cera", { s: 0.92, head: 0.94, tail: 1, leg: 1, arm: 1, frill: 0.22 }, { horns: 0, crest: 1 }, 3],
+    ["centrosaur", "尖角龙", 1, 42, "cera", { s: 0.95, head: 0.95, tail: 0.95, leg: 1, arm: 1, frill: 0.92 }, { horns: 2 }, 1],
+    ["sinocera", "中国角龙", 3, 275, "cera", { s: 1.02, head: 1.05, tail: 0.9, leg: 1, arm: 1, frill: 1.12 }, { horns: 2, spikes: 1 }, 2],
     // —— 剑龙骨架 ——
-    ["stego",      "剑龙",     2,  90, "steg", { s: 1.0,  head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { plates: 5, plateStyle: 0 }, 0],
-    ["kentro",     "肯氏龙",   1,  35, "steg", { s: 0.97, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { plates: 6, plateStyle: 1 }, 1],
-    ["tuojiang",   "沱江龙",   1, 130, "steg", { s: 0.98, head: 1.05, tail: 0.95, leg: 0.98, arm: 1.0 }, { plates: 6, plateStyle: 0 }, 0],
-    ["huayang",    "华阳龙",   2, 290, "steg", { s: 0.94, head: 0.95, tail: 1.0,  leg: 0.98, arm: 1.0 }, { plates: 4, plateStyle: 1 }, 2],
-    ["gigantspino","巨棘龙",   3, 220, "steg", { s: 1.06, head: 1.05, tail: 0.95, leg: 1.0,  arm: 1.0 }, { plates: 6, plateStyle: 2 }, 1],
-    ["lexovi",     "肋盾龙",   1, 105, "steg", { s: 0.95, head: 1.0,  tail: 1.05, leg: 1.0,  arm: 1.0 }, { plates: 5, plateStyle: 0 }, 3],
+    ["stego", "剑龙", 2, 90, "steg", { s: 1, head: 1, tail: 1.04, leg: 1, arm: 1 }, { plates: 5, plateStyle: 0 }, 0],
+    ["kentro", "肯氏龙", 1, 35, "steg", { s: 0.97, head: 1, tail: 1.02, leg: 1, arm: 1 }, { plates: 6, plateStyle: 1, spikes: 2 }, 1],
+    ["tuojiang", "沱江龙", 1, 130, "steg", { s: 0.98, head: 1.05, tail: 0.95, leg: 0.98, arm: 1 }, { plates: 6, plateStyle: 0 }, 0],
+    ["huayang", "华阳龙", 2, 290, "steg", { s: 0.94, head: 0.95, tail: 1, leg: 0.98, arm: 1 }, { plates: 4, plateStyle: 1 }, 2],
+    ["gigantspino", "巨棘龙", 3, 220, "steg", { s: 1.06, head: 1.05, tail: 0.95, leg: 1, arm: 1 }, { plates: 6, plateStyle: 2, spikes: 2 }, 1],
+    ["lexovi", "肋盾龙", 1, 105, "steg", { s: 0.95, head: 1, tail: 1.05, leg: 1, arm: 1 }, { plates: 5, plateStyle: 0 }, 3],
     // —— 甲龙骨架 ——
-    ["ankylo",     "甲龙",     1, 145, "anky", { s: 1.0,  head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 2 }, 0],
-    ["euoplo",     "包头龙",   2,  30, "anky", { s: 1.02, head: 1.0,  tail: 0.95, leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 0 }, 1],
-    ["nodosaur",   "结节龙",   1,  95, "anky", { s: 0.98, head: 0.95, tail: 1.0,  leg: 1.0,  arm: 1.0 }, { club: 0, spikes: 4 }, 2],
-    ["polacanth",  "多刺甲龙", 3, 260, "anky", { s: 1.04, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 4 }, 0],
-    ["pinaco",     "绘龙",     1,  55, "anky", { s: 0.96, head: 1.05, tail: 0.9,  leg: 1.0,  arm: 1.0 }, { club: 0, spikes: 2 }, 3],
-    ["saichania",  "赛查甲龙", 2, 175, "anky", { s: 1.0,  head: 1.0,  tail: 1.05, leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 2 }, 1],
+    ["ankylo", "甲龙", 1, 145, "anky", { s: 1, head: 1, tail: 1.04, leg: 1, arm: 1 }, { club: 1, spikes: 2 }, 0],
+    ["euoplo", "包头龙", 2, 30, "anky", { s: 1.04, head: 1, tail: 0.96, leg: 1, arm: 1 }, { club: 1, spikes: 0 }, 1],
+    ["nodosaur", "结节龙", 1, 95, "anky", { s: 0.98, head: 0.95, tail: 1, leg: 1, arm: 1 }, { club: 0, spikes: 4 }, 2],
+    ["polacanth", "多刺甲龙", 3, 260, "anky", { s: 1.04, head: 1, tail: 1, leg: 1, arm: 1 }, { club: 1, spikes: 4 }, 0],
+    ["pinaco", "绘龙", 1, 55, "anky", { s: 0.96, head: 1.05, tail: 0.9, leg: 1, arm: 1 }, { club: 0, spikes: 2 }, 3],
+    ["saichania", "赛查甲龙", 2, 175, "anky", { s: 1, head: 1, tail: 1.05, leg: 1, arm: 1 }, { club: 1, spikes: 3 }, 1],
     // —— 蜥脚类骨架 ——
-    ["brachio",    "腕龙",     4,  20, "saur", { s: 1.02, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0, neckLen: 1.0 }, { crest: 0 }, 0],
-    ["diplodocus", "梁龙",     2,  85, "saur", { s: 0.98, head: 0.9,  tail: 1.3,  leg: 0.95, arm: 1.0, neckLen: 1.3 }, { crest: 0 }, 1],
-    ["bronto",     "雷龙",     3, 200, "saur", { s: 1.1,  head: 0.95, tail: 1.05, leg: 1.05, arm: 1.0, neckLen: 1.1 }, { crest: 0 }, 2],
-    ["mamenchi",   "马门溪龙", 3, 155, "saur", { s: 1.05, head: 0.85, tail: 1.1,  leg: 1.0,  arm: 1.0, neckLen: 1.45 }, { crest: 0 }, 0],
-    ["camara",     "圆顶龙",   1, 270, "saur", { s: 0.96, head: 1.0,  tail: 0.95, leg: 0.98, arm: 1.0, neckLen: 0.9 }, { crest: 1 }, 1],
-    ["apato",      "迷惑龙",   2, 120, "saur", { s: 1.04, head: 1.0,  tail: 1.2,  leg: 1.0,  arm: 1.0, neckLen: 1.05 }, { crest: 0 }, 3],
+    ["brachio", "腕龙", 4, 20, "saur", { s: 1.04, head: 1, tail: 1, leg: 1.06, arm: 1, neckLen: 1.12 }, { crest: 1 }, 0],
+    ["diplodocus", "梁龙", 2, 85, "saur", { s: 1, head: 0.9, tail: 1.38, leg: 0.95, arm: 1, neckLen: 1.28 }, { crest: 0, spikes: 1 }, 1],
+    ["bronto", "雷龙", 3, 200, "saur", { s: 1.1, head: 0.96, tail: 1.08, leg: 1.05, arm: 1, neckLen: 1.12 }, { crest: 0, spikes: 2 }, 2],
+    ["mamenchi", "马门溪龙", 3, 155, "saur", { s: 1.06, head: 0.86, tail: 1.15, leg: 1, arm: 1, neckLen: 1.5 }, { crest: 0, spikes: 1 }, 0],
+    ["camara", "圆顶龙", 1, 270, "saur", { s: 0.96, head: 1.02, tail: 0.95, leg: 0.98, arm: 1, neckLen: 0.92 }, { crest: 1 }, 1],
+    ["apato", "迷惑龙", 2, 120, "saur", { s: 1.04, head: 0.98, tail: 1.24, leg: 1, arm: 1, neckLen: 1.08 }, { crest: 0, spikes: 2 }, 3],
     // —— 翼龙骨架 ——
-    ["ptera",      "翼龙",     2, 190, "pter", { s: 0.95, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0, wing: 1.0 }, { crest: 0 }, 0],
-    ["quetzal",    "风神翼龙", 4,  40, "pter", { s: 1.12, head: 1.1,  tail: 0.95, leg: 1.0,  arm: 1.0, wing: 1.25 }, { crest: 2 }, 1],
-    ["pterodactyl","翼手龙",   1, 310, "pter", { s: 0.85, head: 0.95, tail: 1.0,  leg: 0.98, arm: 1.0, wing: 0.85 }, { crest: 0 }, 2],
-    ["nycto",      "夜翼龙",   1, 225, "pter", { s: 0.98, head: 1.0,  tail: 1.05, leg: 1.0,  arm: 1.0, wing: 1.1 }, { crest: 1 }, 3],
+    ["ptera", "翼龙", 2, 190, "pter", { s: 0.95, head: 1, tail: 1, leg: 1, arm: 1, wing: 1 }, { crest: 1 }, 0],
+    ["quetzal", "风神翼龙", 4, 40, "pter", { s: 1.14, head: 1.12, tail: 0.95, leg: 1, arm: 1, wing: 1.32 }, { crest: 2 }, 1],
+    ["pterodactyl", "翼手龙", 1, 310, "pter", { s: 0.84, head: 0.94, tail: 1, leg: 0.98, arm: 1, wing: 0.86 }, { crest: 1 }, 2],
+    ["nycto", "夜翼龙", 1, 225, "pter", { s: 0.98, head: 1, tail: 1.06, leg: 1, arm: 1, wing: 1.12 }, { crest: 1 }, 3],
     // —— 棘龙骨架 ——
-    ["spino",      "棘龙",     3, 255, "spin", { s: 1.05, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 0.55, sail: 1.0 }, {}, 0],
-    ["sucho",      "似鳄龙",   2, 160, "spin", { s: 1.0,  head: 1.1,  tail: 1.05, leg: 1.0,  arm: 0.55, sail: 0.8 }, {}, 1],
-    ["baryonyx",   "重爪龙",   2, 205, "spin", { s: 0.98, head: 1.15, tail: 1.0,  leg: 0.98, arm: 0.6,  sail: 0.6 }, {}, 2],
-    ["irritator",  "激龙",     1, 100, "spin", { s: 0.94, head: 1.05, tail: 0.95, leg: 1.0,  arm: 0.55, sail: 0.9 }, {}, 3]
+    ["spino", "棘龙", 3, 255, "spin", { s: 1.06, head: 1, tail: 1.06, leg: 1, arm: 0.55, sail: 1.15 }, { crest: 1, spikes: 1 }, 0],
+    ["sucho", "似鳄龙", 2, 160, "spin", { s: 1, head: 1.1, tail: 1.08, leg: 1, arm: 0.55, sail: 0.82 }, { crest: 1, spikes: 0 }, 1],
+    ["baryonyx", "重爪龙", 2, 205, "spin", { s: 0.98, head: 1.16, tail: 1, leg: 0.98, arm: 0.62, sail: 0.62 }, { crest: 1, claw: 1 }, 2],
+    ["irritator", "激龙", 1, 100, "spin", { s: 0.94, head: 1.06, tail: 0.95, leg: 1, arm: 0.55, sail: 0.92 }, { crest: 1, spikes: 2 }, 3]
   ];
 
   /* ---------- v35：物种扩充 54 → 108 ----------
@@ -907,60 +907,84 @@
    * 做程序化区分（见 render6.js 的 imgFilter）。补齐专属立绘后可逐个替换。
    */
   var SPECIES_EXT = [
-    // 兽脚类
-    ["megalosaur", "斑龙", 3, "ther"], ["torvo", "蛮龙", 4, "ther"],
-    ["mapusaur", "马普龙", 4, "ther"], ["coelophysis", "腔骨龙", 1, "ther"],
-    ["herrera", "艾雷拉龙", 2, "ther"], ["cryolopho", "冰脊龙", 3, "ther"],
-    ["abelisaur", "阿贝力龙", 3, "ther"], ["megaraptor", "大盗龙", 3, "ther"],
-    ["lilienstern", "理理恩龙", 2, "ther"], ["ornitholest", "嗜鸟龙", 1, "ther"],
-    ["procerato", "原角鼻龙", 2, "ther"], ["monolopho", "单脊龙", 2, "ther"],
-    ["sinraptor", "中华盗龙", 3, "ther"], ["eustrepto", "真鳄龙", 2, "ther"],
-    // 盗龙 / 小型
-    ["troodon", "伤齿龙", 2, "rapt"], ["sinornitho", "中国鸟龙", 2, "rapt"],
-    ["achillobator", "阿基里斯龙", 3, "rapt"], ["dromaeo", "驰龙", 2, "rapt"],
-    ["bambiraptor", "小猎龙", 1, "rapt"], ["caudipteryx", "尾羽龙", 2, "rapt"],
-    ["yiqi", "奇翼龙", 2, "rapt"], ["sinovenator", "中国猎龙", 1, "rapt"],
-    // 角龙类
-    ["einiosaur", "野牛龙", 2, "cera"], ["achelousaur", "河神龙", 3, "cera"],
-    ["psittaco", "鹦鹉嘴龙", 1, "cera"], ["microceratus", "微角龙", 1, "cera"],
-    ["montanocera", "蒙大拿角龙", 3, "cera"], ["kosmocera", "科斯莫角龙", 3, "cera"],
-    ["diablocera", "恶魔角龙", 3, "cera"], ["anchicera", "安琪角龙", 2, "cera"],
-    ["regaliceratops", "皇家角龙", 4, "cera"], ["torosaur", "牛角龙", 4, "cera"],
-    // 剑龙类
-    ["miragaia", "米拉加亚龙", 3, "steg"], ["scutello", "小盾龙", 1, "steg"],
-    ["wuerhosaur", "乌尔禾龙", 3, "steg"], ["chialingosaur", "嘉陵龙", 2, "steg"],
-    // 甲龙类
-    ["minmi", "敏迷龙", 1, "anky"], ["edmontonia", "埃德蒙顿甲龙", 3, "anky"],
-    ["tarchia", "多智龙", 3, "anky"], ["tsagantegia", "察干甲龙", 2, "anky"],
-    ["shamosaur", "沙漠龙", 2, "anky"], ["cedarpelta", "雪松甲龙", 3, "anky"],
-    // 蜥脚类
-    ["argentino", "阿根廷龙", 4, "saur"], ["supersaurus", "超龙", 4, "saur"],
-    ["alamosaur", "阿拉摩龙", 3, "saur"], ["saltasaur", "萨尔塔龙", 3, "saur"],
-    ["nigersaur", "尼日尔龙", 2, "saur"], ["europasaur", "欧罗巴龙", 1, "saur"],
-    ["plateosaur", "板龙", 1, "saur"], ["riojasaur", "里奥哈龙", 2, "saur"],
-    ["shunosaurus", "蜀龙", 2, "saur"], ["omeisaurus", "峨眉龙", 3, "saur"],
-    ["vulcanodon", "火山齿龙", 2, "saur"], ["dicraeosaur", "叉龙", 2, "saur"],
-    ["amargasaur", "阿马加龙", 3, "saur"], ["cetiosaur", "鲸龙", 3, "saur"],
-    // 翼龙 / 棘龙类
-    ["rhampho", "喙嘴翼龙", 1, "pter"], ["pteranodon", "无齿翼龙", 2, "pter"],
-    ["dimorpho", "双型齿翼龙", 1, "pter"], ["tapejara", "古神翼龙", 2, "pter"],
-    ["dsungari", "准噶尔翼龙", 2, "pter"], ["anhanguera", "古魔翼龙", 3, "pter"],
-    ["oxalaia", "奥沙拉龙", 3, "spin"], ["ichthyovenator", "鱼猎龙", 3, "spin"]
+    // —— 兽脚类（霸王龙骨架） ——
+    ["megalosaur", "斑龙", 3, "ther", { s: 1.02, head: 1.02, tail: 1.04, leg: 1, arm: 0.52 }, { brow: 1, crest: 1 }, 0],
+    ["torvo", "蛮龙", 4, "ther", { s: 1.06, head: 1.14, tail: 1, leg: 1.02, arm: 0.5 }, { brow: 1, spikes: 2 }, 1],
+    ["mapusaur", "马普龙", 4, "ther", { s: 1.1, head: 1.18, tail: 0.96, leg: 1, arm: 0.46 }, { brow: 1, crest: 1, spikes: 1 }, 2],
+    ["coelophysis", "腔骨龙", 1, "ther", { s: 0.82, head: 0.82, tail: 1.18, leg: 1.05, arm: 0.62 }, { crest: 1 }, 3],
+    ["herrera", "艾雷拉龙", 2, "ther", { s: 0.88, head: 0.9, tail: 1.12, leg: 1, arm: 0.6 }, { brow: 1, horn: 1 }, 0],
+    ["cryolopho", "冰脊龙", 3, "ther", { s: 0.96, head: 0.98, tail: 1, leg: 1.02, arm: 0.52 }, { crest: 2 }, 1],
+    ["abelisaur", "阿贝力龙", 3, "ther", { s: 0.96, head: 1.04, tail: 1.02, leg: 1, arm: 0.42 }, { horn: 1, brow: 1 }, 2],
+    ["megaraptor", "大盗龙", 3, "ther", { s: 1, head: 1.06, tail: 1.06, leg: 1, arm: 0.86 }, { crest: 1, spikes: 1 }, 3],
+    ["lilienstern", "理理恩龙", 2, "ther", { s: 0.94, head: 0.92, tail: 1.14, leg: 1.02, arm: 0.58 }, { crest: 1, spikes: 1 }, 0],
+    ["ornitholest", "嗜鸟龙", 1, "ther", { s: 0.84, head: 0.86, tail: 1.16, leg: 1.06, arm: 0.64 }, { crest: 1 }, 1],
+    ["procerato", "原角鼻龙", 2, "ther", { s: 0.86, head: 0.9, tail: 1.08, leg: 1, arm: 0.55 }, { horn: 1 }, 2],
+    ["monolopho", "单脊龙", 2, "ther", { s: 0.94, head: 0.98, tail: 1.02, leg: 1, arm: 0.52 }, { crest: 1, horn: 1 }, 3],
+    ["sinraptor", "中华盗龙", 3, "ther", { s: 1, head: 1.08, tail: 1.08, leg: 0.98, arm: 0.54 }, { brow: 1, spikes: 1 }, 0],
+    ["eustrepto", "真鳄龙", 2, "ther", { s: 1.02, head: 1.1, tail: 1.08, leg: 0.96, arm: 0.56 }, { crest: 1, spikes: 2 }, 1],
+    // —— 迅猛龙骨架 ——
+    ["troodon", "伤齿龙", 2, "rapt", { s: 0.94, head: 1.08, tail: 1.04, leg: 1.04, arm: 1.02 }, { feather: 1, crest: 1 }, 2],
+    ["sinornitho", "中国鸟龙", 2, "rapt", { s: 0.9, head: 0.94, tail: 1.08, leg: 1, arm: 0.98 }, { feather: 3, sickle: 1 }, 3],
+    ["achillobator", "阿基里斯龙", 3, "rapt", { s: 1.06, head: 1.04, tail: 1.02, leg: 1.04, arm: 1.02 }, { feather: 2, sickle: 2 }, 0],
+    ["dromaeo", "驰龙", 2, "rapt", { s: 0.94, head: 0.98, tail: 1.04, leg: 1, arm: 1 }, { feather: 2, sickle: 1 }, 1],
+    ["bambiraptor", "小猎龙", 1, "rapt", { s: 0.82, head: 0.92, tail: 1, leg: 0.98, arm: 1 }, { feather: 2 }, 2],
+    ["caudipteryx", "尾羽龙", 2, "rapt", { s: 0.88, head: 0.86, tail: 1.12, leg: 1, arm: 0.95 }, { feather: 3, crest: 1 }, 3],
+    ["yiqi", "奇翼龙", 2, "rapt", { s: 0.82, head: 0.9, tail: 0.98, leg: 1, arm: 1.2 }, { feather: 2, claw: 1 }, 0],
+    ["sinovenator", "中国猎龙", 1, "rapt", { s: 0.86, head: 0.94, tail: 1.02, leg: 1, arm: 0.98 }, { feather: 1, crest: 1 }, 1],
+    // —— 角龙骨架 ——
+    ["einiosaur", "野牛龙", 2, "cera", { s: 0.95, head: 0.95, tail: 0.96, leg: 1, arm: 1, frill: 0.85 }, { horns: 1 }, 1],
+    ["achelousaur", "河神龙", 3, "cera", { s: 1.02, head: 1.02, tail: 0.95, leg: 0.98, arm: 1, frill: 1 }, { horns: 2 }, 3],
+    ["psittaco", "鹦鹉嘴龙", 1, "cera", { s: 0.8, head: 1.02, tail: 1.05, leg: 1.04, arm: 0.95, frill: 0.25 }, { horns: 0, crest: 1 }, 0],
+    ["microceratus", "微角龙", 1, "cera", { s: 0.78, head: 0.92, tail: 1.12, leg: 1.02, arm: 1, frill: 0.3 }, { horns: 0, crest: 1 }, 1],
+    ["montanocera", "蒙大拿角龙", 3, "cera", { s: 0.98, head: 1.04, tail: 0.92, leg: 1, arm: 1, frill: 0.9 }, { horns: 2 }, 0],
+    ["kosmocera", "科斯莫角龙", 3, "cera", { s: 1, head: 0.98, tail: 0.94, leg: 1.02, arm: 1, frill: 1.05 }, { horns: 3 }, 1],
+    ["diablocera", "恶魔角龙", 3, "cera", { s: 1, head: 1.02, tail: 0.92, leg: 1, arm: 1, frill: 0.95 }, { horns: 2, spikes: 2 }, 2],
+    ["anchicera", "安琪角龙", 2, "cera", { s: 0.96, head: 0.98, tail: 0.98, leg: 1.02, arm: 1, frill: 1 }, { horns: 1 }, 3],
+    ["regaliceratops", "皇家角龙", 4, "cera", { s: 1.06, head: 1.04, tail: 0.95, leg: 1, arm: 1, frill: 1.35 }, { horns: 2 }, 0],
+    ["torosaur", "牛角龙", 4, "cera", { s: 1.1, head: 1.08, tail: 0.94, leg: 1, arm: 1, frill: 1.4 }, { horns: 3 }, 2],
+    // —— 剑龙骨架 ——
+    ["miragaia", "米拉加亚龙", 3, "steg", { s: 1.04, head: 0.96, tail: 1.12, leg: 1.05, arm: 1, neckLen: 1.2 }, { plates: 5, plateStyle: 1 }, 0],
+    ["scutello", "小盾龙", 1, "steg", { s: 0.84, head: 0.9, tail: 1.14, leg: 0.95, arm: 1 }, { plates: 4, plateStyle: 2 }, 1],
+    ["wuerhosaur", "乌尔禾龙", 3, "steg", { s: 1.02, head: 1, tail: 0.98, leg: 1.02, arm: 1 }, { plates: 6, plateStyle: 1 }, 2],
+    ["chialingosaur", "嘉陵龙", 2, "steg", { s: 0.92, head: 0.98, tail: 1.02, leg: 0.96, arm: 1 }, { plates: 5, plateStyle: 2 }, 3],
+    // —— 甲龙骨架 ——
+    ["minmi", "敏迷龙", 1, "anky", { s: 0.82, head: 0.94, tail: 1.05, leg: 1.02, arm: 1 }, { club: 0, spikes: 1 }, 0],
+    ["edmontonia", "埃德蒙顿甲龙", 3, "anky", { s: 1, head: 0.98, tail: 1, leg: 0.98, arm: 1 }, { club: 0, spikes: 4 }, 1],
+    ["tarchia", "多智龙", 3, "anky", { s: 1.06, head: 1.02, tail: 1.08, leg: 1, arm: 1 }, { club: 1, spikes: 1 }, 2],
+    ["tsagantegia", "察干甲龙", 2, "anky", { s: 0.98, head: 1.06, tail: 0.94, leg: 1.02, arm: 1 }, { club: 1, spikes: 0 }, 3],
+    ["shamosaur", "沙漠龙", 2, "anky", { s: 0.96, head: 0.94, tail: 1.02, leg: 1.04, arm: 1 }, { club: 0, spikes: 3 }, 0],
+    ["cedarpelta", "雪松甲龙", 3, "anky", { s: 1.08, head: 1, tail: 1.06, leg: 0.96, arm: 1 }, { club: 1, spikes: 3 }, 1],
+    // —— 蜥脚类骨架 ——
+    ["argentino", "阿根廷龙", 4, "saur", { s: 1.18, head: 0.92, tail: 1.12, leg: 1.08, arm: 1, neckLen: 1.25 }, { crest: 0, spikes: 1 }, 2],
+    ["supersaurus", "超龙", 4, "saur", { s: 1.14, head: 0.94, tail: 1.32, leg: 1.04, arm: 1, neckLen: 1.32 }, { crest: 0, spikes: 2 }, 3],
+    ["alamosaur", "阿拉摩龙", 3, "saur", { s: 1.12, head: 0.98, tail: 1.16, leg: 1.02, arm: 1, neckLen: 0.98 }, { crest: 1, spikes: 1 }, 0],
+    ["saltasaur", "萨尔塔龙", 3, "saur", { s: 0.94, head: 0.9, tail: 0.94, leg: 0.92, arm: 1, neckLen: 1.05 }, { crest: 0, spikes: 4 }, 1],
+    ["nigersaur", "尼日尔龙", 2, "saur", { s: 0.9, head: 1.06, tail: 1.02, leg: 0.94, arm: 1, neckLen: 0.95 }, { crest: 0, spikes: 3 }, 2],
+    ["europasaur", "欧罗巴龙", 1, "saur", { s: 0.82, head: 0.92, tail: 0.96, leg: 0.92, arm: 1, neckLen: 0.86 }, { crest: 1 }, 3],
+    ["plateosaur", "板龙", 1, "saur", { s: 0.92, head: 0.86, tail: 1.24, leg: 1.02, arm: 0.9, neckLen: 1.08 }, { crest: 0, spikes: 1 }, 0],
+    ["riojasaur", "里奥哈龙", 2, "saur", { s: 0.94, head: 0.9, tail: 1.18, leg: 1, arm: 0.95, neckLen: 1.1 }, { crest: 0, spikes: 2 }, 1],
+    ["shunosaurus", "蜀龙", 2, "saur", { s: 0.9, head: 0.94, tail: 1.08, leg: 0.96, arm: 1, neckLen: 0.88 }, { club: 1, spikes: 2 }, 2],
+    ["omeisaurus", "峨眉龙", 3, "saur", { s: 1.02, head: 0.94, tail: 1.14, leg: 1.02, arm: 1, neckLen: 1.24 }, { crest: 1, spikes: 1 }, 3],
+    ["vulcanodon", "火山齿龙", 2, "saur", { s: 0.88, head: 0.88, tail: 1.1, leg: 1, arm: 0.95, neckLen: 0.98 }, { crest: 0, spikes: 3 }, 0],
+    ["dicraeosaur", "叉龙", 2, "saur", { s: 0.98, head: 0.92, tail: 1.28, leg: 0.96, arm: 1, neckLen: 0.8 }, { crest: 0, spikes: 4 }, 1],
+    ["amargasaur", "阿马加龙", 3, "saur", { s: 1, head: 0.94, tail: 1.22, leg: 0.98, arm: 1, neckLen: 1.32 }, { crest: 0, spikes: 5 }, 2],
+    ["cetiosaur", "鲸龙", 3, "saur", { s: 1.06, head: 0.96, tail: 1.2, leg: 1.04, arm: 1, neckLen: 1.06 }, { crest: 0, spikes: 1 }, 3],
+    // —— 翼龙骨架 ——
+    ["rhampho", "喙嘴翼龙", 1, "pter", { s: 0.88, head: 0.96, tail: 1.22, leg: 0.96, arm: 1, wing: 0.9 }, { crest: 0, spikes: 1 }, 0],
+    ["pteranodon", "无齿翼龙", 2, "pter", { s: 1.06, head: 1.06, tail: 0.92, leg: 1, arm: 1, wing: 1.22 }, { crest: 2 }, 1],
+    ["dimorpho", "双型齿翼龙", 1, "pter", { s: 0.78, head: 0.9, tail: 1.14, leg: 0.95, arm: 1, wing: 0.8 }, { crest: 1 }, 2],
+    ["tapejara", "古神翼龙", 2, "pter", { s: 1, head: 1.08, tail: 1, leg: 1, arm: 1, wing: 1.1 }, { crest: 2 }, 3],
+    ["dsungari", "准噶尔翼龙", 2, "pter", { s: 0.98, head: 1.02, tail: 0.98, leg: 1, arm: 1, wing: 1.05 }, { crest: 1 }, 0],
+    ["anhanguera", "古魔翼龙", 3, "pter", { s: 1.04, head: 1.04, tail: 1.02, leg: 1, arm: 1, wing: 1.18 }, { crest: 1 }, 1],
+    // —— 棘龙骨架 ——
+    ["oxalaia", "奥沙拉龙", 3, "spin", { s: 1.08, head: 1.04, tail: 1.04, leg: 1, arm: 0.52, sail: 1.05 }, { crest: 1, spikes: 1 }, 0],
+    ["ichthyovenator", "鱼猎龙", 3, "spin", { s: 1, head: 1.02, tail: 1.1, leg: 1, arm: 0.58, sail: 0.72 }, { crest: 1, spikes: 2 }, 1]
   ];
   (function extendSpecies() {
-    var base = {};
-    SPECIES_DEFS.forEach(function (d) {
-      if (!base[d[4]]) base[d[4]] = { p: d[5], flags: d[6] };
-    });
     SPECIES_EXT.forEach(function (e, i) {
-      var b = base[e[3]] || { p: {}, flags: {} };
-      var p = {};
-      for (var k in b.p) if (Object.prototype.hasOwnProperty.call(b.p, k)) p[k] = b.p[k];
-      var flags = {};
-      for (var f in b.flags) if (Object.prototype.hasOwnProperty.call(b.flags, f)) flags[f] = b.flags[f];
       // 色相按黄金角分散，保证同骨架的物种之间颜色差异明显
       var hue = (i * 137.5) % 360;
-      SPECIES_DEFS.push([e[0], e[1], e[2], hue, e[3], p, flags, i % 4]);
+      SPECIES_DEFS.push([e[0], e[1], e[2], hue, e[3], e[4] || {}, e[5] || {}, e[6] == null ? (i % 4) : e[6]]);
     });
   })();
 
@@ -1004,13 +1028,36 @@
     ["xiangliu", "相柳", "凶兽", "上古凶兽 · 九头的水蛇，能听懂每一种方言", 130, "spin", "阅读与读题合计会了 12 类"],
     ["jiuying", "九婴", "凶兽", "上古凶兽 · 九头的小龙，水火都拿手", 25, "spin", "每个玩法都至少练过一轮"]
   ];
+  /* v151：神话生物的 3D/2D 体态与特征（复用现有 p/flags 字段，不新增存档键） */
+  var MYTH_TRAITS = {
+    qinglong: { p: { s: 1.12, head: 1.12, tail: 1.38, leg: 1.02, arm: 0.5, sail: 1.08 }, flags: { crest: 2, spikes: 2, horn: 1 }, pattern: 3 },
+    zhuque: { p: { s: 1.08, head: 1.06, tail: 1.22, leg: 1, arm: 1, wing: 1.34 }, flags: { crest: 2, feather: 3 }, pattern: 1 },
+    xuanwu: { p: { s: 1.12, head: 0.94, tail: 1.16, leg: 0.95, arm: 1 }, flags: { club: 1, spikes: 4 }, pattern: 3 },
+    baihu: { p: { s: 1.06, head: 1.05, tail: 1.1, leg: 1.04, arm: 0.55 }, flags: { brow: 1, spikes: 2 }, pattern: 1 },
+    qiuniu: { p: { s: 0.96, head: 1, tail: 1.1, leg: 1, arm: 1, neckLen: 0.92 }, flags: { crest: 1 }, pattern: 0 },
+    yazi: { p: { s: 1.02, head: 1.06, tail: 1, leg: 1, arm: 0.58 }, flags: { brow: 1, horn: 1, spikes: 1 }, pattern: 2 },
+    chaofeng: { p: { s: 1, head: 1, tail: 1.06, leg: 1, arm: 1, wing: 1.16 }, flags: { crest: 2, feather: 1 }, pattern: 3 },
+    pulao: { p: { s: 1, head: 1.06, tail: 1, leg: 1, arm: 0.58, sail: 0.88 }, flags: { crest: 1, spikes: 1 }, pattern: 1 },
+    suanni: { p: { s: 1.06, head: 1.08, tail: 1.04, leg: 1.04, arm: 1, neckLen: 0.94 }, flags: { crest: 1, spikes: 2 }, pattern: 2 },
+    baxia: { p: { s: 1.14, head: 0.96, tail: 0.92, leg: 0.94, arm: 1 }, flags: { club: 0, spikes: 4 }, pattern: 2 },
+    bian: { p: { s: 1.04, head: 1.1, tail: 1.06, leg: 1, arm: 0.52 }, flags: { brow: 1, crest: 1, spikes: 1 }, pattern: 3 },
+    fuxi: { p: { s: 1.02, head: 1, tail: 1.24, leg: 1, arm: 0.5, sail: 0.78 }, flags: { crest: 1, spikes: 3 }, pattern: 3 },
+    chiwen: { p: { s: 1.08, head: 1.18, tail: 1.1, leg: 1.02, arm: 0.5, sail: 0.72 }, flags: { crest: 2, spikes: 1 }, pattern: 2 },
+    hundun: { p: { s: 1.12, head: 0.78, tail: 1.12, leg: 0.96, arm: 1, neckLen: 0.82 }, flags: { crest: 0, spikes: 1 }, pattern: 3 },
+    qiongqi: { p: { s: 1.08, head: 1.08, tail: 1.12, leg: 1.02, arm: 0.6 }, flags: { brow: 1, spikes: 2, feather: 2 }, pattern: 1 },
+    taotie: { p: { s: 1.1, head: 1.18, tail: 0.96, leg: 0.96, arm: 1 }, flags: { club: 1, spikes: 2, horn: 1 }, pattern: 1 },
+    taowu: { p: { s: 1.06, head: 1.12, tail: 1.04, leg: 1, arm: 0.54 }, flags: { brow: 1, horn: 1, spikes: 2 }, pattern: 3 },
+    xiangliu: { p: { s: 1.1, head: 1.16, tail: 1.32, leg: 0.98, arm: 0.48, sail: 0.8 }, flags: { crest: 2, spikes: 4 }, pattern: 0 },
+    jiuying: { p: { s: 1.06, head: 1.14, tail: 1.28, leg: 1, arm: 0.52, sail: 0.7 }, flags: { crest: 1, spikes: 4, horn: 1 }, pattern: 1 },
+  };
   var MYTH_LIST = MYTH_DEFS.map(function (d) { return d[0]; });
   var MYTH = {};
   MYTH_DEFS.forEach(function (d) {
     MYTH[d[0]] = { id: d[0], name: d[1], group: d[2], tagline: d[3], hue: d[4], plan: d[5], need: d[6] };
     /* 注册到 SPECIES：渲染器 / 战力 / 装扮 / 形象选择全部复用；但**不进** SPECIES_LIST */
+    var mt = MYTH_TRAITS[d[0]] || { p: {}, flags: {}, pattern: 0 };
     SPECIES[d[0]] = {
-      name: d[1], tier: 4, hue: d[4], plan: d[5], p: {}, flags: {}, pattern: 0, myth: d[2]
+      name: d[1], tier: 4, hue: d[4], plan: d[5], p: mt.p, flags: mt.flags, pattern: mt.pattern, myth: d[2]
     };
   });
 
@@ -18745,25 +18792,148 @@
     return auraCache[hex];
   }
 
-  /* ---------- 恐龙（低多边形黏土风，可动画） ---------- */
-  function buildEgg(pal, s) {
+  /* ---------- v151：物种元数据 / 确定性哈希 / 花纹 / 发光小件 ---------- */
+  function speciesInfo(seed) {
+    var D = GLOBAL.DATA;
+    if (!D || !D.SPECIES || seed == null) return null;
+    var s = String(seed);
+    if (D.SPECIES[s]) return D.SPECIES[s];
+    var base = s.split(":")[0];
+    return D.SPECIES[base] || null;
+  }
+  function hash01(seed, salt) {
+    return rand01((hashStr(String(seed == null ? "x" : seed) + "|" + (salt || "")) % 9973) + 1.37);
+  }
+  function speciesPattern(opts, sp) {
+    if (opts.pattern != null) return opts.pattern | 0;
+    if (sp && sp.pattern != null) return sp.pattern | 0;
+    return hashStr(String(opts.seed == null ? "x" : opts.seed)) % 4;
+  }
+  function speciesTier(opts, sp) {
+    if (opts.tier != null) return clamp(opts.tier, 1, 4);
+    return clamp((sp && sp.tier) || 1, 1, 4);
+  }
+  function glowBasic(hex) { return basicMat(hex); }
+  /* 花纹/斑纹：沿躯干背侧加少量确定性装饰；pattern 0 也由 seed 决定是否长小疣点，
+   * 保证无特征物种之间也有稳定差异（同 seed 结果不变）。 */
+  function addBodyPattern(parts, pat, seed, c, s, cols, n) {
+    var cnt = pat === 0 ? (hashStr(String(seed == null ? "x" : seed)) % 3 === 0 ? 2 : 0) : (n || 4);
+    for (var i = 0; i < cnt; i++) {
+      var u = hash01(seed, "patA" + i), v = hash01(seed, "patB" + i);
+      var z = c[2] + (0.42 - 0.84 * (i + 0.5) / Math.max(1, cnt)) * s[2] * 1.15;
+      if (pat === 1) {
+        parts.push({ g: prim.box(1, 1, 1), c: cols[i % cols.length], p: [c[0], c[1] + s[1] * (0.28 + 0.12 * v), z], s: [s[0] * 0.78, s[1] * 0.09, s[2] * 0.07] });
+      } else if (pat === 3) {
+        parts.push({ g: prim.oct(Math.max(0.045, s[0] * 0.13)), c: cols[i % cols.length], p: [c[0] + (u - 0.5) * s[0] * 0.55, c[1] + s[1] * (0.25 + 0.2 * v), z], s: [0.7, 0.35, 1.3], r: [0, 0, 0] });
+      } else {
+        parts.push({ g: prim.sph(1, 6, 4), c: cols[i % cols.length], p: [c[0] + (u - 0.5) * s[0] * 0.62, c[1] + s[1] * (0.22 + 0.24 * v), z], s: [s[0] * 0.10, s[1] * 0.06, s[2] * 0.07] });
+      }
+    }
+  }
+
+  /* ---------- 蛋（stage 0）：按骨架/物种/花纹/特征生成不同蛋形，不再统一一颗 ---------- */
+  function buildEgg(plan, opts, pal, s, sp) {
+    opts = opts || {};
     var root = new T.Group();
     var inner = new T.Group();
     root.add(inner);
-    var sh = new T.Mesh(prim.circle(0.55, 16), blobMat);
-    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.035; root.add(sh);
-    var ep = [
-      { g: prim.sph(1, 8, 6), c: pal.belly || 0xf6ead2, p: [0, 0.62, 0], s: [0.52, 0.68, 0.52] },
-      { g: prim.sph(0.13, 5, 4), c: pal.body, p: [0.22, 0.82, 0.32], s: [1, 0.7, 0.5] },
-      { g: prim.sph(0.1, 5, 4), c: pal.accent, p: [-0.25, 0.52, 0.36], s: [1, 0.8, 0.5] },
-      { g: prim.sph(0.12, 5, 4), c: pal.body, p: [0.1, 0.45, 0.42], s: [1, 0.7, 0.5] },
-      { g: prim.sph(0.09, 5, 4), c: pal.accent, p: [-0.18, 0.95, 0.28], s: [1, 0.7, 0.5] }
-    ];
-    inner.add(new T.Mesh(merge(ep), vcMat));
+    var seed = opts.seed, pat = speciesPattern(opts, sp), P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
+    var tier = speciesTier(opts, sp);
+    var hueShift = hash01(seed, "eggH") * 0.06;
+    var bodyC = pal.body, bellyC = pal.belly, accC = pal.accent;
+    var shellC = mixHex(bellyC, bodyC, 0.35 + hash01(seed, "eggMix") * 0.25);
+    var spotC = mixHex(accC, 0xffffff, 0.12);
+    /* 各骨架蛋形不同：高瘦/扁宽/长椭圆/带棱等 */
+    var prof = {
+      ther: [0.50, 0.70, 0.50], rapt: [0.43, 0.74, 0.43], cera: [0.58, 0.60, 0.54], steg: [0.56, 0.54, 0.60],
+      anky: [0.62, 0.52, 0.58], saur: [0.52, 0.78, 0.52], spin: [0.47, 0.75, 0.56], pter: [0.40, 0.68, 0.46]
+    }[plan] || [0.50, 0.68, 0.50];
+    var ps = clamp(P.s || 1, 0.78, 1.18);
+    var sx = prof[0] * ps, sy = prof[1] * ps, sz = prof[2] * ps;
+    var sh = new T.Mesh(prim.circle(Math.max(sx, sz) * 1.08, 18), blobMat);
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; root.add(sh);
+    var ep = [];
+    ep.push({ g: prim.sph(1, 12, 9), c: shellC, p: [0, sy * 0.92, 0], s: [sx, sy, sz] });
+    ep.push({ g: prim.sph(1, 8, 6), c: bodyC, p: [0, sy * 0.28, 0], s: [sx * 0.86, sy * 0.24, sz * 0.86] });
+    /* 壳纹：按 pattern 0-3 生成斑点/条纹/菱形；每条蛋都不同 */
+    if (pat === 1) {
+      for (var i = 0; i < 4; i++) {
+        var yy = 0.35 + i * 0.28;
+        ep.push({ g: prim.torus(1, 0.035, 4, 14), c: accC, p: [0, yy * sy, 0], s: [sx * (0.7 + 0.25 * Math.sin(yy * Math.PI)), 0.5, sz * (0.7 + 0.25 * Math.sin(yy * Math.PI))], r: [Math.PI / 2, 0, 0] });
+      }
+    } else if (pat === 2 || pat === 3) {
+      var spots = pat === 2 ? 7 : 5;
+      for (var j = 0; j < spots; j++) {
+        var a = hash01(seed, "ea" + j) * Math.PI * 2, el = 0.25 + hash01(seed, "ee" + j) * 0.95;
+        var rr = Math.sqrt(Math.max(0, 1 - Math.pow((el - 0.92) / 0.82, 2)));
+        var px = Math.cos(a) * sx * rr * 0.98, pz = Math.sin(a) * sz * rr * 0.98, py = el * sy;
+        if (pat === 2) ep.push({ g: prim.sph(1, 6, 4), c: j % 2 ? spotC : accC, p: [px, py, pz], s: [sx * 0.14, sy * 0.12, sz * 0.14] });
+        else ep.push({ g: prim.oct(Math.max(0.06, sx * 0.15)), c: j % 2 ? accC : spotC, p: [px, py, pz], s: [0.8, 1.0, 0.5], r: [hash01(seed, "er" + j) * 2, hash01(seed, "ez" + j) * 3, 0] });
+      }
+    } else {
+      /* 无花纹蛋也按 seed 长 2-3 个小斑点，避免 137 只蛋全一样 */
+      var dots = 2 + (hashStr(String(seed == null ? "x" : seed)) % 2);
+      for (var d = 0; d < dots; d++) {
+        var da = hash01(seed, "da" + d) * Math.PI * 2, de = 0.35 + hash01(seed, "de" + d) * 0.75;
+        var dr = Math.sqrt(Math.max(0, 1 - Math.pow((de - 0.92) / 0.82, 2)));
+        ep.push({ g: prim.sph(1, 6, 4), c: accC, p: [Math.cos(da) * sx * dr * 0.96, de * sy, Math.sin(da) * sz * dr * 0.96], s: [sx * 0.10, sy * 0.08, sz * 0.10] });
+      }
+    }
+    /* 稀有度 tier 越高，壳上亮晶斑点越多 */
+    for (var tq = 0; tq < tier - 1; tq++) {
+      var ta = hash01(seed, "tierA" + tq) * Math.PI * 2, te = 0.4 + hash01(seed, "tierE" + tq) * 0.7;
+      var trr = Math.sqrt(Math.max(0, 1 - Math.pow((te - 0.92) / 0.82, 2)));
+      ep.push({ g: prim.oct(Math.max(0.045, sx * 0.08)), c: mixHex(accC, 0xffffff, 0.3), p: [Math.cos(ta) * sx * trr * 1.0, te * sy, Math.sin(ta) * sz * trr * 1.0], s: [0.8, 0.8, 0.6] });
+    }
+    /* 壳纹亮斑与裂纹 */
+    ep.push({ g: prim.sph(1, 8, 5), c: mixHex(shellC, 0xffffff, 0.35), p: [-sx * 0.32, sy * 1.35, sz * 0.35], s: [sx * 0.32, sy * 0.15, sz * 0.28] });
+    ep.push({ g: prim.box(sx * 0.06, sy * 0.34, sz * 0.06), c: mixHex(bodyC, 0x24160f, 0.35), p: [sx * 0.32, sy * 1.12, sz * 0.58], r: [0.3, 0, 0.3] });
+    /* 物种特征从壳里冒尖：背板/小角/背帆/尾锤/翼芽/颈芽/绒毛 */
+    if (plan === "steg") {
+      var nP = Math.max(2, Math.min(6, F.plates || 4));
+      for (var pi = 0; pi < nP; pi++) {
+        var pz = (0.34 - pi * 0.7 / Math.max(1, nP - 1)) * sz;
+        ep.push({ g: F.plateStyle === 1 ? prim.oct(0.11, 0) : prim.cone(0.11, 0.24, 4), c: accC, p: [0, sy * (1.55 + 0.1 * Math.cos(pi)), pz], s: [0.45, 1, 1] });
+      }
+    } else if (plan === "spin") {
+      var sailH = (0.16 + 0.18 * clamp(P.sail || 1, 0.5, 1.2));
+      ep.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, sy * 1.52, -sz * 0.1], s: [0.09, sailH, sz * 0.62] });
+    } else if (plan === "cera") {
+      var fr = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
+      ep.push({ g: prim.cyl(0.28 * fr, 0.3 * fr, 0.08, 10), c: accC, p: [0, sy * 0.78, -sz * 0.82], r: [Math.PI / 2, 0, 0] });
+      for (var hi = 0; hi < 3; hi++) ep.push({ g: prim.cone(0.05, 0.14 + 0.03 * (hi === 0 ? 1 : 0), 4), c: pal.horn, p: [(hi - 1) * sx * 0.42, sy * 1.25 + (hi === 1 ? 0.06 : 0), sz * (hi === 0 ? 0.2 : 0.05)] });
+    } else if (plan === "anky") {
+      var spN = Math.max(1, Math.min(4, F.spikes || 2));
+      for (var ai = 0; ai < spN; ai++) ep.push({ g: prim.cone(0.07, 0.16, 4), c: pal.horn, p: [0, sy * 1.58, (0.25 - ai * 0.3) * sz] });
+      if (F.club) ep.push({ g: prim.sph(0.12, 7, 5), c: accC, p: [0, sy * 0.28, -sz * 1.02] });
+    } else if (plan === "pter") {
+      for (var wi = -1; wi <= 1; wi += 2) ep.push({ g: prim.sph(1, 7, 4), c: accC, p: [wi * sx * 0.96, sy * 0.92, -sz * 0.1], s: [0.16, 0.26, 0.08], r: [0, 0, wi * 0.55] });
+      if (F.crest) ep.push({ g: prim.cone(0.06, 0.2, 4), c: accC, p: [0, sy * 1.48, sz * 0.18], r: [-0.5, 0, 0] });
+    } else if (plan === "saur") {
+      var nk = clamp(P.neckLen || 1, 0.75, 1.55);
+      ep.push({ g: prim.sph(1, 8, 6), c: bodyC, p: [0, sy * (1.42 + 0.08 * nk), sz * 0.26], s: [0.16, 0.26 * nk, 0.16] });
+      ep.push({ g: prim.sph(1, 7, 5), c: headOr(bodyC, bellyC), p: [0, sy * (1.68 + 0.1 * nk), sz * 0.42], s: [0.15, 0.12, 0.17] });
+    } else {
+      /* 兽脚类/迅猛龙：小角、冠、牙尖从壳缝探出 */
+      if (F.crest) {
+        for (var ci = 0; ci < 2; ci++) ep.push({ g: prim.cone(0.07, 0.16, 4), c: accC, p: [(ci ? 1 : -1) * sx * 0.28, sy * 1.55, sz * 0.08] });
+      }
+      if (F.brow) for (var bi = -1; bi <= 1; bi += 2) ep.push({ g: prim.cone(0.05, 0.14, 4), c: accC, p: [bi * sx * 0.32, sy * 1.5, sz * 0.2], r: [-0.4, 0, bi * 0.35] });
+      if (F.horn) ep.push({ g: prim.cone(0.06, 0.2, 5), c: pal.horn, p: [0, sy * 1.52, sz * 0.42], r: [0.4, 0, 0] });
+    }
+    if (F.feather || hashStr(String(seed || "x")) % 5 === 0) {
+      for (var fi = 0; fi < 3; fi++) ep.push({ g: prim.sph(1, 6, 4), c: mixHex(bellyC, 0xffffff, 0.3), p: [(fi - 1) * sx * 0.36, sy * (1.62 + (fi === 1 ? 0.08 : 0)), (fi === 1 ? sz * 0.1 : -sz * 0.05)], s: [sx * 0.25, sy * 0.12, sz * 0.22] });
+    }
+    var bodyMesh = new T.Mesh(merge(ep), vcMat);
+    inner.add(bodyMesh);
     root.scale.setScalar(s);
-    root.userData = { dino: true, egg: true, inner: inner, legs: [], plan: "egg", stage: 0 };
+    root.userData = {
+      dino: true, egg: true, inner: inner, legs: [], plan: "egg", speciesPlan: plan, stage: 0, seed: seed,
+      scale: s, gear: null, aura: null, _gearSlots: {}, _auraHex: null
+    };
     return root;
   }
+  function headOr(a, b) { return b || a; }
 
   /* ===== v149：CC0 真实恐龙 GLB 模型（Quaternius / Gobkit）按需加载与替换 =====
    * 模型随 PWA 本地打包在 assets/models/dinos/，由 Service Worker 运行时缓存；离线/无 WebGL/
@@ -18821,6 +18991,28 @@
   function lightenHex(hex, t) {
     var c = new T.Color(hex), w = new T.Color(0xffffff);
     c.lerp(w, t);
+    return c.getHex();
+  }
+  function tweakHex(hex, dh, ds, dl) {
+    var c = new T.Color(hex);
+    c.offsetHSL(dh || 0, ds || 0, dl || 0);
+    return c.getHex();
+  }
+  /* v151b：把颜色提到最低亮度/饱和度，保证究极主体在亮底和暗底都看得清 */
+  function ensureBright(hex, minL, satMul, minLum) {
+    var c = new T.Color(hex), hsl = {};
+    c.getHSL(hsl);
+    hsl.s = clamp(hsl.s * (satMul == null ? 1.1 : satMul) + 0.04, 0.25, 0.92);
+    hsl.l = Math.max(hsl.l, minL == null ? 0.55 : minL);
+    c.setHSL(hsl.h, hsl.s, hsl.l);
+    /* v151b：同时保证感知亮度（蓝紫在 HSL 高亮度下仍然偏暗），不够就继续提亮 */
+    var target = minLum == null ? 0.36 : minLum;
+    for (var k = 0; k < 8; k++) {
+      var lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+      if (lum >= target || hsl.l >= 0.88) break;
+      hsl.l = Math.min(0.88, hsl.l + 0.045);
+      c.setHSL(hsl.h, hsl.s, hsl.l);
+    }
     return c.getHex();
   }
   function stagePalette(pal, stage) {
@@ -18889,15 +19081,16 @@
   function makeRig(rootObj, plan, opts, gltf, pal) {
     var def = MODEL_DEF[plan];
     var u = rootObj.userData;
-    var stage = opts.stage == null ? 2 : opts.stage;
-    var palUse = stagePalette(pal, stage);
+    var stage = 2; /* v151：真 GLB 只用于成年阶段；幼年/机甲/究极走各自独立构建 */
+    var palUse = pal;
+    var sp = speciesInfo(opts.seed);
+    var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
     var model = T.SkeletonUtils.clone(gltf.scene);
     model.updateMatrixWorld(true);
     var box = new T.Box3().setFromObject(model);
     var size = box.getSize(new T.Vector3());
     var k = def.h / Math.max(0.001, size.y);
-    /* v150：阶段 1 幼体——整体更圆更矮（x/z 放宽、压低），头骨/尾巴在骨骼上单独调；2 成年保持现状 */
-    var sx = stage === 1 ? 1.07 : 1, sy = stage === 1 ? 0.93 : 1, sz = stage === 1 ? 1.07 : 1;
+    var sx = 1, sy = 1, sz = 1;
     var wrap = new T.Group(), holder = new T.Group();
     holder.add(model);
     model.scale.setScalar(k);
@@ -18949,11 +19142,24 @@
       handL: pick(["frontfootl", "lefthand", "frontlowlegl", "backlowlegl"]),
       rings: rings
     };
-    /* v150：阶段 1 幼体——头骨放大、尾巴缩短（动画只含位移/旋转，不改缩放，所以骨骼缩放能保持） */
-    if (stage === 1) {
-      if (boneList.head) boneList.head.scale.multiplyScalar(1.28);
-      if (boneList.tailChain.length) boneList.tailChain[0].scale.multiplyScalar(0.70);
+    /* v151：成年真模型读物种 p 做骨骼比例（动画只含位移/旋转，不改缩放，骨骼缩放能保持） */
+    var bipedPlan = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    var legR = pick(["backuplegr", "rightlegb"]), legL = pick(["backuplegl", "leftlegb"]);
+    var frontR = pick(["frontuplegr", "rightlegf"]), frontL = pick(["frontuplegl", "leftlegf"]);
+    var armR = pick(["frontlowlegr", "righthand", "frontuplegr"]), armL = pick(["frontlowlegl", "lefthand", "frontuplegl"]);
+    var neckB = pick(["neck"]);
+    var headK = clamp(P.head || 1, 0.75, 1.38);
+    if (boneList.head) boneList.head.scale.multiplyScalar(headK);
+    var tailK = clamp(P.tail || 1, 0.7, 1.45);
+    if (boneList.tailChain.length) boneList.tailChain[0].scale.multiplyScalar(tailK);
+    var legK = clamp(P.leg || 1, 0.82, 1.15);
+    [legR, legL].forEach(function (b) { if (b) b.scale.multiplyScalar(legK); });
+    if (!bipedPlan) [frontR, frontL].forEach(function (b) { if (b) b.scale.multiplyScalar(legK); });
+    if (bipedPlan) {
+      var armK = plan === "pter" ? clamp(P.wing || 1, 0.78, 1.35) : clamp(P.arm || 1, 0.45, 1.35);
+      [armR, armL].forEach(function (b) { if (b) b.scale.multiplyScalar(armK); });
     }
+    if (plan === "saur" && neckB) neckB.scale.multiplyScalar(0.9 + 0.12 * clamp(P.neckLen || 1, 0.75, 1.55));
     var dims = { w: size.x * k * sx, h: def.h * sy, d: size.z * k * sz };
     var rig = {
       model: model, holder: holder, wrap: wrap, mixer: mixer, actions: actions,
@@ -18961,7 +19167,7 @@
       animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
       dims: dims, k: k, sx: sx, sy: sy, sz: sz, stage: stage,
       gearScale: clamp(def.h / 1.7, 0.62, 1.15),
-      headBoost: stage === 1 ? 1.22 : 1,
+      headBoost: 1,
       topBins: profileFor(plan, gltf),
       boneList: boneList, chain: [], decor: null
     };
@@ -19015,7 +19221,7 @@
     u.rigged = rig;
     if (u._gearSlots) buildRigGear(rootObj, rig);
     updateRigGear(rootObj);
-    buildRigDecor(rootObj, rig, plan, stage);
+    buildRigDecor(rootObj, rig, plan, opts, pal);
     return rig;
   }
   function buildRigGear(rootObj, rig) {
@@ -19071,9 +19277,9 @@
       sg.tail.position.set(tp.x, tp.y, tp.z - dims.d * 0.04);
     }
   }
-  /* ===== v150：真模型的成长阶段装甲/晶簇（挂骨骼位置，随动画走，不新增外部资源） =====
-   * stage3 机甲：背脊青色中线 + 腕/踝四环；stage4 究极：再加从肩后沿背脊到尾的晶簇（青/黄交替）。
-   * 头部、颈、胸、尾尖留白，给头饰/纹章/手持等装备挂点；装饰尺寸按模型包络缩放。 */
+  /* ===== v151：成年真模型的物种特征（骨骼比例在 makeRig 里已按 p 调；这里生成 flags 专属几何件） =====
+   * 背板/背帆/背刺/羽冠/颈盾/角/尾锤/花纹都挂到骨骼或背脊采样点上，随真模型动画一起动；
+   * 头/颈/胸/尾装备挂点仍留白，不覆盖 7 槽装备。 */
   function boneWrapPos(rig, b) {
     if (!b) return null;
     var v = new T.Vector3();
@@ -19081,39 +19287,166 @@
     rig.wrap.worldToLocal(v);
     return v;
   }
-  function buildRigDecor(rootObj, rig, plan, stage) {
-    if (!rig || stage < 3) return;
-    var dims = rig.dims, grp = new T.Group();
+  function rigBoneAnchor(rootObj, rig, bone, wrapRestPos) {
+    if (!bone) return null;
+    rootObj.updateMatrixWorld(true);
+    var w = new T.Vector3(wrapRestPos.x, wrapRestPos.y, wrapRestPos.z);
+    rig.wrap.localToWorld(w);
+    var local = w.clone().applyMatrix4(new T.Matrix4().copy(bone.matrixWorld).invert());
+    var wrapQ = new T.Quaternion(), boneQ = new T.Quaternion();
+    rig.wrap.getWorldQuaternion(wrapQ);
+    bone.getWorldQuaternion(boneQ);
+    var anchor = new T.Object3D();
+    anchor.position.copy(local);
+    anchor.quaternion.copy(boneQ.invert().multiply(wrapQ));
+    bone.add(anchor);
+    return anchor;
+  }
+  function buildRigDecor(rootObj, rig, plan, opts, pal) {
+    if (!rig) return;
+    opts = opts || {};
+    var sp = speciesInfo(opts.seed);
+    var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
+    var seed = opts.seed, pat = speciesPattern(opts, sp);
+    var dims = rig.dims, bl = rig.boneList || {};
+    var grp = new T.Group();
     rootObj.add(grp);
-    var dec = { root: grp, lineT: [0.12, 0.38, 0.64, 0.92], line: [], rings: [], crystals: [] };
-    var lineGeo = merge([{ g: prim.box(1, 1, 1), c: 0x7fe0ff }]);
-    var lw = Math.max(0.025, dims.w * 0.06), lh = Math.max(0.012, dims.h * 0.015);
-    for (var i = 0; i < dec.lineT.length; i++) {
-      var lm = new T.Mesh(lineGeo, vcMat);
-      lm.scale.set(lw, lh, 0.1);
-      grp.add(lm);
-      dec.line.push(lm);
+    var dec = { root: grp, pins: [], anchors: [] };
+    var accC = pal.accent, hornC = pal.horn, bodyC = pal.body, bellyC = pal.belly;
+    var darkC = mixHex(accC, 0x24160f, 0.5);
+    var hr = Math.min(dims.h * 0.22, Math.max(0.16, dims.w * 0.42));
+    function addPin(parts, t, yOff) {
+      if (!parts || !parts.length) return;
+      var m = new T.Mesh(merge(parts), vcMat);
+      grp.add(m);
+      dec.pins.push({ mesh: m, t: t, yOff: yOff || 0 });
     }
-    var ringBones = (rig.boneList && rig.boneList.rings) || [];
-    ringBones.forEach(function (b) {
-      var R = Math.max(0.06, dims.h * 0.075);
-      var rg = merge([{ g: prim.torus(R, R * 0.18, 6, 16), c: 0x7fe0ff, r: [Math.PI / 2, 0, 0] }]);
-      var rm = new T.Mesh(rg, vcMat);
-      grp.add(rm);
-      dec.rings.push({ mesh: rm, bone: b });
-    });
-    if (stage >= 4) {
-      var cols = [0x7fe0ff, 0xffe066, 0x7fe0ff, 0xffe066, 0x7fe0ff];
-      for (var ci = 0; ci < cols.length; ci++) {
-        var cr = Math.max(0.03, dims.h * (0.046 - ci * 0.005));
-        var ch = Math.max(0.12, dims.h * (0.20 - ci * 0.018));
-        var cg = merge([{ g: prim.cone(cr, ch, 5), c: cols[ci] }]);
-        var cm = new T.Mesh(cg, vcMat);
-        cm.userData.crystalH = ch;
-        grp.add(cm);
-        dec.crystals.push(cm);
+    function addBound(bone, restPos, parts) {
+      if (!bone || !parts || !parts.length) return;
+      var anchor = rigBoneAnchor(rootObj, rig, bone, restPos);
+      if (!anchor) return;
+      var m = new T.Mesh(merge(parts), vcMat);
+      anchor.add(m);
+      dec.anchors.push({ anchor: anchor, mesh: m });
+    }
+    /* ---- 头部特征（挂 Head 骨） ---- */
+    var headPos = bl.head ? boneWrapPos(rig, bl.head) : new T.Vector3(0, dims.h * 0.82, dims.d * 0.2);
+    var hp = [];
+    if (plan === "cera") {
+      var frill = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
+      var hornN = F.horns != null ? F.horns : 3;
+      if (frill >= 0.35) {
+        hp.push({ g: prim.cyl(0.85 * hr * frill, 0.9 * hr * frill, 0.18 * hr, 12), c: accC, p: [0, 0.05 * hr, -0.5 * hr], r: [Math.PI / 2, 0, 0] });
+        for (var fi = 0; fi < 5; fi++) {
+          var fa = 0.5 + fi * 0.55;
+          hp.push({ g: prim.cone(0.15 * hr, 0.34 * hr, 4), c: hornC, p: [Math.cos(fa) * 0.82 * hr * frill, 0.05 * hr + Math.sin(fa) * 0.82 * hr * frill, -0.58 * hr], r: [Math.PI / 2, 0, 0] });
+        }
+      }
+      if (hornN >= 2) for (var hj = -1; hj <= 1; hj += 2) hp.push({ g: prim.cone(0.17 * hr, 0.95 * hr, 5), c: hornC, p: [hj * 0.42 * hr, 0.5 * hr, 0.16 * hr], r: [-0.45, 0, hj * -0.22] });
+      if (hornN >= 1) hp.push({ g: prim.cone(0.15 * hr, hornN >= 3 ? 0.6 * hr : 0.4 * hr, 5), c: hornC, p: [0, 0.05 * hr, 1.1 * hr], r: [0.35, 0, 0] });
+    } else if (plan === "ther") {
+      if (F.brow) for (var bh = -1; bh <= 1; bh += 2) hp.push({ g: prim.cone(0.15 * hr, 0.46 * hr, 4), c: accC, p: [bh * 0.44 * hr, 0.46 * hr, 0.18 * hr], r: [-0.5, 0, bh * 0.3] });
+      if (F.crest) for (var ch = -1; ch <= 1; ch += 2) hp.push({ g: prim.cone(0.26 * hr, 0.55 * hr, 4), c: accC, p: [ch * 0.26 * hr, 0.55 * hr, 0.02 * hr], s: [0.35, 1, 1.1] });
+      if (F.horn) hp.push({ g: prim.cone(0.16 * hr, 0.42 * hr, 5), c: hornC, p: [0, 0.1 * hr, 1.05 * hr], r: [0.35, 0, 0] });
+    } else if (plan === "rapt") {
+      if (F.feather || F.crest) for (var rk = 0; rk < 3; rk++) hp.push({ g: prim.cone(0.14 * hr, 0.62 * hr, 4), c: accC, p: [(rk - 1) * 0.2 * hr, 0.62 * hr, -0.06 * hr], r: [-0.95, 0, (rk - 1) * 0.28] });
+      else hp.push({ g: prim.cone(0.11 * hr, 0.36 * hr, 4), c: accC, p: [0, 0.58 * hr, -0.04 * hr], r: [-0.9, 0, 0] });
+    } else if (plan === "anky") {
+      for (var ah = -1; ah <= 1; ah += 2) hp.push({ g: prim.cone(0.14 * hr, 0.46 * hr, 4), c: hornC, p: [ah * 0.68 * hr, 0.22 * hr, -0.05 * hr], r: [0, 0, ah * -0.95] });
+      if (F.horn) hp.push({ g: prim.cone(0.16 * hr, 0.4 * hr, 5), c: hornC, p: [0, -0.12 * hr, 1.0 * hr], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "steg") {
+      if (F.horn) hp.push({ g: prim.cone(0.13 * hr, 0.3 * hr, 5), c: hornC, p: [0, 0.56 * hr, 0.3 * hr] });
+    } else if (plan === "spin") {
+      hp.push({ g: prim.cone(0.14 * hr, 0.55 * hr, 4), c: accC, p: [0, 0.58 * hr, -0.06 * hr], r: [-0.85, 0, 0] });
+    } else if (plan === "pter") {
+      if (F.crest) hp.push({ g: prim.cone(0.16 * hr, 0.55 * hr, 5), c: accC, p: [0, 0.58 * hr, -0.2 * hr], r: [-1.05, 0, 0] });
+    } else if (plan === "saur" && F.crest) {
+      hp.push({ g: prim.cyl(0.52 * hr, 0.55 * hr, 0.16 * hr, 10), c: accC, p: [0, 0.42 * hr, -0.02 * hr], r: [Math.PI / 2, 0, 0] });
+    }
+    addBound(bl.head, headPos, hp);
+
+    /* ---- 背脊沿线特征（挂背脊采样链 pin，随动画弯曲） ---- */
+    var hasFeat = false;
+    if (plan === "steg") {
+      var pn = Math.max(2, Math.min(7, F.plates || 5));
+      var pStyle2 = F.plateStyle || 0;
+      for (var pi = 0; pi < pn; pi++) {
+        var tt = 0.1 + 0.84 * (pn === 1 ? 0.5 : pi / (pn - 1));
+        var big = pi % 2 === 0;
+        var hh = dims.h * (big ? 0.21 : 0.15);
+        var plateParts = [];
+        if (pStyle2 === 1) plateParts.push({ g: prim.oct(hh * 0.55, 0), c: accC, p: [0, hh * 0.5, 0], s: [0.3, 1.2, 0.7] });
+        else plateParts.push({ g: prim.cone(hh * (pStyle2 === 2 ? 0.5 : 0.44), pStyle2 === 2 ? hh * 1.45 : hh * 1.1, 4), c: accC, p: [0, hh * 0.55, 0], s: [0.3, 1, 1] });
+        if (pi % 2) plateParts.push({ g: prim.oct(hh * 0.16, 0), c: hornC, p: [0, hh * 0.2, 0] });
+        addPin(plateParts, tt);
+      }
+      hasFeat = true;
+    } else if (plan === "spin") {
+      var sailP = clamp(P.sail || 1, 0.5, 1.2);
+      for (var si = 0; si < 4; si++) {
+        var st = 0.12 + si * 0.17;
+        var shh = dims.h * (si === 1 || si === 2 ? 0.42 : 0.3) * sailP;
+        var fp = [
+          { g: prim.sph(1, 10, 6), c: accC, p: [0, shh * 0.42, 0], s: [Math.max(0.04, dims.w * 0.055), shh * 0.5, dims.d * 0.14] },
+          { g: prim.cone(0.04 * dims.h, shh * 0.5, 4), c: darkC, p: [0, shh * 0.75, 0] }
+        ];
+        addPin(fp, st);
+      }
+      hasFeat = true;
+    } else if (plan === "anky") {
+      var sn = Math.max(1, Math.min(4, F.spikes || 2));
+      for (var ai = 0; ai < 3; ai++) {
+        var at2 = 0.16 + ai * 0.2;
+        var ap = [];
+        if (ai < sn) for (var ad = -1; ad <= 1; ad += 2) ap.push({ g: prim.cone(0.05 * dims.h, 0.16 * dims.h, 4), c: hornC, p: [ad * dims.w * 0.34, 0.03 * dims.h, 0], r: [0, 0, ad * -1.05] });
+        ap.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 0.01 * dims.h, 0], s: [dims.w * 0.24, 0.05 * dims.h, dims.d * 0.06] });
+        addPin(ap, at2);
+      }
+      if (F.club && bl.tailChain && bl.tailChain.length) {
+        var tipB = bl.tailChain[bl.tailChain.length - 1];
+        var tipPos = boneWrapPos(rig, tipB) || headPos;
+        var cp = [
+          { g: prim.sph(0.2 * dims.h, 9, 7), c: accC, p: [0, 0, -0.06 * dims.d], s: [0.9, 0.85, 0.9] },
+          { g: prim.cone(0.05 * dims.h, 0.16 * dims.h, 4), c: hornC, p: [0, 0.16 * dims.h, -0.06 * dims.d] }
+        ];
+        for (var ck = 0; ck < 4; ck++) {
+          var ca = ck * Math.PI / 2 + 0.6;
+          cp.push({ g: prim.cone(0.045 * dims.h, 0.14 * dims.h, 4), c: hornC, p: [Math.cos(ca) * 0.16 * dims.h, Math.sin(ca) * 0.16 * dims.h, -0.06 * dims.d], r: [0, 0, -ca + Math.PI / 2] });
+        }
+        addBound(tipB, tipPos, cp);
+      }
+      hasFeat = true;
+    } else if (plan === "ther") {
+      if (F.spikes) {
+        for (var ti = 0; ti < 4; ti++) addPin([{ g: prim.cone(0.05 * dims.h, 0.11 * dims.h, 4), c: accC, p: [0, 0.055 * dims.h, 0] }], 0.18 + ti * 0.14);
+        hasFeat = true;
+      }
+    } else if (plan === "rapt") {
+      if (F.feather) {
+        for (var ri = 0; ri < 4; ri++) addPin([{ g: prim.cone(0.05 * dims.h, 0.15 * dims.h, 4), c: accC, p: [0, 0.07 * dims.h, 0], r: [-0.55, 0, 0] }], 0.18 + ri * 0.15);
+        hasFeat = true;
+      }
+    } else if (plan === "saur") {
+      for (var sr = 0; sr < 4; sr++) addPin([{ g: prim.cone(0.05 * dims.h, 0.10 * dims.h, 4), c: accC, p: [0, 0.05 * dims.h, 0] }], 0.16 + sr * 0.16);
+      hasFeat = true;
+    }
+    /* 未知/无特征物种：按 id 哈希加 1-2 个小背刺，保证确定性的几何差异 */
+    if (!hasFeat) {
+      var hcnt = 1 + (hashStr(String(seed == null ? "x" : seed)) % 2);
+      for (var hy = 0; hy < hcnt; hy++) addPin([{ g: prim.cone(0.045 * dims.h, (0.09 + 0.02 * hy) * dims.h, 4), c: accC, p: [0, 0.05 * dims.h, 0] }], 0.22 + hy * 0.16);
+    }
+    /* 花纹：按 pattern 在背脊加斑点/菱形/条纹 */
+    if (pat === 1) {
+      for (var s1 = 0; s1 < 3; s1++) addPin([{ g: prim.box(dims.w * 0.7, 0.025 * dims.h, Math.max(0.04, dims.d * 0.035)), c: accC, p: [0, 0.012 * dims.h, 0] }], 0.25 + s1 * 0.2);
+    } else if (pat === 2 || pat === 3) {
+      for (var s2 = 0; s2 < 4; s2++) {
+        var sp = pat === 3 ? prim.oct(0.055 * dims.h, 0) : prim.sph(0.05 * dims.h, 6, 4);
+        addPin([{ g: sp, c: s2 % 2 ? darkC : accC, p: [0, 0.025 * dims.h, 0], s: pat === 3 ? [0.8, 0.4, 1.3] : [1, 0.5, 1.2] }], 0.24 + s2 * 0.16);
       }
     }
+    /* id 哈希微差异：同特征物种也按 seed 长出 1-3 个小背棱，保证确定性几何差异 */
+    var adn = hashStr(String(seed == null ? "x" : seed)) % 3;
+    for (var adi = 0; adi <= adn; adi++) addPin([{ g: prim.cone(0.028 * dims.h, 0.065 * dims.h, 4), c: darkC, p: [0, 0.032 * dims.h, 0] }], 0.2 + adi * 0.13);
     rig.decor = dec;
     updateRigDecor(rootObj);
   }
@@ -19121,6 +19454,7 @@
     var u = rootObj && rootObj.userData, rig = u && u.rigged;
     if (!rig || !rig.decor) return;
     var dec = rig.decor, ch = rig.chain || [];
+    if (!dec.pins.length) return;
     rootObj.updateMatrixWorld(true);
     var cps = [];
     for (var i = 0; i < ch.length; i++) {
@@ -19131,48 +19465,22 @@
     }
     function at(t) {
       if (!cps.length) return null;
-      if (cps.length === 1) return cps[0].clone();
+      if (cps.length === 1) return cps[0];
       var f = clamp(t, 0, 1) * (cps.length - 1);
       var a = Math.floor(f), r = f - a, bi = Math.min(cps.length - 1, a + 1);
       return cps[a].clone().lerp(cps[bi], r);
     }
-    var li, lp, ri, rb, rv, ci, cp, cm, zAxis = new T.Vector3(0, 0, 1);
-    for (li = 0; li < dec.line.length; li++) {
-      var t0 = dec.lineT[li];
-      lp = at(t0);
-      if (!lp) { dec.line[li].visible = false; continue; }
-      dec.line[li].visible = true;
-      dec.line[li].position.copy(lp);
-      /* 沿背脊切线拉长并转向，四段连成一条连续青线（不是四个点） */
-      var tA = li ? (dec.lineT[li - 1] + t0) / 2 : Math.max(0, t0 - 0.08);
-      var tB = li < dec.line.length - 1 ? (t0 + dec.lineT[li + 1]) / 2 : Math.min(1, t0 + 0.08);
-      var pA = at(tA), pB = at(tB);
-      if (pA && pB) {
-        var tg = pB.clone().sub(pA), tl = tg.length();
-        if (tl > 1e-4) {
-          dec.line[li].quaternion.setFromUnitVectors(zAxis, tg.multiplyScalar(1 / tl));
-          dec.line[li].scale.z = tl * 1.12;
-        }
-      }
-    }
-    for (ri = 0; ri < dec.rings.length; ri++) {
-      rb = dec.rings[ri].bone;
-      rv = rb ? boneWrapPos(rig, rb) : null;
-      if (!rv) { dec.rings[ri].mesh.visible = false; continue; }
-      dec.rings[ri].mesh.visible = true;
-      dec.rings[ri].mesh.position.copy(rv);
-    }
-    for (ci = 0; ci < dec.crystals.length; ci++) {
-      cp = at(0.16 + ci * (0.78 / Math.max(1, dec.crystals.length - 1)));
-      if (!cp) { dec.crystals[ci].visible = false; continue; }
-      cm = dec.crystals[ci];
-      cm.visible = true;
-      cm.position.set(cp.x, cp.y + (cm.userData.crystalH || 0.2) * 0.42, cp.z);
+    for (var pi = 0; pi < dec.pins.length; pi++) {
+      var pin = dec.pins[pi];
+      var pt = at(pin.t);
+      if (!pt) { pin.mesh.visible = false; continue; }
+      pin.mesh.visible = true;
+      pin.mesh.position.set(pt.x, pt.y + pin.yOff, pt.z);
     }
   }
   function upgradeDino(rootObj, plan, opts, gltf, pal) {
     var u = rootObj && rootObj.userData;
-    if (!u || u._disposed || u.rigged || u.rigFailed) return;
+    if (!u || u._disposed || (u.rigged && u.rigged.mixer) || u.rigFailed) return;
     try { makeRig(rootObj, plan, opts, gltf, pal || paletteFor(plan, opts.seed, opts.hue)); }
     catch (e) { u.rigFailed = true; }
   }
@@ -19197,7 +19505,13 @@
   }
   G3D.playAnim = function (rootObj, name, opts) {
     var u = rootObj && rootObj.userData;
-    if (!u || !u.rigged || u.tired) return false;
+    if (!u || u.tired) return false;
+    if (u._procAnim && !(u.rigged && u.rigged.mixer)) {
+      /* v151：独立程序化阶段（幼年/机甲/究极）也支持攻击/跳跃一次性动作；成年程序化降级保持返回 false */
+      u._act = { t0: (u._lastT != null ? u._lastT : 0), dur: name === "jump" ? 0.55 : 0.45, name: name || "attack" };
+      return true;
+    }
+    if (!u.rigged || !u.rigged.mixer) return false;
     var rig = u.rigged;
     var act = rig.actions[name] || (name === "attack" ? rig.actions.jump : null) || rig.actions.attack || rig.actions.jump;
     if (!act) return false;
@@ -19237,13 +19551,951 @@
     return null;
   };
 
+  /* v151：7 槽装备生成器——独立成函数，五阶段共用；返回经典身体坐标系的部件列表，各阶段按自身比例缩放挂到对应分组 */
+  function gearPartsFromOpts(opts) {
+    /* ---------- 装备：7 槽圆润简模，合进已有分组几何（不增 draw call，动画自动带上） ---------- */
+    var gearList = [], gBody = [], gHead = [], gTail = [], gearSlots = {}, auraHex = null;
+    if (opts.equip && GLOBAL.DATA && GLOBAL.DATA.gearById) {
+      var slotOrder = ["weapon", "back", "badge", "handheld", "headwear", "tail", "aura"];
+      for (var gi = 0; gi < slotOrder.length; gi++) {
+        var gslot = slotOrder[gi], gid = opts.equip[gslot];
+        if (!gid) continue;
+        var item = GLOBAL.DATA.gearById(gid);
+        if (item) gearList.push({ slot: gslot, item: item, tier: item.tier || 1 });
+      }
+    }
+    for (var gj = 0; gj < gearList.length; gj++) {
+      var gg = gearList[gj], slot = gg.slot, tier = gg.tier;
+      var baseC = new T.Color(gg.item.color || "#9aa7c7").getHex();
+      var glowC = new T.Color(gg.item.glow || gg.item.color || "#ffd86a").getHex();
+      var steelC = mixHex("#cfd8e6", baseC, 0.28);
+      var __s0 = gHead.length, __s1 = gTail.length, __s2 = gBody.length;
+      if (slot === "headwear") {
+        gHead.push({ g: prim.cyl(0.29, 0.31, 0.09, 14), c: steelC, p: [0, 0.3, -0.02], r: [0.06, 0, 0] });
+        var tips = tier >= 4 ? 5 : (tier >= 2 ? 3 : 1);
+        for (var k = 0; k < tips; k++) {
+          var ang = tips === 1 ? 0 : (-0.85 + 1.7 * k / (tips - 1));
+          gHead.push({ g: prim.cone(0.05, 0.14 + tier * 0.022, 5), c: glowC, p: [Math.sin(ang) * 0.25, 0.4 + (tier >= 3 ? 0.02 : 0), 0.14 + Math.cos(ang) * 0.1] });
+        }
+        if (tier >= 2) gHead.push({ g: prim.oct(0.07 + 0.012 * tier), c: glowC, p: [0, 0.37, 0.21] });
+        if (tier >= 4) {
+          gHead.push({ g: prim.cone(0.08, 0.24, 5), c: baseC, p: [0.34, 0.36, -0.02], r: [0, 0, -0.65] });
+          gHead.push({ g: prim.cone(0.08, 0.24, 5), c: baseC, p: [-0.34, 0.36, -0.02], r: [0, 0, 0.65] });
+        }
+        if (tier >= 5) gHead.push({ g: prim.torus(0.23, 0.025, 6, 16), c: glowC, p: [0, 0.6, -0.02], r: [Math.PI / 2, 0, 0] });
+      } else if (slot === "back") {
+        /* v148b：背饰整体外移 0.14 / 上移 0.04，不再被臀部球体埋住（审美官采样 54% 在体内） */
+        if (tier <= 1) {
+          gBody.push({ g: prim.sph(1, 10, 8), c: baseC, p: [0, 1.32, -0.9], s: [0.23, 0.27, 0.16] });
+          gBody.push({ g: prim.torus(0.11, 0.022, 5, 12), c: steelC, p: [0, 1.51, -0.9], r: [Math.PI / 2, 0, 0] });
+        } else {
+          gBody.push({ g: prim.sph(1, 12, 8), c: baseC, p: [0, 1.04, -0.94], s: [0.36, 0.4, 0.05], r: [0.16, 0, 0] });
+          gBody.push({ g: prim.sph(1, 8, 6), c: glowC, p: [0, 1.38, -0.9], s: [0.2, 0.055, 0.08] });
+          if (tier >= 3) {
+            var wspan = 0.9 + 0.18 * (tier - 3);
+            for (var ws = -1; ws <= 1; ws += 2) {
+              gBody.push({ g: prim.sph(1, 10, 6), c: baseC, p: [ws * 0.46, 1.4, -0.56], s: [0.34 * wspan, 0.05, 0.2], r: [0.1, ws * -0.4, ws * 0.35] });
+              gBody.push({ g: prim.cone(0.06, 0.28, 5), c: glowC, p: [ws * 0.75, 1.56, -0.74], r: [0, 0, ws * -0.55] });
+            }
+          }
+        }
+      } else if (slot === "weapon") {
+        var wx = 0.55, wy = 1.14, wz = 0.42;
+        gBody.push({ g: prim.cyl(0.035, 0.042, 0.26, 7), c: 0x6b4a2f, p: [wx, wy, wz], r: [0.2, 0, -0.18] });
+        gBody.push({ g: prim.sph(1, 9, 6), c: steelC, p: [wx - 0.03, wy + 0.15, wz + 0.04], s: [0.15, 0.04, 0.055], r: [0.2, 0, -0.18] });
+        gBody.push({ g: prim.sph(1, 9, 7), c: steelC, p: [wx - 0.1, wy + 0.43 + 0.03 * tier, wz + 0.12], s: [0.06, 0.3 + 0.03 * tier, 0.035], r: [0.2, 0, -0.18] });
+        gBody.push({ g: prim.cone(0.055, 0.16, 5), c: glowC, p: [wx - 0.16, wy + 0.78 + 0.06 * tier, wz + 0.2], r: [0.2, 0, -0.18] });
+        if (tier >= 3) gBody.push({ g: prim.oct(0.07), c: glowC, p: [wx - 0.02, wy + 0.15, wz + 0.05] });
+      } else if (slot === "handheld") {
+        var hx = -0.52, hy = 1.06, hz = 0.44;
+        gBody.push({ g: prim.sph(0.15 + 0.012 * tier, 11, 9), c: baseC, p: [hx, hy, hz] });
+        gBody.push({ g: prim.torus(0.17 + 0.012 * tier, 0.022, 6, 14), c: glowC, p: [hx, hy, hz], r: [0.5, 0.35, 0] });
+        gBody.push({ g: prim.sph(0.04, 6, 5), c: 0xffffff, p: [hx - 0.04, hy + 0.06, hz + 0.1] });
+      } else if (slot === "badge") {
+        gBody.push({ g: prim.torus(0.155 + 0.01 * tier, 0.02, 6, 16), c: steelC, p: [0, 1.1, 0.92], s: [0.9, 1.1, 0.5] });
+        gBody.push({ g: prim.oct(0.13 + 0.01 * tier), c: baseC, p: [0, 1.1, 0.92], s: [0.85, 1.1, 0.35] });
+        gBody.push({ g: prim.oct(0.075 + 0.008 * tier), c: glowC, p: [0, 1.1, 0.98], s: [0.8, 1, 0.3] });
+      } else if (slot === "tail") {
+        var tz = -0.34;
+        gTail.push({ g: prim.torus(0.25, 0.05, 6, 14), c: baseC, p: [0, 0.02, tz] });
+        gTail.push({ g: prim.sph(0.075, 7, 6), c: glowC, p: [0, -0.29, tz] });
+        if (tier >= 3) gTail.push({ g: prim.cone(0.08, 0.28, 5), c: glowC, p: [0, 0.26, tz], r: [0.2, 0, 0] });
+      } else if (slot === "aura") {
+        auraHex = glowC;
+      }
+      gearSlots[slot] = slot === "headwear" ? gHead.slice(__s0) : (slot === "tail" ? gTail.slice(__s1) : (slot === "aura" ? [] : gBody.slice(__s2)));
+    }
+    return { gearList: gearList, gBody: gBody, gHead: gHead, gTail: gTail, gearSlots: gearSlots, auraHex: auraHex };
+  }
+  /* v151：五阶段共用的装备装配——按槽位把经典坐标系的装备平移到本阶段挂点，不悬浮、不混进错误分组 */
+  function addProcGear(root, inner, headGroup, tailGroup, opts, pack, headR, tailLen, cfg) {
+    cfg = cfg || {};
+    var anchors = cfg.anchors || {};
+    var centers = { back: [0, 1.2, -0.8], badge: [0, 1.1, 0.92], weapon: [0.55, 1.14, 0.42], handheld: [-0.52, 1.06, 0.44] };
+    var gs = cfg.gearScale || 1;
+    ["back", "badge", "weapon", "handheld"].forEach(function (slot) {
+      var parts = pack.gearSlots && pack.gearSlots[slot];
+      var anchor = anchors[slot];
+      if (!parts || !parts.length || !anchor) return;
+      var c0 = centers[slot];
+      var geo = merge(parts);
+      geo.translate(-c0[0], -c0[1], -c0[2]);
+      var m = new T.Mesh(geo, vcMat);
+      m.scale.setScalar(gs);
+      m.position.set(anchor[0], anchor[1], anchor[2]);
+      inner.add(m);
+    });
+    if (pack.gearSlots && pack.gearSlots.headwear && pack.gearSlots.headwear.length) {
+      var hm = new T.Mesh(merge(pack.gearSlots.headwear), vcMat);
+      hm.scale.setScalar((headR / 0.38) * (cfg.headGearScale || 1));
+      headGroup.add(hm);
+    }
+    if (pack.gearSlots && pack.gearSlots.tail && pack.gearSlots.tail.length) {
+      var tm = new T.Mesh(merge(pack.gearSlots.tail), vcMat);
+      tm.scale.setScalar(cfg.tailScale || 1);
+      tailGroup.add(tm);
+    }
+    var auraMesh = null;
+    if (pack.auraHex != null) {
+      var R = cfg.auraR || 0.72;
+      auraMesh = new T.Mesh(prim.torus(R, R * 0.05, 6, 22), auraMat(pack.auraHex));
+      auraMesh.rotation.x = Math.PI / 2;
+      auraMesh.position.y = 0.05;
+      root.add(auraMesh);
+    }
+    var info = null;
+    if (pack.gearList && pack.gearList.length) {
+      info = { slots: pack.gearList.map(function (g) { return g.slot; }), count: pack.gearList.length };
+    }
+    return { gear: info, aura: auraMesh };
+  }
+
+  /* v151：程序化阶段也给出只读包围尺寸（供小岛/大吃小标签高度与遭遇半径使用）；
+   * 用轻量 rigged.dims 代理，不带 mixer，引擎里所有真骨骼分支都要求 rigged.mixer 才走。 */
+  function procDims(inner) {
+    try {
+      inner.updateMatrixWorld(true);
+      var box = new T.Box3().setFromObject(inner);
+      var sz = box.getSize(new T.Vector3());
+      return { w: Math.max(0.1, sz.x), h: Math.max(0.1, sz.y), d: Math.max(0.1, sz.z) };
+    } catch (e) { return { w: 1, h: 1.8, d: 1.8 }; }
+  }
+  /* ---------- 幼年（stage 1）：独立幼体构建（不是成年模型缩放） ----------
+   * 大圆头 + 大眼 + 圆肚 + 短粗四肢 + 短尾；按 plan/flags 长幼体专属小角/小冠/小背板/小帆/小翼/小尾锤/绒毛，
+   * 再按 pattern/seed 上斑纹。gear 用同一套 7 槽，按幼体比例挂到对应分组。 */
+  function buildJuvenile(plan, opts, pal, s, sp) {
+    opts = opts || {};
+    var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
+    var palJ = stagePalette(pal, 1);
+    var bodyC = palJ.body, bellyC = palJ.belly, accC = palJ.accent, hornC = pal.horn;
+    var darkC = mixHex(accC, 0x24160f, 0.42);
+    var clawC = mixHex(hornC, 0xffffff, 0.32);
+    var blushC = mixHex(bellyC, 0xef8f93, 0.55);
+    var seed = opts.seed, pat = speciesPattern(opts, sp);
+    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    var isSaur = plan === "saur";
+    var speciesScale = clamp(P.s || 1, 0.78, 1.18) * 0.97;
+    var root = new T.Group(), inner = new T.Group();
+    root.add(inner);
+    var sh = new T.Mesh(prim.circle(0.62, 18), blobMat);
+    sh.rotation.x = -Math.PI / 2; sh.scale.set(1.05, 1.18, 1); sh.position.y = 0.025; root.add(sh);
+
+    /* 圆肚子躯干 */
+    var bp = [];
+    bp.push({ g: prim.sph(1, 14, 10), c: bodyC, p: [0, 0.75, 0], s: [0.64, 0.56, 0.70] });
+    bp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, 0.88, 0.26], s: [0.48, 0.44, 0.46] });
+    bp.push({ g: prim.sph(1, 12, 9), c: bellyC, p: [0, 0.67, 0.31], s: [0.50, 0.44, 0.48] });
+    addBodyPattern(bp, pat, seed, [0, 0.82, 0.02], [0.55, 0.5, 0.6], [accC, darkC], 4);
+    var jTier = speciesTier(opts, sp);
+    var jRank = (hashStr(String(seed == null ? "x" : seed)) % 3) + (jTier >= 3 ? 1 : 0);
+    for (var jx = 0; jx <= jRank; jx++) bp.push({ g: prim.cone(0.035, 0.085, 4), c: accC, p: [(jx % 2 ? 1 : -1) * 0.22, 1.27 + 0.01 * jx, 0.2 - jx * 0.13], s: [0.5, 1, 1] });
+
+    /* 腿：短粗，脚掌圆 */
+    var legs = [], legGeo, legPos;
+    if (biped) {
+      legGeo = merge([
+        { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.08, 0.02], s: [0.2, 0.22, 0.22] },
+        { g: prim.cyl(0.13, 0.15, 0.26, 9), c: bodyC, p: [0, -0.25, 0.02] },
+        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.39, 0.1], s: [0.19, 0.1, 0.27] },
+        { g: prim.cone(0.045, 0.1, 4), c: clawC, p: [0, -0.41, 0.32], r: [Math.PI / 2, 0, 0] },
+        { g: prim.cone(0.04, 0.095, 4), c: clawC, p: [0.1, -0.41, 0.27], r: [Math.PI / 2, 0, 0.3] },
+        { g: prim.cone(0.04, 0.095, 4), c: clawC, p: [-0.1, -0.41, 0.27], r: [Math.PI / 2, 0, -0.3] }
+      ]);
+      legPos = [[0.28, 0.48, -0.04], [-0.28, 0.48, -0.04]];
+    } else {
+      legGeo = merge([
+        { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.06, 0], s: [0.2, 0.2, 0.2] },
+        { g: prim.cyl(0.14, 0.16, 0.24, 9), c: bodyC, p: [0, -0.22, 0] },
+        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.34, 0.06], s: [0.18, 0.1, 0.25] },
+        { g: prim.cone(0.045, 0.1, 4), c: clawC, p: [0, -0.36, 0.29], r: [Math.PI / 2, 0, 0] }
+      ]);
+      legPos = [[0.32, 0.46, 0.22], [-0.32, 0.46, 0.22], [0.32, 0.46, -0.22], [-0.32, 0.46, -0.22]];
+    }
+    var legScale = clamp(P.leg || 1, 0.82, 1.15);
+    legPos.forEach(function (pos) {
+      var m = new T.Mesh(legGeo, vcMat);
+      m.position.set(pos[0], pos[1] * legScale, pos[2]);
+      inner.add(m); legs.push(m);
+    });
+
+    /* 短尾 + 幼体版小特征 */
+    var tailLen = (isSaur ? 0.82 : (plan === "anky" ? 0.55 : (plan === "pter" ? 0.42 : 0.6))) * clamp(P.tail || 1, 0.7, 1.45);
+    var tp = [];
+    addSeg(tp, 0, 0, 0, 0, -0.02, -tailLen * 0.55, 0.2, 0.14, bodyC, 9);
+    addSeg(tp, 0, -0.02, -tailLen * 0.55, 0, -0.06, -tailLen, 0.14, 0.055, bodyC, 8);
+    tp.push({ g: prim.sph(0.1, 8, 6), c: accC, p: [0, -0.07, -tailLen] });
+    if (plan === "steg") {
+      for (var ti = 0; ti < 3; ti++) tp.push({ g: prim.cone(0.1 - ti * 0.015, 0.19 - ti * 0.03, 4), c: accC, p: [0, 0.13, -tailLen * (0.3 + ti * 0.23)], s: [0.45, 1, 1] });
+    } else if (plan === "anky" && F.club) {
+      tp.push({ g: prim.sph(0.17, 9, 6), c: accC, p: [0, -0.06, -tailLen - 0.04] });
+    } else if (plan === "rapt" && F.feather) {
+      for (var tf = 0; tf < 3; tf++) tp.push({ g: prim.cone(0.05, 0.18, 4), c: accC, p: [0, 0.11, -tailLen * (0.26 + tf * 0.23)], r: [-0.45, 0, 0] });
+    } else if (isSaur || plan === "spin" || ((plan === "ther") && F.spikes)) {
+      for (var tp2 = 0; tp2 < 3; tp2++) tp.push({ g: prim.cone(0.05, 0.12, 4), c: accC, p: [0, 0.12, -tailLen * (0.26 + tp2 * 0.23)] });
+    }
+    var tailGroup = new T.Group();
+    tailGroup.position.set(0, 0.78, -0.5);
+    tailGroup.add(new T.Mesh(merge(tp), vcMat));
+    inner.add(tailGroup);
+
+    /* 幼体身体专属件：小背板/小帆/背甲/绒毛/长颈 */
+    if (plan === "steg") {
+      var pn = Math.max(3, Math.min(6, F.plates || 4));
+      for (var pi = 0; pi < pn; pi++) {
+        var pf = pi / Math.max(1, pn - 1);
+        bp.push({ g: F.plateStyle === 1 ? prim.oct(0.14, 0) : prim.cone(0.12, 0.2 + 0.05 * (pi % 2), 4), c: accC, p: [0, 1.2 + 0.03 * (pi % 2), 0.32 - pf * 0.9], s: [0.42, 1, 1] });
+      }
+    } else if (plan === "spin") {
+      var sailH = 0.26 * clamp(P.sail || 1, 0.5, 1.2);
+      bp.push({ g: prim.sph(1, 10, 7), c: accC, p: [0, 1.16 + sailH * 0.5, -0.04], s: [0.08, sailH, 0.46] });
+      for (var si = 0; si < 3; si++) bp.push({ g: prim.cone(0.04, 0.11, 4), c: darkC, p: [0, 1.2 + sailH * 0.6, 0.18 - si * 0.18] });
+    } else if (plan === "anky") {
+      for (var ai = 0; ai < 3; ai++) {
+        bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.15, 0.26 - ai * 0.26], s: [0.36, 0.1, 0.24] });
+        if (ai < Math.min(3, F.spikes || 2)) for (var sd = -1; sd <= 1; sd += 2) bp.push({ g: prim.cone(0.05, 0.13, 4), c: hornC, p: [sd * 0.35, 1.12, 0.26 - ai * 0.26], r: [0, 0, sd * -1.1] });
+      }
+    } else if (plan === "ther") {
+      if (F.spikes) for (var ts = 0; ts < 4; ts++) bp.push({ g: prim.cone(0.055, 0.13 + (ts === 1 ? 0.04 : 0), 4), c: accC, p: [0, 1.26 - ts * 0.01, 0.26 - ts * 0.2] });
+      if (F.feather) for (var tf2 = 0; tf2 < 3; tf2++) bp.push({ g: prim.cone(0.05, 0.17, 4), c: accC, p: [0, 1.25, 0.24 - tf2 * 0.2], r: [-0.4, 0, 0] });
+    } else if (plan === "rapt") {
+      var rn = F.feather ? 4 : 2;
+      for (var ri = 0; ri < rn; ri++) bp.push({ g: prim.cone(0.055, F.feather ? 0.2 : 0.13, 4), c: accC, p: [0, 1.25, 0.24 - ri * 0.19], r: [-0.45, 0, 0] });
+    } else if (plan === "cera") {
+      bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.2, 0.16], s: [0.14, 0.08, 0.14] });
+      bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.2, -0.08], s: [0.13, 0.08, 0.13] });
+    } else if (isSaur) {
+      var nk = clamp(P.neckLen || 1, 0.75, 1.55);
+      addSeg(bp, 0, 0.95, 0.26, 0, 1.02 + 0.16 * nk, 0.42, 0.24, 0.17, bodyC, 9);
+      bp.push({ g: prim.sph(0.07, 7, 5), c: accC, p: [0, 1.22 + 0.1 * nk, 0.48] });
+    }
+    /* 幼体绒毛：有 feather 特征或按 seed 1/4 的物种，头顶/脸颊/背上长软毛球 */
+    var fluffy = !!F.feather || (F.crest ? hash01(seed, "fluff") > 0.35 : hash01(seed, "fluff") > 0.72);
+    if (fluffy) {
+      for (var fi = 0; fi < 4; fi++) {
+        bp.push({ g: prim.sph(1, 7, 5), c: mixHex(bellyC, 0xffffff, 0.35), p: [(fi % 2 ? 1 : -1) * 0.26, 1.12 + (fi > 1 ? 0.05 : 0), 0.1 - fi * 0.12], s: [0.15, 0.11, 0.15] });
+      }
+    }
+
+    /* 小前肢（双足且非翼龙） */
+    if (biped && plan !== "pter") {
+      var armScale = plan === "rapt" ? 1.15 : (1 + 0.25 * armP(P));
+      for (var as = -1; as <= 1; as += 2) {
+        bp.push({ g: prim.sph(0.11, 8, 6), c: bodyC, p: [as * 0.42, 0.9, 0.3], s: [1, 1, 1.5] });
+        bp.push({ g: prim.cone(0.055, 0.2 * armScale, 5), c: bodyC, p: [as * 0.47, 0.8, 0.42], r: [1.0, 0, as * -0.35] });
+        bp.push({ g: prim.cone(0.03, 0.08, 4), c: clawC, p: [as * 0.5, 0.73, 0.52], r: [1.2, 0, 0] });
+        if (F.sickle || F.claw) bp.push({ g: prim.cone(0.035, 0.13, 4), c: hornC, p: [as * 0.5, 0.7, 0.55], r: [1.9, 0, as * -0.45] });
+      }
+    }
+    /* 幼体小翼（pter） */
+    var wings = [];
+    if (plan === "pter") {
+      var wingSpan = clamp(P.wing || 1, 0.78, 1.35) * 0.72;
+      var wg = merge([
+        { g: prim.sph(1, 9, 6), c: accC, p: [0.34, 0.02, -0.08], s: [0.34, 0.035, 0.24], r: [0.05, 0.25, 0.08] },
+        { g: prim.sph(1, 8, 5), c: bellyC, p: [0.66, 0.1, -0.2], s: [0.24, 0.03, 0.17], r: [0.05, 0.5, 0.14] },
+        { g: prim.cyl(0.04, 0.055, 0.66, 7), c: bodyC, p: [0.31, 0.1, 0.02], r: [0, 0, -1.15] }
+      ]);
+      var wr = new T.Mesh(wg, vcMat), wl = new T.Mesh(wg, vcMat);
+      var grpR = new T.Group(); grpR.position.set(0.3, 1.02, 0.06); grpR.scale.setScalar(wingSpan); grpR.add(wr);
+      var grpL = new T.Group(); grpL.position.set(-0.3, 1.02, 0.06); grpL.scale.set(-wingSpan, wingSpan, wingSpan); grpL.add(wl);
+      inner.add(grpR); inner.add(grpL);
+      wings = [grpL, grpR];
+    }
+    var bodyMesh = new T.Mesh(merge(bp), vcMat);
+    inner.add(bodyMesh);
+
+    /* 大头大眼 */
+    var headR = 0.5;
+    var headY = isSaur ? (1.2 + 0.22 * clamp(P.neckLen || 1, 0.75, 1.55)) : 1.24;
+    var headZ = isSaur ? 0.53 : 0.44;
+    var hp = [];
+    hp.push({ g: prim.sph(headR, 16, 12), c: bodyC, s: [1.03, 0.96, 1.0] });
+    var snoutLen = plan === "spin" ? 0.34 : (plan === "pter" ? 0.44 : (plan === "rapt" ? 0.3 : (plan === "saur" ? 0.24 : 0.28)));
+    var snoutW = plan === "ther" ? 0.32 : (plan === "spin" ? 0.25 : 0.27);
+    hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.1, 0.36 + snoutLen * 0.18], s: [snoutW, 0.25, snoutLen * 0.64] });
+    /* 下颌：与吻部同色系并收进吻部里，不再露出游离的浅色圆片 */
+    hp.push({ g: prim.sph(1, 10, 7), c: mixHex(bodyC, bellyC, 0.4), p: [0, -0.205, 0.35 + snoutLen * 0.14], s: [snoutW * 0.74, 0.075, snoutLen * 0.42] });
+    /* 嘴：吻下黑线 + 幼体两颗小牙（兽脚类） */
+    hp.push({ g: prim.box(snoutW * 1.4, 0.03, snoutLen * 0.66), c: 0x3a2420, p: [0, -0.175, 0.42 + snoutLen * 0.1] });
+    if (plan === "ther" || plan === "rapt" || plan === "spin") {
+      for (var td = -1; td <= 1; td += 2) hp.push({ g: prim.cone(0.028, 0.06, 4), c: 0xfff8e8, p: [td * snoutW * 0.36, -0.17, 0.46 + snoutLen * 0.12], r: [Math.PI, 0, 0] });
+    }
+    if (plan === "pter") {
+      hp.push({ g: prim.cone(0.13, 0.46, 6), c: hornC, p: [0, -0.1, 0.64], r: [Math.PI / 2, 0, 0] });
+      hp.push({ g: prim.cone(0.09, 0.34, 6), c: hornC, p: [0, -0.22, 0.56], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "cera" || plan === "steg" || plan === "anky" || plan === "saur") {
+      hp.push({ g: prim.cone(0.1, 0.16, 5), c: hornC, p: [0, -0.16, 0.56], r: [Math.PI / 2, 0, 0] });
+    }
+    /* 大眼睛：眼白+大瞳孔+双高光+腮红+小鼻点 */
+    for (var es = -1; es <= 1; es += 2) {
+      var ex = es * 0.24;
+      hp.push({ g: prim.sph(0.16, 12, 9), c: 0xffffff, p: [ex, 0.1, 0.38], s: [0.85, 1.05, 0.55] });
+      hp.push({ g: prim.sph(0.11, 10, 8), c: 0x1a1418, p: [ex, 0.09, 0.44], s: [0.88, 1.02, 0.55] });
+      hp.push({ g: prim.sph(0.045, 7, 5), c: 0xffffff, p: [ex - es * 0.025, 0.14, 0.485] });
+      hp.push({ g: prim.sph(0.022, 5, 4), c: 0xffffff, p: [ex + es * 0.045, 0.06, 0.488] });
+      hp.push({ g: prim.sph(0.055, 8, 5), c: blushC, p: [es * 0.32, -0.02, 0.3], s: [0.8, 0.52, 0.28] });
+      hp.push({ g: prim.sph(0.022, 6, 4), c: 0x2a1a16, p: [es * 0.085, -0.01, 0.56 + snoutLen * 0.16] });
+    }
+    /* 头部幼体特征 */
+    if (plan === "cera") {
+      var frillJ = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4) * 0.72;
+      hp.push({ g: prim.cyl(0.5 * frillJ, 0.5 * frillJ, 0.08, 13), c: accC, p: [0, 0.06, -0.26], r: [Math.PI / 2, 0, 0] });
+      for (var fbi = 0; fbi < 4; fbi++) {
+        var fa = 0.6 + fbi * 0.62;
+        hp.push({ g: prim.sph(0.06, 7, 5), c: hornC, p: [Math.cos(fa) * 0.46 * frillJ, 0.06 + Math.sin(fa) * 0.46 * frillJ, -0.3] });
+      }
+      var hnJ = F.horns != null ? F.horns : 3;
+      if (hnJ >= 2) for (var hj = -1; hj <= 1; hj += 2) hp.push({ g: prim.cone(0.07, 0.2, 5), c: hornC, p: [hj * 0.22, 0.27, 0.2], r: [-0.35, 0, hj * -0.25] });
+      if (hnJ >= 1) hp.push({ g: prim.cone(0.055, 0.14, 5), c: hornC, p: [0, 0.04, 0.56], r: [0.3, 0, 0] });
+    } else if (plan === "ther") {
+      if (F.brow) for (var bs = -1; bs <= 1; bs += 2) hp.push({ g: prim.cone(0.055, 0.15, 4), c: accC, p: [bs * 0.22, 0.32, 0.2], r: [-0.5, 0, bs * 0.3] });
+      if (F.crest) for (var cs = -1; cs <= 1; cs += 2) hp.push({ g: prim.cone(0.09, 0.18, 4), c: accC, p: [cs * 0.12, 0.4, 0.08], s: [0.5, 1, 1] });
+      if (F.horn) hp.push({ g: prim.cone(0.07, 0.17, 5), c: hornC, p: [0, 0.06, 0.56], r: [0.35, 0, 0] });
+    } else if (plan === "rapt") {
+      var tuftN = F.feather || F.crest ? 3 : 1;
+      for (var rt = 0; rt < tuftN; rt++) hp.push({ g: prim.cone(0.06, 0.2, 4), c: accC, p: [(rt - 1) * 0.11, 0.4, -0.06], r: [-0.9, 0, (rt - 1) * 0.25] });
+    } else if (plan === "anky") {
+      for (var ah = -1; ah <= 1; ah += 2) hp.push({ g: prim.cone(0.06, 0.15, 4), c: hornC, p: [ah * 0.28, 0.18, -0.02], r: [0, 0, ah * -0.9] });
+      if (F.horn) hp.push({ g: prim.cone(0.08, 0.16, 5), c: hornC, p: [0, -0.14, 0.58], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "steg") {
+      if (F.horn) hp.push({ g: prim.cone(0.06, 0.12, 5), c: hornC, p: [0, 0.32, 0.16] });
+      for (var sj = 0; sj < 3; sj++) hp.push({ g: prim.cone(0.07, 0.12, 4), c: accC, p: [0, 0.4 - sj * 0.03, 0.04 - sj * 0.14], s: [0.4, 1, 1] });
+    } else if (plan === "spin") {
+      hp.push({ g: prim.cone(0.07, 0.2, 4), c: accC, p: [0, 0.36, -0.06], r: [-0.8, 0, 0] });
+    } else if (plan === "saur" && F.crest) {
+      hp.push({ g: prim.sph(0.36, 10, 8), c: accC, p: [0, 0.32, -0.04], s: [0.55, 0.42, 0.8] });
+    } else if (plan === "pter" && F.crest) {
+      hp.push({ g: prim.cone(0.08, 0.24, 5), c: accC, p: [0, 0.36, -0.16], r: [-1.0, 0, 0] });
+    }
+    if (fluffy) {
+      for (var hf = 0; hf < 3; hf++) hp.push({ g: prim.sph(1, 7, 5), c: mixHex(bellyC, 0xffffff, 0.35), p: [-0.16 + hf * 0.16, 0.44, 0.08], s: [0.12, 0.1, 0.12] });
+    }
+    var headMesh = new T.Mesh(merge(hp), vcMat);
+    var headGroup = new T.Group();
+    headGroup.position.set(0, headY, headZ);
+    headGroup.add(headMesh);
+    inner.add(headGroup);
+
+    var pack = gearPartsFromOpts(opts);
+    var tailScaleG = Math.max(0.62, tailLen / 1.35);
+    var gres = addProcGear(root, inner, headGroup, tailGroup, opts, pack, headR, tailLen, {
+      gearScale: 0.7, tailScale: tailScaleG, headGearScale: 0.95, auraR: 0.62,
+      anchors: { back: [0, 0.92, -0.74], badge: [0, 0.82, 0.76], weapon: [0.5, 0.9, 0.5], handheld: [-0.5, 0.88, 0.52] }
+    });
+    /* v151b：头身比略收小一点（头组整体×0.88），仍是大头幼体但不再头大得离谱 */
+    headGroup.scale.setScalar(0.88);
+    var dms = procDims(inner);
+    var finalScale = s * speciesScale;
+    root.scale.setScalar(finalScale);
+    root.userData = {
+      dino: true, inner: inner, head: headGroup, tail: tailGroup, legs: legs, wings: wings,
+      plan: plan, scale: finalScale, stage: 1, tired: !!opts.tired,
+      phase: (hashStr(String(plan || "d") + (seed || "")) % 100) / 17,
+      gear: gres.gear, aura: gres.aura, _gearSlots: {}, _auraHex: pack.auraHex,
+      _procAnim: true, speciesPlan: plan, pattern: pat, speciesScale: speciesScale,
+      rigged: { dims: dms }
+    };
+    return root;
+  }
+  function armP(P) { return P && P.arm != null ? clamp(P.arm, 0.4, 1.4) : 1; }
+
+  /* ---------- 机甲（stage 3）：独立硬表面机甲建模（不是真模型加线） ----------
+   * 分块装甲：头盔/肩甲/胸甲/背甲/尾甲/机械腿/机械臂/机械翼；金属底 + 物种色镶边 + 青蓝发光缝/眼/核心。
+   * 按 plan + P/F 生成不同机甲部件：剑龙装甲板、棘龙机甲帆、甲龙尾锤、三角龙盾角、翼龙机翼、长颈颈甲等。 */
+  function buildMecha(plan, opts, pal, s, sp) {
+    opts = opts || {};
+    var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
+    var seed = opts.seed, pat = speciesPattern(opts, sp);
+    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    var isSaur = plan === "saur";
+    var speciesScale = clamp(P.s || 1, 0.78, 1.18) * 1.04;
+    /* v151b：金属改成深钢/枪灰（按亮度封顶，不再浅到发白糊掉分块）；青蓝只做细缝与眼 */
+    function capL(hex, maxL) { var c = new T.Color(hex), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s, Math.min(hsl.l, maxL)); return c.getHex(); }
+    var steelC = capL(mixHex(0x46525f, pal.accent, 0.34), 0.36);
+    var lightC = capL(mixHex(0x8b97a5, pal.body, 0.22), 0.54);
+    var trimC = capL(mixHex(0x28323e, pal.accent, 0.3), 0.27);
+    var darkC = 0x161c24;
+    var cyan = 0x7fe0ff;
+    var glowSp = mixHex(0x7fe0ff, pal.accent, 0.25);
+    var root = new T.Group(), inner = new T.Group();
+    root.add(inner);
+    var sh = new T.Mesh(prim.circle(0.74, 18), blobMat);
+    sh.rotation.x = -Math.PI / 2; sh.scale.set(1.05, 1.25, 1); sh.position.y = 0.025; root.add(sh);
+    var bp = [];
+    /* 躯干：分块硬表面装甲（胸-腰-臀三段收窄，三档金属色拉开层次） */
+    bp.push({ g: prim.box(0.78, 0.56, 0.84), c: steelC, p: [0, 1.16, 0.06] });
+    bp.push({ g: prim.box(0.6, 0.2, 0.54), c: lightC, p: [0, 1.44, 0.14] });
+    bp.push({ g: prim.box(0.56, 0.3, 0.5), c: trimC, p: [0, 0.9, -0.04] });
+    bp.push({ g: prim.box(0.68, 0.36, 0.64), c: steelC, p: [0, 0.84, -0.16] });
+    bp.push({ g: prim.box(0.5, 0.36, 0.62), c: lightC, p: [0, 1.04, 0.3] });
+    bp.push({ g: prim.box(0.18, 0.36, 0.08), c: darkC, p: [0, 1.18, 0.58] });
+    bp.push({ g: prim.box(0.055, 0.3, 0.05), c: cyan, p: [0, 1.14, 0.63] });
+    bp.push({ g: prim.box(0.26, 0.045, 0.05), c: cyan, p: [0, 1.32, 0.56] });
+    for (var sn2 = -1; sn2 <= 1; sn2 += 2) {
+      bp.push({ g: prim.box(0.08, 0.56, 0.68), c: darkC, p: [sn2 * 0.42, 1.14, 0.02] });
+      bp.push({ g: prim.box(0.12, 0.3, 0.42), c: trimC, p: [sn2 * 0.48, 1.2, 0.26], r: [0, sn2 * 0.18, 0] });
+    }
+    /* 肩甲 */
+    for (var sgn = -1; sgn <= 1; sgn += 2) {
+      bp.push({ g: prim.box(0.3, 0.24, 0.44), c: lightC, p: [sgn * 0.55, 1.44, 0.12], r: [0, 0, sgn * 0.16] });
+      bp.push({ g: prim.box(0.1, 0.34, 0.4), c: darkC, p: [sgn * 0.69, 1.3, 0.1] });
+      bp.push({ g: prim.box(0.34, 0.14, 0.22), c: steelC, p: [sgn * 0.48, 1.54, -0.3], r: [0.2, 0, sgn * 0.12] });
+      bp.push({ g: prim.box(0.07, 0.12, 0.07), c: cyan, p: [sgn * 0.72, 1.46, 0.12] });
+      if (F.spikes) bp.push({ g: prim.cone(0.08, 0.3, 5), c: lightC, p: [sgn * 0.64, 1.68, 0.08], r: [0, 0, sgn * -0.4] });
+    }
+    /* 颈 / 头座：粗装甲颈连接躯干与头盔，头颈不再断开 */
+    var neckY = isSaur ? 1.78 : 1.62, headY = isSaur ? (1.96 + 0.28 * clamp(P.neckLen || 1, 0.75, 1.55)) : 1.74;
+    addSeg(bp, 0, 1.36, 0.26, 0, neckY, isSaur ? 0.4 : 0.26, 0.24, 0.18, steelC, 8);
+    if (isSaur) addSeg(bp, 0, 1.5, 0.3, 0, headY - 0.12, 0.44, 0.22, 0.17, steelC, 8);
+    for (var nr = 0; nr < 2; nr++) bp.push({ g: prim.cyl(0.25 - nr * 0.02, 0.27 - nr * 0.02, 0.09, 8), c: trimC, p: [0, 1.46 + nr * 0.14, 0.3 + nr * 0.02], r: [0.42, 0, 0] });
+    bp.push({ g: prim.box(0.26, 0.05, 0.04), c: cyan, p: [0, 1.5, 0.46] });
+    /* 背甲 / 物种机甲部件（底座+装甲板，从身体结构长出来） */
+    bp.push({ g: prim.box(0.54, 0.4, 0.28), c: trimC, p: [0, 1.34, -0.5] });
+    bp.push({ g: prim.box(0.38, 0.1, 0.22), c: lightC, p: [0, 1.55, -0.56] });
+    bp.push({ g: prim.box(0.24, 0.035, 0.05), c: cyan, p: [0, 1.51, -0.64] });
+    if (plan === "steg") {
+      var sn = Math.max(3, Math.min(7, F.plates || 5));
+      for (var s1 = 0; s1 < sn; s1++) {
+        var sf = sn === 1 ? 0.5 : s1 / (sn - 1);
+        bp.push({ g: prim.box(0.2, 0.36 + 0.12 * (s1 % 2), 0.3), c: lightC, p: [0, 1.66 + 0.06 * (s1 % 2), 0.34 - sf * 1.1], r: [0.18, 0, 0] });
+        bp.push({ g: prim.box(0.22, 0.08, 0.26), c: trimC, p: [0, 1.82 + 0.06 * (s1 % 2), 0.34 - sf * 1.1], r: [0.18, 0, 0] });
+        if (s1 % 2 === 0) bp.push({ g: prim.box(0.05, 0.14, 0.2), c: cyan, p: [0.09, 1.74, 0.34 - sf * 1.1], r: [0.18, 0, 0] });
+      }
+    } else if (plan === "spin") {
+      var sailP = clamp(P.sail || 1, 0.5, 1.2);
+      for (var s2 = 0; s2 < 5; s2++) {
+        var sf2 = s2 / 4;
+        var shh = (0.76 - Math.abs(s2 - 2) * 0.12) * sailP;
+        bp.push({ g: prim.cone(0.2, shh, 4), c: lightC, p: [0, 1.42 + shh * 0.42, 0.28 - sf2 * 0.9], s: [0.3, 1, 1] });
+        bp.push({ g: prim.box(0.045, shh * 0.62, 0.12), c: cyan, p: [0, 1.44 + shh * 0.42, 0.28 - sf2 * 0.9] });
+      }
+    } else if (plan === "anky") {
+      for (var a1 = 0; a1 < 3; a1++) {
+        bp.push({ g: prim.box(0.52, 0.15, 0.36), c: lightC, p: [0, 1.5, 0.26 - a1 * 0.34], r: [0.1, 0, 0] });
+        bp.push({ g: prim.box(0.54, 0.06, 0.1), c: trimC, p: [0, 1.59, 0.26 - a1 * 0.34] });
+        bp.push({ g: prim.box(0.12, 0.04, 0.08), c: cyan, p: [0.16, 1.6, 0.26 - a1 * 0.34] });
+      }
+      var spn = Math.max(1, Math.min(4, F.spikes || 2));
+      for (var a2 = 0; a2 < spn; a2++) for (var a3 = -1; a3 <= 1; a3 += 2) bp.push({ g: prim.cone(0.08, 0.26, 4), c: lightC, p: [a3 * 0.42, 1.44, 0.24 - a2 * 0.28], r: [0, 0, a3 * -0.9] });
+    } else if (plan === "cera") {
+      for (var c1 = -1; c1 <= 1; c1 += 2) bp.push({ g: prim.box(0.3, 0.16, 0.36), c: lightC, p: [c1 * 0.44, 1.3, 0.22], r: [0, 0, c1 * 0.2] });
+    } else if (plan === "saur") {
+      for (var n1 = 0; n1 < 4; n1++) bp.push({ g: prim.cyl(0.27 - n1 * 0.025, 0.29 - n1 * 0.025, 0.09, 8), c: n1 % 2 ? trimC : lightC, p: [0, 1.5 + n1 * 0.13, 0.31 + n1 * 0.025], r: [0.35, 0, 0] });
+    } else if (plan === "ther" || plan === "rapt") {
+      var finN = F.feather ? 4 : 3;
+      for (var f1 = 0; f1 < finN; f1++) bp.push({ g: prim.cone(0.11, 0.34, 4), c: lightC, p: [0, 1.62, 0.28 - f1 * 0.22], r: [-0.35, 0, 0], s: [0.35, 1, 1] });
+    }
+    /* 机甲花纹/脉冲条：按 pattern 生成装甲板条纹或铆钉 */
+    addBodyPattern(bp, pat, seed, [0, 1.1, 0.02], [0.6, 0.48, 0.6], [lightC, trimC], 3);
+    /* 确定性 id 变体：无特征物种也各有 1-2 块装甲鳍 */
+    var idRank = (hashStr(String(seed == null ? "x" : seed)) % 3) + (speciesTier(opts, sp) >= 3 ? 1 : 0);
+    for (var idk = 0; idk <= idRank; idk++) bp.push({ g: prim.box(0.12, 0.26, 0.22), c: lightC, p: [(idk % 2 ? 1 : -1) * 0.36, 1.62, -0.2 - idk * 0.2], r: [0.2, 0, (idk % 2 ? 1 : -1) * 0.25] });
+
+    /* 机械腿（2 或 4 条，独立 pivot 摆动） */
+    var legGeo = merge([
+      { g: prim.box(0.3, 0.34, 0.34), c: steelC, p: [0, -0.16, 0] },
+      { g: prim.box(0.22, 0.12, 0.08), c: lightC, p: [0, -0.1, 0.19] },
+      { g: prim.sph(0.14, 8, 6), c: lightC, p: [0, -0.34, 0.02] },
+      { g: prim.box(0.24, 0.34, 0.28), c: steelC, p: [0, -0.52, 0.02] },
+      { g: prim.box(0.18, 0.1, 0.06), c: lightC, p: [0, -0.54, 0.17] },
+      { g: prim.box(0.32, 0.14, 0.46), c: trimC, p: [0, -0.68, 0.08] },
+      { g: prim.box(0.3, 0.08, 0.12), c: lightC, p: [0, -0.63, 0.26] },
+      { g: prim.cone(0.06, 0.17, 4), c: lightC, p: [0, -0.71, 0.34], r: [Math.PI / 2, 0, 0] },
+      { g: prim.cone(0.055, 0.16, 4), c: lightC, p: [0.12, -0.71, 0.3], r: [Math.PI / 2, 0, 0.28] },
+      { g: prim.cone(0.055, 0.16, 4), c: lightC, p: [-0.12, -0.71, 0.3], r: [Math.PI / 2, 0, -0.28] },
+      { g: prim.box(0.22, 0.06, 0.04), c: cyan, p: [0, -0.33, 0.18] }
+    ]);
+    var legPos = biped ? [[0.35, 0.74, -0.06], [-0.35, 0.74, -0.06]] : [[0.37, 0.74, 0.38], [-0.37, 0.74, 0.38], [0.37, 0.74, -0.38], [-0.37, 0.74, -0.38]];
+    var legs = [];
+    legPos.forEach(function (pos) {
+      var m = new T.Mesh(legGeo, vcMat);
+      m.position.set(pos[0], pos[1], pos[2]);
+      inner.add(m); legs.push(m);
+    });
+
+    /* 机械臂（双足非翼龙） */
+    if (biped && plan !== "pter") {
+      var armLen = (plan === "rapt" ? 0.52 : 0.36) * (0.7 + 0.3 * armP(P));
+      for (var as = -1; as <= 1; as += 2) {
+        addSeg(bp, as * 0.52, 1.3, 0.14, as * 0.6, 1.12 - armLen * 0.2, 0.34, 0.11, 0.1, darkC, 7);
+        bp.push({ g: prim.box(0.22, 0.28, 0.26), c: lightC, p: [as * 0.63, 1.1 - armLen * 0.3, 0.38] });
+        addSeg(bp, as * 0.63, 1.02 - armLen * 0.3, 0.42, as * 0.6, 0.9 - armLen * 0.3, 0.58, 0.1, 0.085, steelC, 7);
+        bp.push({ g: prim.box(0.16, 0.14, 0.18), c: steelC, p: [as * 0.6, 0.9 - armLen * 0.3, 0.62] });
+        bp.push({ g: prim.cone(0.055, 0.17, 4), c: lightC, p: [as * 0.6, 0.85 - armLen * 0.3, 0.72], r: [1.15, 0, 0] });
+        bp.push({ g: prim.box(0.1, 0.045, 0.1), c: cyan, p: [as * 0.63, 1.17 - armLen * 0.2, 0.4] });
+      }
+    }
+    /* 机械翼（pter）：可扇动 */
+    var wings = [];
+    if (plan === "pter") {
+      var wSpan = clamp(P.wing || 1, 0.78, 1.35);
+      var wg = merge([
+        { g: prim.box(0.95, 0.055, 0.36), c: steelC, p: [0.52, 0.04, -0.04], r: [0, 0.15, -0.12] },
+        { g: prim.box(0.52, 0.05, 0.42), c: lightC, p: [0.98, 0.08, -0.22], r: [0, 0.42, -0.06] },
+        { g: prim.box(0.6, 0.022, 0.05), c: cyan, p: [0.66, 0.11, -0.12] },
+        { g: prim.cyl(0.055, 0.065, 0.94, 7), c: trimC, p: [0.44, 0.1, 0], r: [0, 0, -1.4] },
+        { g: prim.cone(0.07, 0.28, 4), c: lightC, p: [1.26, 0.08, -0.36], r: [0, 0, -1.3] }
+      ]);
+      var wr = new T.Mesh(wg, vcMat), wl = new T.Mesh(wg, vcMat);
+      var grpR = new T.Group(), grpL = new T.Group();
+      grpR.position.set(0.38, 1.22, 0.02); grpR.scale.setScalar(wSpan); grpR.add(wr);
+      grpL.position.set(-0.38, 1.22, 0.02); grpL.scale.set(-wSpan, wSpan, wSpan); grpL.add(wl);
+      inner.add(grpR); inner.add(grpL);
+      wings = [grpL, grpR];
+    }
+
+    /* 装甲尾 */
+    var tailLen = (isSaur ? 1.55 : (plan === "anky" ? 1.15 : (plan === "pter" ? 0.85 : 1.2))) * clamp(P.tail || 1, 0.7, 1.45);
+    var tp = [];
+    addSeg(tp, 0, 0, 0, 0, -0.03, -tailLen * 0.42, 0.28, 0.2, darkC, 8);
+    addSeg(tp, 0, -0.03, -tailLen * 0.42, 0, -0.05, -tailLen * 0.8, 0.2, 0.14, steelC, 8);
+    addSeg(tp, 0, -0.05, -tailLen * 0.8, 0, -0.04, -tailLen, 0.14, 0.075, trimC, 8);
+    tp.push({ g: prim.box(0.26, 0.13, 0.32), c: steelC, p: [0, 0.17, -tailLen * 0.18] });
+    tp.push({ g: prim.box(0.2, 0.11, 0.28), c: lightC, p: [0, 0.13, -tailLen * 0.48] });
+    tp.push({ g: prim.box(0.14, 0.09, 0.22), c: steelC, p: [0, 0.08, -tailLen * 0.76] });
+    tp.push({ g: prim.box(0.12, 0.045, 0.1), c: cyan, p: [0, 0.25, -tailLen * 0.18] });
+    if (plan === "anky") {
+      if (F.club) {
+        tp.push({ g: prim.oct(0.28, 0), c: lightC, p: [0, -0.03, -tailLen] });
+        for (var tk = 0; tk < 4; tk++) {
+          var ta = tk * Math.PI / 2 + 0.5;
+          tp.push({ g: prim.cone(0.07, 0.26, 4), c: cyan, p: [Math.cos(ta) * 0.22, -0.03 + Math.sin(ta) * 0.22, -tailLen], r: [0, 0, -ta + Math.PI / 2] });
+        }
+      }
+    } else if (plan === "steg") {
+      for (var st = 0; st < 3; st++) tp.push({ g: prim.box(0.17, 0.3, 0.26), c: lightC, p: [0, 0.14, -tailLen * (0.3 + st * 0.2)] });
+    } else if (plan === "spin") {
+      tp.push({ g: prim.cone(0.18, 0.52, 4), c: lightC, p: [0, 0.24, -tailLen * 0.42], s: [0.3, 1, 1] });
+    } else if (plan === "ther" || plan === "rapt" || plan === "saur") {
+      for (var ts2 = 0; ts2 < 2; ts2++) tp.push({ g: prim.cone(0.1, 0.22, 4), c: lightC, p: [0, 0.12, -tailLen * (0.36 + ts2 * 0.24)] });
+    }
+    var tailGroup = new T.Group();
+    tailGroup.position.set(0, 0.96, -0.48);
+    tailGroup.add(new T.Mesh(merge(tp), vcMat));
+    inner.add(tailGroup);
+
+    var bodyMesh = new T.Mesh(merge(bp), vcMat);
+    inner.add(bodyMesh);
+
+    /* 机甲头：恐龙形头盔（高颅顶 + 前伸吻部 + 下颌 + 面甲 + 发光眼） */
+    var hp = [];
+    hp.push({ g: prim.box(0.52, 0.4, 0.52), c: steelC, p: [0, 0.02, -0.02] });
+    hp.push({ g: prim.box(0.46, 0.16, 0.5), c: lightC, p: [0, 0.22, -0.04] });
+    hp.push({ g: prim.box(0.4, 0.24, 0.44), c: steelC, p: [0, -0.04, 0.4] });
+    hp.push({ g: prim.box(0.34, 0.14, 0.36), c: lightC, p: [0, 0.15, 0.38] });
+    hp.push({ g: prim.box(0.34, 0.16, 0.34), c: darkC, p: [0, -0.2, 0.32] });
+    hp.push({ g: prim.box(0.26, 0.06, 0.06), c: cyan, p: [0, 0.16, 0.62] });
+    for (var hs = -1; hs <= 1; hs += 2) {
+      hp.push({ g: prim.box(0.1, 0.3, 0.34), c: trimC, p: [hs * 0.31, -0.02, 0.0] });
+      hp.push({ g: prim.cyl(0.15, 0.16, 0.08, 8), c: lightC, p: [hs * 0.35, 0.2, 0.0], r: [0, 0, Math.PI / 2] });
+      hp.push({ g: prim.box(0.12, 0.15, 0.18), c: lightC, p: [hs * 0.3, 0.0, 0.4], r: [0, 0, hs * 0.15] });
+    }
+    if (plan === "cera") {
+      var fr = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
+      hp.push({ g: prim.cyl(0.58 * fr, 0.62 * fr, 0.1, 6), c: trimC, p: [0, 0.08, -0.36], r: [Math.PI / 2, 0, 0] });
+      hp.push({ g: prim.cyl(0.42 * fr, 0.46 * fr, 0.12, 6), c: steelC, p: [0, 0.08, -0.36], r: [Math.PI / 2, 0, 0] });
+      for (var hn = -1; hn <= 1; hn++) hp.push({ g: prim.cone(0.09, hn === 0 ? 0.3 : 0.44, 5), c: cyan, p: [hn * 0.24, 0.34 + (hn === 0 ? 0.1 : 0), 0.3], r: [-0.3, 0, hn * 0.22] });
+    } else if (plan === "pter") {
+      hp.push({ g: prim.cone(0.14, 0.5, 6), c: cyan, p: [0, -0.08, 0.6], r: [Math.PI / 2, 0, 0] });
+      hp.push({ g: prim.cone(0.1, 0.36, 6), c: trimC, p: [0, -0.2, 0.52], r: [Math.PI / 2, 0, 0] });
+      if (F.crest) hp.push({ g: prim.box(0.08, 0.36, 0.4), c: trimC, p: [0, 0.38, -0.18], r: [-0.3, 0, 0] });
+    } else if (plan === "ther" || plan === "spin") {
+      if (F.brow) for (var bb = -1; bb <= 1; bb += 2) hp.push({ g: prim.cone(0.08, 0.26, 4), c: trimC, p: [bb * 0.24, 0.32, 0.24], r: [-0.45, 0, bb * 0.3] });
+      if (F.crest) for (var cc = -1; cc <= 1; cc += 2) hp.push({ g: prim.box(0.16, 0.22, 0.12), c: trimC, p: [cc * 0.14, 0.4, 0.04], r: [0, 0, cc * -0.35] });
+      if (F.horn) hp.push({ g: prim.cone(0.09, 0.32, 5), c: cyan, p: [0, 0.02, 0.56], r: [0.35, 0, 0] });
+      if (!F.brow && !F.crest && !F.horn) hp.push({ g: prim.cone(0.07, 0.22, 4), c: trimC, p: [0, 0.38, -0.08], r: [-0.5, 0, 0] });
+    } else if (plan === "rapt") {
+      var rc = F.feather || F.crest ? 3 : 1;
+      for (var rk = 0; rk < rc; rk++) hp.push({ g: prim.cone(0.07, 0.26, 4), c: trimC, p: [(rk - 1) * 0.12, 0.38, -0.1], r: [-0.9, 0, (rk - 1) * 0.28] });
+    } else if (plan === "anky") {
+      for (var ak = -1; ak <= 1; ak += 2) hp.push({ g: prim.cone(0.08, 0.26, 5), c: cyan, p: [ak * 0.28, 0.16, 0.28], r: [0, 0, ak * -0.8] });
+      hp.push({ g: prim.cone(0.1, 0.26, 5), c: trimC, p: [0, -0.14, 0.5], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "steg") {
+      for (var sk = 0; sk < 2; sk++) hp.push({ g: prim.box(0.08, 0.26, 0.2), c: trimC, p: [0, 0.36 - sk * 0.1, 0.08 - sk * 0.22], r: [0.2, 0, 0] });
+    } else if (plan === "saur") {
+      hp.push({ g: prim.box(0.08, 0.36, 0.42), c: trimC, p: [0, 0.34, -0.06], r: [0.2, 0, 0] });
+      if (F.crest) hp.push({ g: prim.cyl(0.3, 0.3, 0.08, 9), c: trimC, p: [0, 0.28, -0.04], r: [Math.PI / 2, 0, 0] });
+    }
+    /* 机甲 id 细节：天线/散热片数量按 seed 决定 */
+    var ant = hashStr(String(seed == null ? "x" : seed)) % 3;
+    for (var an = 0; an < ant; an++) hp.push({ g: prim.cyl(0.02, 0.025, 0.28, 5), c: cyan, p: [(an % 2 ? 1 : -1) * 0.2, 0.5, -0.16 - 0.06 * an], r: [0, 0, 0] });
+    var headR = 0.36;
+    var headGroup = new T.Group();
+    headGroup.position.set(0, headY, isSaur ? 0.44 : 0.36);
+    headGroup.add(new T.Mesh(merge(hp), vcMat));
+    var eyeGlow = new T.Mesh(merge([
+      { g: prim.box(0.1, 0.075, 0.05), c: cyan, p: [0.17, 0.07, 0.615] },
+      { g: prim.box(0.1, 0.075, 0.05), c: cyan, p: [-0.17, 0.07, 0.615] }
+    ]), glowBasic(glowSp));
+    headGroup.add(eyeGlow);
+    inner.add(headGroup);
+    var core = new T.Mesh(prim.oct(0.12, 0), glowBasic(glowSp));
+    core.position.set(0, 1.14, 0.665);
+    inner.add(core);
+
+    var pack = gearPartsFromOpts(opts);
+    var tailScaleG = Math.max(0.72, tailLen / 1.35);
+    var gres = addProcGear(root, inner, headGroup, tailGroup, opts, pack, headR, tailLen, {
+      gearScale: 0.95, tailScale: tailScaleG, headGearScale: 1.0, auraR: 0.8,
+      anchors: { back: [0, 1.5, -0.62], badge: [0, 1.16, 0.68], weapon: [0.58, 1.22, 0.44], handheld: [-0.58, 1.2, 0.46] }
+    });
+    var dms = procDims(inner);
+    var finalScale = s * speciesScale;
+    root.scale.setScalar(finalScale);
+    root.userData = {
+      dino: true, inner: inner, head: headGroup, tail: tailGroup, legs: legs, wings: wings,
+      plan: plan, scale: finalScale, stage: 3, tired: !!opts.tired,
+      phase: (hashStr(String(plan || "d") + (seed || "")) % 100) / 17,
+      gear: gres.gear, aura: gres.aura, _gearSlots: {}, _auraHex: pack.auraHex,
+      _procAnim: true, speciesPlan: plan, pattern: pat, speciesScale: speciesScale,
+      glowParts: [core, eyeGlow], halo: null, rigged: { dims: dms }
+    };
+    return root;
+  }
+
+  /* ---------- 究极（stage 4）：独立究极神兽建模（比机甲更大、更亮、更有轮廓） ----------
+   * 晶体背脊/尾刺/肩后晶簇、能量翼、光环、晶冠、发光核心与提亮配色；按 plan/P/F 变化：
+   * 剑龙晶板、棘龙晶帆、甲龙晶锤、三角龙晶盾晶角、长颈晶鬃、翼龙晶翼、兽脚类晶冠等。 */
+  function buildUltimate(plan, opts, pal, s, sp) {
+    opts = opts || {};
+    var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
+    var seed = opts.seed, pat = speciesPattern(opts, sp);
+    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    var isSaur = plan === "saur";
+    var speciesScale = clamp(P.s || 1, 0.78, 1.18) * 1.1;
+    /* v151b：究极主体整体提亮（最低亮度/饱和度封底），亮底小岛和暗底预览都不再是黑团 */
+    var bodyC = ensureBright(tweakHex(pal.body, 0.01, 0.06, 0), 0.58, 1.12, 0.42);
+    var bellyC = ensureBright(lightenHex(pal.belly, 0.08), 0.8, 1.0, 0.68);
+    var accC = ensureBright(tweakHex(pal.accent, -0.02, 0.1, 0), 0.52, 1.15, 0.42);
+    var armorC = ensureBright(mixHex(0xe6edf5, pal.accent, 0.25), 0.68, 0.95, 0.65);
+    var darkC = ensureBright(mixHex(accC, 0x2a2040, 0.35), 0.24, 1.0, 0.16);
+    var cryA = 0x7fe0ff, cryB = 0xffe066, cryC = 0xc08cff;
+    var energyC = ensureBright(mixHex(cryA, accC, 0.25), 0.62, 1.0, 0.55);
+    var glowSp = ensureBright(mixHex(0xb8f7ff, pal.accent, 0.15), 0.72, 1.0, 0.68);
+    var clawC = lightenHex(pal.horn, 0.35);
+    var root = new T.Group(), inner = new T.Group();
+    root.add(inner);
+    var sh = new T.Mesh(prim.circle(0.86, 20), blobMat);
+    sh.rotation.x = -Math.PI / 2; sh.scale.set(1.05, 1.28, 1); sh.position.y = 0.03; root.add(sh);
+    var bp = [];
+    /* 更大更流线的躯干 + 晶核 */
+    bp.push({ g: prim.sph(1, 16, 11), c: bodyC, p: [0, 1.04, 0], s: [0.64, 0.55, 0.86] });
+    bp.push({ g: prim.sph(1, 13, 9), c: bodyC, p: [0, 1.16, 0.34], s: [0.52, 0.48, 0.5] });
+    bp.push({ g: prim.sph(1, 13, 9), c: bodyC, p: [0, 0.98, -0.46], s: [0.5, 0.46, 0.52] });
+    bp.push({ g: prim.sph(1, 12, 8), c: bellyC, p: [0, 0.92, 0.28], s: [0.46, 0.4, 0.62] });
+    bp.push({ g: prim.oct(0.24, 0), c: armorC, p: [0, 1.2, 0.44], s: [1.15, 0.95, 0.6] });
+    bp.push({ g: prim.box(0.5, 0.12, 0.1), c: cryB, p: [0, 1.38, 0.48] });
+    bp.push({ g: prim.oct(0.11, 0), c: cryA, p: [0, 1.38, 0.56] });
+    for (var sy = -1; sy <= 1; sy += 2) bp.push({ g: prim.oct(0.2, 0), c: armorC, p: [sy * 0.42, 1.14, 0.24], s: [0.62, 1.1, 1.2] });
+    /* 肩后晶簇（次主级）：左右各一簇从肩甲上长出 */
+    for (var sgn = -1; sgn <= 1; sgn += 2) {
+      bp.push({ g: prim.oct(0.24, 0), c: armorC, p: [sgn * 0.54, 1.42, 0.1], s: [0.86, 0.95, 1.35] });
+      bp.push({ g: prim.cone(0.13, 0.62, 5), c: cryA, p: [sgn * 0.6, 1.72, 0.04], r: [0, 0, sgn * -0.38] });
+      bp.push({ g: prim.cone(0.1, 0.44, 5), c: cryB, p: [sgn * 0.74, 1.56, -0.24], r: [0, 0, sgn * -0.88] });
+      bp.push({ g: prim.cone(0.075, 0.3, 5), c: cryC, p: [sgn * 0.56, 1.7, -0.4], r: [0.2, 0, sgn * -0.18] });
+      bp.push({ g: prim.oct(0.09, 0), c: cryB, p: [sgn * 0.46, 1.56, 0.16] });
+    }
+    /* 颈 */
+    var headY = isSaur ? (1.94 + 0.28 * clamp(P.neckLen || 1, 0.75, 1.55)) : 1.82;
+    var headZ = isSaur ? 0.58 : 0.5;
+    addSeg(bp, 0, 1.38, 0.32, 0, headY - 0.18, headZ - 0.16, 0.26, 0.19, bodyC, 10);
+    if (isSaur) for (var nk = 0; nk < 3; nk++) bp.push({ g: prim.cone(0.09, 0.26, 5), c: nk % 2 ? cryA : cryB, p: [0, 1.48 + nk * 0.16, 0.34 + nk * 0.03], r: [-0.5, 0, 0] });
+    /* 背脊主晶刺（主级）：4 根大晶从肩后一路变小到腰后，形成明确的主次节奏 */
+    var mainCrys = [
+      { z: 0.34, y: 1.56, h: 0.9, r: 0.15, c: cryB },
+      { z: -0.1, y: 1.55, h: 0.82, r: 0.135, c: cryA },
+      { z: -0.56, y: 1.5, h: 0.66, r: 0.115, c: cryC },
+      { z: -1.0, y: 1.44, h: 0.5, r: 0.095, c: cryB }
+    ];
+    for (var bi = 0; bi < mainCrys.length; bi++) {
+      var mc = mainCrys[bi];
+      bp.push({ g: prim.oct(mc.r * 0.9, 0), c: cryA, p: [0, mc.y + 0.03, mc.z], s: [1, 0.5, 1] });
+      bp.push({ g: prim.cone(mc.r, mc.h, 5), c: mc.c, p: [0, mc.y + mc.h * 0.44, mc.z] });
+    }
+    /* 两侧次级小晶簇（围绕主晶成组，不是零散点） */
+    var sideCrys = [
+      [0.26, 0.18, 0.34], [-0.26, 0.18, 0.34],
+      [0.24, -0.36, 0.28], [-0.24, -0.36, 0.28],
+      [0.18, -0.86, 0.22], [-0.18, -0.86, 0.22], [0, -1.34, 0.3]
+    ];
+    for (var sc = 0; sc < sideCrys.length; sc++) {
+      var scy = sideCrys[sc];
+      bp.push({ g: prim.cone(0.07, scy[2], 5), c: sc % 2 ? cryA : cryC, p: [scy[0], 1.54 + scy[2] * 0.4, scy[1]] });
+    }
+    /* 物种专属究极部件 */
+    if (plan === "steg") {
+      var pn = Math.max(3, Math.min(7, F.plates || 5));
+      for (var pi = 0; pi < pn; pi++) {
+        var pf = pn === 1 ? 0.5 : pi / (pn - 1);
+        var pz = 0.42 - pf * 1.36;
+        var pbig = pi % 2 === 0;
+        bp.push({ g: prim.oct(pbig ? 0.3 : 0.22, 0), c: pi % 2 ? cryA : cryC, p: [0, 1.66 + (pbig ? 0.08 : 0), pz], s: [0.26, 1.25, 0.72], r: [0.15, 0, 0] });
+        bp.push({ g: prim.box(0.05, 0.36, 0.5), c: cryB, p: [0, 1.68 + (pbig ? 0.08 : 0), pz], s: [0.5, 0.8, 0.5], r: [0.15, 0, 0] });
+      }
+    } else if (plan === "spin") {
+      var sailP = clamp(P.sail || 1, 0.5, 1.2);
+      for (var si = 0; si < 5; si++) {
+        var sf = si / 4;
+        var shh = (0.95 - Math.abs(si - 2) * 0.15) * sailP;
+        bp.push({ g: prim.cone(0.22, shh, 4), c: si % 2 ? cryA : cryC, p: [0, 1.44 + shh * 0.42, 0.3 - sf * 1.06], s: [0.28, 1, 1] });
+        bp.push({ g: prim.box(0.045, shh * 0.72, 0.14), c: cryB, p: [0, 1.44 + shh * 0.42, 0.3 - sf * 1.06] });
+      }
+    } else if (plan === "anky") {
+      for (var ai = 0; ai < 3; ai++) {
+        bp.push({ g: prim.oct(0.26, 0), c: ai % 2 ? cryA : cryC, p: [0, 1.56, 0.28 - ai * 0.34], s: [0.95, 0.4, 1.1] });
+        bp.push({ g: prim.cone(0.08, 0.28, 5), c: cryB, p: [0, 1.74, 0.28 - ai * 0.34] });
+      }
+      var spn = Math.max(2, Math.min(4, F.spikes || 2));
+      for (var a1 = 0; a1 < spn; a1++) for (var a2 = -1; a2 <= 1; a2 += 2) bp.push({ g: prim.cone(0.07, 0.25, 4), c: cryA, p: [a2 * 0.46, 1.42, 0.24 - a1 * 0.28], r: [0, 0, a2 * -0.95] });
+    } else if (plan === "cera") {
+      for (var c1 = -1; c1 <= 1; c1 += 2) bp.push({ g: prim.oct(0.24, 0), c: armorC, p: [c1 * 0.48, 1.3, 0.22], s: [0.9, 1, 1.1] });
+    } else if (plan === "ther") {
+      var tb = F.spikes ? 5 : 4;
+      for (var t1 = 0; t1 < tb; t1++) bp.push({ g: prim.cone(0.07, 0.2, 4), c: cryA, p: [0, 1.42, 0.28 - t1 * 0.2], r: [-0.5, 0, 0] });
+    } else if (plan === "rapt") {
+      var rb = F.feather ? 5 : 3;
+      for (var r1 = 0; r1 < rb; r1++) bp.push({ g: prim.cone(0.07, 0.3, 4), c: r1 % 2 ? cryA : cryC, p: [0, 1.55, 0.26 - r1 * 0.2], r: [-0.55, 0, 0], s: [0.55, 1, 1] });
+    }
+    /* 花纹：亮晶斑纹/条纹；id 变体：每只不同数量的肩后晶刺 */
+    addBodyPattern(bp, pat, seed, [0, 1.08, 0.02], [0.62, 0.52, 0.68], [cryA, cryB], 5);
+    var idRank = (hashStr(String(seed == null ? "x" : seed)) % 3) + (speciesTier(opts, sp) >= 3 ? 1 : 0);
+    for (var idk = 0; idk <= idRank; idk++) bp.push({ g: prim.cone(0.07, 0.3, 5), c: cryB, p: [(idk % 2 ? 1 : -1) * 0.36, 1.62, -0.4 - idk * 0.18], r: [0.25, 0, (idk % 2 ? 1 : -1) * 0.35] });
+
+    /* 腿：修长有力 + 晶爪（2 或 4 条，pivot 摆动） */
+    var legGeo;
+    if (biped) {
+      legGeo = merge([
+        { g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.16, 0.02], s: [0.2, 0.28, 0.24] },
+        { g: prim.cyl(0.1, 0.14, 0.38, 9), c: bodyC, p: [0, -0.46, 0.03] },
+        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.7, 0.12], s: [0.16, 0.09, 0.26] },
+        { g: prim.cone(0.05, 0.18, 5), c: clawC, p: [0, -0.72, 0.36], r: [Math.PI / 2, 0, 0] },
+        { g: prim.cone(0.045, 0.16, 5), c: clawC, p: [0.11, -0.72, 0.3], r: [Math.PI / 2, 0, 0.32] },
+        { g: prim.cone(0.045, 0.16, 5), c: clawC, p: [-0.11, -0.72, 0.3], r: [Math.PI / 2, 0, -0.32] },
+        { g: prim.box(0.2, 0.08, 0.08), c: cryA, p: [0, -0.48, 0.12] }
+      ]);
+    } else {
+      legGeo = merge([
+        { g: prim.sph(1, 11, 8), c: bodyC, p: [0, -0.12, 0], s: [0.2, 0.24, 0.2] },
+        { g: prim.cyl(0.13, 0.16, 0.42, 9), c: bodyC, p: [0, -0.42, 0] },
+        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.66, 0.05], s: [0.18, 0.1, 0.25] },
+        { g: prim.cone(0.05, 0.16, 5), c: clawC, p: [0, -0.68, 0.32], r: [Math.PI / 2, 0, 0] },
+        { g: prim.cone(0.045, 0.14, 5), c: clawC, p: [0.11, -0.68, 0.27], r: [Math.PI / 2, 0, 0.3] },
+        { g: prim.cone(0.045, 0.14, 5), c: clawC, p: [-0.11, -0.68, 0.27], r: [Math.PI / 2, 0, -0.3] },
+        { g: prim.box(0.2, 0.07, 0.07), c: cryA, p: [0, -0.42, 0.12] }
+      ]);
+    }
+    var legPos = biped ? [[0.34, 0.78, -0.06], [-0.34, 0.78, -0.06]] : [[0.36, 0.78, 0.36], [-0.36, 0.78, 0.36], [0.36, 0.78, -0.36], [-0.36, 0.78, -0.36]];
+    var legs = [];
+    legPos.forEach(function (pos) {
+      var m = new T.Mesh(legGeo, vcMat);
+      m.position.set(pos[0], pos[1], pos[2]);
+      inner.add(m); legs.push(m);
+    });
+    /* 前肢（双足非翼龙）：带晶爪 */
+    if (biped && plan !== "pter") {
+      var armLen = (plan === "rapt" ? 0.56 : 0.36) * (0.7 + 0.3 * armP(P));
+      for (var as = -1; as <= 1; as += 2) {
+        addSeg(bp, as * 0.42, 1.14, 0.44, as * 0.5, 1.0 - armLen * 0.24, 0.58, 0.09, 0.07, bodyC, 8);
+        bp.push({ g: prim.sph(0.085, 8, 6), c: bodyC, p: [as * 0.5, 1.0 - armLen * 0.24, 0.58] });
+        bp.push({ g: prim.cone(0.04, 0.14, 4), c: cryA, p: [as * 0.5, 0.96 - armLen * 0.24, 0.68], r: [Math.PI / 2, 0, 0] });
+        if (F.sickle || F.claw) bp.push({ g: prim.cone(0.04, 0.16, 4), c: clawC, p: [as * 0.53, 0.94 - armLen * 0.24, 0.7], r: [1.8, 0, as * -0.4] });
+      }
+    }
+
+    /* 尾：更长，带晶刺；物种尾端 */
+    var tailLen = (isSaur ? 1.9 : (plan === "anky" ? 1.4 : (plan === "pter" ? 1.0 : 1.5))) * clamp(P.tail || 1, 0.7, 1.45);
+    var tp = [];
+    var prev = [0, 0, 0], trad = [0.25, 0.18, 0.11, 0.04];
+    for (var tj = 0; tj < 3; tj++) {
+      var fr = (tj + 1) / 3;
+      var nz = -tailLen * fr, nyy = 0.02 + 0.16 * fr * fr;
+      addSeg(tp, prev[0], prev[1], prev[2], 0, nyy, nz, trad[tj], trad[tj + 1], bodyC, 9);
+      prev = [0, nyy, nz];
+    }
+    tp.push({ g: prim.oct(0.12, 0), c: cryA, p: [0, prev[1], prev[2] - 0.04], s: [1, 1.3, 1.6] });
+    for (var tc = 0; tc < 3; tc++) {
+      var tf = 0.34 + tc * 0.22;
+      tp.push({ g: prim.cone(0.085 - tc * 0.015, 0.3 - tc * 0.05, 5), c: tc % 2 ? cryB : cryC, p: [0, 0.16 * tf * tf + 0.2, -tailLen * tf] });
+    }
+    if (plan === "anky" && F.club) {
+      tp.push({ g: prim.oct(0.3, 0), c: armorC, p: [0, prev[1], prev[2] - 0.08] });
+      for (var ak = 0; ak < 4; ak++) {
+        var aa = ak * Math.PI / 2 + 0.4;
+        tp.push({ g: prim.cone(0.075, 0.32, 5), c: ak % 2 ? cryA : cryB, p: [Math.cos(aa) * 0.26, prev[1] + Math.sin(aa) * 0.26, prev[2] - 0.08], r: [0, 0, -aa + Math.PI / 2] });
+      }
+    } else if (plan === "steg") {
+      for (var sk = 0; sk < 4; sk++) {
+        var sf2 = 0.28 + sk * 0.18;
+        tp.push({ g: prim.oct(0.18, 0), c: sk % 2 ? cryA : cryC, p: [0, 0.16 * sf2 * sf2 + 0.2, -tailLen * sf2], s: [0.35, 1.3, 0.8] });
+      }
+    } else if (plan === "spin") {
+      tp.push({ g: prim.cone(0.22, 0.62, 4), c: cryC, p: [0, 0.28, -tailLen * 0.38], s: [0.28, 1, 1] });
+    } else if (plan === "saur") {
+      for (var st2 = 0; st2 < 4; st2++) tp.push({ g: prim.cone(0.06, 0.18, 4), c: cryB, p: [0, 0.03 + 0.16 * Math.pow(0.3 + st2 * 0.17, 2) + 0.14, -tailLen * (0.3 + st2 * 0.17)] });
+    }
+    var tailGroup = new T.Group();
+    tailGroup.position.set(0, 0.98, -0.52);
+    tailGroup.add(new T.Mesh(merge(tp), vcMat));
+    inner.add(tailGroup);
+    var bodyMesh = new T.Mesh(merge(bp), vcMat);
+    inner.add(bodyMesh);
+
+    /* 头部：大眼睛（发光）、吻部、晶冠与物种特征 */
+    var headR = 0.42;
+    var hp = [];
+    hp.push({ g: prim.sph(headR, 16, 12), c: bodyC, s: [1.02, 0.95, 1.06] });
+    var snoutLen = plan === "spin" ? 0.42 : (plan === "pter" ? 0.48 : (plan === "rapt" ? 0.42 : (plan === "saur" ? 0.32 : 0.36)));
+    var snoutW = plan === "ther" ? 0.31 : (plan === "spin" ? 0.23 : 0.26);
+    hp.push({ g: prim.sph(1, 13, 9), c: bodyC, p: [0, -0.09, 0.32 + snoutLen * 0.2], s: [snoutW, 0.22, snoutLen * 0.62] });
+    hp.push({ g: prim.sph(1, 10, 7), c: bellyC, p: [0, -0.22, 0.32 + snoutLen * 0.18], s: [snoutW * 0.82, 0.1, snoutLen * 0.5] });
+    hp.push({ g: prim.box(snoutW * 1.5, 0.045, snoutLen * 0.72), c: 0x3a2420, p: [0, -0.165, 0.4 + snoutLen * 0.12] });
+    if (plan === "pter") {
+      hp.push({ g: prim.cone(0.13, 0.52, 6), c: cryB, p: [0, -0.08, 0.66], r: [Math.PI / 2, 0, 0] });
+      hp.push({ g: prim.cone(0.09, 0.38, 6), c: clawC, p: [0, -0.22, 0.58], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "cera") {
+      var fr = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
+      hp.push({ g: prim.cyl(0.6 * fr, 0.64 * fr, 0.09, 8), c: armorC, p: [0, 0.06, -0.32], r: [Math.PI / 2, 0, 0] });
+      for (var fi = 0; fi < 5; fi++) {
+        var fa = 0.45 + fi * 0.56;
+        hp.push({ g: prim.cone(0.08, 0.3, 5), c: fi % 2 ? cryA : cryB, p: [Math.cos(fa) * 0.56 * fr, 0.06 + Math.sin(fa) * 0.56 * fr, -0.38], r: [Math.PI / 2, 0, 0] });
+      }
+      var hn = F.horns != null ? F.horns : 3;
+      if (hn >= 2) for (var h1 = -1; h1 <= 1; h1 += 2) hp.push({ g: prim.cone(0.09, 0.48, 5), c: cryA, p: [h1 * 0.26, 0.32, 0.24], r: [-0.38, 0, h1 * -0.25] });
+      if (hn >= 1) hp.push({ g: prim.cone(0.075, 0.3, 5), c: cryB, p: [0, 0.04, 0.62], r: [0.35, 0, 0] });
+    } else if (plan === "ther") {
+      if (F.brow) for (var b1 = -1; b1 <= 1; b1 += 2) hp.push({ g: prim.cone(0.085, 0.34, 5), c: cryA, p: [b1 * 0.25, 0.34, 0.22], r: [-0.45, 0, b1 * 0.3] });
+      if (F.crest) for (var c2 = -1; c2 <= 1; c2 += 2) hp.push({ g: prim.cone(0.12, 0.36, 4), c: cryC, p: [c2 * 0.14, 0.42, 0.04], s: [0.4, 1, 1] });
+      if (F.horn) hp.push({ g: prim.cone(0.08, 0.32, 5), c: cryB, p: [0, 0.04, 0.58], r: [0.35, 0, 0] });
+    } else if (plan === "rapt") {
+      var rcn = F.feather || F.crest ? 3 : 1;
+      for (var r1 = 0; r1 < rcn; r1++) hp.push({ g: prim.cone(0.075, 0.36, 4), c: cryC, p: [(r1 - 1) * 0.13, 0.42, -0.08], r: [-0.95, 0, (r1 - 1) * 0.26] });
+    } else if (plan === "anky") {
+      for (var a4 = -1; a4 <= 1; a4 += 2) hp.push({ g: prim.cone(0.07, 0.28, 5), c: cryA, p: [a4 * 0.28, 0.2, 0.0], r: [0, 0, a4 * -0.9] });
+      if (F.horn) hp.push({ g: prim.cone(0.08, 0.24, 5), c: cryB, p: [0, -0.14, 0.58], r: [Math.PI / 2, 0, 0] });
+    } else if (plan === "steg") {
+      for (var s3 = 0; s3 < 3; s3++) hp.push({ g: prim.cone(0.075, 0.24, 4), c: cryA, p: [0, 0.38 - s3 * 0.08, 0.04 - s3 * 0.14], s: [0.4, 1, 1] });
+    } else if (plan === "spin") {
+      hp.push({ g: prim.cone(0.09, 0.34, 5), c: cryC, p: [0, 0.38, -0.08], r: [-0.85, 0, 0] });
+    } else if (plan === "saur") {
+      for (var s4 = 0; s4 < 3; s4++) hp.push({ g: prim.cone(0.08, 0.28, 5), c: s4 % 2 ? cryA : cryB, p: [(s4 - 1) * 0.18, 0.38, -0.04], r: [-0.35, 0, (s4 - 1) * 0.2] });
+    }
+    /* 晶冠（所有究极都有，形状按 seed 变化）：额心主晶 + 两侧小晶 */
+    var crownN = 2 + (hashStr(String(seed == null ? "x" : seed)) % 2) + (speciesTier(opts, sp) >= 4 ? 1 : 0);
+    hp.push({ g: prim.cone(0.1, 0.4, 5), c: cryB, p: [0, 0.46, 0.12], r: [-0.2, 0, 0] });
+    for (var cr = 0; cr < crownN; cr++) {
+      var ca = (cr - (crownN - 1) / 2) * 0.5;
+      hp.push({ g: prim.cone(0.065, 0.26, 5), c: cr % 2 ? cryA : cryC, p: [Math.sin(ca) * 0.34, 0.4 + 0.03 * cr, Math.cos(ca) * 0.06 - 0.02], r: [-0.25, 0, -Math.sin(ca) * 0.6] });
+    }
+    /* 大眼：白眼球 + 亮瞳 + 高光 + 腮红；发光层另加 */
+    for (var e2 = -1; e2 <= 1; e2 += 2) {
+      hp.push({ g: prim.sph(0.12, 11, 8), c: 0xffffff, p: [e2 * 0.21, 0.11, 0.36], s: [0.85, 1.05, 0.55] });
+      hp.push({ g: prim.sph(0.08, 9, 7), c: 0x1c1630, p: [e2 * 0.21, 0.1, 0.415], s: [0.9, 1.05, 0.55] });
+      hp.push({ g: prim.sph(0.03, 6, 5), c: 0xffffff, p: [e2 * 0.19, 0.15, 0.455] });
+      hp.push({ g: prim.sph(0.05, 7, 5), c: mixHex(bellyC, 0xf58fb3, 0.5), p: [e2 * 0.33, -0.02, 0.26], s: [0.9, 0.55, 0.35] });
+    }
+    var headGroup = new T.Group();
+    headGroup.position.set(0, headY, headZ);
+    headGroup.add(new T.Mesh(merge(hp), vcMat));
+    var eyeGlow = new T.Mesh(merge([
+      { g: prim.sph(0.05, 7, 5), c: cryA, p: [0.21, 0.1, 0.445] },
+      { g: prim.sph(0.05, 7, 5), c: cryA, p: [-0.21, 0.1, 0.445] }
+    ]), glowBasic(glowSp));
+    headGroup.add(eyeGlow);
+    inner.add(headGroup);
+
+    /* 能量翼（所有究极都有；翼龙翼展读 P.wing） */
+    var wings = [];
+    var wingSpan = (plan === "pter" ? 1.5 : 1.15) * clamp(P.wing || 1, 0.78, 1.35);
+    var ewParts = [
+      { g: prim.sph(1, 10, 6), c: energyC, p: [0.54, 0.05, -0.06], s: [0.82, 0.05, 0.26], r: [0.05, 0.26, 0.12] },
+      { g: prim.sph(1, 9, 5), c: cryA, p: [1.02, 0.16, -0.3], s: [0.58, 0.04, 0.2], r: [0.05, 0.55, 0.16] },
+      { g: prim.cone(0.07, 0.56, 5), c: cryB, p: [0.16, 0.18, 0.04], r: [0.2, 0, -1.25] },
+      { g: prim.sph(1, 8, 5), c: cryC, p: [1.26, 0.28, -0.56], s: [0.3, 0.03, 0.12], r: [0.05, 0.85, 0.2] }
+    ];
+    var ewGeo = merge(ewParts);
+    var ewMat = auraMat(energyC);
+    var ewR = new T.Mesh(ewGeo, ewMat), ewL = new T.Mesh(ewGeo, ewMat);
+    var wgr = new T.Group(), wgl = new T.Group();
+    wgr.position.set(0.34, 1.42, -0.18); wgr.scale.setScalar(wingSpan); wgr.add(ewR);
+    wgl.position.set(-0.34, 1.42, -0.18); wgl.scale.set(-wingSpan, wingSpan, wingSpan); wgl.add(ewL);
+    /* 能量翼骨架（实体晶骨，让透明翼有清晰轮廓） */
+    var ribGeo = merge([
+      { g: prim.cone(0.06, 1.08, 5), c: cryA, p: [0, 0, 0], r: [0, 0, -1.35] },
+      { g: prim.cone(0.05, 0.66, 5), c: cryB, p: [0.16, 0.06, -0.16], r: [0, 0.25, -1.1] }
+    ]);
+    var ribR = new T.Mesh(ribGeo, vcMat), ribL = new T.Mesh(ribGeo, vcMat);
+    wgr.add(ribR); wgl.add(ribL);
+    inner.add(wgr); inner.add(wgl);
+    wings = [wgl, wgr];
+
+    /* 光环（晶环，绕头后旋转） */
+    var halo = new T.Group();
+    halo.position.set(0, headY + 0.62, headZ - 0.3);
+    var haloMesh = new T.Mesh(prim.torus(0.42, 0.04, 6, 22), glowBasic(cryB));
+    halo.add(haloMesh);
+    var haloMesh2 = new T.Mesh(prim.torus(0.3, 0.022, 6, 18), glowBasic(cryA));
+    haloMesh2.position.z = 0.05;
+    halo.add(haloMesh2);
+    inner.add(halo);
+    /* 胸前发光晶核 */
+    var core = new T.Mesh(prim.oct(0.17, 0), glowBasic(glowSp));
+    core.position.set(0, 1.02, 0.9);
+    inner.add(core);
+    var coreRing = new T.Mesh(prim.torus(0.21, 0.026, 6, 16), glowBasic(cryA));
+    coreRing.position.set(0, 1.02, 0.87);
+    inner.add(coreRing);
+
+    var pack = gearPartsFromOpts(opts);
+    var tailScaleG = Math.max(0.8, tailLen / 1.35);
+    var gres = addProcGear(root, inner, headGroup, tailGroup, opts, pack, headR, tailLen, {
+      gearScale: 1.02, tailScale: tailScaleG, headGearScale: 1.02, auraR: 0.88,
+      anchors: { back: [0, 1.54, -0.68], badge: [0, 1.27, 0.88], weapon: [0.66, 1.32, 0.5], handheld: [-0.66, 1.3, 0.52] }
+    });
+    var dms = procDims(inner);
+    var finalScale = s * speciesScale;
+    root.scale.setScalar(finalScale);
+    root.userData = {
+      dino: true, inner: inner, head: headGroup, tail: tailGroup, legs: legs, wings: wings,
+      plan: plan, scale: finalScale, stage: 4, tired: !!opts.tired,
+      phase: (hashStr(String(plan || "d") + (seed || "")) % 100) / 17,
+      gear: gres.gear, aura: gres.aura, _gearSlots: {}, _auraHex: pack.auraHex,
+      _procAnim: true, speciesPlan: plan, pattern: pat, speciesScale: speciesScale,
+      glowParts: [core, coreRing, eyeGlow], halo: halo, rigged: { dims: dms }
+    };
+    return root;
+  }
+
   G3D.dino = function (plan, opts) {
     opts = opts || {};
     var pal = opts.pal || paletteFor(plan, opts.seed, opts.hue);
     var s = opts.scale || 1;
-    var stage = opts.stage == null ? 2 : opts.stage;
-    if (stage === 0) return buildEgg(pal, s);
-    var P = opts.p || {}, F = opts.flags || {};
+    var stage = Math.max(0, Math.min(4, opts.stage == null ? 2 : (opts.stage | 0)));
+    var sp = speciesInfo(opts.seed);
+    if (stage === 0) return buildEgg(plan, opts, pal, s, sp);
+    if (stage === 1) return buildJuvenile(plan, opts, pal, s, sp);
+    if (stage === 3) return buildMecha(plan, opts, pal, s, sp);
+    if (stage === 4) return buildUltimate(plan, opts, pal, s, sp);
+    var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
     var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
     var isSaur = plan === "saur";
     var speciesScale = clamp(P.s || 1, 0.78, 1.18);
@@ -19380,78 +20632,9 @@
       }
     }
 
-    /* ---------- 装备：7 槽圆润简模，合进已有分组几何（不增 draw call，动画自动带上） ---------- */
-    var gearList = [], gBody = [], gHead = [], gTail = [], gearSlots = {}, auraHex = null;
-    if (opts.equip && GLOBAL.DATA && GLOBAL.DATA.gearById) {
-      var slotOrder = ["weapon", "back", "badge", "handheld", "headwear", "tail", "aura"];
-      for (var gi = 0; gi < slotOrder.length; gi++) {
-        var gslot = slotOrder[gi], gid = opts.equip[gslot];
-        if (!gid) continue;
-        var item = GLOBAL.DATA.gearById(gid);
-        if (item) gearList.push({ slot: gslot, item: item, tier: item.tier || 1 });
-      }
-    }
-    for (var gj = 0; gj < gearList.length; gj++) {
-      var gg = gearList[gj], slot = gg.slot, tier = gg.tier;
-      var baseC = new T.Color(gg.item.color || "#9aa7c7").getHex();
-      var glowC = new T.Color(gg.item.glow || gg.item.color || "#ffd86a").getHex();
-      var steelC = mixHex("#cfd8e6", baseC, 0.28);
-      var __s0 = gHead.length, __s1 = gTail.length, __s2 = gBody.length;
-      if (slot === "headwear") {
-        gHead.push({ g: prim.cyl(0.29, 0.31, 0.09, 14), c: steelC, p: [0, 0.3, -0.02], r: [0.06, 0, 0] });
-        var tips = tier >= 4 ? 5 : (tier >= 2 ? 3 : 1);
-        for (var k = 0; k < tips; k++) {
-          var ang = tips === 1 ? 0 : (-0.85 + 1.7 * k / (tips - 1));
-          gHead.push({ g: prim.cone(0.05, 0.14 + tier * 0.022, 5), c: glowC, p: [Math.sin(ang) * 0.25, 0.4 + (tier >= 3 ? 0.02 : 0), 0.14 + Math.cos(ang) * 0.1] });
-        }
-        if (tier >= 2) gHead.push({ g: prim.oct(0.07 + 0.012 * tier), c: glowC, p: [0, 0.37, 0.21] });
-        if (tier >= 4) {
-          gHead.push({ g: prim.cone(0.08, 0.24, 5), c: baseC, p: [0.34, 0.36, -0.02], r: [0, 0, -0.65] });
-          gHead.push({ g: prim.cone(0.08, 0.24, 5), c: baseC, p: [-0.34, 0.36, -0.02], r: [0, 0, 0.65] });
-        }
-        if (tier >= 5) gHead.push({ g: prim.torus(0.23, 0.025, 6, 16), c: glowC, p: [0, 0.6, -0.02], r: [Math.PI / 2, 0, 0] });
-      } else if (slot === "back") {
-        /* v148b：背饰整体外移 0.14 / 上移 0.04，不再被臀部球体埋住（审美官采样 54% 在体内） */
-        if (tier <= 1) {
-          gBody.push({ g: prim.sph(1, 10, 8), c: baseC, p: [0, 1.32, -0.9], s: [0.23, 0.27, 0.16] });
-          gBody.push({ g: prim.torus(0.11, 0.022, 5, 12), c: steelC, p: [0, 1.51, -0.9], r: [Math.PI / 2, 0, 0] });
-        } else {
-          gBody.push({ g: prim.sph(1, 12, 8), c: baseC, p: [0, 1.04, -0.94], s: [0.36, 0.4, 0.05], r: [0.16, 0, 0] });
-          gBody.push({ g: prim.sph(1, 8, 6), c: glowC, p: [0, 1.38, -0.9], s: [0.2, 0.055, 0.08] });
-          if (tier >= 3) {
-            var wspan = 0.9 + 0.18 * (tier - 3);
-            for (var ws = -1; ws <= 1; ws += 2) {
-              gBody.push({ g: prim.sph(1, 10, 6), c: baseC, p: [ws * 0.46, 1.4, -0.56], s: [0.34 * wspan, 0.05, 0.2], r: [0.1, ws * -0.4, ws * 0.35] });
-              gBody.push({ g: prim.cone(0.06, 0.28, 5), c: glowC, p: [ws * 0.75, 1.56, -0.74], r: [0, 0, ws * -0.55] });
-            }
-          }
-        }
-      } else if (slot === "weapon") {
-        var wx = 0.55, wy = 1.14, wz = 0.42;
-        gBody.push({ g: prim.cyl(0.035, 0.042, 0.26, 7), c: 0x6b4a2f, p: [wx, wy, wz], r: [0.2, 0, -0.18] });
-        gBody.push({ g: prim.sph(1, 9, 6), c: steelC, p: [wx - 0.03, wy + 0.15, wz + 0.04], s: [0.15, 0.04, 0.055], r: [0.2, 0, -0.18] });
-        gBody.push({ g: prim.sph(1, 9, 7), c: steelC, p: [wx - 0.1, wy + 0.43 + 0.03 * tier, wz + 0.12], s: [0.06, 0.3 + 0.03 * tier, 0.035], r: [0.2, 0, -0.18] });
-        gBody.push({ g: prim.cone(0.055, 0.16, 5), c: glowC, p: [wx - 0.16, wy + 0.78 + 0.06 * tier, wz + 0.2], r: [0.2, 0, -0.18] });
-        if (tier >= 3) gBody.push({ g: prim.oct(0.07), c: glowC, p: [wx - 0.02, wy + 0.15, wz + 0.05] });
-      } else if (slot === "handheld") {
-        var hx = -0.52, hy = 1.06, hz = 0.44;
-        gBody.push({ g: prim.sph(0.15 + 0.012 * tier, 11, 9), c: baseC, p: [hx, hy, hz] });
-        gBody.push({ g: prim.torus(0.17 + 0.012 * tier, 0.022, 6, 14), c: glowC, p: [hx, hy, hz], r: [0.5, 0.35, 0] });
-        gBody.push({ g: prim.sph(0.04, 6, 5), c: 0xffffff, p: [hx - 0.04, hy + 0.06, hz + 0.1] });
-      } else if (slot === "badge") {
-        gBody.push({ g: prim.torus(0.155 + 0.01 * tier, 0.02, 6, 16), c: steelC, p: [0, 1.1, 0.92], s: [0.9, 1.1, 0.5] });
-        gBody.push({ g: prim.oct(0.13 + 0.01 * tier), c: baseC, p: [0, 1.1, 0.92], s: [0.85, 1.1, 0.35] });
-        gBody.push({ g: prim.oct(0.075 + 0.008 * tier), c: glowC, p: [0, 1.1, 0.98], s: [0.8, 1, 0.3] });
-      } else if (slot === "tail") {
-        var tz = -0.34;
-        gTail.push({ g: prim.torus(0.25, 0.05, 6, 14), c: baseC, p: [0, 0.02, tz] });
-        gTail.push({ g: prim.sph(0.075, 7, 6), c: glowC, p: [0, -0.29, tz] });
-        if (tier >= 3) gTail.push({ g: prim.cone(0.08, 0.28, 5), c: glowC, p: [0, 0.26, tz], r: [0.2, 0, 0] });
-      } else if (slot === "aura") {
-        auraHex = glowC;
-      }
-      gearSlots[slot] = slot === "headwear" ? gHead.slice(__s0) : (slot === "tail" ? gTail.slice(__s1) : (slot === "aura" ? [] : gBody.slice(__s2)));
-    }
+    var gearPack = gearPartsFromOpts(opts);
+    var gearList = gearPack.gearList, gearSlots = gearPack.gearSlots, auraHex = gearPack.auraHex;
+    var gBody = gearPack.gBody, gHead = gearPack.gHead, gTail = gearPack.gTail;
     for (var bi = 0; bi < gBody.length; bi++) bp.push(gBody[bi]);
     var bodyMesh = new T.Mesh(merge(bp), vcMat);
     inner.add(bodyMesh);
@@ -19665,6 +20848,7 @@
     if (gearList.length) {
       gearInfo = { slots: gearList.map(function (g) { return g.slot; }), count: gearList.length };
     }
+    var procDims0 = procDims(inner);
     var finalScale = s * speciesScale;
     root.scale.setScalar(finalScale);
     root.userData = {
@@ -19672,7 +20856,8 @@
       wings: wings, plan: plan, scale: finalScale, stage: stage, tired: !!opts.tired,
       phase: (hashStr(plan || "d") % 100) / 17,
       gear: gearInfo, aura: auraMesh,
-      _gearSlots: gearSlots, _auraHex: auraHex
+      _gearSlots: gearSlots, _auraHex: auraHex,
+      rigged: { dims: procDims0 }
     };
     if (stage !== 0 && opts.model !== false && canUseModels()) queueModelUpgrade(root, plan, opts, pal);
     return root;
@@ -19681,7 +20866,7 @@
   G3D.animateDino = function (rootObj, t, moving, speed) {
     var u = rootObj && rootObj.userData;
     if (!u || !u.dino) return;
-    if (u.rigged) {
+    if (u.rigged && u.rigged.mixer) {
       var r = u.rigged;
       var dt = r.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - r.lastT));
       r.lastT = t; r.animTime += dt;
@@ -19718,6 +20903,7 @@
       return;
     }
     var k = Math.min(1, speed == null ? 1 : speed);
+    u._lastT = t;
     for (var i = 0; i < u.legs.length; i++) {
       var leg = u.legs[i];
       var sw = moving ? Math.sin(t * 9 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 * k : Math.sin(t * 1.8 + i) * 0.035;
@@ -19731,12 +20917,37 @@
       u.wings[1].rotation.z = flap;
     }
     if (u.aura) u.aura.scale.setScalar(0.96 + Math.sin(t * 2.6 + u.phase) * 0.06);
+    if (u.glowParts) {
+      for (var gi = 0; gi < u.glowParts.length; gi++) {
+        var gp = u.glowParts[gi];
+        if (!gp || !gp.scale) continue;
+        if (gp.userData._bs == null) gp.userData._bs = gp.scale.x || 1;
+        gp.scale.setScalar(gp.userData._bs * (0.9 + Math.sin(t * 4.2 + gi * 1.3) * 0.12));
+      }
+    }
+    if (u.halo) {
+      u.halo.rotation.y = t * 0.75;
+      u.halo.rotation.z = Math.sin(t * 0.9) * 0.22;
+      u.halo.scale.setScalar(0.96 + Math.sin(t * 2.3) * 0.05);
+    }
     if (u.tired) {
       u.inner.scale.set(1, 0.82, 1);
       u.inner.position.y = -0.16 + Math.sin(t * 1.5 + u.phase) * 0.012;
+      if (u._act) { u._act = null; u.inner.rotation.x = 0; }
     } else {
       u.inner.scale.set(1, 1, 1);
       u.inner.position.y = moving ? Math.abs(Math.sin(t * 9)) * 0.06 : Math.sin(t * 2.1 + u.phase) * 0.025;
+    }
+    /* v151：程序化阶段的一次性攻击/跳跃：小跳 + 前倾，结束后复位（与 idle 呼吸叠加） */
+    if (u._act) {
+      var el = t - u._act.t0;
+      if (el >= u._act.dur || el < -0.2) { u._act = null; u.inner.rotation.x = 0; }
+      else {
+        var ap = Math.max(0, el) / u._act.dur;
+        var aj = Math.sin(ap * Math.PI);
+        u.inner.position.y += aj * 0.3;
+        u.inner.rotation.x = -aj * 0.22;
+      }
     }
   };
 

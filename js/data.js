@@ -297,68 +297,68 @@
    * 花纹：0 无 / 1 条纹 / 2 斑点 / 3 菱形
    */
   var SPECIES_DEFS = [
-    // —— 兽脚类（霸王龙骨架）——
-    ["tyranno",    "霸王龙",   4,   8, "ther", { s: 1.02, head: 1.00, tail: 1.00, leg: 1.00, arm: 0.5 }, { brow: 1 }, 1],
-    ["carnotaur",  "食肉牛龙", 3,  12, "ther", { s: 0.98, head: 0.85, tail: 1.05, leg: 1.00, arm: 0.55 }, { brow: 1 }, 0],
-    ["allosaur",   "异特龙",   2, 150, "ther", { s: 1.00, head: 1.10, tail: 1.10, leg: 0.95, arm: 0.6 }, { spikes: 1 }, 2],
-    ["yongchuan",  "永川龙",   3,  25, "ther", { s: 0.95, head: 0.95, tail: 1.00, leg: 1.05, arm: 0.5 }, {}, 1],
-    ["dilopho",    "双脊龙",   1,  55, "ther", { s: 0.9,  head: 0.8,  tail: 0.9,  leg: 1.0,  arm: 0.6 }, { crest: 1 }, 3],
-    ["carchar",    "鲨齿龙",   4, 200, "ther", { s: 1.05, head: 1.25, tail: 0.95, leg: 1.0,  arm: 0.5 }, { brow: 1 }, 1],
-    ["giganto",    "南方巨兽龙", 4, 240, "ther", { s: 1.08, head: 1.3,  tail: 1.00, leg: 1.0,  arm: 0.5 }, { brow: 1, spikes: 1 }, 2],
-    ["tarbosaur",  "特暴龙",   2,  30, "ther", { s: 0.97, head: 1.05, tail: 0.9,  leg: 1.02, arm: 0.5 }, {}, 0],
-    ["cerato",     "角鼻龙",   1, 340, "ther", { s: 0.92, head: 1.0,  tail: 1.0,  leg: 0.98, arm: 0.55 }, { horn: 1 }, 2],
-    ["gorgosaur",  "蛇发女怪龙", 3, 265, "ther", { s: 1.0,  head: 1.15, tail: 1.05, leg: 1.0,  arm: 0.5 }, {}, 3],
+    // —— 兽脚类（霸王龙骨架） ——
+    ["tyranno", "霸王龙", 4, 8, "ther", { s: 1.04, head: 1.06, tail: 1, leg: 1, arm: 0.5 }, { brow: 1, spikes: 1 }, 1],
+    ["carnotaur", "食肉牛龙", 3, 12, "ther", { s: 0.98, head: 0.84, tail: 1.08, leg: 1.02, arm: 0.4 }, { brow: 1, horn: 1 }, 0],
+    ["allosaur", "异特龙", 2, 150, "ther", { s: 1, head: 1.12, tail: 1.12, leg: 0.95, arm: 0.62 }, { brow: 1, crest: 1, spikes: 1 }, 2],
+    ["yongchuan", "永川龙", 3, 25, "ther", { s: 0.95, head: 0.95, tail: 1.02, leg: 1.05, arm: 0.5 }, { brow: 1, spikes: 2 }, 1],
+    ["dilopho", "双脊龙", 1, 55, "ther", { s: 0.9, head: 0.82, tail: 0.9, leg: 1, arm: 0.58 }, { crest: 2 }, 3],
+    ["carchar", "鲨齿龙", 4, 200, "ther", { s: 1.06, head: 1.26, tail: 0.95, leg: 1, arm: 0.48 }, { brow: 1, crest: 1 }, 1],
+    ["giganto", "南方巨兽龙", 4, 240, "ther", { s: 1.08, head: 1.3, tail: 1, leg: 1, arm: 0.5 }, { brow: 1, crest: 1, spikes: 2 }, 2],
+    ["tarbosaur", "特暴龙", 2, 30, "ther", { s: 0.97, head: 1.05, tail: 0.9, leg: 1.02, arm: 0.48 }, { brow: 1, spikes: 1 }, 0],
+    ["cerato", "角鼻龙", 1, 340, "ther", { s: 0.92, head: 1, tail: 1.02, leg: 0.98, arm: 0.55 }, { horn: 1, spikes: 1 }, 2],
+    ["gorgosaur", "蛇发女怪龙", 3, 265, "ther", { s: 1, head: 1.15, tail: 1.05, leg: 1, arm: 0.5 }, { brow: 1, crest: 2 }, 3],
     // —— 迅猛龙骨架 ——
-    ["raptor",     "迅猛龙",   1, 115, "rapt", { s: 0.95, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { feather: 1 }, 1],
-    ["deinonych",  "恐爪龙",   2, 170, "rapt", { s: 1.0,  head: 1.05, tail: 1.05, leg: 1.0,  arm: 1.0 }, { feather: 1, sickle: 1 }, 0],
-    ["utahraptor", "犹他盗龙", 3, 205, "rapt", { s: 1.06, head: 1.1,  tail: 1.0,  leg: 1.02, arm: 1.05 }, {}, 2],
-    ["micro",      "小盗龙",   1, 320, "rapt", { s: 0.82, head: 0.9,  tail: 0.95, leg: 0.95, arm: 1.0 }, { feather: 1 }, 3],
-    ["oviraptor",  "窃蛋龙",   1,  45, "rapt", { s: 0.9,  head: 0.85, tail: 0.9,  leg: 0.98, arm: 1.0 }, { crest: 1 }, 0],
-    ["ornitho",    "似鸟龙",   2,  90, "rapt", { s: 0.96, head: 0.9,  tail: 1.15, leg: 1.08, arm: 1.0 }, { feather: 1 }, 1],
-    ["therizino",  "镰刀龙",   4, 130, "rapt", { s: 1.05, head: 0.95, tail: 0.85, leg: 1.0,  arm: 1.25 }, { claw: 1 }, 2],
-    ["compsognath","美颌龙",   1,  60, "rapt", { s: 0.78, head: 0.85, tail: 1.0,  leg: 0.95, arm: 0.95 }, {}, 3],
-    ["pyroraptor", "火盗龙",   3,  15, "rapt", { s: 0.98, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { feather: 1, sickle: 1 }, 1],
-    ["mononyk",    "单爪龙",   1, 190, "rapt", { s: 0.88, head: 0.95, tail: 0.95, leg: 1.0,  arm: 1.1 }, {}, 0],
+    ["raptor", "迅猛龙", 1, 115, "rapt", { s: 0.95, head: 1, tail: 1, leg: 1, arm: 1 }, { feather: 1, sickle: 1 }, 1],
+    ["deinonych", "恐爪龙", 2, 170, "rapt", { s: 1, head: 1.05, tail: 1.06, leg: 1, arm: 1 }, { feather: 1, sickle: 2 }, 0],
+    ["utahraptor", "犹他盗龙", 3, 205, "rapt", { s: 1.08, head: 1.1, tail: 1, leg: 1.04, arm: 1.05 }, { feather: 2, sickle: 1 }, 2],
+    ["micro", "小盗龙", 1, 320, "rapt", { s: 0.8, head: 0.9, tail: 0.96, leg: 0.95, arm: 1.05 }, { feather: 3 }, 3],
+    ["oviraptor", "窃蛋龙", 1, 45, "rapt", { s: 0.9, head: 0.86, tail: 0.9, leg: 0.98, arm: 1 }, { crest: 2, feather: 1 }, 0],
+    ["ornitho", "似鸟龙", 2, 90, "rapt", { s: 0.96, head: 0.88, tail: 1.18, leg: 1.1, arm: 0.95 }, { feather: 2, crest: 1 }, 1],
+    ["therizino", "镰刀龙", 4, 130, "rapt", { s: 1.05, head: 0.95, tail: 0.85, leg: 1, arm: 1.28 }, { claw: 1, feather: 2 }, 2],
+    ["compsognath", "美颌龙", 1, 60, "rapt", { s: 0.78, head: 0.85, tail: 1.02, leg: 0.96, arm: 0.95 }, { feather: 1 }, 3],
+    ["pyroraptor", "火盗龙", 3, 15, "rapt", { s: 0.98, head: 1, tail: 1.02, leg: 1, arm: 1 }, { feather: 3, sickle: 2 }, 1],
+    ["mononyk", "单爪龙", 1, 190, "rapt", { s: 0.86, head: 0.94, tail: 0.96, leg: 1, arm: 1.12 }, { claw: 2, feather: 1 }, 0],
     // —— 角龙骨架 ——
-    ["tricera",    "三角龙",   3, 140, "cera", { s: 1.05, head: 1.0,  tail: 0.95, leg: 1.0,  arm: 1.0, frill: 1.0 }, { horns: 3 }, 0],
-    ["pentacera",  "五角龙",   4, 250, "cera", { s: 1.08, head: 1.05, tail: 0.95, leg: 1.0,  arm: 1.0, frill: 1.2 }, { horns: 3 }, 1],
-    ["styraco",    "戟龙",     2, 330, "cera", { s: 0.98, head: 0.95, tail: 1.0,  leg: 1.0,  arm: 1.0, frill: 1.0 }, { horns: 1 }, 2],
-    ["chasmo",     "开角龙",   1, 165, "cera", { s: 1.0,  head: 1.0,  tail: 1.0,  leg: 0.98, arm: 1.0, frill: 1.4 }, { horns: 2 }, 0],
-    ["proto",      "原角龙",   1, 200, "cera", { s: 0.88, head: 0.95, tail: 0.9,  leg: 0.95, arm: 1.0, frill: 0.6 }, { horns: 1 }, 0],
-    ["pachy",      "肿头龙",   2, 300, "cera", { s: 0.92, head: 0.9,  tail: 1.0,  leg: 1.0,  arm: 1.0, frill: 0.2 }, { horns: 0 }, 3],
-    ["centrosaur", "尖角龙",   1,  42, "cera", { s: 0.95, head: 0.95, tail: 0.95, leg: 1.0,  arm: 1.0, frill: 0.9 }, { horns: 2 }, 1],
-    ["sinocera",   "中国角龙", 3, 275, "cera", { s: 1.02, head: 1.05, tail: 0.9,  leg: 1.0,  arm: 1.0, frill: 1.1 }, { horns: 2 }, 2],
+    ["tricera", "三角龙", 3, 140, "cera", { s: 1.05, head: 1, tail: 0.95, leg: 1, arm: 1, frill: 1 }, { horns: 3 }, 0],
+    ["pentacera", "五角龙", 4, 250, "cera", { s: 1.08, head: 1.05, tail: 0.95, leg: 1, arm: 1, frill: 1.25 }, { horns: 3 }, 1],
+    ["styraco", "戟龙", 2, 330, "cera", { s: 0.98, head: 0.95, tail: 1, leg: 1, arm: 1, frill: 1.05 }, { horns: 1, spikes: 2 }, 2],
+    ["chasmo", "开角龙", 1, 165, "cera", { s: 1, head: 1, tail: 1, leg: 0.98, arm: 1, frill: 1.38 }, { horns: 2 }, 0],
+    ["proto", "原角龙", 1, 200, "cera", { s: 0.88, head: 0.95, tail: 0.9, leg: 0.95, arm: 1, frill: 0.62 }, { horns: 1 }, 0],
+    ["pachy", "肿头龙", 2, 300, "cera", { s: 0.92, head: 0.94, tail: 1, leg: 1, arm: 1, frill: 0.22 }, { horns: 0, crest: 1 }, 3],
+    ["centrosaur", "尖角龙", 1, 42, "cera", { s: 0.95, head: 0.95, tail: 0.95, leg: 1, arm: 1, frill: 0.92 }, { horns: 2 }, 1],
+    ["sinocera", "中国角龙", 3, 275, "cera", { s: 1.02, head: 1.05, tail: 0.9, leg: 1, arm: 1, frill: 1.12 }, { horns: 2, spikes: 1 }, 2],
     // —— 剑龙骨架 ——
-    ["stego",      "剑龙",     2,  90, "steg", { s: 1.0,  head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { plates: 5, plateStyle: 0 }, 0],
-    ["kentro",     "肯氏龙",   1,  35, "steg", { s: 0.97, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { plates: 6, plateStyle: 1 }, 1],
-    ["tuojiang",   "沱江龙",   1, 130, "steg", { s: 0.98, head: 1.05, tail: 0.95, leg: 0.98, arm: 1.0 }, { plates: 6, plateStyle: 0 }, 0],
-    ["huayang",    "华阳龙",   2, 290, "steg", { s: 0.94, head: 0.95, tail: 1.0,  leg: 0.98, arm: 1.0 }, { plates: 4, plateStyle: 1 }, 2],
-    ["gigantspino","巨棘龙",   3, 220, "steg", { s: 1.06, head: 1.05, tail: 0.95, leg: 1.0,  arm: 1.0 }, { plates: 6, plateStyle: 2 }, 1],
-    ["lexovi",     "肋盾龙",   1, 105, "steg", { s: 0.95, head: 1.0,  tail: 1.05, leg: 1.0,  arm: 1.0 }, { plates: 5, plateStyle: 0 }, 3],
+    ["stego", "剑龙", 2, 90, "steg", { s: 1, head: 1, tail: 1.04, leg: 1, arm: 1 }, { plates: 5, plateStyle: 0 }, 0],
+    ["kentro", "肯氏龙", 1, 35, "steg", { s: 0.97, head: 1, tail: 1.02, leg: 1, arm: 1 }, { plates: 6, plateStyle: 1, spikes: 2 }, 1],
+    ["tuojiang", "沱江龙", 1, 130, "steg", { s: 0.98, head: 1.05, tail: 0.95, leg: 0.98, arm: 1 }, { plates: 6, plateStyle: 0 }, 0],
+    ["huayang", "华阳龙", 2, 290, "steg", { s: 0.94, head: 0.95, tail: 1, leg: 0.98, arm: 1 }, { plates: 4, plateStyle: 1 }, 2],
+    ["gigantspino", "巨棘龙", 3, 220, "steg", { s: 1.06, head: 1.05, tail: 0.95, leg: 1, arm: 1 }, { plates: 6, plateStyle: 2, spikes: 2 }, 1],
+    ["lexovi", "肋盾龙", 1, 105, "steg", { s: 0.95, head: 1, tail: 1.05, leg: 1, arm: 1 }, { plates: 5, plateStyle: 0 }, 3],
     // —— 甲龙骨架 ——
-    ["ankylo",     "甲龙",     1, 145, "anky", { s: 1.0,  head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 2 }, 0],
-    ["euoplo",     "包头龙",   2,  30, "anky", { s: 1.02, head: 1.0,  tail: 0.95, leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 0 }, 1],
-    ["nodosaur",   "结节龙",   1,  95, "anky", { s: 0.98, head: 0.95, tail: 1.0,  leg: 1.0,  arm: 1.0 }, { club: 0, spikes: 4 }, 2],
-    ["polacanth",  "多刺甲龙", 3, 260, "anky", { s: 1.04, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 4 }, 0],
-    ["pinaco",     "绘龙",     1,  55, "anky", { s: 0.96, head: 1.05, tail: 0.9,  leg: 1.0,  arm: 1.0 }, { club: 0, spikes: 2 }, 3],
-    ["saichania",  "赛查甲龙", 2, 175, "anky", { s: 1.0,  head: 1.0,  tail: 1.05, leg: 1.0,  arm: 1.0 }, { club: 1, spikes: 2 }, 1],
+    ["ankylo", "甲龙", 1, 145, "anky", { s: 1, head: 1, tail: 1.04, leg: 1, arm: 1 }, { club: 1, spikes: 2 }, 0],
+    ["euoplo", "包头龙", 2, 30, "anky", { s: 1.04, head: 1, tail: 0.96, leg: 1, arm: 1 }, { club: 1, spikes: 0 }, 1],
+    ["nodosaur", "结节龙", 1, 95, "anky", { s: 0.98, head: 0.95, tail: 1, leg: 1, arm: 1 }, { club: 0, spikes: 4 }, 2],
+    ["polacanth", "多刺甲龙", 3, 260, "anky", { s: 1.04, head: 1, tail: 1, leg: 1, arm: 1 }, { club: 1, spikes: 4 }, 0],
+    ["pinaco", "绘龙", 1, 55, "anky", { s: 0.96, head: 1.05, tail: 0.9, leg: 1, arm: 1 }, { club: 0, spikes: 2 }, 3],
+    ["saichania", "赛查甲龙", 2, 175, "anky", { s: 1, head: 1, tail: 1.05, leg: 1, arm: 1 }, { club: 1, spikes: 3 }, 1],
     // —— 蜥脚类骨架 ——
-    ["brachio",    "腕龙",     4,  20, "saur", { s: 1.02, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0, neckLen: 1.0 }, { crest: 0 }, 0],
-    ["diplodocus", "梁龙",     2,  85, "saur", { s: 0.98, head: 0.9,  tail: 1.3,  leg: 0.95, arm: 1.0, neckLen: 1.3 }, { crest: 0 }, 1],
-    ["bronto",     "雷龙",     3, 200, "saur", { s: 1.1,  head: 0.95, tail: 1.05, leg: 1.05, arm: 1.0, neckLen: 1.1 }, { crest: 0 }, 2],
-    ["mamenchi",   "马门溪龙", 3, 155, "saur", { s: 1.05, head: 0.85, tail: 1.1,  leg: 1.0,  arm: 1.0, neckLen: 1.45 }, { crest: 0 }, 0],
-    ["camara",     "圆顶龙",   1, 270, "saur", { s: 0.96, head: 1.0,  tail: 0.95, leg: 0.98, arm: 1.0, neckLen: 0.9 }, { crest: 1 }, 1],
-    ["apato",      "迷惑龙",   2, 120, "saur", { s: 1.04, head: 1.0,  tail: 1.2,  leg: 1.0,  arm: 1.0, neckLen: 1.05 }, { crest: 0 }, 3],
+    ["brachio", "腕龙", 4, 20, "saur", { s: 1.04, head: 1, tail: 1, leg: 1.06, arm: 1, neckLen: 1.12 }, { crest: 1 }, 0],
+    ["diplodocus", "梁龙", 2, 85, "saur", { s: 1, head: 0.9, tail: 1.38, leg: 0.95, arm: 1, neckLen: 1.28 }, { crest: 0, spikes: 1 }, 1],
+    ["bronto", "雷龙", 3, 200, "saur", { s: 1.1, head: 0.96, tail: 1.08, leg: 1.05, arm: 1, neckLen: 1.12 }, { crest: 0, spikes: 2 }, 2],
+    ["mamenchi", "马门溪龙", 3, 155, "saur", { s: 1.06, head: 0.86, tail: 1.15, leg: 1, arm: 1, neckLen: 1.5 }, { crest: 0, spikes: 1 }, 0],
+    ["camara", "圆顶龙", 1, 270, "saur", { s: 0.96, head: 1.02, tail: 0.95, leg: 0.98, arm: 1, neckLen: 0.92 }, { crest: 1 }, 1],
+    ["apato", "迷惑龙", 2, 120, "saur", { s: 1.04, head: 0.98, tail: 1.24, leg: 1, arm: 1, neckLen: 1.08 }, { crest: 0, spikes: 2 }, 3],
     // —— 翼龙骨架 ——
-    ["ptera",      "翼龙",     2, 190, "pter", { s: 0.95, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 1.0, wing: 1.0 }, { crest: 0 }, 0],
-    ["quetzal",    "风神翼龙", 4,  40, "pter", { s: 1.12, head: 1.1,  tail: 0.95, leg: 1.0,  arm: 1.0, wing: 1.25 }, { crest: 2 }, 1],
-    ["pterodactyl","翼手龙",   1, 310, "pter", { s: 0.85, head: 0.95, tail: 1.0,  leg: 0.98, arm: 1.0, wing: 0.85 }, { crest: 0 }, 2],
-    ["nycto",      "夜翼龙",   1, 225, "pter", { s: 0.98, head: 1.0,  tail: 1.05, leg: 1.0,  arm: 1.0, wing: 1.1 }, { crest: 1 }, 3],
+    ["ptera", "翼龙", 2, 190, "pter", { s: 0.95, head: 1, tail: 1, leg: 1, arm: 1, wing: 1 }, { crest: 1 }, 0],
+    ["quetzal", "风神翼龙", 4, 40, "pter", { s: 1.14, head: 1.12, tail: 0.95, leg: 1, arm: 1, wing: 1.32 }, { crest: 2 }, 1],
+    ["pterodactyl", "翼手龙", 1, 310, "pter", { s: 0.84, head: 0.94, tail: 1, leg: 0.98, arm: 1, wing: 0.86 }, { crest: 1 }, 2],
+    ["nycto", "夜翼龙", 1, 225, "pter", { s: 0.98, head: 1, tail: 1.06, leg: 1, arm: 1, wing: 1.12 }, { crest: 1 }, 3],
     // —— 棘龙骨架 ——
-    ["spino",      "棘龙",     3, 255, "spin", { s: 1.05, head: 1.0,  tail: 1.0,  leg: 1.0,  arm: 0.55, sail: 1.0 }, {}, 0],
-    ["sucho",      "似鳄龙",   2, 160, "spin", { s: 1.0,  head: 1.1,  tail: 1.05, leg: 1.0,  arm: 0.55, sail: 0.8 }, {}, 1],
-    ["baryonyx",   "重爪龙",   2, 205, "spin", { s: 0.98, head: 1.15, tail: 1.0,  leg: 0.98, arm: 0.6,  sail: 0.6 }, {}, 2],
-    ["irritator",  "激龙",     1, 100, "spin", { s: 0.94, head: 1.05, tail: 0.95, leg: 1.0,  arm: 0.55, sail: 0.9 }, {}, 3]
+    ["spino", "棘龙", 3, 255, "spin", { s: 1.06, head: 1, tail: 1.06, leg: 1, arm: 0.55, sail: 1.15 }, { crest: 1, spikes: 1 }, 0],
+    ["sucho", "似鳄龙", 2, 160, "spin", { s: 1, head: 1.1, tail: 1.08, leg: 1, arm: 0.55, sail: 0.82 }, { crest: 1, spikes: 0 }, 1],
+    ["baryonyx", "重爪龙", 2, 205, "spin", { s: 0.98, head: 1.16, tail: 1, leg: 0.98, arm: 0.62, sail: 0.62 }, { crest: 1, claw: 1 }, 2],
+    ["irritator", "激龙", 1, 100, "spin", { s: 0.94, head: 1.06, tail: 0.95, leg: 1, arm: 0.55, sail: 0.92 }, { crest: 1, spikes: 2 }, 3]
   ];
 
   /* ---------- v35：物种扩充 54 → 108 ----------
@@ -366,60 +366,84 @@
    * 做程序化区分（见 render6.js 的 imgFilter）。补齐专属立绘后可逐个替换。
    */
   var SPECIES_EXT = [
-    // 兽脚类
-    ["megalosaur", "斑龙", 3, "ther"], ["torvo", "蛮龙", 4, "ther"],
-    ["mapusaur", "马普龙", 4, "ther"], ["coelophysis", "腔骨龙", 1, "ther"],
-    ["herrera", "艾雷拉龙", 2, "ther"], ["cryolopho", "冰脊龙", 3, "ther"],
-    ["abelisaur", "阿贝力龙", 3, "ther"], ["megaraptor", "大盗龙", 3, "ther"],
-    ["lilienstern", "理理恩龙", 2, "ther"], ["ornitholest", "嗜鸟龙", 1, "ther"],
-    ["procerato", "原角鼻龙", 2, "ther"], ["monolopho", "单脊龙", 2, "ther"],
-    ["sinraptor", "中华盗龙", 3, "ther"], ["eustrepto", "真鳄龙", 2, "ther"],
-    // 盗龙 / 小型
-    ["troodon", "伤齿龙", 2, "rapt"], ["sinornitho", "中国鸟龙", 2, "rapt"],
-    ["achillobator", "阿基里斯龙", 3, "rapt"], ["dromaeo", "驰龙", 2, "rapt"],
-    ["bambiraptor", "小猎龙", 1, "rapt"], ["caudipteryx", "尾羽龙", 2, "rapt"],
-    ["yiqi", "奇翼龙", 2, "rapt"], ["sinovenator", "中国猎龙", 1, "rapt"],
-    // 角龙类
-    ["einiosaur", "野牛龙", 2, "cera"], ["achelousaur", "河神龙", 3, "cera"],
-    ["psittaco", "鹦鹉嘴龙", 1, "cera"], ["microceratus", "微角龙", 1, "cera"],
-    ["montanocera", "蒙大拿角龙", 3, "cera"], ["kosmocera", "科斯莫角龙", 3, "cera"],
-    ["diablocera", "恶魔角龙", 3, "cera"], ["anchicera", "安琪角龙", 2, "cera"],
-    ["regaliceratops", "皇家角龙", 4, "cera"], ["torosaur", "牛角龙", 4, "cera"],
-    // 剑龙类
-    ["miragaia", "米拉加亚龙", 3, "steg"], ["scutello", "小盾龙", 1, "steg"],
-    ["wuerhosaur", "乌尔禾龙", 3, "steg"], ["chialingosaur", "嘉陵龙", 2, "steg"],
-    // 甲龙类
-    ["minmi", "敏迷龙", 1, "anky"], ["edmontonia", "埃德蒙顿甲龙", 3, "anky"],
-    ["tarchia", "多智龙", 3, "anky"], ["tsagantegia", "察干甲龙", 2, "anky"],
-    ["shamosaur", "沙漠龙", 2, "anky"], ["cedarpelta", "雪松甲龙", 3, "anky"],
-    // 蜥脚类
-    ["argentino", "阿根廷龙", 4, "saur"], ["supersaurus", "超龙", 4, "saur"],
-    ["alamosaur", "阿拉摩龙", 3, "saur"], ["saltasaur", "萨尔塔龙", 3, "saur"],
-    ["nigersaur", "尼日尔龙", 2, "saur"], ["europasaur", "欧罗巴龙", 1, "saur"],
-    ["plateosaur", "板龙", 1, "saur"], ["riojasaur", "里奥哈龙", 2, "saur"],
-    ["shunosaurus", "蜀龙", 2, "saur"], ["omeisaurus", "峨眉龙", 3, "saur"],
-    ["vulcanodon", "火山齿龙", 2, "saur"], ["dicraeosaur", "叉龙", 2, "saur"],
-    ["amargasaur", "阿马加龙", 3, "saur"], ["cetiosaur", "鲸龙", 3, "saur"],
-    // 翼龙 / 棘龙类
-    ["rhampho", "喙嘴翼龙", 1, "pter"], ["pteranodon", "无齿翼龙", 2, "pter"],
-    ["dimorpho", "双型齿翼龙", 1, "pter"], ["tapejara", "古神翼龙", 2, "pter"],
-    ["dsungari", "准噶尔翼龙", 2, "pter"], ["anhanguera", "古魔翼龙", 3, "pter"],
-    ["oxalaia", "奥沙拉龙", 3, "spin"], ["ichthyovenator", "鱼猎龙", 3, "spin"]
+    // —— 兽脚类（霸王龙骨架） ——
+    ["megalosaur", "斑龙", 3, "ther", { s: 1.02, head: 1.02, tail: 1.04, leg: 1, arm: 0.52 }, { brow: 1, crest: 1 }, 0],
+    ["torvo", "蛮龙", 4, "ther", { s: 1.06, head: 1.14, tail: 1, leg: 1.02, arm: 0.5 }, { brow: 1, spikes: 2 }, 1],
+    ["mapusaur", "马普龙", 4, "ther", { s: 1.1, head: 1.18, tail: 0.96, leg: 1, arm: 0.46 }, { brow: 1, crest: 1, spikes: 1 }, 2],
+    ["coelophysis", "腔骨龙", 1, "ther", { s: 0.82, head: 0.82, tail: 1.18, leg: 1.05, arm: 0.62 }, { crest: 1 }, 3],
+    ["herrera", "艾雷拉龙", 2, "ther", { s: 0.88, head: 0.9, tail: 1.12, leg: 1, arm: 0.6 }, { brow: 1, horn: 1 }, 0],
+    ["cryolopho", "冰脊龙", 3, "ther", { s: 0.96, head: 0.98, tail: 1, leg: 1.02, arm: 0.52 }, { crest: 2 }, 1],
+    ["abelisaur", "阿贝力龙", 3, "ther", { s: 0.96, head: 1.04, tail: 1.02, leg: 1, arm: 0.42 }, { horn: 1, brow: 1 }, 2],
+    ["megaraptor", "大盗龙", 3, "ther", { s: 1, head: 1.06, tail: 1.06, leg: 1, arm: 0.86 }, { crest: 1, spikes: 1 }, 3],
+    ["lilienstern", "理理恩龙", 2, "ther", { s: 0.94, head: 0.92, tail: 1.14, leg: 1.02, arm: 0.58 }, { crest: 1, spikes: 1 }, 0],
+    ["ornitholest", "嗜鸟龙", 1, "ther", { s: 0.84, head: 0.86, tail: 1.16, leg: 1.06, arm: 0.64 }, { crest: 1 }, 1],
+    ["procerato", "原角鼻龙", 2, "ther", { s: 0.86, head: 0.9, tail: 1.08, leg: 1, arm: 0.55 }, { horn: 1 }, 2],
+    ["monolopho", "单脊龙", 2, "ther", { s: 0.94, head: 0.98, tail: 1.02, leg: 1, arm: 0.52 }, { crest: 1, horn: 1 }, 3],
+    ["sinraptor", "中华盗龙", 3, "ther", { s: 1, head: 1.08, tail: 1.08, leg: 0.98, arm: 0.54 }, { brow: 1, spikes: 1 }, 0],
+    ["eustrepto", "真鳄龙", 2, "ther", { s: 1.02, head: 1.1, tail: 1.08, leg: 0.96, arm: 0.56 }, { crest: 1, spikes: 2 }, 1],
+    // —— 迅猛龙骨架 ——
+    ["troodon", "伤齿龙", 2, "rapt", { s: 0.94, head: 1.08, tail: 1.04, leg: 1.04, arm: 1.02 }, { feather: 1, crest: 1 }, 2],
+    ["sinornitho", "中国鸟龙", 2, "rapt", { s: 0.9, head: 0.94, tail: 1.08, leg: 1, arm: 0.98 }, { feather: 3, sickle: 1 }, 3],
+    ["achillobator", "阿基里斯龙", 3, "rapt", { s: 1.06, head: 1.04, tail: 1.02, leg: 1.04, arm: 1.02 }, { feather: 2, sickle: 2 }, 0],
+    ["dromaeo", "驰龙", 2, "rapt", { s: 0.94, head: 0.98, tail: 1.04, leg: 1, arm: 1 }, { feather: 2, sickle: 1 }, 1],
+    ["bambiraptor", "小猎龙", 1, "rapt", { s: 0.82, head: 0.92, tail: 1, leg: 0.98, arm: 1 }, { feather: 2 }, 2],
+    ["caudipteryx", "尾羽龙", 2, "rapt", { s: 0.88, head: 0.86, tail: 1.12, leg: 1, arm: 0.95 }, { feather: 3, crest: 1 }, 3],
+    ["yiqi", "奇翼龙", 2, "rapt", { s: 0.82, head: 0.9, tail: 0.98, leg: 1, arm: 1.2 }, { feather: 2, claw: 1 }, 0],
+    ["sinovenator", "中国猎龙", 1, "rapt", { s: 0.86, head: 0.94, tail: 1.02, leg: 1, arm: 0.98 }, { feather: 1, crest: 1 }, 1],
+    // —— 角龙骨架 ——
+    ["einiosaur", "野牛龙", 2, "cera", { s: 0.95, head: 0.95, tail: 0.96, leg: 1, arm: 1, frill: 0.85 }, { horns: 1 }, 1],
+    ["achelousaur", "河神龙", 3, "cera", { s: 1.02, head: 1.02, tail: 0.95, leg: 0.98, arm: 1, frill: 1 }, { horns: 2 }, 3],
+    ["psittaco", "鹦鹉嘴龙", 1, "cera", { s: 0.8, head: 1.02, tail: 1.05, leg: 1.04, arm: 0.95, frill: 0.25 }, { horns: 0, crest: 1 }, 0],
+    ["microceratus", "微角龙", 1, "cera", { s: 0.78, head: 0.92, tail: 1.12, leg: 1.02, arm: 1, frill: 0.3 }, { horns: 0, crest: 1 }, 1],
+    ["montanocera", "蒙大拿角龙", 3, "cera", { s: 0.98, head: 1.04, tail: 0.92, leg: 1, arm: 1, frill: 0.9 }, { horns: 2 }, 0],
+    ["kosmocera", "科斯莫角龙", 3, "cera", { s: 1, head: 0.98, tail: 0.94, leg: 1.02, arm: 1, frill: 1.05 }, { horns: 3 }, 1],
+    ["diablocera", "恶魔角龙", 3, "cera", { s: 1, head: 1.02, tail: 0.92, leg: 1, arm: 1, frill: 0.95 }, { horns: 2, spikes: 2 }, 2],
+    ["anchicera", "安琪角龙", 2, "cera", { s: 0.96, head: 0.98, tail: 0.98, leg: 1.02, arm: 1, frill: 1 }, { horns: 1 }, 3],
+    ["regaliceratops", "皇家角龙", 4, "cera", { s: 1.06, head: 1.04, tail: 0.95, leg: 1, arm: 1, frill: 1.35 }, { horns: 2 }, 0],
+    ["torosaur", "牛角龙", 4, "cera", { s: 1.1, head: 1.08, tail: 0.94, leg: 1, arm: 1, frill: 1.4 }, { horns: 3 }, 2],
+    // —— 剑龙骨架 ——
+    ["miragaia", "米拉加亚龙", 3, "steg", { s: 1.04, head: 0.96, tail: 1.12, leg: 1.05, arm: 1, neckLen: 1.2 }, { plates: 5, plateStyle: 1 }, 0],
+    ["scutello", "小盾龙", 1, "steg", { s: 0.84, head: 0.9, tail: 1.14, leg: 0.95, arm: 1 }, { plates: 4, plateStyle: 2 }, 1],
+    ["wuerhosaur", "乌尔禾龙", 3, "steg", { s: 1.02, head: 1, tail: 0.98, leg: 1.02, arm: 1 }, { plates: 6, plateStyle: 1 }, 2],
+    ["chialingosaur", "嘉陵龙", 2, "steg", { s: 0.92, head: 0.98, tail: 1.02, leg: 0.96, arm: 1 }, { plates: 5, plateStyle: 2 }, 3],
+    // —— 甲龙骨架 ——
+    ["minmi", "敏迷龙", 1, "anky", { s: 0.82, head: 0.94, tail: 1.05, leg: 1.02, arm: 1 }, { club: 0, spikes: 1 }, 0],
+    ["edmontonia", "埃德蒙顿甲龙", 3, "anky", { s: 1, head: 0.98, tail: 1, leg: 0.98, arm: 1 }, { club: 0, spikes: 4 }, 1],
+    ["tarchia", "多智龙", 3, "anky", { s: 1.06, head: 1.02, tail: 1.08, leg: 1, arm: 1 }, { club: 1, spikes: 1 }, 2],
+    ["tsagantegia", "察干甲龙", 2, "anky", { s: 0.98, head: 1.06, tail: 0.94, leg: 1.02, arm: 1 }, { club: 1, spikes: 0 }, 3],
+    ["shamosaur", "沙漠龙", 2, "anky", { s: 0.96, head: 0.94, tail: 1.02, leg: 1.04, arm: 1 }, { club: 0, spikes: 3 }, 0],
+    ["cedarpelta", "雪松甲龙", 3, "anky", { s: 1.08, head: 1, tail: 1.06, leg: 0.96, arm: 1 }, { club: 1, spikes: 3 }, 1],
+    // —— 蜥脚类骨架 ——
+    ["argentino", "阿根廷龙", 4, "saur", { s: 1.18, head: 0.92, tail: 1.12, leg: 1.08, arm: 1, neckLen: 1.25 }, { crest: 0, spikes: 1 }, 2],
+    ["supersaurus", "超龙", 4, "saur", { s: 1.14, head: 0.94, tail: 1.32, leg: 1.04, arm: 1, neckLen: 1.32 }, { crest: 0, spikes: 2 }, 3],
+    ["alamosaur", "阿拉摩龙", 3, "saur", { s: 1.12, head: 0.98, tail: 1.16, leg: 1.02, arm: 1, neckLen: 0.98 }, { crest: 1, spikes: 1 }, 0],
+    ["saltasaur", "萨尔塔龙", 3, "saur", { s: 0.94, head: 0.9, tail: 0.94, leg: 0.92, arm: 1, neckLen: 1.05 }, { crest: 0, spikes: 4 }, 1],
+    ["nigersaur", "尼日尔龙", 2, "saur", { s: 0.9, head: 1.06, tail: 1.02, leg: 0.94, arm: 1, neckLen: 0.95 }, { crest: 0, spikes: 3 }, 2],
+    ["europasaur", "欧罗巴龙", 1, "saur", { s: 0.82, head: 0.92, tail: 0.96, leg: 0.92, arm: 1, neckLen: 0.86 }, { crest: 1 }, 3],
+    ["plateosaur", "板龙", 1, "saur", { s: 0.92, head: 0.86, tail: 1.24, leg: 1.02, arm: 0.9, neckLen: 1.08 }, { crest: 0, spikes: 1 }, 0],
+    ["riojasaur", "里奥哈龙", 2, "saur", { s: 0.94, head: 0.9, tail: 1.18, leg: 1, arm: 0.95, neckLen: 1.1 }, { crest: 0, spikes: 2 }, 1],
+    ["shunosaurus", "蜀龙", 2, "saur", { s: 0.9, head: 0.94, tail: 1.08, leg: 0.96, arm: 1, neckLen: 0.88 }, { club: 1, spikes: 2 }, 2],
+    ["omeisaurus", "峨眉龙", 3, "saur", { s: 1.02, head: 0.94, tail: 1.14, leg: 1.02, arm: 1, neckLen: 1.24 }, { crest: 1, spikes: 1 }, 3],
+    ["vulcanodon", "火山齿龙", 2, "saur", { s: 0.88, head: 0.88, tail: 1.1, leg: 1, arm: 0.95, neckLen: 0.98 }, { crest: 0, spikes: 3 }, 0],
+    ["dicraeosaur", "叉龙", 2, "saur", { s: 0.98, head: 0.92, tail: 1.28, leg: 0.96, arm: 1, neckLen: 0.8 }, { crest: 0, spikes: 4 }, 1],
+    ["amargasaur", "阿马加龙", 3, "saur", { s: 1, head: 0.94, tail: 1.22, leg: 0.98, arm: 1, neckLen: 1.32 }, { crest: 0, spikes: 5 }, 2],
+    ["cetiosaur", "鲸龙", 3, "saur", { s: 1.06, head: 0.96, tail: 1.2, leg: 1.04, arm: 1, neckLen: 1.06 }, { crest: 0, spikes: 1 }, 3],
+    // —— 翼龙骨架 ——
+    ["rhampho", "喙嘴翼龙", 1, "pter", { s: 0.88, head: 0.96, tail: 1.22, leg: 0.96, arm: 1, wing: 0.9 }, { crest: 0, spikes: 1 }, 0],
+    ["pteranodon", "无齿翼龙", 2, "pter", { s: 1.06, head: 1.06, tail: 0.92, leg: 1, arm: 1, wing: 1.22 }, { crest: 2 }, 1],
+    ["dimorpho", "双型齿翼龙", 1, "pter", { s: 0.78, head: 0.9, tail: 1.14, leg: 0.95, arm: 1, wing: 0.8 }, { crest: 1 }, 2],
+    ["tapejara", "古神翼龙", 2, "pter", { s: 1, head: 1.08, tail: 1, leg: 1, arm: 1, wing: 1.1 }, { crest: 2 }, 3],
+    ["dsungari", "准噶尔翼龙", 2, "pter", { s: 0.98, head: 1.02, tail: 0.98, leg: 1, arm: 1, wing: 1.05 }, { crest: 1 }, 0],
+    ["anhanguera", "古魔翼龙", 3, "pter", { s: 1.04, head: 1.04, tail: 1.02, leg: 1, arm: 1, wing: 1.18 }, { crest: 1 }, 1],
+    // —— 棘龙骨架 ——
+    ["oxalaia", "奥沙拉龙", 3, "spin", { s: 1.08, head: 1.04, tail: 1.04, leg: 1, arm: 0.52, sail: 1.05 }, { crest: 1, spikes: 1 }, 0],
+    ["ichthyovenator", "鱼猎龙", 3, "spin", { s: 1, head: 1.02, tail: 1.1, leg: 1, arm: 0.58, sail: 0.72 }, { crest: 1, spikes: 2 }, 1]
   ];
   (function extendSpecies() {
-    var base = {};
-    SPECIES_DEFS.forEach(function (d) {
-      if (!base[d[4]]) base[d[4]] = { p: d[5], flags: d[6] };
-    });
     SPECIES_EXT.forEach(function (e, i) {
-      var b = base[e[3]] || { p: {}, flags: {} };
-      var p = {};
-      for (var k in b.p) if (Object.prototype.hasOwnProperty.call(b.p, k)) p[k] = b.p[k];
-      var flags = {};
-      for (var f in b.flags) if (Object.prototype.hasOwnProperty.call(b.flags, f)) flags[f] = b.flags[f];
       // 色相按黄金角分散，保证同骨架的物种之间颜色差异明显
       var hue = (i * 137.5) % 360;
-      SPECIES_DEFS.push([e[0], e[1], e[2], hue, e[3], p, flags, i % 4]);
+      SPECIES_DEFS.push([e[0], e[1], e[2], hue, e[3], e[4] || {}, e[5] || {}, e[6] == null ? (i % 4) : e[6]]);
     });
   })();
 
@@ -463,13 +487,36 @@
     ["xiangliu", "相柳", "凶兽", "上古凶兽 · 九头的水蛇，能听懂每一种方言", 130, "spin", "阅读与读题合计会了 12 类"],
     ["jiuying", "九婴", "凶兽", "上古凶兽 · 九头的小龙，水火都拿手", 25, "spin", "每个玩法都至少练过一轮"]
   ];
+  /* v151：神话生物的 3D/2D 体态与特征（复用现有 p/flags 字段，不新增存档键） */
+  var MYTH_TRAITS = {
+    qinglong: { p: { s: 1.12, head: 1.12, tail: 1.38, leg: 1.02, arm: 0.5, sail: 1.08 }, flags: { crest: 2, spikes: 2, horn: 1 }, pattern: 3 },
+    zhuque: { p: { s: 1.08, head: 1.06, tail: 1.22, leg: 1, arm: 1, wing: 1.34 }, flags: { crest: 2, feather: 3 }, pattern: 1 },
+    xuanwu: { p: { s: 1.12, head: 0.94, tail: 1.16, leg: 0.95, arm: 1 }, flags: { club: 1, spikes: 4 }, pattern: 3 },
+    baihu: { p: { s: 1.06, head: 1.05, tail: 1.1, leg: 1.04, arm: 0.55 }, flags: { brow: 1, spikes: 2 }, pattern: 1 },
+    qiuniu: { p: { s: 0.96, head: 1, tail: 1.1, leg: 1, arm: 1, neckLen: 0.92 }, flags: { crest: 1 }, pattern: 0 },
+    yazi: { p: { s: 1.02, head: 1.06, tail: 1, leg: 1, arm: 0.58 }, flags: { brow: 1, horn: 1, spikes: 1 }, pattern: 2 },
+    chaofeng: { p: { s: 1, head: 1, tail: 1.06, leg: 1, arm: 1, wing: 1.16 }, flags: { crest: 2, feather: 1 }, pattern: 3 },
+    pulao: { p: { s: 1, head: 1.06, tail: 1, leg: 1, arm: 0.58, sail: 0.88 }, flags: { crest: 1, spikes: 1 }, pattern: 1 },
+    suanni: { p: { s: 1.06, head: 1.08, tail: 1.04, leg: 1.04, arm: 1, neckLen: 0.94 }, flags: { crest: 1, spikes: 2 }, pattern: 2 },
+    baxia: { p: { s: 1.14, head: 0.96, tail: 0.92, leg: 0.94, arm: 1 }, flags: { club: 0, spikes: 4 }, pattern: 2 },
+    bian: { p: { s: 1.04, head: 1.1, tail: 1.06, leg: 1, arm: 0.52 }, flags: { brow: 1, crest: 1, spikes: 1 }, pattern: 3 },
+    fuxi: { p: { s: 1.02, head: 1, tail: 1.24, leg: 1, arm: 0.5, sail: 0.78 }, flags: { crest: 1, spikes: 3 }, pattern: 3 },
+    chiwen: { p: { s: 1.08, head: 1.18, tail: 1.1, leg: 1.02, arm: 0.5, sail: 0.72 }, flags: { crest: 2, spikes: 1 }, pattern: 2 },
+    hundun: { p: { s: 1.12, head: 0.78, tail: 1.12, leg: 0.96, arm: 1, neckLen: 0.82 }, flags: { crest: 0, spikes: 1 }, pattern: 3 },
+    qiongqi: { p: { s: 1.08, head: 1.08, tail: 1.12, leg: 1.02, arm: 0.6 }, flags: { brow: 1, spikes: 2, feather: 2 }, pattern: 1 },
+    taotie: { p: { s: 1.1, head: 1.18, tail: 0.96, leg: 0.96, arm: 1 }, flags: { club: 1, spikes: 2, horn: 1 }, pattern: 1 },
+    taowu: { p: { s: 1.06, head: 1.12, tail: 1.04, leg: 1, arm: 0.54 }, flags: { brow: 1, horn: 1, spikes: 2 }, pattern: 3 },
+    xiangliu: { p: { s: 1.1, head: 1.16, tail: 1.32, leg: 0.98, arm: 0.48, sail: 0.8 }, flags: { crest: 2, spikes: 4 }, pattern: 0 },
+    jiuying: { p: { s: 1.06, head: 1.14, tail: 1.28, leg: 1, arm: 0.52, sail: 0.7 }, flags: { crest: 1, spikes: 4, horn: 1 }, pattern: 1 },
+  };
   var MYTH_LIST = MYTH_DEFS.map(function (d) { return d[0]; });
   var MYTH = {};
   MYTH_DEFS.forEach(function (d) {
     MYTH[d[0]] = { id: d[0], name: d[1], group: d[2], tagline: d[3], hue: d[4], plan: d[5], need: d[6] };
     /* 注册到 SPECIES：渲染器 / 战力 / 装扮 / 形象选择全部复用；但**不进** SPECIES_LIST */
+    var mt = MYTH_TRAITS[d[0]] || { p: {}, flags: {}, pattern: 0 };
     SPECIES[d[0]] = {
-      name: d[1], tier: 4, hue: d[4], plan: d[5], p: {}, flags: {}, pattern: 0, myth: d[2]
+      name: d[1], tier: 4, hue: d[4], plan: d[5], p: mt.p, flags: mt.flags, pattern: mt.pattern, myth: d[2]
     };
   });
 
