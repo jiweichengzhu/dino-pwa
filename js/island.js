@@ -13,7 +13,6 @@
 
   var MAP_W = 9000, MAP_H = 9000;
   var PLAN_POOL = ["ther", "rapt", "cera", "steg", "anky", "saur", "pter", "spin"];
-  var WILD_NAMES = ["小野龙", "蹦蹦龙", "淘气龙", "咕噜龙", "团子龙", "阿呆龙", "花斑龙", "尖角龙", "长尾龙", "圆耳龙"];
   var TREE_ICONS = ["🌳", "🌴", "🌲", "🌿", "🌺", "🌼", "🍀", "🌾"];
   var ROCK_ICONS = ["🪨", "⛰️", "🦴", "🪵"];
   var STRUCTURES = [
@@ -53,6 +52,19 @@
   var rafId = null, loopTimer = null, chestTimer = null, wildTimer = null;
   var uid = 1;
 
+  /* ---------- v146：3D 世界（G3D + 本地 three.js；WebGL 不可用时退回纯标签降级） ---------- */
+  var SCALE = 30;                      // 1 个 3D 单位 = 30px（9000px 小岛 → 300×300 单位）
+  var HALF = MAP_W / 2;
+  var view3d = null;                   // { view, rig, dyn, wilds, ... }
+  var domEls = null;                   // 标签 DOM 映射（3D/降级共用）
+  var jump = { y: 0, vy: 0 };
+  var keysBound = false;
+  var resizeBound = false;
+  function toX(px) { return (px - HALF) / SCALE; }
+  function toZ(py) { return (py - HALF) / SCALE; }
+  function fromX(x) { return x * SCALE + HALF; }
+  function fromZ(z) { return z * SCALE + HALF; }
+
   /* ---------- v33：操控升级 ----------
    * 摇杆（力度决定快慢）+ 点地行走（自动走过去）+ 靠近才亮的互动按钮 + 阶段速度差
    */
@@ -75,34 +87,6 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
 
-  function sprite(plan) {
-    try {
-      var imgs = window.SPRITE_DATA && window.SPRITE_DATA.images;
-      return (imgs && (imgs["cute_" + plan] || imgs["cute_ther"])) || "";
-    } catch (e) { return ""; }
-  }
-  /* 玩家：统一走共享缩略立绘 Dino.thumb（v114 删私有副本，蛋阶段不穿帮） */
-  function playerSprite() {
-    try {
-      var a = S.getActive();
-      if (window.Dino && Dino.thumb) return Dino.thumb(a.id, S.shownStage ? S.shownStage(a) : (a && a.stage) || 2);
-      return "";
-    } catch (e) { return ""; }
-  }
-  /* 野生敌人：原来那张写实骨架图（不再用 Q 版） */
-  function wildSprite(plan) {
-    try {
-      var imgs = window.SPRITE_DATA && window.SPRITE_DATA.images;
-      return (imgs && (imgs[plan + "_adult"] || imgs["cute_" + plan])) || "";
-    } catch (e) { return ""; }
-  }
-  /* v138：贴图懒加载到了原地回填玩家脸，不闪 emoji/矢量 */
-  if (typeof window !== "undefined") window.addEventListener("dp-sprites", function () {
-    var pl = document.getElementById("islPlayer"); if (!pl) return;
-    var s = playerSprite(); if (!s) return;
-    var im = pl.querySelector("img");
-    if (im) im.src = s; else pl.innerHTML = '<img src="' + s + '" alt="">';
-  });
   /* 该坐标属于哪个地形（取包含它且面积最大的区域） */
   function biomeAt(x, y) {
     var hit = "grass", area = 0;
@@ -130,14 +114,6 @@
     if (!pool.length) return null;
     return pool[rnd(0, pool.length - 1)];
   }
-  function speciesSprite(id) {
-    try {
-      var imgs = window.SPRITE_DATA && window.SPRITE_DATA.images;
-      var sp = D.SPECIES[id];
-      return (imgs && (imgs["cute_sp_" + id] || imgs["cute_" + (sp && sp.plan)])) || "";
-    } catch (e) { return ""; }
-  }
-
   function activePlan() {
     var a = S.getActive();
     var spec = D.SPECIES[a.id];
@@ -159,10 +135,10 @@
       { kind: "sand", x: 3800, y: 3900, w: 1700, h: 1200 },
       { kind: "flower", x: 3900, y: 6600, w: 1700, h: 1200 }
     ];
-    big.forEach(function (b) { G.biomes.push(Object.assign({ rot: rnd(-12, 12), opacity: 0.55 }, b)); });
+    big.forEach(function (b) { G.biomes.push(Object.assign({ rot: rnd(-12, 12), opacity: 0.55, big: true }, b)); });
     for (var i = 0; i < 34; i++) {
       G.biomes.push({
-        kind: ["grass", "lake", "jungle", "mud", "flower", "sand"][rnd(0, 5)],
+        kind: ["grass", "jungle", "mud", "flower", "sand"][rnd(0, 4)],
         x: rnd(200, MAP_W - 200), y: rnd(200, MAP_H - 200),
         w: rnd(500, 1400), h: rnd(400, 1000), rot: rnd(-20, 20), opacity: 0.35
       });
@@ -195,44 +171,6 @@
     G.decos = G.decos.filter(function (x) { return Math.abs(x.x - G.px) > 320 || Math.abs(x.y - G.py) > 320; });
   }
 
-  function biomeHTML(b) {
-    return '<div class="isl-biome ' + b.kind + '" style="left:' + b.x + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h +
-      "px;opacity:" + (b.opacity || 0.4) + ";border-radius:" + rnd(28, 52) + "% " + rnd(28, 52) + "% " + rnd(28, 52) + "% " + rnd(28, 52) +
-      "%;transform:translate(-50%,-50%) rotate(" + b.rot + 'deg)"></div>';
-  }
-  function decoHTML(d) {
-    return '<div class="isl-deco" style="left:' + d.x + "px;top:" + d.y + "px;font-size:" + d.size + 'px">' + d.icon + "</div>";
-  }
-  function wildHTML(w) {
-    var img = wildSprite(w.plan);
-    return '<div class="isl-wild' + (w.tired ? " tired" : "") + '" data-wild="' + w.id + '" style="left:' + w.x + "px;top:" + w.y + 'px">' +
-      (img ? '<img class="isl-sprite" src="' + img + '" alt="">' : "🦖") +
-      '<div class="isl-name">' + esc(w.name) + "</div>" +
-    "</div>";
-  }
-  function itemHTML(it, i) {
-    return '<div class="isl-item' + (it.rare ? " rare" : "") + '" data-item="' + (it.id != null ? it.id : i) + '" style="left:' + it.x + "px;top:" + it.y + 'px">' +
-      (it.rare ? "🎁" : "⭐") + "</div>";
-  }
-  function chestHTML(c, i) {
-    return '<div class="isl-chest" data-chest="' + i + '" style="left:' + c.x + "px;top:" + c.y + 'px">🎁</div>';
-  }
-  function fossilHTML(f) {
-    return '<div class="isl-fossil" data-fossil="' + f.id + '" style="left:' + f.x + "px;top:" + f.y + 'px">🦴</div>';
-  }
-  function followerHTML(id, i) {
-    var img = speciesSprite(id);
-    var f = (G.follow && G.follow[i]) || { x: G.px - 46 * (i + 1), y: G.py + 16 };
-    return '<div class="isl-follow" data-follow="' + i + '" style="left:' + f.x + "px;top:" + f.y + 'px">' +
-      (img ? '<img class="isl-sprite" src="' + img + '" alt="">' : "🦖") + "</div>";
-  }
-  function buildingHTML(b, i) {
-    return '<div class="isl-building' + (b.visited ? " visited" : "") + '" data-b="' + i + '" style="left:' + b.x + "px;top:" + b.y + 'px">' +
-      '<div class="isl-building-icon">' + b.icon + "</div>" +
-      '<div class="isl-building-name">' + esc(b.name) + "</div>" +
-    "</div>";
-  }
-
   /* 队伍专长徽章：让「带谁出门」的效果在界面上看得见 */
   function partyBadges() {
     var ex = (S && S.expertiseSet) ? S.expertiseSet() : null;
@@ -244,15 +182,483 @@
     return out.join("");
   }
 
+  /* ---------- v146：3D 场景辅助 ---------- */
+  function smooth01(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+  function lakeFactor(px, py) {
+    var f = 0;
+    if (!G || !G.biomes) return 0;
+    for (var i = 0; i < G.biomes.length; i++) {
+      var b = G.biomes[i];
+      if (!b || b.kind !== "lake" || !b.big) continue;
+      var dx = (b.w / 2 - Math.abs(px - b.x)) / 180;
+      var dz = (b.h / 2 - Math.abs(py - b.y)) / 180;
+      var v = smooth01(Math.min(dx, dz));
+      if (v > f) f = v;
+    }
+    return f;
+  }
+  function groundY(px, py) {
+    var hills = 0.26 * Math.sin(px / 270) + 0.22 * Math.cos(py / 230) + 0.16 * Math.sin((px + py) / 360);
+    var lf = lakeFactor(px, py);
+    return hills * (1 - lf) - 1.05 * lf;
+  }
+  function inWater(px, py) { return lakeFactor(px, py) > 0.05; }
+  function canStand(px, py) { return lakeFactor(px, py) < 0.45; }
+  function tryStep(dx, dy) {
+    var nx = Math.max(30, Math.min(MAP_W - 30, G.px + dx));
+    var ny = Math.max(30, Math.min(MAP_H - 30, G.py + dy));
+    if (canStand(nx, ny)) { G.px = nx; G.py = ny; return true; }
+    if (canStand(nx, G.py)) { G.px = nx; return true; }
+    if (canStand(G.px, ny)) { G.py = ny; return true; }
+    return false;
+  }
+  function terrainColor(px, py) {
+    var kind = biomeAt(px, py);
+    var hex = { grass: 0x6fc45e, jungle: 0x42995a, mud: 0xa07d58, sand: 0xe3cb90, flower: 0x9cc96c, lake: 0x3f8f9f }[kind] || 0x6fc45e;
+    var c = new window.THREE.Color(hex);
+    var n = (Math.sin(px * 0.071) + Math.cos(py * 0.063)) * 0.5;
+    c.offsetHSL(0, 0, n * 0.04);
+    return c;
+  }
+  function lakeRects3D() {
+    var out = [];
+    (G.biomes || []).forEach(function (b) {
+      if (b && b.kind === "lake" && b.big) out.push({ x: toX(b.x), z: toZ(b.y), w: b.w / SCALE, d: b.h / SCALE });
+    });
+    return out;
+  }
+  function viewportSize() {
+    var vp = document.getElementById("islViewport");
+    var r = vp && vp.getBoundingClientRect ? vp.getBoundingClientRect() : null;
+    return { w: (r && r.width) || (vp && vp.clientWidth) || 360, h: (r && r.height) || (vp && vp.clientHeight) || 300 };
+  }
+  function dispose3D() {
+    if (view3d && view3d.view) { try { view3d.view.dispose(); } catch (e) {} }
+    view3d = null;
+  }
+
+  function init3D() {
+    var canvas = document.getElementById("isl3dCanvas");
+    if (!canvas || !window.G3D || !window.G3D.create) return false;
+    var G3D = window.G3D, T = window.THREE;
+    var view = G3D.create(canvas, { sky: 0x9fd8ff, fog: { color: 0xbfe4ff, near: 72, far: 235 }, fov: 55, maxDpr: 1.5 });
+    if (!view) { if (canvas.classList) canvas.classList.add("no-webgl"); return false; }
+    var vs = viewportSize();
+    view.resize(vs.w, vs.h);
+    var scene = view.scene;
+    // 岛外海面（相机到地图边缘时不会拍到虚空）
+    var sea = new T.Mesh(new T.PlaneGeometry(1400, 1400), new T.MeshLambertMaterial({ color: 0x3a8fc4 }));
+    sea.rotation.x = -Math.PI / 2; sea.position.y = -0.42; scene.add(sea);
+    // 地形（草地/丛林/泥地/沙地/花田/湖底，按小岛真实地形着色）
+    scene.add(new T.Mesh(G3D.terrain({
+      size: MAP_W / SCALE, seg: 72,
+      heightAt: function (x, z) { return groundY(fromX(x), fromZ(z)); },
+      colorAt: function (x, z) { return terrainColor(fromX(x), fromZ(z)); }
+    }), G3D.vcMat));
+    // 静态植被/岩石/建筑
+    var batch = G3D.batch();
+    (G.decos || []).forEach(function (d, i) {
+      var x = toX(d.x), z = toZ(d.y);
+      var kind0 = biomeAt(d.x, d.y);
+      var y = (kind0 === "lake") ? -0.22 : groundY(d.x, d.y);
+      var sc = (d.size || 26) / 24;
+      var ic = d.icon;
+      if (ic === "🌳") G3D.addTree(batch, "broad", x, y, z, sc, i + 1);
+      else if (ic === "🌴") G3D.addTree(batch, "palm", x, y, z, sc, i + 1);
+      else if (ic === "🌲") G3D.addTree(batch, "pine", x, y, z, sc, i + 1);
+      else if (ic === "🌿" || ic === "🍀") G3D.addBush(batch, x, y, z, sc, i + 1, 0);
+      else if (ic === "🌺") G3D.addBush(batch, x, y, z, sc, i + 1, 1);
+      else if (ic === "🌼") G3D.addBush(batch, x, y, z, sc, i + 1, 2);
+      else if (ic === "🌾") G3D.addGrass(batch, x, y, z, sc, i + 1);
+      else if (ic === "🪨") G3D.addRock(batch, x, y, z, sc, i + 1, false);
+      else if (ic === "⛰️") G3D.addRock(batch, x, y, z, sc, i + 1, true);
+      else if (ic === "🦴") G3D.addBone(batch, x, y, z, sc);
+      else if (ic === "🪵") G3D.addLog(batch, x, y, z, sc, i + 1);
+      else G3D.addTree(batch, "broad", x, y, z, sc, i + 1);
+    });
+    (G.buildings || []).forEach(function (b, i) {
+      batch.addGeo(G3D.buildingGeo(b.icon, i + 1), [toX(b.x), groundY(b.x, b.y), toZ(b.y)], [0, (i * 1.7) % 6.283, 0]);
+    });
+    scene.add(new T.Mesh(batch.geometry(), G3D.vcMat));
+    // 湖面 / 云 / 太阳
+    var water = G3D.waterGroup(lakeRects3D(), -0.18);
+    scene.add(water);
+    var clouds = G3D.clouds({ n: 14, radius: 150, y: 36 });
+    scene.add(clouds);
+    scene.add(G3D.sunDisc([72, 96, 40]));
+    // 相机：第三人称环绕跟随
+    var rig = G3D.rig(view.camera, { yaw: 0, pitch: 0.42, dist: 16, minDist: 6, maxDist: 34 });
+    rig.setTarget(toX(G.px), groundY(G.px, G.py) + 1.4, toZ(G.py));
+    rig.snap();
+    rig.update(0.016);
+    // 点地行走的落点圈
+    var marker = new T.Mesh(G3D.merge([{ g: G3D.prim.circle(0.55, 18), c: 0xffe066 }]),
+      new T.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.75, depthWrite: false }));
+    marker.rotation.x = -Math.PI / 2;
+    marker.visible = false;
+    scene.add(marker);
+    view3d = { view: view, rig: rig, water: water, clouds: clouds, marker: marker, t: 0, dyn: [], lastFacing: null, lost: false, followPrev: [] };
+    canvas.addEventListener("webglcontextlost", function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (view3d) view3d.lost = true;
+      stopLoop();
+    }, false);
+    canvas.addEventListener("webglcontextrestored", function () {
+      if (!view3d || !view3d.lost || !G) return;
+      dispose3D(); init3D(); syncWorld(); centerCamera(); renderMinimap(); startLoop();
+    }, false);
+    if (!resizeBound && window.addEventListener) {
+      resizeBound = true;
+      window.addEventListener("resize", function () {
+        if (!view3d || !view3d.view) return;
+        var s = viewportSize();
+        view3d.view.resize(s.w, s.h);
+      });
+    }
+    return true;
+  }
+
+  function bindCamera(canvas) {
+    if (!canvas || !canvas.addEventListener) return;
+    var pointers = {}, last = null, pinch0 = 0, moved = 0, downAt = 0, hadMulti = false;
+    function count() { return Object.keys(pointers).length; }
+    function pdown(ev) {
+      if (!ev) return;
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (canvas.setPointerCapture) { try { canvas.setPointerCapture(ev.pointerId); } catch (e) {} }
+      if (count() === 1) { last = { x: ev.clientX, y: ev.clientY }; moved = 0; downAt = Date.now(); hadMulti = false; }
+      else { hadMulti = true; pinch0 = 0; last = null; }
+    }
+    function pmove(ev) {
+      if (!ev || !pointers[ev.pointerId]) return;
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (count() === 1 && last && view3d && view3d.rig) {
+        var dx = ev.clientX - last.x, dy = ev.clientY - last.y;
+        moved += Math.abs(dx) + Math.abs(dy);
+        view3d.rig.rotate(dx * 0.006, dy * 0.005);
+        last = { x: ev.clientX, y: ev.clientY };
+      } else if (count() === 2) {
+        var ids = Object.keys(pointers);
+        var a = pointers[ids[0]], b = pointers[ids[1]];
+        var d = Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+        if (pinch0 && view3d && view3d.rig) view3d.rig.zoomBy((pinch0 - d) * 0.05);
+        pinch0 = d;
+      }
+      if (ev.preventDefault) ev.preventDefault();
+    }
+    function pup(ev) {
+      if (!ev || !pointers[ev.pointerId]) return;
+      var alone = count() === 1;
+      var wasTap = alone && !hadMulti && moved < 8 && (Date.now() - downAt) < 320;
+      delete pointers[ev.pointerId];
+      if (count() === 0) { last = null; pinch0 = 0; hadMulti = false; if (wasTap) tapToWalk(ev.clientX, ev.clientY); }
+      else { last = null; pinch0 = 0; }
+    }
+    canvas.addEventListener("pointerdown", pdown);
+    canvas.addEventListener("pointermove", pmove);
+    canvas.addEventListener("pointerup", pup);
+    canvas.addEventListener("pointercancel", pup);
+  }
+  function tapToWalk(cx, cy) {
+    if (!G || G.paused) return;
+    var canvas = document.getElementById("isl3dCanvas");
+    var rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+    if (!rect) return;
+    if (view3d && view3d.view) {
+      var hit = view3d.view.pickPlane(cx, cy, rect, 0);
+      if (!hit) return;
+      var hx = fromX(hit.x), hy = fromZ(hit.z);
+      if (lakeFactor(hx, hy) > 0.05) return;
+      setMoveTarget(hx, hy);
+      return;
+    }
+    /* 无 WebGL 降级：按画布中心线性映射（与标签的相对位置一致） */
+    var wx = G.px + (cx - rect.left - (rect.width || 360) / 2) / 0.38;
+    var wy = G.py + (cy - rect.top - (rect.height || 300) / 2) / 0.38;
+    if (lakeFactor(wx, wy) > 0.05) return;
+    setMoveTarget(wx, wy);
+  }
+  function tryJump() {
+    if (!G || G.paused) return;
+    if (jump.y <= 0.001) jump.vy = 5.6;
+  }
+
+  function refreshHud() {
+    if (!G) return;
+    var c = document.getElementById("islCount"); if (c) c.textContent = G.collected;
+    var cc = document.getElementById("islChestCount"); if (cc) cc.textContent = G.chests.length;
+    var dx = document.getElementById("islDex"); if (dx) dx.textContent = S.dexCount();
+    var q = document.getElementById("islQuest");
+    if (q && G.quest) {
+      q.textContent = G.quest.done ? ("✅ 找到了：" + G.quest.text) : (G.quest.icon + " " + G.quest.text + (G.quest.left ? " · 还有约 " + G.quest.left + " 步" : ""));
+    }
+  }
+
+  function syncFollow() {
+    if (!G) return;
+    var party = S.partyList();
+    var old = G.follow || [];
+    G.follow = party.map(function (id, i) {
+      var f = old[i];
+      return f ? { x: f.x, y: f.y } : { x: G.px - 46 * (i + 1), y: G.py + 16 };
+    });
+  }
+  function hideLabel(el) { if (!el || !el.style) return; el.style.opacity = "0"; el.style.visibility = "hidden"; }
+
+  function buildLabelsHTML() {
+    var has3d = !!(view3d && view3d.view);
+    var active = S.getActive();
+    var sp = (D.SPECIES[active && active.id]) || { name: "我" };
+    var html = '<div class="isl-label isl-player" id="islPlayer" data-isl="player"><span class="isl-player-name">' + esc(sp.name || "我") + "</span></div>";
+    (G.wilds || []).forEach(function (w) {
+      html += '<div class="isl-label isl-wild' + (w.tired ? " tired" : "") + '" data-wild="' + w.id + '"><span class="isl-name">' + (w.tired ? "💤 " : "") + esc(w.name) + "</span></div>";
+    });
+    if (!has3d) {
+      (G.items || []).forEach(function (it) {
+        html += '<div class="isl-label isl-item' + (it.rare ? " rare" : "") + '" data-item="' + it.id + '">' + (it.rare ? "🎁" : "✨") + "</div>";
+      });
+      (G.fossils || []).forEach(function (f) {
+        html += '<div class="isl-label isl-fossil" data-fossil="' + f.id + '">🦴</div>';
+      });
+      (G.follow || []).forEach(function (f, i) {
+        html += '<div class="isl-label isl-follow" data-follow="' + i + '">🦕</div>';
+      });
+    }
+    (G.chests || []).forEach(function (c, i) {
+      html += has3d
+        ? '<div class="isl-label isl-chest isl-hit" data-chest="' + i + '" aria-label="宝箱"></div>'
+        : '<div class="isl-label isl-chest" data-chest="' + i + '">🎁</div>';
+    });
+    (G.buildings || []).forEach(function (b, i) {
+      html += '<div class="isl-label isl-building' + (b.visited ? " visited" : "") + '" data-b="' + i + '">' +
+        (has3d ? "" : '<span class="isl-building-icon">' + b.icon + "</span>") +
+        '<span class="isl-building-name">' + esc(b.name) + "</span></div>";
+    });
+    return html;
+  }
+
+  function dropItemVisual(id) {
+    var box = document.getElementById("islLabels");
+    var lbl = box && box.querySelector ? box.querySelector('[data-item="' + id + '"]') : null;
+    if (lbl && lbl.parentNode) lbl.parentNode.removeChild(lbl);
+    if (domEls && domEls.items) delete domEls.items[id];
+    if (view3d && view3d.view && view3d.items && view3d.items[id]) {
+      var o = view3d.items[id];
+      view3d.view.scene.remove(o);
+      if (window.G3D && window.G3D.disposeObj) window.G3D.disposeObj(o);
+      var idx = view3d.dyn.indexOf(o); if (idx >= 0) view3d.dyn.splice(idx, 1);
+      delete view3d.items[id];
+    }
+  }
+
+  function syncWorld() {
+    if (!G) return;
+    syncFollow();
+    var box = document.getElementById("islLabels");
+    if (box) {
+      box.innerHTML = buildLabelsHTML();
+      box.querySelectorAll(".isl-chest").forEach(function (el) {
+        el.addEventListener("click", function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          var i = parseInt(el.getAttribute("data-chest"), 10);
+          var c = G.chests[i];
+          if (!c) return;
+          if (Math.sqrt((c.x - G.px) * (c.x - G.px) + (c.y - G.py) * (c.y - G.py)) > 125) { setMoveTarget(c.x, c.y); return; }
+          clearMoveTarget();
+          openChest(i);
+        });
+      });
+    }
+    /* 标签元素映射在降级（无 WebGL）模式也要建立，否则标签永远不定位/不可见 */
+    domEls = { player: null, wilds: {}, follows: {}, items: {}, chests: {}, fossils: {}, buildings: [] };
+    if (box) {
+      domEls.player = box.querySelector(".isl-player");
+      G.wilds.forEach(function (w) { domEls.wilds[w.id] = box.querySelector('[data-wild="' + w.id + '"]'); });
+      (G.follow || []).forEach(function (f, i) { domEls.follows[i] = box.querySelector('[data-follow="' + i + '"]'); });
+      G.items.forEach(function (it) { domEls.items[it.id] = box.querySelector('[data-item="' + it.id + '"]'); });
+      G.chests.forEach(function (c, i) { domEls.chests[i] = box.querySelector('[data-chest="' + i + '"]'); });
+      G.fossils.forEach(function (f) { domEls.fossils[f.id] = box.querySelector('[data-fossil="' + f.id + '"]'); });
+      G.buildings.forEach(function (b, i) { domEls.buildings[i] = box.querySelector('[data-b="' + i + '"]'); });
+    }
+    if (!view3d || !view3d.view) { updateVisuals(0); return; }
+    var G3D = window.G3D;
+    var scene = view3d.view.scene;
+    (view3d.dyn || []).forEach(function (o) {
+      scene.remove(o);
+      if (G3D.disposeObj) G3D.disposeObj(o);
+    });
+    view3d.dyn = [];
+    function add(o) { scene.add(o); view3d.dyn.push(o); return o; }
+    var active = S.getActive();
+    var activeSp = (active && D.SPECIES && D.SPECIES[active.id]) || {};
+    var stages = [0.82, 0.9, 1.0, 1.08, 1.16];
+    var stageIdx = S.shownStage ? S.shownStage(active) : 2;
+    view3d.player = add(G3D.dino(activePlan(), { scale: stages[stageIdx] || 1, stage: stageIdx, seed: (active && active.id) || "p", hue: activeSp.hue }));
+    var partyIds = S.partyList();
+    view3d.followers = (G.follow || []).map(function (f, i) {
+      var sid = partyIds[i];
+      var sp = (sid && D.SPECIES[sid]) || {};
+      return add(G3D.dino(sp.plan || "ther", { scale: 0.78, stage: 2, seed: sid || ("f" + i), hue: sp.hue }));
+    });
+    view3d.followPrev = [];
+    view3d.wilds = {};
+    G.wilds.forEach(function (w) {
+      var wsp = (w.speciesId && D.SPECIES[w.speciesId]) || {};
+      view3d.wilds[w.id] = add(G3D.dino(w.plan, { scale: 1.0 + (w.id % 3) * 0.08, stage: 2, seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, tired: w.tired }));
+    });
+    view3d.items = {};
+    G.items.forEach(function (it) { view3d.items[it.id] = add(G3D.star(it.rare)); });
+    view3d.chests = {};
+    G.chests.forEach(function (c, i) { view3d.chests[i] = add(G3D.chest()); });
+    view3d.fossils = {};
+    G.fossils.forEach(function (f) { view3d.fossils[f.id] = add(G3D.fossil()); });
+    updateVisuals(0);
+  }
+
+  function updateVisuals(dt) {
+    if (!G) return;
+    var fallback = !view3d || !view3d.view;
+    var vs = viewportSize();
+    var els = domEls;
+    var t = view3d ? (view3d.t += dt) : (G._vt = (G._vt || 0) + dt);
+
+    function place(el, px, py, height, maxPx, dim) {
+      if (!el) return;
+      if (fallback) {
+        var fx = vs.w / 2 + (px - G.px) * 0.38;
+        var fy = vs.h / 2 + (py - G.py) * 0.38;
+        var inView = fx > 8 && fx < vs.w - 8 && fy > 8 && fy < vs.h - 8;
+        el.style.left = Math.round(fx) + "px";
+        el.style.top = Math.round(fy) + "px";
+        el.style.opacity = inView ? String(dim == null ? 1 : dim) : "0";
+        el.style.visibility = inView ? "visible" : "hidden";
+        return;
+      }
+      var d = Math.sqrt((px - G.px) * (px - G.px) + (py - G.py) * (py - G.py));
+      var lim = maxPx || 1200;
+      if (d > lim) { hideLabel(el); return; }
+      var wx = toX(px), wz = toZ(py), wy = groundY(px, py) + height;
+      var p = view3d.view.project({ x: wx, y: wy, z: wz });
+      if (!p.in || p.behind) { hideLabel(el); return; }
+      var fade = d > lim * 0.72 ? 1 - (d - lim * 0.72) / (lim * 0.28) : 1;
+      var op = Math.max(0.2, fade) * (dim == null ? 1 : dim);
+      el.style.left = Math.round(p.x) + "px";
+      el.style.top = Math.round(p.y) + "px";
+      el.style.opacity = String(Math.round(op * 100) / 100);
+      el.style.visibility = "visible";
+    }
+
+    if (!fallback) {
+      var G3D = window.G3D;
+      if (jump.y > 0.001 || jump.vy > 0.001) {
+        jump.vy -= 18 * dt; jump.y += jump.vy * dt;
+        if (jump.y <= 0) { jump.y = 0; jump.vy = 0; }
+      }
+      var gy = groundY(G.px, G.py);
+      var pl = view3d.player;
+      if (pl) {
+        pl.position.set(toX(G.px), gy + jump.y, toZ(G.py));
+        if (G.dirX != null && G.dirY != null && (Math.abs(G.dirX) > 0.001 || Math.abs(G.dirY) > 0.001)) {
+          var tyaw = Math.atan2(G.dirX, G.dirY);
+          if (view3d.lastFacing == null) view3d.lastFacing = tyaw;
+          var diff = tyaw - view3d.lastFacing;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          view3d.lastFacing += diff * Math.min(1, dt * 12);
+        }
+        pl.rotation.y = view3d.lastFacing || 0;
+        G3D.animateDino(pl, t, !!G.moving, G.moving ? 1 : 0.5);
+      }
+      (G.follow || []).forEach(function (f, i) {
+        var d = view3d.followers && view3d.followers[i];
+        if (!d) return;
+        var prev = view3d.followPrev && view3d.followPrev[i];
+        var moved = !!(prev && dt > 0 && Math.sqrt((f.x - prev.x) * (f.x - prev.x) + (f.y - prev.y) * (f.y - prev.y)) > 0.5);
+        if (!view3d.followPrev) view3d.followPrev = [];
+        view3d.followPrev[i] = { x: f.x, y: f.y };
+        d.position.set(toX(f.x), groundY(f.x, f.y) + 0.02, toZ(f.y));
+        if (moved) d.rotation.y = Math.atan2(f.x - prev.x, f.y - prev.y);
+        G3D.animateDino(d, t + i * 0.4, moved, 0.9);
+      });
+      G.wilds.forEach(function (w) {
+        var d = view3d.wilds && view3d.wilds[w.id];
+        if (!d) return;
+        d.position.set(toX(w.x), groundY(w.x, w.y) + 0.02, toZ(w.y));
+        if (d.userData) d.userData.tired = !!w.tired;
+        G3D.animateDino(d, t, false, 0.4);
+      });
+      G.items.forEach(function (it, i) {
+        var d = view3d.items && view3d.items[it.id];
+        if (!d) return;
+        d.position.set(toX(it.x), groundY(it.x, it.y) + 0.9 + Math.sin(t * 2.2 + i) * 0.14, toZ(it.y));
+        d.rotation.y = t * 1.8 + i;
+      });
+      G.chests.forEach(function (c, i) {
+        var d = view3d.chests && view3d.chests[i];
+        if (!d) return;
+        d.position.set(toX(c.x), groundY(c.x, c.y) + 0.02, toZ(c.y));
+      });
+      G.fossils.forEach(function (f) {
+        var d = view3d.fossils && view3d.fossils[f.id];
+        if (!d) return;
+        d.position.set(toX(f.x), groundY(f.x, f.y) + 0.02, toZ(f.y));
+      });
+      if (view3d.water) view3d.water.position.y = Math.sin(t * 0.9) * 0.035;
+      if (view3d.clouds) view3d.clouds.rotation.y = t * 0.003;
+      if (view3d.marker) {
+        if (G.moveTarget) {
+          view3d.marker.visible = true;
+          view3d.marker.position.set(toX(G.moveTarget.x), groundY(G.moveTarget.x, G.moveTarget.y) + 0.1, toZ(G.moveTarget.y));
+          var ms = 0.85 + Math.sin(t * 5) * 0.15;
+          view3d.marker.scale.set(ms, ms, ms);
+        } else view3d.marker.visible = false;
+      }
+      if (view3d.rig) {
+        view3d.rig.setTarget(toX(G.px), gy + 1.35 + jump.y * 0.5, toZ(G.py));
+        view3d.rig.update(dt);
+      }
+      /* 相机最低保持在地形上方，别插进山坡 */
+      var camObj = view3d.view.camera;
+      var camMinY = groundY(fromX(camObj.position.x), fromZ(camObj.position.z)) + 0.55;
+      if (camObj.position.y < camMinY) {
+        camObj.position.y = camMinY;
+        if (view3d.rig) camObj.lookAt(view3d.rig.cur);
+      }
+      if (!view3d.lost) view3d.view.render();
+    }
+
+    if (els) {
+      place(els.player, G.px, G.py, 2.35, 99999);
+      G.wilds.forEach(function (w) { if (els.wilds[w.id]) place(els.wilds[w.id], w.x, w.y, w.tired ? 1.35 : 2.15, 1250); });
+      (G.follow || []).forEach(function (f, i) { if (els.follows[i]) place(els.follows[i], f.x, f.y, 1.85, 1000); });
+      G.items.forEach(function (it) { if (els.items[it.id]) place(els.items[it.id], it.x, it.y, 1.55, 950); });
+      G.chests.forEach(function (c, i) { if (els.chests[i]) place(els.chests[i], c.x, c.y, 1.05, 1000); });
+      G.fossils.forEach(function (f) { if (els.fossils[f.id]) place(els.fossils[f.id], f.x, f.y, 1.05, 950); });
+      G.buildings.forEach(function (b, i) {
+        var h = (b.icon === "🏛️" || b.icon === "🗿" || b.icon === "🗼" || b.icon === "🏠") ? 4.4 : 3.6;
+        if (els.buildings[i]) place(els.buildings[i], b.x, b.y, h, 1900, b.visited ? 0.78 : 1);
+      });
+    }
+  }
+
   function render() {
     var view = document.getElementById("view");
-    var av = playerSprite();
+    // v146：场景还在（宝箱/驯服弹窗关闭后刷新）→ 只刷新 HUD 和实体，不重建 WebGL 上下文
+    if (view3d && !view3d.lost && document.getElementById("isl3dCanvas")) {
+      syncFollow();
+      refreshHud();
+      syncWorld();
+      startLoop();
+      return;
+    }
+    dispose3D();
+    G.follow = [];
+    syncFollow();
     var party = S.partyList();
-    G.follow = party.map(function (id, i) { return { x: G.px - 46 * (i + 1), y: G.py + 16 }; });
     view.innerHTML =
       '<div class="view isl-view">' +
       '<div class="isl-hud">' +
-        '<div class="isl-hud-txt">🏝️ 小岛漫游 · 击败 <b id="islCount">' + G.collected + '</b> · 宝箱 <b id="islChestCount">' + G.chests.length + '</b> · 🦕 图鉴 <b id="islDex">' + S.dexCount() + '</b> · ⭐ ' + S.state.stars +
+        '<div class="isl-hud-txt">🏝️ 3D 小岛 · 收获 <b id="islCount">' + G.collected + '</b> · 宝箱 <b id="islChestCount">' + G.chests.length + '</b> · 🦕 图鉴 <b id="islDex">' + S.dexCount() + '</b> · ⭐ ' + S.state.stars +
           (partyBadges() ? " · " + partyBadges() : "") +
           (S.stationCount && S.stationCount() ? " · 🔬 " + S.stationCount() : "") + "</div>" +
         (G.quest ? '<div class="isl-quest" id="islQuest">' + G.quest.icon + " " + esc(G.quest.text) +
@@ -260,42 +666,26 @@
         '<button class="btn ghost sm" id="islBack">离开小岛</button>' +
       "</div>" +
       '<div class="isl-mapbox">' +
-        '<div class="isl-viewport" id="islViewport">' +
-          '<div class="isl-map" id="islMap">' +
-            '<div class="isl-ground"></div>' +
-            G.biomes.map(biomeHTML).join("") +
-            G.decos.map(decoHTML).join("") +
-            G.items.map(itemHTML).join("") +
-            G.chests.map(chestHTML).join("") +
-            G.fossils.map(fossilHTML).join("") +
-            G.buildings.map(buildingHTML).join("") +
-            G.wilds.map(wildHTML).join("") +
-            '<div class="isl-player" id="islPlayer" style="left:' + G.px + "px;top:" + G.py + 'px">' +
-              (av ? '<img class="isl-sprite" src="' + av + '" alt="">' : "🦖") +
-              '<div class="isl-player-name">' + esc(D.SPECIES[S.getActive().id].name) + '</div>' +
-            "</div>" +
-            '<div class="isl-marker" id="islMarker"></div>' +
-            party.map(followerHTML).join("") +
-            "</div>" +
+        '<div class="isl-viewport isl-3d" id="islViewport">' +
+          '<canvas id="isl3dCanvas"></canvas>' +
+          '<div class="isl-labels" id="islLabels"></div>' +
+          '<div class="isl-minimap" id="islMinimap">' +
+            '<canvas id="islMmCanvas" width="124" height="124"></canvas>' +
           "</div>" +
-        '<div class="isl-minimap" id="islMinimap">' +
-          '<canvas id="islMmCanvas" width="124" height="124"></canvas>' +
+          '<div class="isl-stick isl-stick-3d" id="islStick">' +
+            '<div class="isl-stick-ring"></div>' +
+            '<div class="isl-stick-knob" id="islStickKnob"></div>' +
+            '<div class="isl-stick-hint">拖动</div>' +
+          "</div>" +
+          '<button class="isl-jump" id="islJump" aria-label="跳一跳">🦘</button>' +
+          '<button class="isl-act" id="islAction" hidden>' +
+            '<span class="isl-act-ico" id="islActIco">🎁</span>' +
+            '<span class="isl-act-txt" id="islActTxt">开宝箱</span>' +
+          "</button>" +
         "</div>" +
-        '<div class="isl-coord" id="islCoord"></div>' +
-        '<button class="isl-act" id="islAction" hidden>' +
-          '<span class="isl-act-ico" id="islActIco">🎁</span>' +
-          '<span class="isl-act-txt" id="islActTxt">开宝箱</span>' +
-        "</button>" +
       "</div>" +
       "</div>" +
-      '<div class="isl-controls">' +
-        '<div class="isl-stick" id="islStick">' +
-          '<div class="isl-stick-ring"></div>' +
-          '<div class="isl-stick-knob" id="islStickKnob"></div>' +
-          '<div class="isl-stick-hint">拖动</div>' +
-        "</div>" +
-        '<div class="isl-tip">拖动摇杆走路：轻推慢走、推满快跑；<b>点地图任意位置</b>也会自己走过去。靠近 🎁 / 建筑时右下角会出现互动按钮。附近有野生恐龙，走近就开战。</div>' +
-      "</div>" +
+      '<div class="isl-tip isl-tip-3d">左手摇杆走路；<b>在画面上拖动转视角</b>、双指缩放；点地面自动走过去；🦘 跳一跳。靠近 🎁 / 建筑会出现互动按钮，走近野生恐龙就开战。</div>' +
       "</div>";
 
     view.querySelector("#islBack").addEventListener("click", function () {
@@ -303,15 +693,9 @@
       cleanup();
       if (App) App.go("home");
     });
-    view.querySelectorAll(".isl-chest").forEach(function (c) {
-      c.addEventListener("click", function () {
-        var i = parseInt(c.getAttribute("data-chest"), 10);
-        clearMoveTarget();
-        openChest(i);
-      });
-    });
     bindStick(document.getElementById("islStick"));
-    bindTapToWalk(document.getElementById("islViewport"));
+    var jb = document.getElementById("islJump");
+    if (jb) jb.addEventListener("click", function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); tryJump(); });
     var actBtn = document.getElementById("islAction");
     if (actBtn) {
       actBtn.addEventListener("click", function (ev) {
@@ -319,7 +703,16 @@
         doAction();
       });
     }
-    if (window.addEventListener) { window.addEventListener("keydown", onKeyDown); window.addEventListener("keyup", onKeyUp); }
+    if (!keysBound && window.addEventListener) {
+      keysBound = true;
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+    }
+    init3D();
+    var cvs = document.getElementById("isl3dCanvas");
+    if (cvs) bindCamera(cvs);
+    if (!view3d && jb) jb.style.display = "none";
+    syncWorld();
     centerCamera();
     renderMinimap();
     startLoop();
@@ -327,6 +720,8 @@
   }
 
   function onKeyDown(e) {
+    if (!G || G.paused) return;
+    if (e.key === " " || e.code === "Space") { tryJump(); try { e.preventDefault(); } catch (er2) {} return; }
     var m = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
     var k = m[e.key];
     if (k) { keys[k] = true; clearMoveTarget(); try { e.preventDefault(); } catch (er) {} }
@@ -380,10 +775,18 @@
       if (ev && ev.preventDefault) ev.preventDefault();
       if (!G || G.paused) return;
       clearMoveTarget();
+      var pid = ev.pointerId;
       stick.active = true;
       setStickFromPoint(el, ev.clientX, ev.clientY);
-      bindPointerMove = function (e2) { if (e2 && e2.preventDefault) e2.preventDefault(); setStickFromPoint(el, e2.clientX, e2.clientY); };
-      bindPointerUp = function () { resetStick(); };
+      bindPointerMove = function (e2) {
+        if (e2 && e2.pointerId !== undefined && e2.pointerId !== pid) return;
+        if (e2 && e2.preventDefault) e2.preventDefault();
+        setStickFromPoint(el, e2.clientX, e2.clientY);
+      };
+      bindPointerUp = function (e2) {
+        if (e2 && e2.pointerId !== undefined && e2.pointerId !== pid) return;
+        resetStick();
+      };
       if (window.addEventListener) {
         window.addEventListener("pointermove", bindPointerMove);
         window.addEventListener("pointerup", bindPointerUp);
@@ -392,36 +795,15 @@
     });
   }
 
-  function bindTapToWalk(vp) {
-    if (!vp || !vp.addEventListener) return;
-    var evName = (typeof window.PointerEvent === "function") ? "pointerdown" : "click";
-    vp.addEventListener(evName, function (ev) {
-      if (!G || G.paused) return;
-      var t = ev.target;
-      if (t && t.closest && t.closest(".isl-chest,.isl-item,.isl-building,.isl-wild,.isl-act,.isl-controls,.btn")) return;
-      var map = document.getElementById("islMap");
-      if (!map || !map.getBoundingClientRect) return;
-      var r = map.getBoundingClientRect();
-      setMoveTarget(ev.clientX - r.left, ev.clientY - r.top);
-    });
-  }
   function setMoveTarget(x, y) {
     if (!G || G.paused) return;
     G.moveTarget = {
       x: Math.max(30, Math.min(MAP_W - 30, x)),
       y: Math.max(30, Math.min(MAP_H - 30, y))
     };
-    var mk = document.getElementById("islMarker");
-    if (mk && mk.style) {
-      mk.style.left = G.moveTarget.x + "px";
-      mk.style.top = G.moveTarget.y + "px";
-      if (mk.classList) mk.classList.add("show");
-    }
   }
   function clearMoveTarget() {
     if (G) G.moveTarget = null;
-    var mk = document.getElementById("islMarker");
-    if (mk && mk.classList) mk.classList.remove("show");
   }
 
   function nearestAction() {
@@ -502,12 +884,10 @@
     S.save();
     if (window.FX) FX.play("pickup");
     if (App) App.toast("✨ 经验 +" + xpGot + (bonus ? "（研究站加成）" : ""));
-    var el = document.querySelector('.isl-item[data-item="' + (it.id != null ? it.id : i) + '"]');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
-    var c = document.getElementById("islCount");
-    if (c) c.textContent = G.collected;
+    refreshHud();
     renderMinimap();
-    if (G.items.length === 0) spawnItems(12);
+    if (G.items.length === 0) { spawnItems(12); syncWorld(); }
+    else dropItemVisual(it.id);
   }
 
   function moveFollowers(dt) {
@@ -524,29 +904,15 @@
         f.x += dx / d * sp;
         f.y += dy / d * sp;
       }
-      var el = document.querySelector('[data-follow="' + i + '"]');
-      if (el && el.style) { el.style.left = Math.round(f.x) + "px"; el.style.top = Math.round(f.y) + "px"; }
     }
   }
 
-  function movePlayerEl(pl, ax) {
-    if (!pl) return;
-    pl.style.left = G.px + "px";
-    pl.style.top = G.py + "px";
-    if (ax < -0.05) pl.classList.add("flip");
-    else if (ax > 0.05) pl.classList.remove("flip");
-    pl.classList.add("walking");
-  }
-
   function centerCamera() {
-    var map = document.getElementById("islMap"), vp = document.getElementById("islViewport");
-    if (!map || !vp) return;
-    var vw = vp.clientWidth || 360, vh = vp.clientHeight || 300;
-    var camX = Math.min(Math.max(0, G.px - vw / 2), Math.max(0, MAP_W - vw));
-    var camY = Math.min(Math.max(0, G.py - vh / 2), Math.max(0, MAP_H - vh));
-    map.style.transform = "translate3d(" + (-Math.round(camX)) + "px," + (-Math.round(camY)) + "px,0)";
-    var cd = document.getElementById("islCoord");
-    if (cd) cd.textContent = "坐标 " + Math.round(G.px) + ", " + Math.round(G.py) + " · 地图 " + MAP_W + "×" + MAP_H;
+    if (!G) return;
+    if (view3d && view3d.rig) {
+      view3d.rig.setTarget(toX(G.px), groundY(G.px, G.py) + 1.4, toZ(G.py));
+      view3d.rig.snap();
+    }
   }
 
   /* ---------- 小地图（v101）----------
@@ -760,11 +1126,13 @@
         var dt = Math.min(0.05, (ts - last) / 1000);
         last = ts;
         tick(dt);
+        if (!G || G.paused) { rafId = null; return; }
+        updateVisuals(dt);
         rafId = requestAnimationFrame(frame);
       }
       rafId = requestAnimationFrame(frame);
     } else {
-      loopTimer = setInterval(function () { if (G && !G.paused) tick(0.045); }, 45);
+      loopTimer = setInterval(function () { if (G && !G.paused) { tick(0.045); if (G && !G.paused) updateVisuals(0.045); } }, 45);
     }
   }
   function stopLoop() {
@@ -776,17 +1144,20 @@
     chestTimer = setInterval(function () {
       if (!G || G.paused) return;
       if (G.chests.length < 3 && Math.random() < 0.22) {
-        G.chests.push({ x: rnd(300, MAP_W - 300), y: rnd(300, MAP_H - 300) });
+        var cx = 0, cy = 0, ct = 0;
+        do { cx = rnd(300, MAP_W - 300); cy = rnd(300, MAP_H - 300); } while (inWater(cx, cy) && ++ct < 40);
+        G.chests.push({ x: cx, y: cy });
         renderMinimap();
         var cc = document.getElementById("islChestCount");
         if (cc) cc.textContent = G.chests.length;
+        syncWorld();
         if (App) App.toast("🎁 岛上刷新了一个宝箱！");
       }
     }, 50000);
     if (wildTimer) clearInterval(wildTimer);
     wildTimer = setInterval(function () {
       if (!G || G.paused) return;
-      if (G.wilds.length < 14 && Math.random() < 0.55) spawnWild(1);
+      if (G.wilds.length < 14 && Math.random() < 0.55) { spawnWild(1); syncWorld(); }
     }, 18000);
   }
 
@@ -797,59 +1168,57 @@
     checkBuildings();
     updateActionButton();
 
-    var ax = 0, ay = 0;
-    if (keys.left) ax -= 1;
-    if (keys.right) ax += 1;
-    if (keys.up) ay -= 1;
-    if (keys.down) ay += 1;
-    // 摇杆优先：推得越满走得越快
-    if (stick.active && stick.mag > 0.06) { ax = stick.x * stick.mag; ay = stick.y * stick.mag; }
-    var mag = Math.sqrt(ax * ax + ay * ay);
-    if (mag > 1) { ax /= mag; ay /= mag; mag = 1; }
+    /* v146：操控以镜头方向为“前”（摇杆上 = 远离镜头），和 3D 视角一致 */
+    var sx = 0, sy = 0;
+    if (keys.left) sx -= 1;
+    if (keys.right) sx += 1;
+    if (keys.up) sy -= 1;
+    if (keys.down) sy += 1;
+    if (stick.active && stick.mag > 0.06) { sx = stick.x * stick.mag; sy = stick.y * stick.mag; }
+    var mag = Math.sqrt(sx * sx + sy * sy);
+    if (mag > 1) { sx /= mag; sy /= mag; mag = 1; }
+    var yaw = (view3d && view3d.rig) ? view3d.rig.yaw : 0;
+    var ax = Math.cos(yaw) * sx + Math.sin(yaw) * sy;
+    var ay = -Math.sin(yaw) * sx + Math.cos(yaw) * sy;
+    var amag = Math.sqrt(ax * ax + ay * ay);
 
-    var pl = document.getElementById("islPlayer");
-    /* 小地图箭头用：记住最后一次移动的方向 */
-    if (ax || ay) { G.dirX = ax; G.dirY = ay; }
-
-    // 没有手动输入 → 走「点地行走」的目标
-    if (mag < 0.08) {
+    if (amag < 0.08) {
+      // 没有手动输入 → 走「点地行走」的目标
       if (G.moveTarget) {
         var tx = G.moveTarget.x - G.px, ty = G.moveTarget.y - G.py;
         var td = Math.sqrt(tx * tx + ty * ty);
         if (td <= 12) {
           clearMoveTarget();
+          G.moving = false;
         } else {
           var step = BASE_SPEED * stageSpeed() * 0.88 * dt;
           if (step > td) step = td;
-          G.dirX = tx / td; G.dirY = ty / td;   /* 小地图箭头要跟着转向 */
-          var stepLen = Math.min(step, td);
-          G.px = Math.max(30, Math.min(MAP_W - 30, G.px + tx / td * step));
-          G.py = Math.max(30, Math.min(MAP_H - 30, G.py + ty / td * step));
-          questTick(stepLen);
-          movePlayerEl(pl, tx);
+          G.dirX = tx / td; G.dirY = ty / td;
+          if (!tryStep(G.dirX * step, G.dirY * step)) { clearMoveTarget(); G.moving = false; return; }
+          questTick(step);
+          G.moving = true;
           moveFollowers(dt);
-          centerCamera();
           collectNear();
           encounterNear();
           return;
         }
       }
-      if (pl) pl.classList.remove("walking");
+      G.moving = false;
       return;
     }
 
     var speed = BASE_SPEED * stageSpeed() * (0.42 + 0.58 * Math.min(1, mag)) * dt;
-    G.px = Math.max(30, Math.min(MAP_W - 30, G.px + (ax / mag) * speed));
-    G.py = Math.max(30, Math.min(MAP_H - 30, G.py + (ay / mag) * speed));
+    var dx = ax / amag, dy = ay / amag;
+    G.dirX = dx; G.dirY = dy;
+    G.moving = tryStep(dx * speed, dy * speed);
     questTick(speed);
-    movePlayerEl(pl, ax);
     moveFollowers(dt);
-    centerCamera();
     collectNear();
     encounterNear();
   }
 
   function collectNear() {
+    var removed = [];
     for (var i = G.items.length - 1; i >= 0; i--) {
       var it = G.items[i];
       if (Math.abs(it.x - G.px) < 52 && Math.abs(it.y - G.py) < 52) {
@@ -860,14 +1229,14 @@
         S.save();
         if (window.FX) FX.play("pickup");
         if (App) App.toast("✨ 经验 +" + xpGot2);
-        var el = document.querySelector('.isl-item[data-item="' + (it.id != null ? it.id : i) + '"]');
-        if (el && el.parentNode) el.parentNode.removeChild(el);
-        var c = document.getElementById("islCount");
-        if (c) c.textContent = G.collected;
+        removed.push(it.id);
+        refreshHud();
         renderMinimap();
-        if (G.items.length === 0) spawnItems(12);
       }
     }
+    if (!removed.length) return;
+    if (G.items.length === 0) { spawnItems(12); syncWorld(); }
+    else removed.forEach(dropItemVisual);
   }
 
   function checkBuildings() {
@@ -1103,8 +1472,6 @@
     if (!G || !G.fossils) return;
     var i = G.fossils.indexOf(f);
     if (i >= 0) G.fossils.splice(i, 1);
-    var el = document.querySelector('.isl-fossil[data-fossil="' + f.id + '"]');
-    if (el && el.parentNode) el.parentNode.removeChild(el);
   }
   function digFossil(f) {
     if (!f) return;
@@ -1151,13 +1518,11 @@
   function onBattleEnd(result) {
     if (!window.Dungeon) { cleanup(); return; }
     try { if (window.Speak) window.Speak.stop(); } catch (e) {}
-    if (!G) { start(); return; }
+    if (!G) return;
     var w = G.activeWild;
     if (result === "win" && w) {
       // v34：打赢不是消失，而是打累了——留在地图上等孩子来安抚驯服
       w.tired = true;
-      var wel = document.querySelector('.isl-wild[data-wild="' + w.id + '"]');
-      if (wel && wel.classList) wel.classList.add("tired");
       S.addGrowth("小岛击败了「" + w.name + "」，它累了", "🏝️");
       if (App) App.toast("💤 「" + w.name + "」打累了，走近可以安抚驯服");
       G.collected++;
@@ -1177,8 +1542,11 @@
 
   function spawnWild(n) {
     for (var i = 0; i < n; i++) {
-      var x = rnd(200, MAP_W - 200), y = rnd(200, MAP_H - 200);
-      if (Math.abs(x - G.px) < 500 && Math.abs(y - G.py) < 500) { x = (x + 500) % (MAP_W - 300) + 150; }
+      var x = 0, y = 0, wt = 0;
+      do {
+        x = rnd(200, MAP_W - 200); y = rnd(200, MAP_H - 200);
+        if (Math.abs(x - G.px) < 500 && Math.abs(y - G.py) < 500) { x = (x + 500) % (MAP_W - 300) + 150; }
+      } while (inWater(x, y) && ++wt < 40);
       var kind = biomeAt(x, y);
       var sid = speciesForBiome(kind);
       var sp = (sid && D.SPECIES[sid]) || null;
@@ -1202,14 +1570,17 @@
       while (used[si] && tries++ < 10) si = rnd(0, STRUCTURES.length - 1);
       used[si] = true;
       var st = STRUCTURES[si];
-      G.buildings.push({
-        icon: st.icon, name: st.name, visited: false,
-        x: rnd(400, MAP_W - 400), y: rnd(400, MAP_H - 400)
-      });
+      var bx = 0, by = 0, bt = 0;
+      do { bx = rnd(400, MAP_W - 400); by = rnd(400, MAP_H - 400); } while (inWater(bx, by) && ++bt < 40);
+      G.buildings.push({ icon: st.icon, name: st.name, visited: false, x: bx, y: by });
     }
   }
   function spawnItems(n) {
-    for (var i = 0; i < n; i++) G.items.push({ id: uid++, x: rnd(120, MAP_W - 120), y: rnd(120, MAP_H - 120), rare: Math.random() < 0.2 });
+    for (var i = 0; i < n; i++) {
+      var x = 0, y = 0, t = 0;
+      do { x = rnd(120, MAP_W - 120); y = rnd(120, MAP_H - 120); } while (inWater(x, y) && ++t < 40);
+      G.items.push({ id: uid++, x: x, y: y, rare: Math.random() < 0.2 });
+    }
   }
   function spawnFossils(n) {
     G.fossils = [];
@@ -1218,22 +1589,33 @@
       var x = rnd(300, MAP_W - 300), y = rnd(300, MAP_H - 300);
       var kind = biomeAt(x, y);
       if (kind !== "sand" && kind !== "mud") continue;
+      if (inWater(x, y)) continue;
       G.fossils.push({ id: uid++, x: x, y: y, habitat: kind });
     }
   }
   function spawnChests(n) {
     G.chests = [];
-    for (var i = 0; i < n; i++) G.chests.push({ x: rnd(300, MAP_W - 300), y: rnd(300, MAP_H - 300) });
+    for (var i = 0; i < n; i++) {
+      var x = 0, y = 0, t = 0;
+      do { x = rnd(300, MAP_W - 300); y = rnd(300, MAP_H - 300); } while (inWater(x, y) && ++t < 40);
+      G.chests.push({ x: x, y: y });
+    }
   }
 
   function cleanup() {
     stopLoop();
     if (chestTimer) { clearInterval(chestTimer); chestTimer = null; }
     if (wildTimer) { clearInterval(wildTimer); wildTimer = null; }
-    if (window.removeEventListener) { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); }
+    if (keysBound && window.removeEventListener) {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      keysBound = false;
+    }
     keys = {};
     resetStick();
     actionShown = null;
+    dispose3D();
+    jump.y = 0; jump.vy = 0;
     G = null;
     try { if (window.Speak) window.Speak.stop(); } catch (e) {}
     if (window.Dino) window.Dino.stopAll();
@@ -1324,6 +1706,8 @@
         walkTo: function (x, y) { setMoveTarget(x, y); return G ? G.moveTarget : null; },
         target: function () { return G ? G.moveTarget : null; },
         step: function (dt) { if (G) tick(dt || 0.05); },
+        three: function () { return !!(view3d && view3d.view); },
+        terrain: function (x, y) { return groundY(x, y); },
         action: function () { var a = nearestAction(); return a ? { kind: a.kind, txt: a.txt } : null; },
         interact: function () { doAction(); },
         stageSpeed: function () { return stageSpeed(); },

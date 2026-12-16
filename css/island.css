@@ -216,3 +216,70 @@
 }
 .album-party.on{background:linear-gradient(135deg,#2d6a45,#1b4530);border-color:#4ec98a;color:#c9ffe0}
 .album-party.full{opacity:.45}
+
+/* ===== v146：3D 小岛（第三人称自由视角） ===== */
+.isl-3d{background:#8fd0ff}
+.isl-3d #isl3dCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.isl-3d .isl-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+.isl-3d .isl-label{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;will-change:left,top,opacity;opacity:0}
+.isl-3d .isl-labels .isl-player,
+.isl-3d .isl-labels .isl-wild{transform:translate(-50%,-50%);padding:0;border-radius:0;background:transparent;z-index:6}
+.isl-3d .isl-labels .isl-player-name,
+.isl-3d .isl-labels .isl-name{font-size:11px;padding:2px 8px;background:rgba(20,30,50,.74);color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 6px rgba(0,0,0,.28)}
+.isl-3d .isl-labels .isl-player-name{background:rgba(26,110,67,.9)}
+.isl-3d .isl-labels .isl-wild::after{content:"";display:none}
+.isl-3d .isl-labels .isl-wild.tired .isl-name{background:rgba(110,88,58,.85)}
+.isl-3d .isl-labels .isl-building{transform:translate(-50%,-50%);z-index:3;filter:none;pointer-events:none;display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.88);border:1px solid rgba(34,49,62,.14);border-radius:10px;padding:2px 7px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.isl-3d .isl-labels .isl-building-icon{font-size:20px;line-height:1.1}
+.isl-3d .isl-labels .isl-building-name{font-size:11px;font-weight:700;color:#22313e;text-shadow:none;margin-top:0;white-space:nowrap}
+.isl-3d .isl-labels .isl-building.visited{opacity:.72}
+.isl-3d .isl-labels .isl-chest{font-size:22px;z-index:5;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));animation:islBob 1.6s ease-in-out infinite}
+.isl-3d .isl-labels .isl-item{font-size:18px;z-index:5;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));animation:islBob 1.6s ease-in-out infinite}
+.isl-3d .isl-labels .isl-item.rare{font-size:22px}
+.isl-3d .isl-labels .isl-fossil{font-size:18px;z-index:5}
+.isl-3d .isl-labels .isl-follow{font-size:12px;opacity:.85;z-index:4}
+.isl-3d .isl-jump{position:absolute;left:12px;bottom:12px;z-index:10;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(30,44,76,.72);color:#fff;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.32);cursor:pointer;padding:0}
+.isl-3d .isl-jump:active{transform:scale(.94)}
+.isl-3d .isl-act{bottom:14px;right:12px;z-index:10}
+.isl-3d .isl-coord{z-index:8;font-size:10px}
+.isl-3d .isl-minimap{z-index:9}
+.isl-tip b{color:var(--txt)}
+@media (max-height:700px){
+  .isl-3d .isl-tip{font-size:11px;line-height:1.45}
+  .isl-3d .isl-jump{width:46px;height:46px;font-size:21px;left:10px;bottom:10px}
+}
+
+/* v146b：摇杆/跳跃/互动叠在 3D 画面上（和手游一样，不占首屏高度） */
+.isl-3d .isl-stick-3d{position:absolute;left:12px;bottom:12px;z-index:10;width:106px;height:106px;background:radial-gradient(circle at 50% 42%,rgba(34,50,86,.62),rgba(14,22,40,.74));border-color:rgba(255,255,255,.5);box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 0 18px rgba(255,255,255,.14)}
+.isl-3d .isl-stick-3d .isl-stick-knob{width:44px;height:44px}
+.isl-3d .isl-stick-3d .isl-stick-hint{color:rgba(255,255,255,.78);font-size:10px}
+.isl-3d .isl-jump{left:auto;right:12px;bottom:12px}
+.isl-3d .isl-act{right:80px;bottom:14px}
+.isl-tip-3d{margin-top:6px;font-size:11px;line-height:1.5;color:var(--sub);padding:0 2px}
+@media (max-height:700px){
+  .isl-3d .isl-stick-3d{width:90px;height:90px;left:10px;bottom:10px}
+  .isl-3d .isl-stick-3d .isl-stick-knob{width:38px;height:38px}
+  .isl-3d .isl-jump{width:46px;height:46px;font-size:21px;right:10px;bottom:10px}
+  .isl-3d .isl-act{right:66px;bottom:12px;width:58px;height:58px}
+  .isl-tip-3d{font-size:10.5px;line-height:1.4;margin-top:4px}
+  .isl-3d .isl-labels .isl-building-name{font-size:10px}
+}
+
+/* ===== v146c：标签可见性/字号/热区/wcag 修正（按复审必改） ===== */
+.isl-3d .isl-label{opacity:1}
+.isl-3d .isl-labels .isl-player-name,
+.isl-3d .isl-labels .isl-name{font-size:12px}
+.isl-3d .isl-labels .isl-building-name{font-size:12px}
+.isl-3d .isl-labels .isl-chest.isl-hit{width:44px;height:44px;padding:0;font-size:0;background:rgba(255,209,102,.14);border:2px solid rgba(255,209,102,.72);border-radius:50%;animation:none;box-shadow:0 0 12px rgba(255,209,102,.4);pointer-events:auto}
+.isl-3d .isl-act-txt{font-size:12px}
+.isl-3d .isl-stick-3d .isl-stick-hint{font-size:12px}
+.isl-tip-3d{font-size:12px;line-height:1.5}
+.isl-3d .isl-minimap{pointer-events:auto}
+@media (min-height:760px){
+  .isl-viewport.isl-3d{height:min(66vh,560px)}
+}
+@media (max-height:700px){
+  .isl-3d .isl-labels .isl-building-name{font-size:12px}
+  .isl-tip-3d{font-size:12px;line-height:1.45}
+  .isl-3d .isl-stick-3d .isl-stick-hint{font-size:12px}
+}

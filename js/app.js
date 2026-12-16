@@ -31,6 +31,8 @@
       if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
       if (window.Sandbox && window.Sandbox.stop) window.Sandbox.stop();
       if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
+      if (window.Dungeon && window.Dungeon.exit) window.Dungeon.exit();
+      if (window.Island && window.Island.exit) window.Island.exit();
       Dino.stopAll();
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
@@ -265,7 +267,7 @@
       // v78：玩法的入口从"一长串小按钮"改成"一眼能扫完的大方块"（每个 76px 高，手指好按）
       '<div class="section-title">🎮 玩什么</div>' +
       '<div class="tile-grid">' +
-        T("btnIsland", "🏝️", "小岛漫游", "自由行走 · 驯服恐龙 · 随机战斗", "green", true) +
+        T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
         T("btnEatGame", "🦖", "大吃小", "数字小世界 · 边走边算", "red") +
         T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
         T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
