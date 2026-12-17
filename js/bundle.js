@@ -24968,6 +24968,8 @@
   var SI = (typeof window !== "undefined" && window.SpeciesInfo) ? window.SpeciesInfo
     : (typeof require === "function" ? require("./species-info.js") : null);
 
+  var WORLD_R = 80;
+  var WORLD_LIMIT = 76;
   var CRISIS = {
     SAFE_CAMP_R: 6, SAFE_BUILDING_R: 4, AGGRO_R: 6.5, WARN_MS: 1500,
     CHASE_SPEED: 2.475, CATCH_DIST: 1.25, CHASE_MAX_MS: 9000, CHASE_MAX_DIST: 18,
@@ -25030,6 +25032,30 @@
   ];
   STORIES.forEach(function (s) { s.t = s.title; s.m = s.text; });
 
+  /* ---------- v158：6 个地标（数组 + 按 id 索引） ---------- */
+  var LANDMARKS = [
+    { id: "cloud_peak", name: "云顶峰", x: 0, z: -62, icon: "⛰️", biome: "peak", r: 5,
+      story: "传说云顶峰是离天空最近的地方，风从山顶吹过，会把云朵推成一座座小山。站在峰顶往远处看，整座岛像一块铺开的绿色拼图。",
+      fact: "山顶越往上空气越稀薄、气温越低，所以高山顶上的植物往往又矮又耐寒。" },
+    { id: "stone_circle", name: "远古石阵", x: 46, z: -36, icon: "🗿", biome: "highland", r: 5,
+      story: "很久以前，岛上的人们在岩石高地立起一圈大石头，用来记住季节和方向。今天石阵还站在风里，像在等一个会观察的小探险家。",
+      fact: "英国巨石阵大约建于四五千年前，其中一些巨石排列的方向与夏至日出有关。" },
+    { id: "fossil_valley", name: "龙骨峡谷", x: 48, z: 36, icon: "🦴", biome: "badlands", r: 5,
+      story: "峡谷的红土里藏着许多远古动物的骨头，风一吹，新的一截化石又露出来。小探险家蹲下来仔细看，就能读懂千万年前的故事。",
+      fact: "化石是古生物的遗体或遗迹被泥沙掩埋后，经过很长时间慢慢变成的石头。" },
+    { id: "firefly_grove", name: "萤火秘境", x: 0, z: 62, icon: "🌿", biome: "grove", r: 5,
+      story: "傍晚的树林里，一只只萤火虫点亮了小灯笼，像把星星请到了地面。秘境里很安静，只听得见虫鸣和风吹树叶的声音。",
+      fact: "萤火虫发光靠的是腹部里的荧光素和氧气发生反应，这种光几乎不发热，所以叫冷光。" },
+    { id: "star_lake", name: "星光湖", x: -48, z: 36, icon: "✨", biome: "lake", r: 5,
+      story: "夜晚的星光湖像一面大镜子，把月亮和星星都装进水里。湖边的芦苇轻轻摇，湖里的小鱼偶尔吐出一串泡泡。",
+      fact: "湖水能像镜子一样映出星星，是因为水面很平静，光射到水面后发生了镜面反射。" },
+    { id: "giant_tree", name: "千年巨树", x: -46, z: -36, icon: "🌳", biome: "forest", r: 5,
+      story: "森林深处住着一棵活了一千多年的大树，它的树冠像一把巨大的绿伞，许多小鸟在枝头安家。树根下的蘑菇，是它悄悄请来的小邻居。",
+      fact: "树的年轮一年长一圈，数一数年轮就能大致知道这棵树几岁了。" }
+  ];
+  LANDMARKS.forEach(function (lm) { LANDMARKS[lm.id] = lm; });
+  var LANDMARK_IDS = LANDMARKS.map(function (lm) { return lm.id; });
+
   /* ---------- 小工具 ---------- */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function num(v, def) { var n = Number(v); return isFinite(n) ? n : (def || 0); }
@@ -25088,38 +25114,78 @@
     return out;
   }
 
-  /* ---------- 固定种子世界生成 ---------- */
+  /* ---------- 固定种子世界生成（v158：69 节点，6 扇区 + 中心环） ---------- */
   function genNodes(seed) {
     var rnd = mulberry32((seed >>> 0) ^ 0x9e3779b9);
-    /* v156b：出生点附近先放 3 个可见资源点（树/石/莓果），首屏不空，孩子一进岛就知道能做什么；其余资源仍离中心≥6、彼此间距≥2.5 */
+    /* 出生点旁 3 个可见资源点保留（不参与 6.5 半径/间距约束） */
     var nodes = [
       { id: "tree_1", type: "tree", x: 3.2, z: 1.8 },
       { id: "rock_1", type: "rock", x: -2.7, z: 2.8 },
       { id: "berry_1", type: "berry", x: 1.4, z: -3.6 }
     ];
-    var counts = [["tree", 7], ["rock", 5], ["berry", 4], ["fossil", 3]];
-    var startNo = { tree: 2, rock: 2, berry: 2, fossil: 1 };
-    function farEnough(x, z, spacing) {
-      if (Math.sqrt(x * x + z * z) < 6.0) return false;
+    var nextNo = { tree: 2, rock: 2, berry: 2, fossil: 1 };
+    var fossilSeq = 0;
+    function addNode(type, x, z) {
+      var n = { id: type + "_" + (nextNo[type]++), type: type, x: round1(x), z: round1(z) };
+      if (type === "fossil") { n.storyIndex = fossilSeq % 3; fossilSeq++; }
+      nodes.push(n);
+      return n;
+    }
+    function spotOk(x, z, spacing) {
+      var r = Math.sqrt(x * x + z * z);
+      if (r < 6.5 || r > 68) return false;
+      for (var li = 0; li < LANDMARKS.length; li++) {
+        var lm = LANDMARKS[li];
+        if (Math.hypot(x - lm.x, z - lm.z) < 4.6) return false;
+      }
       for (var i = 0; i < nodes.length; i++) {
         var dx = nodes[i].x - x, dz = nodes[i].z - z;
         if (dx * dx + dz * dz < spacing * spacing) return false;
       }
       return true;
     }
-    counts.forEach(function (pair) {
-      var type = pair[0], n = pair[1];
-      for (var i = 0; i < n; i++) {
-        var x = 0, z = 0, ok = false;
-        for (var tryN = 0; tryN < 600 && !ok; tryN++) {
-          var spacing = tryN < 420 ? 2.5 : (tryN < 540 ? 1.6 : 0.8);
-          x = round1((rnd() * 2 - 1) * 22);
-          z = round1((rnd() * 2 - 1) * 22);
-          ok = farEnough(x, z, spacing);
+    function place(angleCenter, radMin, radMax, spread) {
+      for (var t = 0; t < 9000; t++) {
+        var ang = angleCenter + (rnd() * 2 - 1) * spread;
+        var rad = radMin + rnd() * (radMax - radMin);
+        var x = round1(Math.cos(ang) * rad), z = round1(Math.sin(ang) * rad);
+        var rr = Math.sqrt(x * x + z * z);
+        if (rr < radMin || rr > radMax) continue;
+        if (spotOk(x, z, 2.85)) return { x: x, z: z };
+      }
+      // 兜底：沿扇区中线按固定半径找空位（正常 seed 不会走到这里）
+      for (var k = 0; k < 40; k++) {
+        var r = radMin + (radMax - radMin) * ((k * 0.37) % 1);
+        var fx = round1(Math.cos(angleCenter) * r), fz = round1(Math.sin(angleCenter) * r);
+        if (spotOk(fx, fz, 2.8)) return { x: fx, z: fz };
+      }
+      return null;
+    }
+    var SECTORS = [
+      { angle: -135 * Math.PI / 180, counts: { tree: 10, berry: 4, rock: 2 } },  // forest NW
+      { angle: -45 * Math.PI / 180,  counts: { rock: 7, tree: 1, berry: 1 } },   // highland NE
+      { angle: 45 * Math.PI / 180,   counts: { fossil: 5, rock: 4, tree: 1, berry: 1 } }, // badlands SE
+      { angle: 135 * Math.PI / 180,  counts: { berry: 6, tree: 3, rock: 1, fossil: 1 } }, // star lake SW
+      { angle: 90 * Math.PI / 180,   counts: { tree: 3, berry: 2, fossil: 2, rock: 1 } }, // firefly grove S
+      { angle: -90 * Math.PI / 180,  counts: { rock: 3, tree: 1, fossil: 1 } }   // cloud peak N
+    ];
+    var order = ["tree", "rock", "berry", "fossil"];
+    SECTORS.forEach(function (sec) {
+      order.forEach(function (type) {
+        var n = sec.counts[type] || 0;
+        for (var i = 0; i < n; i++) {
+          var p = place(sec.angle, 28, 64, 0.32);
+          if (!p) p = { x: round1(Math.cos(sec.angle) * 40), z: round1(Math.sin(sec.angle) * 40) };
+          addNode(type, p.x, p.z);
         }
-        var node = { id: type + "_" + (startNo[type] + i), type: type, x: x, z: z };
-        if (type === "fossil") node.storyIndex = i;
-        nodes.push(node);
+      });
+    });
+    // 中心环 r10–24：tree2 rock2 berry2
+    [["tree", 2], ["rock", 2], ["berry", 2]].forEach(function (pair) {
+      for (var i = 0; i < pair[1]; i++) {
+        var p = place(0, 10, 24, Math.PI);
+        if (!p) p = { x: round1(10 + i * 3), z: 0 };
+        addNode(pair[0], p.x, p.z);
       }
     });
     return nodes;
@@ -25151,6 +25217,7 @@
       danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0
     };
   }
+  /* v158：14 只 = 7 种×2；2 只凶猛（raptor/dilopho 按种子）+ 6 个温和种按 6 扇区各一对 */
   function genWilds(seed) {
     var spMap = D.SPECIES || {};
     var list = (D.SPECIES_LIST || []).filter(function (id) {
@@ -25158,33 +25225,47 @@
       return sp && !sp.myth && sp.tier >= 1 && sp.tier <= 2;
     });
     var common = COMMON_WILD.filter(function (id) { return list.indexOf(id) !== -1; });
-    if (common.length >= 4) list = common;
+    if (common.length >= 8) list = common;
     if (!list.length) return [];
     var rnd = mulberry32((seed >>> 0) ^ 0x5bd1e995);
     var dangerPool = DANGER_SPECIES.filter(function (id) { return list.indexOf(id) !== -1; }).sort();
     var dangerSid = dangerPool.length ? dangerPool[Math.floor(rnd() * dangerPool.length) % dangerPool.length] : null;
     var gentlePool = list.filter(function (id) { return id !== dangerSid && !isCarnivoreSpecies(id); }).sort();
-    if (gentlePool.length < 3) {
-      gentlePool = gentlePool.concat(list.filter(function (id) { return id !== dangerSid && gentlePool.indexOf(id) === -1; }).sort());
+    if (gentlePool.length < 6) {
+      var rest = list.filter(function (id) { return id !== dangerSid && gentlePool.indexOf(id) === -1; }).sort();
+      gentlePool = gentlePool.concat(rest);
     }
     for (var i = gentlePool.length - 1; i > 0; i--) {
       var j = Math.floor(rnd() * (i + 1));
       var t = gentlePool[i]; gentlePool[i] = gentlePool[j]; gentlePool[j] = t;
     }
-    var order = [];
-    if (dangerSid) order.push({ sid: dangerSid, danger: true });
-    while (order.length < 4 && gentlePool.length) {
-      order.push({ sid: gentlePool.shift(), danger: false });
+    var gentle = gentlePool.slice(0, 6);
+    var wilds = [], seq = 0;
+    function pushWild(sid, danger, ang, rad) {
+      var sp = spMap[sid] || {};
+      var x = round1(Math.cos(ang) * rad), z = round1(Math.sin(ang) * rad);
+      seq++;
+      wilds.push({
+        id: "wild_" + seq, speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
+        x: x, z: z, homeX: x, homeZ: z, tameGot: 0,
+        danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0
+      });
     }
-    if (order.length < 4) return [];
-    var wilds = [], k = 0;
-    for (var g = 0; g < order.length; g++) {
-      for (var c = 0; c < 2; c++) {
-        var ent = order[g];
-        var ang = (k / 8) * Math.PI * 2;
-        var radMin = ent.danger ? 13 : 8, radMax = ent.danger ? 17 : 15;
-        wilds.push(newWild("wild_" + (k + 1), ent.sid, rnd, radMin, radMax, ent.danger, ang));
-        k++;
+    if (dangerSid) {
+      for (var d = 0; d < 2; d++) {
+        var dRad = 26.2 + rnd() * 7.6;
+        var dAng = d * Math.PI + rnd() * 0.8 - 0.4;
+        pushWild(dangerSid, true, dAng, dRad);
+      }
+    }
+    var sectors = [-135, -45, 45, 135, 90, -90];
+    for (var s = 0; s < 6; s++) {
+      var sid = gentle[s % gentle.length];
+      var center = sectors[s] * Math.PI / 180;
+      for (var k = 0; k < 2; k++) {
+        var rad = 32.2 + rnd() * 25.6;
+        var ang = center + (rnd() * 2 - 1) * 0.38;
+        pushWild(sid, false, ang, rad);
       }
     }
     return wilds;
@@ -25201,7 +25282,8 @@
     var st = {
       v: 2, seed: seed, px: 0, pz: 0,
       inv: {}, tools: {}, gear: {},
-      seen: { crafted: {}, houseDone: false, guide: false },
+      worldV: 2,
+      seen: { crafted: {}, houseDone: false, guide: false, landmarks: {}, landmarkQuiz: {} },
       nodes: {}, wilds: [], tamed: [], buildings: [], plots: {}, eggs: [],
       stats: {}, breedCooldownUntil: 0,
       drops: [], crisis: { invulnUntil: 0 },
@@ -25234,6 +25316,8 @@
     state.v = 2;
     if (!fin(state.seed)) state.seed = 20261217;
     state.seed = state.seed >>> 0;
+    var oldWorld = !(fin(state.worldV) && state.worldV >= 2);
+    state.worldV = 2;
     state.px = fin(state.px) ? state.px : 0;
     state.pz = fin(state.pz) ? state.pz : 0;
 
@@ -25246,6 +25330,13 @@
 
     if (!state.seen || typeof state.seen !== "object") state.seen = {};
     if (!state.seen.crafted || typeof state.seen.crafted !== "object" || Array.isArray(state.seen.crafted)) state.seen.crafted = {};
+    if (!state.seen.landmarks || typeof state.seen.landmarks !== "object" || Array.isArray(state.seen.landmarks)) state.seen.landmarks = {};
+    Object.keys(state.seen.landmarks).forEach(function (k) {
+      if (!LANDMARKS[k] || !state.seen.landmarks[k]) delete state.seen.landmarks[k];
+      else state.seen.landmarks[k] = true;
+    });
+    if (!state.seen.landmarkQuiz || typeof state.seen.landmarkQuiz !== "object" || Array.isArray(state.seen.landmarkQuiz)) state.seen.landmarkQuiz = {};
+    Object.keys(state.seen.landmarkQuiz).forEach(function (k) { if (!LANDMARKS[k]) delete state.seen.landmarkQuiz[k]; });
     state.seen.houseDone = !!state.seen.houseDone;
     if (state.seen.guide) state.seenGuide = true;
     state.seenGuide = !!state.seenGuide;
@@ -25253,7 +25344,7 @@
 
     ensureNodeStates(state);
 
-    if (!Array.isArray(state.wilds)) state.wilds = genWilds(state.seed);
+    if (!Array.isArray(state.wilds) || oldWorld) state.wilds = genWilds(state.seed);
     var rawWilds = state.wilds;
     var hadDangerFlag = rawWilds.some(function (w) { return w && typeof w.danger === "boolean"; });
     var keptWilds = [];
@@ -25381,6 +25472,7 @@
     var old = (oldState && typeof oldState === "object") ? oldState : {};
     var sd = fin(seed) ? seed : (fin(old.seed) ? old.seed : 20261217);
     var st = defaultState(sd);
+    var oldWorldOk = fin(old.worldV) && old.worldV >= 2;
     // 旧 2D 存档字段：inv wood/stone/berry/plank、discovered、placed、collected、fed、digs、seenGuide
     if (old.inv && typeof old.inv === "object") {
       INV_KEYS.forEach(function (k) { if (fin(old.inv[k])) st.inv[k] = Math.max(0, Math.floor(old.inv[k])); });
@@ -25393,6 +25485,8 @@
     if (old.seenGuide === true) { st.seenGuide = true; st.seen.guide = true; }
     if (old.seen && typeof old.seen === "object") {
       if (old.seen.crafted && typeof old.seen.crafted === "object") st.seen.crafted = Object.assign({}, old.seen.crafted);
+      if (old.seen.landmarks && typeof old.seen.landmarks === "object") st.seen.landmarks = Object.assign({}, old.seen.landmarks);
+      if (old.seen.landmarkQuiz && typeof old.seen.landmarkQuiz === "object") st.seen.landmarkQuiz = Object.assign({}, old.seen.landmarkQuiz);
       st.seen.houseDone = !!old.seen.houseDone;
       if (old.seen.guide) st.seen.guide = true;
     }
@@ -25400,7 +25494,7 @@
     if (old.gear && typeof old.gear === "object") GEAR_KEYS.forEach(function (k) { st.gear[k] = !!old.gear[k]; });
     if (fin(old.px)) st.px = old.px;
     if (fin(old.pz)) st.pz = old.pz;
-    if (Array.isArray(old.wilds)) st.wilds = old.wilds;
+    if (oldWorldOk && Array.isArray(old.wilds)) st.wilds = old.wilds;
     if (Array.isArray(old.tamed)) st.tamed = old.tamed;
     if (Array.isArray(old.buildings)) st.buildings = old.buildings;
     if (old.plots && typeof old.plots === "object") st.plots = old.plots;
@@ -25409,7 +25503,8 @@
     if (fin(old.breedCooldownUntil)) st.breedCooldownUntil = old.breedCooldownUntil;
     if (Array.isArray(old.drops)) st.drops = old.drops;
     if (old.crisis && typeof old.crisis === "object") st.crisis = { invulnUntil: fin(old.crisis.invulnUntil) ? old.crisis.invulnUntil : 0 };
-    if (!Array.isArray(old.wilds)) st.wilds = genWilds(sd);
+    if (!oldWorldOk || !Array.isArray(old.wilds)) st.wilds = genWilds(sd);
+    st.worldV = 2;
     return normalizeState(st);
   }
 
@@ -25427,7 +25522,7 @@
     return null;
   }
 
-  /* v157b：纯查询，不调用 normalizeState、不重建/不改写任何数组（nearestTarget 每帧对 22 个节点调用） */
+  /* v157b：纯查询，不调用 normalizeState、不重建/不改写任何数组（nearestTarget 每帧对全部节点调用） */
   function nodeReady(state, node, now) {
     if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
     var n = resolveNode(state, node);
@@ -25854,6 +25949,7 @@
   function ensureCrisisState(state) {
     if (!state || typeof state !== "object") return state;
     var needFull = false;
+    if (!(fin(state.worldV) && state.worldV >= 2)) needFull = true;
     if (!Array.isArray(state.drops)) state.drops = [];
     if (!state.crisis || typeof state.crisis !== "object") state.crisis = { invulnUntil: 0 };
     if (!fin(state.crisis.invulnUntil)) state.crisis.invulnUntil = 0;
@@ -25921,7 +26017,7 @@
     for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
     return h >>> 0;
   }
-  /* v157b：空闲凶猛龙围绕家缓慢巡逻，0.6 单位/秒、半径约 2.2；不进安全区、不出 ±22 */
+  /* v157b：空闲凶猛龙围绕家缓慢巡逻，0.6 单位/秒、半径约 2.2；不进安全区、不出 ±76 */
   function patrolIdleWild(w, state, dt, now) {
     if (dt <= 0) return;
     var hx = fin(w.homeX) ? w.homeX : (fin(w.x) ? w.x : 0);
@@ -25934,7 +26030,7 @@
     if (d < 1e-6) return;
     var step = Math.min(d, 0.6 * dt);
     var nx = w.x + (dx / d) * step, nz = w.z + (dz / d) * step;
-    if (Math.abs(nx) > 22 || Math.abs(nz) > 22) return;
+    if (Math.abs(nx) > WORLD_LIMIT || Math.abs(nz) > WORLD_LIMIT) return;
     if (inSafeZone(state, nx, nz) && !inSafeZone(state, w.x, w.z)) return;
     w.x = nx; w.z = nz;
   }
@@ -26029,8 +26125,8 @@
           var awayX = state.px - w.x, awayZ = state.pz - w.z;
           var awayLen = Math.sqrt(awayX * awayX + awayZ * awayZ);
           if (awayLen > 1e-6) { awayX /= awayLen; awayZ /= awayLen; } else { awayX = 1; awayZ = 0; }
-          var dropX = Math.max(-22, Math.min(22, state.px + awayX * 1.9));
-          var dropZ = Math.max(-22, Math.min(22, state.pz + awayZ * 1.9));
+          var dropX = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, state.px + awayX * 1.9));
+          var dropZ = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, state.pz + awayZ * 1.9));
           var drop = { id: nextDropId(state), item: item, x: dropX, z: dropZ, until: now + CRISIS.DROP_MS, pickupAt: now + 600 };
           state.drops.push(drop);
           state.crisis.invulnUntil = now + CRISIS.INVULN_MS;
@@ -26115,8 +26211,53 @@
     return n;
   }
 
+  /* ---------- v158：大世界探索 ---------- */
+  function discoverNearby(state) {
+    if (!state || typeof state !== "object") return [];
+    if (!(fin(state.worldV) && state.worldV >= 2) || !state.seen || typeof state.seen !== "object" ||
+        !state.seen.landmarks || typeof state.seen.landmarks !== "object" || Array.isArray(state.seen.landmarks)) {
+      normalizeState(state);
+    }
+    if (!state.seen) state.seen = {};
+    if (!state.seen.landmarks || typeof state.seen.landmarks !== "object") state.seen.landmarks = {};
+    var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
+    var found = [];
+    LANDMARKS.forEach(function (lm) {
+      if (state.seen.landmarks[lm.id]) return;
+      var dx = px - lm.x, dz = pz - lm.z;
+      if (Math.sqrt(dx * dx + dz * dz) <= lm.r) {
+        state.seen.landmarks[lm.id] = true;
+        found.push(lm);
+      }
+    });
+    return found;
+  }
+
+  function exploredCount(state) {
+    if (!state || typeof state !== "object" || !state.seen || !state.seen.landmarks) return 0;
+    var n = 0;
+    LANDMARKS.forEach(function (lm) { if (state.seen.landmarks[lm.id]) n++; });
+    return n;
+  }
+
+  function nearestUndiscovered(state) {
+    var px = (state && fin(state.px)) ? state.px : 0;
+    var pz = (state && fin(state.pz)) ? state.pz : 0;
+    var seen = (state && state.seen && state.seen.landmarks) || {};
+    var best = null, bd = Infinity;
+    LANDMARKS.forEach(function (lm) {
+      if (seen[lm.id]) return;
+      var dx = px - lm.x, dz = pz - lm.z;
+      var d = Math.sqrt(dx * dx + dz * dz);
+      if (d < bd) { bd = d; best = lm; }
+    });
+    return best;
+  }
+
   var API = {
     ITEMS: ITEMS, RECIPES: RECIPES, PIECES: PIECES, NODE_DEFS: NODE_DEFS, STORIES: STORIES,
+    LANDMARKS: LANDMARKS, LANDMARK_IDS: LANDMARK_IDS,
+    WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT,
     CRISIS: CRISIS,
 
     RECIPE_IDS: RECIPES.map(function (r) { return r.id; }),
@@ -26133,7 +26274,8 @@
     breedStatus: breedStatus, breedEgg: breedEgg, hatchEgg: hatchEgg,
     makeCraftQuestion: makeCraftQuestion, makeHouseQuestion: makeHouseQuestion,
     isDangerousWild: isDangerousWild, safeZones: safeZones, inSafeZone: inSafeZone,
-    tickCrisis: tickCrisis, scareWilds: scareWilds
+    tickCrisis: tickCrisis, scareWilds: scareWilds,
+    discoverNearby: discoverNearby, exploredCount: exploredCount, nearestUndiscovered: nearestUndiscovered
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -26166,7 +26308,9 @@
   var sheetTab = "items", ranchTimer = null;
   var tamedAnim = [], wildAnim = [], eggAnim = [];
   var buildBarEl = null, actBtnEl = null;
-  var worldR = 26;
+  var worldR = 80;
+  var worldDecor = null, landmarkGroup = null, miniAcc = 0;
+  var nodesCache = null, nodesCacheSeed = null;
   var moveSaveAcc = 0;
   var STAGE_SCALE = [0.82, 0.9, 1.0, 1.08, 1.16];
   var NODE_META = {
@@ -26201,6 +26345,123 @@
   function crisisCfg() {
     var C = CORE();
     return (C && C.CRISIS) ? C.CRISIS : CRISIS_FB;
+  }
+
+  /* ---------- v158：大世界 / 六地貌 / 六地标 / 探索 ---------- */
+  var BIOME_DEFS = [
+    { key: "forest", angle: -135, land: 0x3f9a55, map: "#4f9c57", label: "森林" },
+    { key: "peak", angle: -90, land: 0x9bb9c2, map: "#a9c6cc", label: "云顶" },
+    { key: "highland", angle: -45, land: 0x9da791, map: "#a7ad94", label: "高地" },
+    { key: "badlands", angle: 45, land: 0xd8b268, map: "#dab56c", label: "化石谷" },
+    { key: "grove", angle: 90, land: 0x3f9a78, map: "#479c7a", label: "萤火秘境" },
+    { key: "lake", angle: 135, land: 0x63b9a8, map: "#6fc0b1", label: "星光湖" }
+  ];
+  var MAP_SECTORS = [
+    { key: "forest", a0: -180, a1: -112.5, color: "#4f9c57" },
+    { key: "peak", a0: -112.5, a1: -67.5, color: "#a9c6cc" },
+    { key: "highland", a0: -67.5, a1: 0, color: "#a7ad94" },
+    { key: "badlands", a0: 0, a1: 67.5, color: "#dab56c" },
+    { key: "grove", a0: 67.5, a1: 112.5, color: "#479c7a" },
+    { key: "lake", a0: 112.5, a1: 180, color: "#6fc0b1" }
+  ];
+  var FALLBACK_LANDMARKS = [
+    { id: "cloud_peak", name: "云顶峰", icon: "⛰️", x: 0, z: -62, r: 5, biome: "peak",
+      story: "你爬上高高的云顶峰，风从耳边呼呼吹过，脚下的整座小岛都变小啦。远处的云朵像软软的棉花，正慢慢飘向大海。",
+      fact: "山越高空气越冷，水汽遇冷会凝结成云雾绕在山腰，所以高山顶上常常能看到云。" },
+    { id: "stone_circle", name: "远古石阵", icon: "🗿", x: 46, z: -36, r: 5, biome: "highland",
+      story: "大石柱一块块围成圆圈，像远古的人留下的神秘记号。你站在石阵中间，轻轻拍了拍最大的石头，好像听见了很久以前的风声。",
+      fact: "真实的英国巨石阵大约建于四千多年前，人们至今还在研究古人怎样把那么重的石头立起来。" },
+    { id: "fossil_valley", name: "龙骨峡谷", icon: "🦴", x: 48, z: 36, r: 5, biome: "badlands",
+      story: "峡谷里露出好大好大的骨头，像一条巨龙曾经在这里睡过觉。你量了量其中一根肋骨，比你还高出许多呢！",
+      fact: "化石是古生物的遗骸或痕迹被泥沙埋住、经过很久很久变成的石头，能告诉我们远古的样子。" },
+    { id: "firefly_grove", name: "萤火秘境", icon: "🌿", x: 0, z: 62, r: 5, biome: "grove",
+      story: "萤火秘境的草丛里亮起一点点小灯笼，像星星掉进了森林。你放慢脚步，一只萤火虫轻轻落在你的手心里。",
+      fact: "萤火虫的尾巴会发光，是身体里的荧光素和氧气发生反应产生的冷光，几乎不烫手。" },
+    { id: "star_lake", name: "星光湖", icon: "✨", x: -48, z: 36, r: 5, biome: "lake",
+      story: "湖水像一面亮晶晶的镜子，把天上的星星都装了进去。你蹲下来捧起一捧水，星光在手指缝里一闪一闪。",
+      fact: "湖水会反光，是因为水面像镜子一样把光线反射回来；没有风的时候，倒影最清楚。" },
+    { id: "giant_tree", name: "千年巨树", icon: "🌳", x: -46, z: -36, r: 5, biome: "forest",
+      story: "千年巨树高得要把脖子仰酸才看得到顶，粗粗的树干要好几个小朋友手拉手才抱得住。树根旁还冒出了几朵小蘑菇呢。",
+      fact: "树的年轮通常一年长一圈，树越老、年轮越多；巨树的树冠还能给很多小鸟和小动物当作家。" }
+  ];
+  var LM_LABEL_H = { giant_tree: 19.2, stone_circle: 6.4, fossil_valley: 5.6, star_lake: 3.2, cloud_peak: 13.4, firefly_grove: 4.4 };
+  function ensureExploreState(st) {
+    if (!st) return st;
+    st.seen = (st.seen && typeof st.seen === "object") ? st.seen : {};
+    st.seen.landmarks = (st.seen.landmarks && typeof st.seen.landmarks === "object") ? st.seen.landmarks : {};
+    st.seen.landmarkQuiz = (st.seen.landmarkQuiz && typeof st.seen.landmarkQuiz === "object") ? st.seen.landmarkQuiz : {};
+    return st;
+  }
+  function lmText(v) {
+    if (Array.isArray(v)) return v.join("");
+    return String(v == null ? "" : v);
+  }
+  function landmarksList() {
+    var C = CORE(), out = [];
+    var src = C && C.LANDMARKS;
+    var arr = null;
+    if (Array.isArray(src)) arr = src;
+    else if (src && typeof src === "object") {
+      arr = Object.keys(src).map(function (k) { var o = src[k]; if (o && typeof o === "object") { if (o.id == null) o = Object.assign({ id: k }, o); return o; } return null; }).filter(Boolean);
+    }
+    if (arr && arr.length) {
+      arr.forEach(function (l) {
+        if (!l || !l.id) return;
+        out.push({
+          id: l.id, name: l.name || l.id, icon: l.icon || "✨", x: Number(l.x) || 0, z: Number(l.z) || 0,
+          r: Number(l.r) || 5, biome: l.biome || "", story: lmText(l.story || l.text), fact: lmText(l.fact || l.tip)
+        });
+      });
+    }
+    if (!out.length) {
+      out = FALLBACK_LANDMARKS.map(function (l) { return Object.assign({}, l); });
+    }
+    return out;
+  }
+  function landmarkById(id) {
+    var ls = landmarksList();
+    for (var i = 0; i < ls.length; i++) if (ls[i].id === id) return ls[i];
+    return null;
+  }
+  function worldLimit() {
+    var C = CORE();
+    if (C && isFinite(C.WORLD_LIMIT)) return Number(C.WORLD_LIMIT) || 76;
+    return Math.max(20, worldR - 4);
+  }
+  function exploredCountFn() {
+    var C = CORE();
+    if (C && typeof C.exploredCount === "function") {
+      try { var n = C.exploredCount(state); if (typeof n === "number" && isFinite(n)) return n; } catch (e) {}
+    }
+    var dm = (state && state.seen && state.seen.landmarks) || {}, cnt = 0;
+    landmarksList().forEach(function (l) { if (dm[l.id]) cnt++; });
+    return cnt;
+  }
+  function nearestUndiscoveredFn() {
+    var C = CORE();
+    if (C && typeof C.nearestUndiscovered === "function") {
+      try { var r = C.nearestUndiscovered(state); if (r && r.id) return r; } catch (e) {}
+    }
+    if (!state) return null;
+    var dm = (state.seen && state.seen.landmarks) || {}, best = null, bd = 1e9;
+    landmarksList().forEach(function (l) {
+      if (dm[l.id]) return;
+      var d = Math.hypot((Number(l.x) || 0) - (Number(state.px) || 0), (Number(l.z) || 0) - (Number(state.pz) || 0));
+      if (d < bd) { bd = d; best = l; }
+    });
+    return best;
+  }
+  function biomeAt(x, z) {
+    var r = Math.sqrt(x * x + z * z);
+    if (r < 12) return "camp";
+    var ang = Math.atan2(z, x) * 180 / Math.PI;
+    var best = "camp", bd = 999;
+    for (var i = 0; i < BIOME_DEFS.length; i++) {
+      var d = Math.abs(ang - BIOME_DEFS[i].angle);
+      if (d > 180) d = 360 - d;
+      if (d < bd) { bd = d; best = BIOME_DEFS[i].key; }
+    }
+    return best;
   }
   function wildById(id) {
     if (id == null || !state) return null;
@@ -26383,21 +26644,32 @@
     }
     if (!st) return null;
     if (st.seed == null) st.seed = seed;
+    ensureExploreState(st);
     if (S.state.sandbox !== st) { S.state.sandbox = st; save(); }
     return st;
   }
   function nodesList() {
     if (!state) return [];
     var C = CORE();
-    var defs = [];
-    if (C && C.genNodes) { try { defs = C.genNodes(state.seed) || []; } catch (e) {} }
-    if (!state.nodes) state.nodes = {};
-    if (defs.length) {
-      return defs.map(function (d) {
-        var cur = (state.nodes && state.nodes[d.id]) || {};
-        return { id: d.id, type: d.type, x: d.x, z: d.z, storyIndex: d.storyIndex, readyAt: cur.readyAt || 0, used: !!cur.used, gathers: cur.gathers || 0 };
-      });
+    if (C && C.genNodes) {
+      if (!nodesCache || nodesCacheSeed !== state.seed) {
+        var defs = [];
+        try { defs = C.genNodes(state.seed) || []; } catch (e) {}
+        nodesCache = defs.map(function (d) {
+          return { id: d.id, type: d.type, x: d.x, z: d.z, storyIndex: d.storyIndex, readyAt: 0, used: false, gathers: 0 };
+        });
+        nodesCacheSeed = state.seed;
+      }
+      if (nodesCache.length) {
+        if (!state.nodes) state.nodes = {};
+        for (var i = 0; i < nodesCache.length; i++) {
+          var n = nodesCache[i], cur = state.nodes[n.id] || {};
+          n.readyAt = cur.readyAt || 0; n.used = !!cur.used; n.gathers = cur.gathers || 0;
+        }
+        return nodesCache;
+      }
     }
+    if (!state.nodes) state.nodes = {};
     if (Array.isArray(state.nodes)) return state.nodes.filter(Boolean);
     return Object.keys(state.nodes).map(function (k) {
       var n = state.nodes[k]; if (!n) return null;
@@ -26495,21 +26767,35 @@
     return h >>> 0;
   }
   function computeRadius() {
-    var R = 22;
-    nodesList().forEach(function (n) { if (n && isFinite(n.x) && isFinite(n.z)) R = Math.max(R, Math.abs(n.x) + 5, Math.abs(n.z) + 5); });
-    wildsList().forEach(function (w) { if (w && isFinite(w.x) && isFinite(w.z)) R = Math.max(R, Math.abs(w.x) + 5, Math.abs(w.z) + 5); });
-    return Math.min(60, R);
+    var C = CORE();
+    if (C && isFinite(C.WORLD_R) && C.WORLD_R > 0) return Number(C.WORLD_R);
+    return 80;
   }
   function groundY(x, z) {
     return 0.22 * Math.sin(x / 8.5) + 0.16 * Math.cos(z / 7.5) + 0.06 * Math.sin((x + z) / 12);
   }
+  var _terrainPal = null;
   function terrainColor(x, z, T) {
-    var c = new T.Color(0x6fc45e);
-    var n = Math.sin(x * 0.31) + Math.cos(z * 0.27);
-    c.offsetHSL(0, 0, n * 0.024);
+    if (!_terrainPal) {
+      _terrainPal = { camp: new T.Color(0x7fcf63), sand: new T.Color(0xe3cb90), b: BIOME_DEFS.map(function (b) { return new T.Color(b.land); }) };
+    }
     var r = Math.sqrt(x * x + z * z);
-    if (r > worldR - 1.2) c.lerp(new T.Color(0xe3cb90), clamp((r - (worldR - 1.2)) / 2.4, 0, 0.75));
-    return c;
+    var ang = Math.atan2(z, x) * 180 / Math.PI;
+    var wr = 0, wg = 0, wb = 0, tw = 0;
+    for (var i = 0; i < BIOME_DEFS.length; i++) {
+      var d = Math.abs(ang - BIOME_DEFS[i].angle); if (d > 180) d = 360 - d;
+      var w = Math.max(0, 1 - d / 88); w = w * w;
+      if (w > 0) { var bc = _terrainPal.b[i]; wr += bc.r * w; wg += bc.g * w; wb += bc.b * w; tw += w; }
+    }
+    var out = new T.Color();
+    if (tw > 0) out.setRGB(wr / tw, wg / tw, wb / tw);
+    else out.setRGB(_terrainPal.camp.r, _terrainPal.camp.g, _terrainPal.camp.b);
+    var campW = clamp(1 - (r - 5) / 13, 0, 1);
+    if (campW > 0) out.lerp(_terrainPal.camp, campW * 0.85);
+    var n = Math.sin(x * 0.31) + Math.cos(z * 0.27);
+    out.offsetHSL(0, 0, n * 0.022);
+    if (r > worldR - 2.4) out.lerp(_terrainPal.sand, clamp((r - (worldR - 2.4)) / 2.4, 0, 0.75));
+    return out;
   }
   function addEv(target, type, fn, opt) {
     if (!target || !target.addEventListener) return;
@@ -26763,6 +27049,246 @@
     b.add(G3D.prim.cone(0.11, 0.3, 6), 0xffe27a, [fx, 0.36, fz], null, [1, 1, 1]);
     return new T.Mesh(b.geometry(), G3D.vcMat);
   }
+  /* ---------- v158：大世界地标与区域装饰（全部 G3D 原语合批） ---------- */
+  function makeRng(seed) {
+    var st = (seed >>> 0) || 1;
+    return function () { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
+  }
+  function makeGlowMesh(batch) {
+    var T = window.THREE;
+    var mat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+    mat.__owned = true;
+    return new T.Mesh(batch.geometry(), mat);
+  }
+  function addBeam(group, x, yBase, z, color, height, radius) {
+    var G3D = window.G3D, T = window.THREE;
+    /* v158b：地标光柱加高加亮并豁免雾效，出生营地首屏也能远远看见一座指路信标 */
+    var h = (height || 30) * 1.9 + 8, r = radius || 1.0;
+    var mat = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.24, depthWrite: false, fog: false });
+    mat.__owned = true;
+    var beam = new T.Mesh(G3D.prim.cyl(r * 0.55, r * 1.6, h, 8), mat);
+    beam.position.set(x, yBase + h / 2, z);
+    beam.renderOrder = 1;
+    group.add(beam);
+    var matCore = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.46, depthWrite: false, fog: false });
+    matCore.__owned = true;
+    var core = new T.Mesh(G3D.prim.cyl(r * 0.18, r * 0.32, h * 1.08, 6), matCore);
+    core.position.set(x, yBase + h * 0.54, z);
+    core.renderOrder = 1;
+    group.add(core);
+    var mat2 = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9, fog: false });
+    mat2.__owned = true;
+    var orb = new T.Mesh(G3D.prim.sph(r * 0.95, 8, 6), mat2);
+    orb.position.set(x, yBase, z);
+    orb.renderOrder = 1;
+    group.add(orb);
+    var top = new T.Mesh(G3D.prim.oct(r * 0.95), mat2);
+    top.position.set(x, yBase + h - 3, z);
+    top.renderOrder = 1;
+    group.add(top);
+  }
+  function makeLandmark(lm) {
+    var G3D = window.G3D, T = window.THREE;
+    if (!G3D || !T) return null;
+    var group = new T.Group();
+    var b = G3D.batch(), glow = G3D.batch();
+    var id = lm.id;
+    if (id === "giant_tree") {
+      b.add(G3D.prim.cyl(1.9, 3.1, 11, 9), 0x7a5433, [0, 5.5, 0]);
+      for (var ri = 0; ri < 5; ri++) {
+        var ra = ri * Math.PI * 2 / 5 + 0.3;
+        b.add(G3D.prim.cone(1.15, 2.8, 5), 0x6a482c, [Math.cos(ra) * 2.8, 0.9, Math.sin(ra) * 2.8], [0.55 * Math.sin(ra), 0, -0.55 * Math.cos(ra)]);
+      }
+      b.add(G3D.prim.sph(4.9, 10, 8), 0x3f9a55, [0, 12.9, 0]);
+      b.add(G3D.prim.sph(3.8, 9, 7), 0x47a85f, [3.2, 11.8, 0.9]);
+      b.add(G3D.prim.sph(3.8, 9, 7), 0x3a9150, [-3.3, 11.6, -0.7]);
+      b.add(G3D.prim.sph(3.5, 9, 7), 0x50b168, [0.7, 14.9, -0.8]);
+      b.add(G3D.prim.sph(3.3, 9, 7), 0x45a05c, [-0.9, 11.0, 3.1]);
+      b.add(G3D.prim.sph(3.0, 8, 6), 0x3c9654, [0.5, 11.4, -3.0]);
+      for (var fi = 0; fi < 6; fi++) {
+        var fa = fi * 1.05, fr = 4.2 + (fi % 2) * 1.2;
+        glow.add(G3D.prim.sph(0.16, 6, 4), 0xfff2a8, [Math.cos(fa) * fr, 11.0 + (fi % 3) * 1.1, Math.sin(fa) * fr]);
+      }
+      addBeam(group, 0, 17.9, 0, 0xcaffb0, 32, 1.15);
+    } else if (id === "stone_circle") {
+      for (var si = 0; si < 8; si++) {
+        var sa = si * Math.PI / 4 + 0.2, sx = Math.cos(sa) * 4.8, sz = Math.sin(sa) * 4.8;
+        var sh = 4.2 + (si % 3) * 0.35;
+        b.add(G3D.prim.box(1.15, sh, 0.82), si % 2 ? 0x9aa3a8 : 0x8b949b, [sx, sh / 2, sz], [0, -sa, 0]);
+        if (si % 2 === 0) b.add(G3D.prim.box(1.9, 0.5, 0.92), 0x8f989e, [sx, sh + 0.25, sz], [0, -sa, 0]);
+      }
+      b.add(G3D.prim.box(2.4, 0.6, 2.4), 0xb6bec4, [0, 0.3, 0]);
+      b.add(G3D.prim.box(1.6, 0.5, 1.6), 0xc8d0d5, [0, 0.85, 0]);
+      glow.add(G3D.prim.cone(0.5, 1.7, 5), 0x9fe8ff, [0, 1.95, 0]);
+      glow.add(G3D.prim.sph(0.22, 6, 4), 0xe8fdff, [0, 2.95, 0]);
+      addBeam(group, 0, 4.8, 0, 0x9fe8ff, 28, 0.95);
+    } else if (id === "fossil_valley") {
+      b.add(G3D.prim.cyl(0.42, 0.5, 12.5, 7), 0xe2d4b8, [-0.6, 0.62, 0], [0, 0, Math.PI / 2]);
+      var ribX = [-5.2, -2.9, -0.5, 2.0, 4.3], ribR = [3.3, 4.1, 3.8, 3.2, 2.4];
+      for (var rbi = 0; rbi < ribX.length; rbi++) {
+        b.add(G3D.prim.torus(ribR[rbi], 0.36, 6, 22), rbi % 2 ? 0xe8dcc0 : 0xd9c9a8, [ribX[rbi], 0.0, 0], [0, Math.PI / 2, 0]);
+      }
+      b.add(G3D.prim.sph(0.55, 7, 5), 0xd9c9a8, [-7.3, 0.45, 0], null, [1.5, 0.8, 0.8]);
+      b.add(G3D.prim.sph(0.4, 7, 5), 0xd9c9a8, [-8.8, 0.35, 0], null, [1.7, 0.8, 0.8]);
+      b.add(G3D.prim.sph(1.7, 9, 7), 0xe8dcc0, [6.6, 1.15, 0], null, [1.2, 0.95, 0.95]);
+      b.add(G3D.prim.box(2.5, 0.95, 1.45), 0xe0d0b2, [8.0, 0.85, 0]);
+      b.add(G3D.prim.sph(0.36, 7, 5), 0x4a3f32, [6.9, 1.55, 0.85]);
+      b.add(G3D.prim.sph(0.36, 7, 5), 0x4a3f32, [6.9, 1.55, -0.85]);
+      for (var ti = 0; ti < 5; ti++) {
+        b.add(G3D.prim.cone(0.13, 0.45, 5), 0xf6efe0, [7.2 + ti * 0.42, 0.28, 0.52], [Math.PI, 0, 0]);
+        b.add(G3D.prim.cone(0.13, 0.45, 5), 0xf6efe0, [7.2 + ti * 0.42, 0.28, -0.52], [Math.PI, 0, 0]);
+      }
+      addBeam(group, 0, 5.2, 0, 0xffd27a, 28, 1.0);
+    } else if (id === "star_lake") {
+      var w1 = new T.Mesh(G3D.prim.circle(8.6, 30), new T.MeshBasicMaterial({ color: 0x6fd3e8, transparent: true, opacity: 0.62, depthWrite: false, side: T.DoubleSide }));
+      w1.material.__owned = true; w1.rotation.x = -Math.PI / 2; w1.position.y = 0.5; w1.renderOrder = 1; group.add(w1);
+      var w2 = new T.Mesh(G3D.prim.circle(5.0, 24), new T.MeshBasicMaterial({ color: 0xb8f4ff, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide }));
+      w2.material.__owned = true; w2.rotation.x = -Math.PI / 2; w2.position.y = 0.56; w2.renderOrder = 2; group.add(w2);
+      for (var ci = 0; ci < 7; ci++) {
+        var ca = ci * Math.PI * 2 / 7 + 0.4, cr2 = 6.8 + (ci % 2) * 1.1;
+        glow.add(G3D.prim.oct(0.75), ci % 2 ? 0xbdf6ff : 0x8fe8ff, [Math.cos(ca) * cr2, 0.95 + (ci % 3) * 0.15, Math.sin(ca) * cr2], [0, ca, 0.1], [0.7, 1.7 + (ci % 2) * 0.4, 0.7]);
+      }
+      for (var pi2 = 0; pi2 < 9; pi2++) {
+        var pa = pi2 * 0.83, pr = 2 + (pi2 % 4) * 1.3;
+        glow.add(G3D.prim.sph(0.11, 5, 4), pi2 % 2 ? 0xfff2a8 : 0xe8fdff, [Math.cos(pa) * pr, 1.5 + (pi2 % 3) * 0.7, Math.sin(pa) * pr]);
+      }
+      addBeam(group, 0, 1.4, 0, 0x9fefff, 30, 1.05);
+    } else if (id === "cloud_peak") {
+      b.add(G3D.prim.cyl(3.9, 5.7, 3.0, 8), 0x9fb4c2, [0, 1.5, 0]);
+      b.add(G3D.prim.cyl(2.7, 4.1, 2.6, 8), 0xaec4d0, [0, 4.3, 0]);
+      b.add(G3D.prim.cyl(1.7, 2.9, 2.2, 8), 0xbdd3de, [0, 6.7, 0]);
+      b.add(G3D.prim.cyl(2.3, 2.3, 0.45, 8), 0xd2e2ec, [0, 7.95, 0]);
+      b.add(G3D.prim.box(0.55, 2.3, 0.6), 0xc6d8e2, [-0.95, 9.3, 0]);
+      b.add(G3D.prim.box(0.55, 2.3, 0.6), 0xc6d8e2, [0.95, 9.3, 0]);
+      b.add(G3D.prim.box(2.75, 0.48, 0.7), 0xd8e8f0, [0, 10.55, 0]);
+      b.add(G3D.prim.cyl(0.05, 0.05, 1.5, 6), 0x8f6b45, [1.55, 11.5, 0]);
+      b.add(G3D.prim.box(0.65, 0.36, 0.05), 0xf28a45, [1.9, 12.0, 0]);
+      glow.add(G3D.prim.oct(0.62), 0xbff4ff, [0, 11.35, 0], [0, 0.4, 0], [0.75, 1.6, 0.75]);
+      addBeam(group, 0, 12.1, 0, 0xe8fbff, 26, 1.05);
+    } else if (id === "firefly_grove") {
+      b.add(G3D.prim.torus(3.3, 0.34, 6, 22), 0x3f6f45, [0, 0.15, 0], [0, 0.25, 0]);
+      b.add(G3D.prim.torus(2.65, 0.22, 6, 20), 0x52875a, [0, 0.6, 0.45], [0, -0.35, 0]);
+      for (var vi = 0; vi < 7; vi++) {
+        var va = Math.PI * (0.12 + vi * 0.126);
+        b.add(G3D.prim.sph(0.55, 6, 4), vi % 2 ? 0x4f9a58 : 0x3f8a4c, [Math.cos(va) * 3.3, 0.15 + Math.sin(va) * 3.3, 0], null, [1.2, 0.7, 1]);
+      }
+      var shrooms = [[-2.4, 0.7, 0x8befff, 0.38], [-1.2, 1.6, 0xff9ee6, 0.3], [1.0, 1.9, 0xfff08a, 0.34], [2.5, 0.9, 0x8befff, 0.4], [0.4, 2.6, 0xb6ffb0, 0.26], [-0.6, -1.6, 0xfff08a, 0.32], [1.8, -1.3, 0xff9ee6, 0.3]];
+      for (var mi = 0; mi < shrooms.length; mi++) {
+        var msh = shrooms[mi];
+        b.add(G3D.prim.cyl(0.11, 0.16, 0.62, 6), 0xf3ead2, [msh[0], 0.31, msh[1]]);
+        glow.add(G3D.prim.sph(msh[3], 8, 6), msh[2], [msh[0], 0.68, msh[1]], null, [1, 0.55, 1]);
+      }
+      for (var ff = 0; ff < 12; ff++) {
+        var fa2 = ff * 0.95, fr2 = 1.2 + (ff % 5) * 0.85;
+        glow.add(G3D.prim.sph(0.09, 5, 4), ff % 3 === 0 ? 0x8befff : 0xd8ff8a, [Math.cos(fa2) * fr2, 1.1 + (ff % 4) * 0.75, Math.sin(fa2) * fr2]);
+      }
+      addBeam(group, 0, 3.9, 0, 0xd6ff9e, 28, 0.9);
+    } else {
+      b.add(G3D.prim.cyl(1.4, 2.0, 6, 8), 0xa7b2b8, [0, 3, 0]);
+      addBeam(group, 0, 6, 0, 0xfff0b0, 26, 0.9);
+    }
+    group.add(new T.Mesh(b.geometry(), G3D.vcMat));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
+  }
+  function buildLandmarks() {
+    var G3D = window.G3D, T = window.THREE;
+    if (!G3D || !T) return null;
+    var grp = new T.Group();
+    landmarksList().forEach(function (lm) {
+      var g = makeLandmark(lm);
+      if (!g) return;
+      var lx = Number(lm.x) || 0, lz = Number(lm.z) || 0;
+      g.position.set(lx, groundY(lx, lz), lz);
+      g.userData.landmarkId = lm.id;
+      grp.add(g);
+    });
+    return grp;
+  }
+  function buildDecorations(batch) {
+    var G3D = window.G3D;
+    if (!G3D) return;
+    var rnd = makeRng((((state && state.seed) || 12345) ^ 0x5bd1e995) >>> 0);
+    var placed = [{ x: CAMP_MARK.x, z: CAMP_MARK.z, r: 4.6 }];
+    var nodes = nodesList().map(function (n) { return { x: Number(n.x) || 0, z: Number(n.z) || 0 }; });
+    var lms = landmarksList().map(function (l) {
+      var big = (l.id === "giant_tree" || l.id === "star_lake") ? 12 : (l.id === "fossil_valley" ? 10 : 8.5);
+      return { x: Number(l.x) || 0, z: Number(l.z) || 0, r: big };
+    });
+    function farFromNodes(x, z, d) {
+      for (var i = 0; i < nodes.length; i++) { var dx = x - nodes[i].x, dz = z - nodes[i].z; if (dx * dx + dz * dz < d * d) return false; }
+      return true;
+    }
+    function farFromLandmarks(x, z) {
+      for (var i = 0; i < lms.length; i++) { var dx = x - lms[i].x, dz = z - lms[i].z; if (dx * dx + dz * dz < lms[i].r * lms[i].r) return false; }
+      return true;
+    }
+    function canPlace(x, z, rad) {
+      if (Math.hypot(x, z) < 5.2) return false;
+      if (!farFromNodes(x, z, rad + 2.2)) return false;
+      if (!farFromLandmarks(x, z)) return false;
+      for (var i = 0; i < placed.length; i++) {
+        var dx = x - placed[i].x, dz = z - placed[i].z;
+        var need = (rad + placed[i].r) * 0.9;
+        if (dx * dx + dz * dz < need * need) return false;
+      }
+      return true;
+    }
+    /* 营地附近少量草丛，保持首屏清爽 */
+    var cg = 0, tries0 = 0;
+    while (cg < 10 && tries0 < 300) {
+      tries0++;
+      var a0 = rnd() * Math.PI * 2, r0 = 5.8 + rnd() * 6.2;
+      var x0 = Math.cos(a0) * r0, z0 = Math.sin(a0) * r0;
+      if (!farFromNodes(x0, z0, 3.0) || !farFromLandmarks(x0, z0)) continue;
+      var dxm = x0 - CAMP_MARK.x, dzm = z0 - CAMP_MARK.z;
+      if (dxm * dxm + dzm * dzm < 3.6 * 3.6) continue;
+      if (Math.hypot(x0, z0) < 4.8) continue;
+      G3D.addGrass(batch, x0, groundY(x0, z0), z0, 0.8 + rnd() * 0.35, 1 + ((rnd() * 997) | 0));
+      placed.push({ x: x0, z: z0, r: 1.2 });
+      cg++;
+    }
+    var want = 116, made = 0, tries = 0;
+    while (made < want && tries < 6000) {
+      tries++;
+      var a = rnd() * Math.PI * 2, rr = 13 + Math.sqrt(rnd()) * 59;
+      var x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      var bio = biomeAt(x, z), roll = rnd(), type = "grass", kind = null;
+      if (bio === "forest") {
+        if (roll < 0.54) { type = "tree"; kind = rnd() < 0.45 ? "pine" : "broad"; }
+        else if (roll < 0.76) type = "bush"; else if (roll < 0.9) type = "grass"; else type = "rock";
+      } else if (bio === "peak") {
+        if (roll < 0.42) type = "rock"; else if (roll < 0.7) { type = "tree"; kind = "pine"; }
+        else if (roll < 0.86) type = "grass"; else type = "bush";
+      } else if (bio === "highland") {
+        if (roll < 0.48) type = "rock"; else if (roll < 0.64) { type = "tree"; kind = "pine"; }
+        else if (roll < 0.8) type = "bush"; else type = "grass";
+      } else if (bio === "badlands") {
+        if (roll < 0.4) type = "rock"; else if (roll < 0.7) type = "grass";
+        else if (roll < 0.9) type = "bush"; else { type = "tree"; kind = "broad"; }
+      } else if (bio === "grove") {
+        if (roll < 0.36) { type = "tree"; kind = rnd() < 0.5 ? "broad" : "palm"; }
+        else if (roll < 0.64) type = "bush"; else if (roll < 0.88) type = "grass"; else type = "rock";
+      } else if (bio === "lake") {
+        if (roll < 0.42) type = "grass"; else if (roll < 0.66) type = "bush";
+        else if (roll < 0.86) { type = "tree"; kind = rnd() < 0.5 ? "broad" : "palm"; } else type = "rock";
+      } else {
+        if (roll < 0.5) type = "grass"; else if (roll < 0.78) type = "bush";
+        else if (roll < 0.92) { type = "tree"; kind = "broad"; } else type = "rock";
+      }
+      var rad = type === "tree" ? 3.0 : (type === "rock" ? 2.3 : (type === "bush" ? 2.2 : 1.0));
+      if (!canPlace(x, z, rad)) continue;
+      var sc = type === "tree" ? (0.82 + rnd() * 0.45) : type === "rock" ? (0.38 + rnd() * 0.35) : type === "bush" ? (0.72 + rnd() * 0.34) : (0.76 + rnd() * 0.34);
+      var sd = 1 + ((rnd() * 997) | 0);
+      if (type === "tree") G3D.addTree(batch, kind || "broad", x, groundY(x, z), z, sc, sd);
+      else if (type === "bush") G3D.addBush(batch, x, groundY(x, z), z, sc, sd, rnd() < 0.25 ? 1 : 0);
+      else if (type === "rock") G3D.addRock(batch, x, groundY(x, z), z, sc, sd, false);
+      else G3D.addGrass(batch, x, groundY(x, z), z, sc, sd);
+      placed.push({ x: x, z: z, r: rad });
+      made++;
+    }
+  }
+
   function zoneLabelText(kind) {
     if (kind === "camp") return "🏕️ 安心圈";
     if (kind === "house") return "🏠 安心圈";
@@ -26780,7 +27306,15 @@
       el.textContent = zoneLabelText(z.kind);
       el.style.display = "none";
       box.appendChild(el);
-      safeLabelEls.push({ el: el, zone: z });
+      safeLabelEls.push({ el: el, zone: z, kind: "safe" });
+    });
+    landmarksList().forEach(function (lm) {
+      var lel = document.createElement("span");
+      lel.className = "sb3d-safelabel landmark";
+      lel.textContent = (lm.icon || "✨") + " " + (lm.name || lm.id);
+      lel.style.display = "none";
+      box.appendChild(lel);
+      safeLabelEls.push({ el: lel, kind: "landmark", landmark: lm });
     });
   }
   function clearSafeLabels() {
@@ -26789,6 +27323,7 @@
     if (box) box.innerHTML = "";
   }
   function labelBlocked(px, py, cw, ch) {
+    if (px < 106 && py < 112) return true;                /* 左上小地图 */
     if (px > cw - 88 && py < 124) return true;            /* 右上 🎒/模式 chip */
     if (crisisThreat && !pausedUI && py < 108) return true; /* 顶部危机胶囊 */
     if (buildMode && py < 72) return true;                /* 建造条 */
@@ -26821,14 +27356,23 @@
     var sx = cw / (view.width || cw), sy = ch / (view.height || ch);
     var cam = view.camera || null;
     for (var i = 0; i < safeLabelEls.length; i++) {
-      var item = safeLabelEls[i], el = item.el, z = item.zone;
-      var wx, wz, h;
-      if (z.kind === "camp") { wx = CAMP_MARK.x; wz = CAMP_MARK.z; h = 3.0; }
-      else if (z.kind === "house") { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 2.85; }
-      else { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 1.85; }
+      var item = safeLabelEls[i], el = item.el;
+      var wx, wz, h, show = true;
+      if (item.kind === "landmark") {
+        var lm = item.landmark;
+        wx = Number(lm.x) || 0; wz = Number(lm.z) || 0; h = LM_LABEL_H[lm.id] || 5;
+        var foundLm = !!(state && state.seen && state.seen.landmarks && state.seen.landmarks[lm.id]);
+        var pdLm = Math.hypot(wx - (Number(state && state.px) || 0), wz - (Number(state && state.pz) || 0));
+        if (!foundLm && pdLm > 28) show = false;
+      } else {
+        var z = item.zone;
+        if (z.kind === "camp") { wx = CAMP_MARK.x; wz = CAMP_MARK.z; h = 3.0; }
+        else if (z.kind === "house") { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 2.85; }
+        else { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 1.85; }
+      }
       var wy = groundY(wx, wz) + h;
-      var pr = view.project({ x: wx, y: wy, z: wz });
-      var show = !!pr && pr.in !== false && !pr.behind;
+      var pr = show ? view.project({ x: wx, y: wy, z: wz }) : null;
+      show = show && !!pr && pr.in !== false && !pr.behind;
       if (show) {
         var px = pr.x * sx, py = pr.y * sy;
         var lw = el.offsetWidth || 82, lh = el.offsetHeight || 22;
@@ -26987,6 +27531,7 @@
       disposeObj(threatSprite); threatSprite = null;
     }
     clearMap(dropMeshes);
+    if (worldDecor) { disposeObj(worldDecor); worldDecor = null; landmarkGroup = null; }
     tamedAnim = []; wildAnim = []; eggAnim = [];
     if (ghost) { disposeObj(ghost); ghost = null; }
     if (highlight) { disposeObj(highlight); highlight = null; }
@@ -26998,34 +27543,29 @@
     var canvas = $("sb3dCanvas");
     if (!canvas || !window.G3D || !window.THREE) return false;
     var G3D = window.G3D, T = window.THREE;
-    var v = G3D.create(canvas, { sky: 0x9fd8ff, fog: { color: 0xcfeeff, near: 48, far: 140 }, fov: 54, maxDpr: 1.5 });
+    var v = G3D.create(canvas, { sky: 0x9fd8ff, fog: { color: 0xcfeeff, near: 72, far: 260 }, fov: 54, maxDpr: 1.5 });
     if (!v) return false;
     worldR = computeRadius();
-    var size = Math.max(52, worldR * 2 + 10);
+    var size = Math.max(170, worldR * 2 + 10);
     var scene = v.scene;
-    var sea = new T.Mesh(new T.PlaneGeometry(size * 4, size * 4), new T.MeshLambertMaterial({ color: 0x3f95c9 }));
+    var sea = new T.Mesh(new T.PlaneGeometry(size * 5, size * 5), new T.MeshLambertMaterial({ color: 0x3f95c9 }));
     sea.rotation.x = -Math.PI / 2; sea.position.y = -0.58; scene.add(sea);
     scene.add(new T.Mesh(G3D.terrain({
-      size: size, seg: 56,
+      size: size, seg: 96,
       heightAt: function (x, z) { return groundY(x, z); },
       colorAt: function (x, z) { return terrainColor(x, z, T); }
     }), G3D.vcMat));
-    /* 岛边装饰（不挡资源点，资源点会在 syncEntities 里单独显示） */
+    /* v158：大世界静态装饰（按 6 地貌分布，单批合批）与 6 个地标 */
+    worldDecor = new T.Group();
+    scene.add(worldDecor);
     var batch = G3D.batch();
-    for (var i = 0; i < 26; i++) {
-      var a = i * 2.39996, rr = worldR - 2.2 + (i % 4) * 0.8;
-      if (i % 3 === 0) rr = worldR * 0.55 + (i % 5) * 1.5;
-      var dx = Math.cos(a) * rr, dz = Math.sin(a) * rr;
-      var gy = groundY(dx, dz);
-      if (i % 4 === 0) G3D.addTree(batch, i % 8 === 0 ? "pine" : "broad", dx, gy, dz, 0.62 + (i % 3) * 0.08, i + 3);
-      else if (i % 4 === 1) G3D.addBush(batch, dx, gy, dz, 0.7 + (i % 3) * 0.08, i + 5, i % 7 === 0 ? 1 : 0);
-      else if (i % 4 === 2) G3D.addRock(batch, dx, gy, dz, 0.42 + (i % 3) * 0.08, i + 7, false);
-      else G3D.addGrass(batch, dx, gy, dz, 0.85, i + 9);
-    }
-    scene.add(new T.Mesh(batch.geometry(), G3D.vcMat));
-    var clouds = G3D.clouds({ n: 10, radius: Math.max(60, worldR * 3), y: 28 });
+    buildDecorations(batch);
+    worldDecor.add(new T.Mesh(batch.geometry(), G3D.vcMat));
+    landmarkGroup = buildLandmarks();
+    if (landmarkGroup) worldDecor.add(landmarkGroup);
+    var clouds = G3D.clouds({ n: 12, radius: Math.max(140, worldR * 2.6), y: 34 });
     scene.add(clouds);
-    scene.add(G3D.sunDisc([60, 80, 30]));
+    scene.add(G3D.sunDisc([80, 110, 40]));
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     var rig = G3D.rig(v.camera, { yaw: 0, pitch: 0.5, dist: 12, minDist: 6, maxDist: 24 });
     rig.setTarget(px, groundY(px, pz) + 1.2, pz);
@@ -27170,6 +27710,7 @@
       bd = d; best = { kind: kind, obj: obj, x: Number(x) || 0, z: Number(z) || 0, icon: icon, txt: txt, key: kind + ":" + (obj && obj.id != null ? obj.id : x + "," + z) };
     }
     nodesList().forEach(function (n) {
+      if (distUnits(n.x, n.z) > 3.1) return;
       if (!nodeReady(n)) return;
       var type = n.type || n.kind || "tree";
       var meta = NODE_META[type] || NODE_META.tree;
@@ -27236,8 +27777,9 @@
     var tz = (state.pz || 0) + Math.cos(yaw) * 1.8;
     tx = Math.round(tx / 1.8) * 1.8;
     tz = Math.round(tz / 1.8) * 1.8;
-    tx = clamp(tx, -worldR + 1.5, worldR - 1.5);
-    tz = clamp(tz, -worldR + 1.5, worldR - 1.5);
+    var lim0 = worldLimit() - 0.9;
+    tx = clamp(tx, -lim0, lim0);
+    tz = clamp(tz, -lim0, lim0);
     if (ghost.userData.pieceId !== buildPiece) {
       if (ghost.geometry && ghost.geometry.dispose) { try { ghost.geometry.dispose(); } catch (e) {} }
       ghost.geometry = pieceGeometry(buildPiece);
@@ -27267,7 +27809,8 @@
         var nx = (state.px || 0) + (ax / len) * sp;
         var nz = (state.pz || 0) + (az / len) * sp;
         var rr = Math.sqrt(nx * nx + nz * nz);
-        if (rr > worldR - 1) { nx = nx / rr * (worldR - 1); nz = nz / rr * (worldR - 1); }
+        var lim1 = worldLimit();
+        if (rr > lim1) { nx = nx / rr * lim1; nz = nz / rr * lim1; }
         state.px = nx; state.pz = nz; moving = true;
         if (playerObj) {
           var tyaw = Math.atan2(ax, az);
@@ -27285,7 +27828,8 @@
       if (view3d) view3d.moving = moving;
       if (moving) { moveSaveAcc += dt; if (moveSaveAcc >= 1.6) { moveSaveAcc = 0; save(); } }
       updateGhost();
-      stepCrisis(dt);
+      exploreDiscovery();
+      if (!pausedUI) stepCrisis(dt);
     }
     updateTarget();
   }
@@ -27387,6 +27931,8 @@
             Object.keys(buildMeshes).forEach(function (k) { var g = buildMeshes[k]; if (g && g.userData && g.userData.farmId) updateFarmMesh(g); });
           }
           render3D(dt);
+          miniAcc += dt;
+          if (miniAcc >= 0.2) { miniAcc = 0; drawMiniMap(); }
         } catch (e) {
           if (window.console && console.warn) console.warn("sandbox frame:", e && e.message);
         }
@@ -27396,7 +27942,11 @@
     } else {
       loopTimer = setInterval(function () {
         if (!view3d || !state) return;
-        try { tick(0.04); render3D(0.04); } catch (e2) {}
+        try {
+          tick(0.04); render3D(0.04);
+          miniAcc += 0.04;
+          if (miniAcc >= 0.2) { miniAcc = 0; drawMiniMap(); }
+        } catch (e2) {}
       }, 40);
     }
   }
@@ -27505,7 +28055,8 @@
     var yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : 0;
     var tx = (state.px || 0) + Math.sin(yaw) * 1.8, tz = (state.pz || 0) + Math.cos(yaw) * 1.8;
     tx = Math.round(tx / 1.8) * 1.8; tz = Math.round(tz / 1.8) * 1.8;
-    tx = clamp(tx, -worldR + 1.5, worldR - 1.5); tz = clamp(tz, -worldR + 1.5, worldR - 1.5);
+    var lim2 = worldLimit() - 0.9;
+    tx = clamp(tx, -lim2, lim2); tz = clamp(tz, -lim2, lim2);
     var res = null;
     try { res = C.applyBuild(state, buildPiece, tx, tz, 0); } catch (e) { res = null; }
     if (!resOk(res)) { msg(resText(res, "材料不够或这里放不下")); return; }
@@ -27628,10 +28179,10 @@
   }
   function openPack(tab) {
     sheetTab = tab || sheetTab || "items";
-    var tabs = [["items", "🎒 物品"], ["craft", "🛠️ 工坊"], ["ranch", "🥚 牧场"]].map(function (t) {
+    var tabs = [["items", "🎒 物品"], ["craft", "🛠️ 工坊"], ["ranch", "🥚 牧场"], ["map", "🗺️ 地图"]].map(function (t) {
       return '<button class="sb-tab' + (sheetTab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>";
     }).join("");
-    var body = sheetTab === "craft" ? craftHTML() : (sheetTab === "ranch" ? ranchHTML() : itemsHTML());
+    var body = sheetTab === "craft" ? craftHTML() : (sheetTab === "ranch" ? ranchHTML() : (sheetTab === "map" ? mapHTML() : itemsHTML()));
     openSheetHTML(
       '<div class="sb-sheet-head"><h3>🎒 背包</h3><button id="sbSheetClose">关闭</button></div>' +
       '<div class="sb-tabs" id="sbTabs">' + tabs + "</div>" +
@@ -27643,6 +28194,7 @@
     });
     if (sheetTab === "craft") bindCraftEvents();
     else if (sheetTab === "ranch") bindRanchEvents();
+    else if (sheetTab === "map") drawBigMap();
     updateHud();
   }
   function itemsHTML() {
@@ -28283,9 +28835,287 @@
     });
   }
 
+  /* ---------- v158：探索发现 / 探索小问 / 小地图与探索地图 ---------- */
+  function fullLandmark(lm) {
+    if (!lm || !lm.id) return null;
+    var base = landmarkById(lm.id) || {};
+    return {
+      id: lm.id, name: lm.name || base.name || lm.id, icon: lm.icon || base.icon || "✨",
+      story: lmText(lm.story || base.story), fact: lmText(lm.fact || base.fact)
+    };
+  }
+  function exploreDiscovery() {
+    if (!state) return [];
+    ensureExploreState(state);
+    var C = CORE(), found = null;
+    if (C && typeof C.discoverNearby === "function") {
+      try { found = C.discoverNearby(state); } catch (e) { found = null; }
+    }
+    if (!Array.isArray(found)) {
+      found = [];
+      var dm = state.seen.landmarks;
+      landmarksList().forEach(function (lm) {
+        if (dm[lm.id]) return;
+        var d = Math.hypot((Number(lm.x) || 0) - (Number(state.px) || 0), (Number(lm.z) || 0) - (Number(state.pz) || 0));
+        if (d <= (Number(lm.r) || 5)) { dm[lm.id] = true; found.push(lm); }
+      });
+    }
+    if (!found.length) return found;
+    var first = null;
+    found.forEach(function (lm) {
+      if (!lm || !lm.id) return;
+      if (!first) first = lm;
+      try { if (S && S.grantStars) S.grantStars(1, "sandbox-explore"); } catch (e1) {}
+    });
+    save();
+    updateHud();
+    drawMiniMap();
+    if (first) openExploreCard(fullLandmark(first), true);
+    return found;
+  }
+  function openExploreCard(lm, isNew) {
+    if (!lm || !state) return;
+    ensureExploreState(state);
+    var count = exploredCountFn();
+    var total = landmarksList().length || 6;
+    var qDone = !!(state.seen.landmarkQuiz && state.seen.landmarkQuiz[lm.id]);
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>' + esc((lm.icon || "✨") + " 发现：" + (lm.name || lm.id)) + '</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-eq"><span>🌟 探索新地标 · 已探索 ' + count + "/" + total + '</span>' + (isNew ? '<b class="sb-op">+1 ⭐</b>' : "") + "</div>" +
+      '<div class="sb-explore-ico">' + esc(lm.icon || "✨") + "</div>" +
+      '<div class="sb-text">' + esc(lm.story || "") + "</div>" +
+      (lm.fact ? '<div class="sb-fact"><b>💡 小知识</b>' + esc(lm.fact) + "</div>" : "") +
+      '<div class="sb-sheet-foot">' +
+        '<button id="sbExploreRead">🔊 听故事</button>' +
+        (qDone ? '<button disabled>✅ 小问已完成</button>' : '<button id="sbExploreQuiz">🎯 探索小问（+2 经验，不发星）</button>') +
+        '<button class="blue" id="sbExploreOk">继续探索</button>' +
+      "</div>"
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbExploreOk", closeSheet);
+    bind("sbExploreRead", function () {
+      if (!window.Speak) return;
+      var txt = (lm.story || "") + (lm.fact ? " 小知识：" + lm.fact : "");
+      window.Speak.speak(txt, { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } });
+    });
+    bind("sbExploreQuiz", function () { openLandmarkQuiz(lm); });
+  }
+  function openLandmarkQuiz(lm) {
+    if (!lm || !state) return;
+    ensureExploreState(state);
+    if (state.seen.landmarkQuiz[lm.id]) { openExploreCard(lm, false); return; }
+    var q = (window.Quiz && window.Quiz.any) ? window.Quiz.any(grade(), advance()) : null;
+    if (!q || !q.opts || !q.opts.length) { notify("小问暂时出不来，先继续探索吧～"); return; }
+    var domain = (q.domain === "math") ? "math" : "reading";
+    var locked = false;
+    var optsHtml = q.opts.map(function (o, i) { return '<button class="sb-opt" data-qi="' + i + '">' + esc(o.text) + "</button>"; }).join("");
+    var oneCol = q.opts.some(function (o) { return String(o.text || "").length > 6; }) || !!q.passage;
+    var passage = q.passage ? '<div class="passage tame-passage"><div class="pt">📖 ' + esc(q.title || "阅读短文") + "</div>" + esc(q.passage) + "</div>" : "";
+    var show = (!q.passage && q.show) ? '<div class="sb-eq"><b>' + esc(q.show) + "</b></div>" : "";
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🎯 探索小问 · ' + esc((lm.icon || "✨") + " " + (lm.name || lm.id)) + '</h3><button id="sbSheetClose">先不做</button></div>' +
+      '<div class="sub">这是可选小问：答对 +2 经验，不发星；答错也没关系，不扣东西，可以继续探索。</div>' +
+      passage + show +
+      '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
+      '<button class="btn blue sm" id="sbExploreQRead">🔊 读题（不认识字可以听）</button>' +
+      '<div class="sb-opts" style="margin-top:8px;' + (oneCol ? "grid-template-columns:1fr" : "") + '">' + optsHtml + "</div>" +
+      '<div class="sb-fb" id="sbExploreQFb"></div>' +
+      '<div class="sb-sheet-foot"><button id="sbQuizBack">回到探索卡</button><button class="blue" id="sbQuizClose">先不做，继续探索</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbQuizClose", closeSheet);
+    bind("sbQuizBack", function () { openExploreCard(lm, false); });
+    bind("sbExploreQRead", function () {
+      if (!window.Speak) return;
+      var failOpt = { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+      if (window.Quiz && window.Quiz.readParts && window.Speak.speakParts) {
+        var parts = window.Quiz.readParts(q);
+        var fbTxt = window.Quiz.readText ? window.Quiz.readText(q) : (q.prompt || "");
+        window.Speak.speakParts(parts, fbTxt, failOpt);
+      } else {
+        var txt = (q.passage ? (q.title ? q.title + "。" : "") + q.passage + "。" : "") + (q.prompt || "") + "。" + q.opts.map(function (o) { return o.text; }).join("，");
+        window.Speak.speak(txt, failOpt);
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (locked) return;
+        var o = q.opts[parseInt(btn.getAttribute("data-qi"), 10)];
+        var fb = $("sbExploreQFb");
+        if (o && o.ok) {
+          locked = true;
+          Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (b) { b.disabled = true; });
+          if (S && S.recordAnswer) S.recordAnswer(domain, true);
+          if (S && S.addXP) S.addXP(2);
+          ensureExploreState(state);
+          state.seen.landmarkQuiz[lm.id] = true;
+          save();
+          if (window.SFX) SFX.correct();
+          if (fb) { fb.className = "sb-fb"; fb.textContent = "答对啦！+2 经验，已盖章 ✅（不发星）"; }
+          updateHud();
+        } else {
+          btn.disabled = true;
+          if (window.SFX) SFX.wrong();
+          if (fb) { fb.className = "sb-fb no"; fb.textContent = "再想想～ " + (q.explain || "不扣东西，可以再选一次，也可以先关掉。"); }
+        }
+      });
+    });
+  }
+
+  /* 小地图 / 探索地图（只读 canvas） */
+  function mapPoint(x, z, cx, cy, R) {
+    var sc = R / (worldR || 80);
+    return [cx + (Number(x) || 0) * sc, cy + (Number(z) || 0) * sc];
+  }
+  function mapCtxOf(cv) {
+    if (!cv || !cv.getContext) return null;
+    var ctx = null;
+    try { ctx = cv.getContext("2d"); } catch (e) { return null; }
+    if (!ctx) return null;
+    var need = ["clearRect", "save", "restore", "beginPath", "arc", "fill", "stroke", "moveTo", "closePath", "fillText", "translate", "rotate", "fillRect"];
+    for (var i = 0; i < need.length; i++) if (typeof ctx[need[i]] !== "function") return null;
+    return ctx;
+  }
+  function drawPlayerMarker(ctx, cx, cy, mapR, W, mini) {
+    var p = mapPoint(state ? state.px : 0, state ? state.pz : 0, cx, cy, mapR);
+    var yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : 0;
+    var sz = mini ? W * 0.07 : W * 0.022;
+    ctx.save();
+    ctx.translate(p[0], p[1]);
+    ctx.rotate(Math.PI - yaw);
+    ctx.beginPath();
+    ctx.moveTo(0, -sz * 1.35); ctx.lineTo(sz, sz); ctx.lineTo(0, sz * 0.55); ctx.lineTo(-sz, sz); ctx.closePath();
+    ctx.fillStyle = "#ffe066"; ctx.fill();
+    ctx.lineWidth = mini ? 2 : 3; ctx.strokeStyle = "rgba(60,45,10,.85)"; ctx.stroke();
+    ctx.restore();
+  }
+  function drawMapIsland(ctx, cx, cy, R) {
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = "#3f95c9"; ctx.fill();
+    var ir = R * 0.94;
+    var canClip = typeof ctx.clip === "function";
+    if (canClip) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2); ctx.clip(); }
+    ctx.fillStyle = "#7fcf63"; ctx.fillRect(cx - ir, cy - ir, ir * 2, ir * 2);
+    for (var i = 0; i < MAP_SECTORS.length; i++) {
+      var s = MAP_SECTORS[i];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, ir, s.a0 * Math.PI / 180, s.a1 * Math.PI / 180);
+      ctx.closePath();
+      ctx.fillStyle = s.color; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, ir * (14 / (worldR || 80)), 0, Math.PI * 2); ctx.fillStyle = "rgba(168,224,127,.94)"; ctx.fill();
+    if (canClip) ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(1.5, R * 0.02); ctx.strokeStyle = "rgba(255,248,230,.85)"; ctx.stroke();
+  }
+  function drawMiniMap() {
+    var cv = $("sbMiniMap"); if (!cv) return;
+    var ctx = mapCtxOf(cv);
+    if (!ctx) return;
+    try { drawMiniMapOn(ctx, cv); } catch (e) {}
+  }
+  function drawMiniMapOn(ctx, cv) {
+    var W = cv.width || 168, H = cv.height || 168, cx = W / 2, cy = H / 2, R = W / 2 - 2;
+    ctx.clearRect(0, 0, W, H);
+    var canClip = typeof ctx.clip === "function";
+    if (canClip) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip(); }
+    drawMapIsland(ctx, cx, cy, R);
+    var dm = (state && state.seen && state.seen.landmarks) || {};
+    landmarksList().forEach(function (lm) {
+      if (!dm[lm.id]) return;
+      var p = mapPoint(lm.x, lm.z, cx, cy, R * 0.94);
+      ctx.beginPath(); ctx.arc(p[0], p[1], W * 0.062, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
+      ctx.font = Math.round(W * 0.086) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(lm.icon || "✨", p[0], p[1] + 1);
+    });
+    var near = nearestUndiscoveredFn();
+    if (near) {
+      var np = mapPoint(near.x, near.z, cx, cy, R * 0.94);
+      ctx.beginPath(); ctx.arc(np[0], np[1], W * 0.072, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,246,214,.96)"; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#d99a2b"; ctx.stroke();
+      ctx.fillStyle = "#8a5a12"; ctx.font = "bold " + Math.round(W * 0.1) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("?", np[0], np[1] + 1);
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, W * 0.055, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.92)"; ctx.fill();
+    ctx.font = Math.round(W * 0.07) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("🏕️", cx, cy + 1);
+    drawPlayerMarker(ctx, cx, cy, R * 0.94, W, true);
+    if (canClip) ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R - 1, 0, Math.PI * 2);
+    ctx.lineWidth = Math.max(2, W * 0.016); ctx.strokeStyle = "rgba(255,250,238,.92)"; ctx.stroke();
+  }
+  function drawBigMap() {
+    var cv = $("sbBigMap"); if (!cv) return;
+    var ctx = mapCtxOf(cv);
+    if (!ctx) return;
+    try { drawBigMapOn(ctx, cv); } catch (e) {}
+  }
+  function drawBigMapOn(ctx, cv) {
+    var W = cv.width || 640, H = cv.height || 640, cx = W / 2, cy = H / 2, R = W / 2 - 16;
+    ctx.clearRect(0, 0, W, H);
+    var canClip = typeof ctx.clip === "function";
+    if (canClip) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip(); }
+    drawMapIsland(ctx, cx, cy, R);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    var regions = [["森林", -135], ["云顶", -90], ["高地", -45], ["化石谷", 45], ["萤火", 90], ["星光湖", 135]];
+    ctx.font = "bold 19px sans-serif";
+    regions.forEach(function (rl) {
+      var a = rl[1] * Math.PI / 180, rr = R * 0.62;
+      ctx.fillStyle = "rgba(255,255,255,.62)";
+      ctx.fillText(rl[0], cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    });
+    var dm = (state && state.seen && state.seen.landmarks) || {};
+    landmarksList().forEach(function (lm) {
+      var p = mapPoint(lm.x, lm.z, cx, cy, R * 0.94);
+      var found = !!dm[lm.id];
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (found) {
+        ctx.beginPath(); ctx.arc(p[0], p[1], 30, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = "#e0ae55"; ctx.stroke();
+        ctx.font = "32px sans-serif"; ctx.fillText(lm.icon || "✨", p[0], p[1] + 2);
+        ctx.font = "bold 22px sans-serif";
+        ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.strokeText(lm.name || lm.id, p[0], p[1] + 52);
+        ctx.fillStyle = "#3a3022"; ctx.fillText(lm.name || lm.id, p[0], p[1] + 52);
+      } else {
+        ctx.beginPath(); ctx.arc(p[0], p[1], 26, 0, Math.PI * 2); ctx.fillStyle = "rgba(40,55,50,.42)"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,250,238,.72)"; ctx.stroke();
+        ctx.fillStyle = "#fff8e8"; ctx.font = "bold 30px sans-serif"; ctx.fillText("?", p[0], p[1] + 2);
+      }
+    });
+    ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+    ctx.font = "28px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🏕️", cx, cy + 2);
+    ctx.font = "bold 20px sans-serif";
+    ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.strokeText("营地", cx, cy + 46);
+    ctx.fillStyle = "#3a3022"; ctx.fillText("营地", cx, cy + 46);
+    drawPlayerMarker(ctx, cx, cy, R * 0.94, W, false);
+    if (canClip) ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R - 4, 0, Math.PI * 2);
+    ctx.lineWidth = 8; ctx.strokeStyle = "rgba(255,248,230,.92)"; ctx.stroke();
+  }
+  function clearMiniMap() {
+    var cv = $("sbMiniMap");
+    if (!cv || !cv.getContext) return;
+    try { var ctx = cv.getContext("2d"); if (ctx) ctx.clearRect(0, 0, cv.width || 168, cv.height || 168); } catch (e) {}
+  }
+  function mapHTML() {
+    var lms = landmarksList();
+    var dm = (state && state.seen && state.seen.landmarks) || {};
+    var count = exploredCountFn();
+    var rows = lms.map(function (lm) {
+      var found = !!dm[lm.id];
+      return '<div class="sb-map-row' + (found ? "" : " off") + '"><span class="ico">' + (found ? esc(lm.icon || "✨") : "❓") + "</span><b>" + esc(found ? (lm.name || lm.id) : "神秘地标") + "</b>" +
+        (found ? '<span class="tag">已发现</span>' : '<span class="tag" style="color:#7b6250;background:#f3ece1">待探索</span>') + "</div>";
+    }).join("");
+    return '<div class="sb-map-head"><b>🗺️ 探索地图</b><span class="sb-map-count">已发现 ' + count + "/" + (lms.length || 6) + "</span></div>" +
+      '<canvas id="sbBigMap" class="sb-bigmap" width="640" height="640" aria-label="沙盒岛探索地图"></canvas>' +
+      '<div class="sb-map-regions">🌲森林 · ⛰️云顶 · 🗿高地 · 🦴化石谷 · ✨星光湖 · 🌿萤火秘境</div>' +
+      '<div class="sb-list sb-map-list">' + rows + "</div>" +
+      '<div class="sb3d-tip" style="margin-top:8px">走近小地图上的「?」就能发现神秘地标；首次发现得 1⭐ 并盖章，可选小问只加经验、不发星。</div>';
+  }
+
   /* ---------- 引导 ---------- */
   var GUIDE_STEPS = [
-    ["🕹️", "在 3D 小岛走一走", "左下摇杆走路，按住画面拖动转视角；靠近树/石/莓果/恐龙/农田时，右下会出现互动按钮，地上有金圈。"],
+    ["🕹️", "大岛探索：找到 6 个地标", "左下摇杆走路，拖屏转视角。岛很大、有 6 个神秘地标：看左上小地图的「?」，或点右上 🎒 → 🗺️ 地图找方向。走近地标会听故事、得 1⭐ 并盖章；卡片里的探索小问选做，答对只加 2 经验、不发星。"],
     ["🪓", "采集资源", "空手也能采；有了石斧/草帽每次拿更多。化石丘会讲古生物小故事，首次发现还送 ⭐2。"],
     ["🛠️", "工坊做工具", "点右上角 🎒 → 工坊：第一次做新配方会做一道算术题，答对就做好；学会以后再做不用答题。"],
     ["🏠", "建造与农田", "点右上角 🏗️ 挑选部件，在面前半透明预览处点「放置」：4 面木墙 + 屋顶 + 地板就是小屋（落成算周长）；农田种莓果 20 秒成熟。"],
@@ -28314,7 +29144,7 @@
       no3D = true;
       var vp = $("sbViewport");
       if (vp && vp.classList) vp.classList.add("no3d");
-      if (load) { load.style.display = "flex"; load.textContent = "当前设备不支持 3D 画面：仍可点右上角 🎒 做物品/工坊/牧场，点 🏗️ 建造面板可以拆除；更完整的 3D 小岛需要支持 WebGL 的浏览器。"; }
+      if (load) { load.style.display = "flex"; load.textContent = "当前设备不支持 3D 画面：仍可点右上角 🎒 做物品/工坊/牧场/看地图，点 🏗️ 建造面板可以拆除；更完整的 3D 小岛需要支持 WebGL 的浏览器。"; }
       var hint = $("sbHint");
       if (hint) hint.textContent = "3D 画面不可用（降级模式）";
     } else {
@@ -28327,6 +29157,8 @@
     updateHud();
     updateModeUI();
     updateTarget();
+    miniAcc = 0;
+    drawMiniMap();
     if (!guideSeen()) showGuide();
   }
   function render() {
@@ -28364,6 +29196,7 @@
         '<div class="sb3d-viewport" id="sbViewport">' +
           '<canvas id="sb3dCanvas"></canvas>' +
           '<div class="sb3d-safelabels" id="sbSafeLabels"></div>' +
+          '<canvas id="sbMiniMap" class="sb3d-minimap" width="168" height="168" aria-hidden="true"></canvas>' +
           '<div class="sb3d-no3d" id="sbLoading">🏝️ 小岛正在醒来…</div>' +
           '<div class="sb3d-alert" id="sbAlert" hidden></div>' +
           '<div class="sb3d-side">' +
@@ -28377,7 +29210,7 @@
           '<div class="sb3d-hint" id="sbHint">摇杆走路 · 拖屏转视角 · 靠近目标有金圈</div>' +
         "</div>" +
         '<div class="sb3d-msg" id="sbMsg"></div>' +
-        '<div class="sb3d-tip">🌳 砍树 · 🪨 采石 · 🫐 莓果丛（带纤维）· 🦴 化石丘讲故事 · 🦖 靠近野龙可认识它。遇到凶猛恐龙别怕：跑回淡金安心圈，或点「🛡️ 勇气题」；没有倒计时、不会失败～</div>' +
+        '<div class="sb3d-tip">🧭 岛很大：看左上小地图找 6 个神秘地标（得 ⭐ + 盖章）；凶龙来了跑回淡金安心圈，或点「🛡️ 勇气题」。没有倒计时、不会失败～</div>' +
         '<div class="sb-stage" id="sbStage"></div>' +
       "</div>";
     bind("sbBack", function () { if (window.SFX) SFX.click(); stopAll(); if (App) App.go("home"); });
@@ -28412,6 +29245,9 @@
     crisisThreat = null; crisisThreatKey = ""; crisisAlertText = ""; crisisCatchInfo = null;
     var alertEl = $("sbAlert"); if (alertEl) { alertEl.hidden = true; alertEl.textContent = ""; }
     clearSafeLabels();
+    clearMiniMap();
+    miniAcc = 0;
+    nodesCache = null; nodesCacheSeed = null;
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
     removeEvs();
     resetStick();
@@ -28440,7 +29276,9 @@
     _guide: GUIDE_STEPS,
     _crisis: function () { return crisisThreat; },
     _stepCrisis: function (dt) { stepCrisis(dt || 0.016); updateTarget(); },
-    _safeZones: function () { return safeZonesList(); }
+    _safeZones: function () { return safeZonesList(); },
+    _exploreCheck: function () { return exploreDiscovery(); },
+    _landmarks: function () { return landmarksList(); }
   };
 })();
 
