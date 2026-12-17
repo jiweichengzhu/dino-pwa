@@ -1836,8 +1836,14 @@
       function tameSpeak(txt) {
         if (window.Speak) window.Speak.speak(txt, { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } });
       }
+      var readParts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(q) : [];
+      function tameSpeakParts() {
+        var failOpt = { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+        if (window.Speak && window.Speak.speakParts && readParts.length) window.Speak.speakParts(readParts, readTxt, failOpt);
+        else tameSpeak(readTxt);
+      }
       var tr = document.getElementById("tameRead");
-      if (tr) tr.addEventListener("click", function () { tameSpeak(readTxt); });
+      if (tr) tr.addEventListener("click", function () { tameSpeakParts(); });
       /* v127b：听力题刺激是音频——补 q.speak 播放，否则岛上抽到「听一听是哪个字」没法答 */
       var ts = document.getElementById("tameSay");
       if (ts) ts.addEventListener("click", function () { tameSpeak(q.speak + "。" + q.speak); });
@@ -1845,7 +1851,10 @@
         el.style.cursor = "pointer";
         el.addEventListener("click", function () { tameSpeak(el.textContent); });
       });
-      if (S.state.tts) speakT = setTimeout(function () { tameSpeak(q.speak ? q.speak + "。" + q.speak : readTxt); }, 350);
+      if (S.state.tts) speakT = setTimeout(function () {
+        if (q.speak) tameSpeak(q.speak + "。" + q.speak);
+        else tameSpeakParts();
+      }, 350);
       var answered = false;
       ov.querySelectorAll(".tame-opt").forEach(function (b) {
         b.addEventListener("click", function () {

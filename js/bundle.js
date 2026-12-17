@@ -2640,6 +2640,90 @@
     return true;
   }
 
+  /* v155：读题按片段顺序播——全部命中才用一个 HTMLAudioElement 逐段换 src 播；否则整体回退系统语音读完整句 */
+  function speakPackParts(files, fallbackText, opts, ACtor) {
+    stopAudio();
+    cancelSystemSpeech();
+    var tok = ++audioTok;
+    var fellBack = false, idx = 0;
+    var rate = (opts && typeof opts.rate === "number" && isFinite(opts.rate) && opts.rate > 0 && opts.rate <= 4) ? opts.rate : 1;
+    var a;
+    try { a = new ACtor(packUrl(files[0])); } catch (e0) { return speakSystem(fallbackText, opts); }
+    audioEl = a;
+    try {
+      a.preload = "auto";
+      a.volume = 1;
+      a.playbackRate = rate;
+      if ("defaultPlaybackRate" in a) a.defaultPlaybackRate = rate;
+    } catch (e1) {}
+    function fallback() {
+      if (tok !== audioTok || fellBack) return;
+      fellBack = true;
+      clearAudioWatch();
+      if (audioEl === a) stopAudio();
+      else { try { a.onended = a.onerror = a.onplaying = a.onloadedmetadata = null; a.pause(); } catch (e) {} }
+      speakSystem(fallbackText, opts);
+    }
+    function arm() {
+      clearAudioWatch();
+      audioWatch = setTimeout(function () {
+        audioWatch = null;
+        if (tok === audioTok && !fellBack) fallback();
+      }, 4500);
+    }
+    function startPart(i) {
+      if (tok !== audioTok || fellBack) return;
+      try { a.src = packUrl(files[i]); } catch (e2) { fallback(); return; }
+      try { a.playbackRate = rate; if ("defaultPlaybackRate" in a) a.defaultPlaybackRate = rate; } catch (e3) {}
+      arm();
+      var pr = null;
+      try { pr = a.play(); } catch (e4) { fallback(); return; }
+      if (pr && typeof pr.then === "function") {
+        pr.then(function () {
+          if (tok === audioTok && !fellBack) { try { a.playbackRate = rate; } catch (e5) {} }
+        }, function () { fallback(); });
+      }
+    }
+    a.onplaying = function () { if (tok !== audioTok || fellBack) return; clearAudioWatch(); };
+    a.onended = function () {
+      if (tok !== audioTok || fellBack) return;
+      clearAudioWatch();
+      idx++;
+      if (idx < files.length) startPart(idx);
+      else if (audioEl === a) audioEl = null;
+    };
+    a.onerror = function () { fallback(); };
+    a.onloadedmetadata = function () { try { a.playbackRate = rate; } catch (e6) {} };
+    startPart(0);
+    return true;
+  }
+  function speakParts(parts, fallbackText, opts) {
+    opts = opts || {};
+    var arr = [];
+    (parts || []).forEach(function (p) {
+      if (p == null) return;
+      var s = String(p);
+      if (s.replace(/[\u3000\uFEFF]/g, " ").trim() === "") return;
+      arr.push(s);
+    });
+    var fbStr = fallbackText == null ? "" : String(fallbackText);
+    var fb = fbStr.replace(/[\u3000\uFEFF]/g, " ").trim() !== "" ? fbStr : arr.join("");
+    audioTok++;
+    stopAudio();
+    if (!arr.length) return speakSystem(fb, opts);
+    var files = [], allHit = true;
+    for (var i = 0; i < arr.length; i++) {
+      var f = packLookup(arr[i]);
+      if (!f) { allHit = false; break; }
+      files.push(f);
+    }
+    var ACtor = allHit ? audioCtor() : null;
+    if (allHit && ACtor) {
+      try { return speakPackParts(files, fb, opts, ACtor); } catch (e) {}
+    }
+    return speakSystem(fb, opts);
+  }
+
   /* ---------- 系统语音朗读（TTS · iOS/安卓兼容增强） ----------
    * iOS Safari 的坑：
    * 1) 必须先由用户手势"预热"一次，否则静默；
@@ -2745,7 +2829,7 @@
 
   if (typeof window !== "undefined") {
     window.SFX = SFX;
-    window.Speak = { speak: speak, stop: stopSpeak, ok: function () { return ttsOk() || packCount() > 0; }, prime: primeTTS, lastFailed: function () { return ttsFailed; }, packInfo: packInfo };
+    window.Speak = { speak: speak, speakParts: speakParts, stop: stopSpeak, ok: function () { return ttsOk() || packCount() > 0; }, prime: primeTTS, lastFailed: function () { return ttsFailed; }, packInfo: packInfo };
     // 首次触摸同时解锁 WebAudio 与语音合成（iOS 必需）
     document.addEventListener("pointerdown", function () { ac(); primeTTS(); }, { once: true, passive: true });
     document.addEventListener("touchstart", function () { ac(); primeTTS(); }, { once: true, passive: true });
@@ -2757,7 +2841,7 @@
       }
     } catch (e) {}
   }
-  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak, stop: stopSpeak, packInfo: packInfo }; }
+  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak, speakParts: speakParts, stop: stopSpeak, packInfo: packInfo }; }
 })(this);
 
 ;
@@ -5569,7 +5653,7 @@
     });
     return {
       kind: "poem_next", key: "PN:" + poem.id + ":" + i,
-      prompt: "「" + cur + "」的下一句是？", show: cur, speak: cur,
+      subject: cur, prompt: "「" + cur + "」的下一句是？", show: cur, speak: cur,
       opts: optSet(next, pool, 4),
       explain: "出自" + poem.dynasty + "·" + poem.author + "《" + poem.title + "》。"
     };
@@ -5582,7 +5666,7 @@
     var pool = authors.filter(function (a) { return a !== poem.author; });
     return {
       kind: "poem_author", key: "PA:" + poem.id,
-      prompt: "《" + poem.title + "》的作者是谁？", show: poem.lines[0].t, speak: poem.lines[0].t,
+      subject: poem.title, prompt: "《" + poem.title + "》的作者是谁？", show: poem.lines[0].t, speak: poem.lines[0].t,
       opts: optSet(poem.author, pool, 4),
       explain: "《" + poem.title + "》是" + poem.dynasty + "代" + poem.author + "写的。"
     };
@@ -5595,7 +5679,7 @@
     var pool = uniqBy(poems.map(function (p) { return p.title; }), function (x) { return x; });
     return {
       kind: "poem_title", key: "PT:" + poem.id + ":" + line,
-      prompt: "「" + line + "」出自哪首诗？", show: line, speak: line,
+      subject: line, prompt: "「" + line + "」出自哪首诗？", show: line, speak: line,
       opts: optSet(poem.title, pool, 4),
       explain: "这句出自" + poem.dynasty + "·" + poem.author + "《" + poem.title + "》。"
     };
@@ -5654,10 +5738,126 @@
     return null;
   }
 
+  /* ---------- v155：读题片段（与后端语音包原子键逐字对齐） ---------- */
+  function optTexts(opts) {
+    return (opts || []).map(function (o) { return (o && typeof o === "object" && o.text != null) ? String(o.text) : String(o); });
+  }
+  function readParts(q) {
+    if (!q) return [];
+    if (q.kind === "quiz" && q.quiz) return readParts(q.quiz);
+    var parts = [];
+    function add(x) {
+      if (x == null) return;
+      var s = String(x);
+      if (s.replace(/[\u3000\uFEFF]/g, " ").trim() === "") return;
+      parts.push(s);
+    }
+    function addAll(arr) { (arr || []).forEach(add); }
+    var kind = q.kind || "";
+    if (kind === "listen") {
+      var sy = (D.SYLLABLES || [])[q.sylIdx] || {};
+      add("听一听，选出正确的拼音。");
+      add("例词：");
+      add(sy.w);
+      add("选项：");
+      (q.opts || []).forEach(function (i) {
+        if (typeof i === "number") { var s2 = (D.SYLLABLES || [])[i]; if (s2) add(s2.s); }
+        else if (i && typeof i === "object" && i.text != null) add(i.text);
+        else if (i != null) add(i);
+      });
+    } else if (kind === "math") {
+      var prob = q.q || {};
+      add("算一算。");
+      add(String(prob.a));
+      add(prob.op === "+" ? "加" : "减");
+      add(String(prob.b));
+      add("等于几？");
+      add("选项：");
+      addAll((q.opts || []).map(String));
+    } else if (kind === "char_pinyin") {
+      add("这个字读什么？");
+      add(q.show);
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "char_word") {
+      add("哪个词语里有");
+      add(q.show);
+      add("？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "char_listen") {
+      add("听一听，是哪个字？");
+      add(q.speak);
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "poem_next") {
+      add(q.subject || q.show || q.speak);
+      add("下一句是什么？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "poem_author") {
+      add(q.subject || "");
+      add("的作者是谁？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "poem_title") {
+      add(q.subject || q.show || q.speak);
+      add("出自哪首诗？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "reading") {
+      add("短文：");
+      add(q.title || "");
+      add(q.passage || "");
+      add("题目：");
+      add(q.prompt || "");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "quiz" || kind === "riddle") {
+      add("题目：");
+      add(q.prompt || "");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (q.prompt && q.opts) {
+      add("题目：");
+      add(q.prompt);
+      add("选项：");
+      addAll(optTexts(q.opts));
+    }
+    return parts;
+  }
+  function readText(q) {
+    if (!q) return "";
+    if (q.kind === "quiz" && q.quiz) q = q.quiz;
+    var kind = q.kind || "";
+    var opts = optTexts(q.opts);
+    if (kind === "listen") {
+      var sy = (D.SYLLABLES || [])[q.sylIdx] || {};
+      var ss = [];
+      (q.opts || []).forEach(function (i) { if (typeof i === "number" && (D.SYLLABLES || [])[i]) ss.push(D.SYLLABLES[i].s); });
+      return "听一听，选出正确的拼音。例词：" + (sy.w || "") + "。选项：" + ss.join("，") + "。";
+    }
+    if (kind === "math") {
+      var prob = q.q || {};
+      return "算一算。" + prob.a + " " + (prob.op === "+" ? "加" : "减") + " " + prob.b + " 等于几？选项：" + (q.opts || []).join("，") + "。";
+    }
+    if (kind === "char_pinyin") return "这个字读什么？" + (q.show || "") + "。选项：" + opts.join("，") + "。";
+    if (kind === "char_word") return "哪个词语里有「" + (q.show || "") + "」？选项：" + opts.join("，") + "。";
+    if (kind === "char_listen") return "听一听，是哪个字？" + (q.speak || "") + "。选项：" + opts.join("，") + "。";
+    if (kind === "poem_next") return "「" + (q.subject || q.show || "") + "」的下一句是什么？选项：" + opts.join("，") + "。";
+    if (kind === "poem_author") return "《" + (q.subject || "") + "》的作者是谁？选项：" + opts.join("，") + "。";
+    if (kind === "poem_title") return "「" + (q.subject || q.show || "") + "」出自哪首诗？选项：" + opts.join("，") + "。";
+    if (kind === "reading") {
+      return (q.title ? q.title + "。" : "") + (q.passage || "") + "。" + (q.prompt || "") + "。选项：" + opts.join("，") + "。";
+    }
+    var parts = readParts(q);
+    return parts.length ? parts.join("") : String(q.prompt || "");
+  }
+
   var API = {
     make: make, any: any, charPinyin: charPinyin, charWord: charWord, charListen: charListen,
     poemNext: poemNext, poemAuthor: poemAuthor, poemTitle: poemTitle, reading: reading, riddle: riddle,
-    charsFor: charsFor, readingsFor: readingsFor
+    charsFor: charsFor, readingsFor: readingsFor, readParts: readParts, readText: readText
   };
   if (typeof window !== "undefined") { window.Quiz = API; }
   if (typeof module !== "undefined" && module.exports) { module.exports = API; }
@@ -15559,7 +15759,14 @@
     /* v127：阅读短文可朗读——不认识字的孩子也能听故事做题 */
     function rdSpeak(txt) { if (window.Speak) Speak.speak(txt, { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); }
     var rdRead = view.querySelector("#rdRead");
-    if (rdRead) rdRead.addEventListener("click", function () { rdSpeak(r.title + "。" + r.text + "。" + q.q + "。" + q.opts.join("，")); });
+    if (rdRead) rdRead.addEventListener("click", function () {
+      var fbTxt = r.title + "。" + r.text + "。" + q.q + "。" + q.opts.join("，");
+      var qObj = { kind: "reading", title: r.title, passage: r.text, prompt: q.q, opts: q.opts.map(function (t) { return { text: t }; }) };
+      var parts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(qObj) : [];
+      var failOpt = { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+      if (window.Speak && window.Speak.speakParts && parts.length) window.Speak.speakParts(parts, fbTxt, failOpt);
+      else rdSpeak(fbTxt);
+    });
     view.querySelectorAll(".passage,.q-prompt").forEach(function (el) {
       el.style.cursor = "pointer";
       el.addEventListener("click", function () { rdSpeak(el.textContent); });
@@ -17321,7 +17528,11 @@
     function doRead() {
       SFX.click();
       var txt = questionReadText(q);
-      if (txt) Speak.speak(txt, { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包。"); } });
+      var parts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(q) : [];
+      var failOpt = { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包。"); } };
+      /* v155：读题按片段顺序播离线语音包；任一缺失/失败整体回退原完整句系统语音 */
+      if (window.Speak && window.Speak.speakParts && parts.length) window.Speak.speakParts(parts, txt, failOpt);
+      else if (txt) Speak.speak(txt, failOpt);
     }
     if (readQ) readQ.addEventListener("click", doRead);
     // 点题干/短文/展示文字也能朗读
@@ -18259,7 +18470,11 @@
     }
     box.querySelector("#dgnRead").addEventListener("click", function () {
       SFX.click();
-      if (window.Speak) window.Speak.speak(readText(q), { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包"); } });
+      var fbTxt = readText(q);
+      var failOpt = { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包"); } };
+      var parts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(q) : [];
+      if (window.Speak && window.Speak.speakParts && parts.length) window.Speak.speakParts(parts, fbTxt, failOpt);
+      else if (window.Speak) window.Speak.speak(fbTxt, failOpt);
     });
     box.querySelector("#dgnTip").addEventListener("click", function () {
       if (dg.busy) return;
@@ -23122,8 +23337,14 @@
       function tameSpeak(txt) {
         if (window.Speak) window.Speak.speak(txt, { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } });
       }
+      var readParts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(q) : [];
+      function tameSpeakParts() {
+        var failOpt = { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+        if (window.Speak && window.Speak.speakParts && readParts.length) window.Speak.speakParts(readParts, readTxt, failOpt);
+        else tameSpeak(readTxt);
+      }
       var tr = document.getElementById("tameRead");
-      if (tr) tr.addEventListener("click", function () { tameSpeak(readTxt); });
+      if (tr) tr.addEventListener("click", function () { tameSpeakParts(); });
       /* v127b：听力题刺激是音频——补 q.speak 播放，否则岛上抽到「听一听是哪个字」没法答 */
       var ts = document.getElementById("tameSay");
       if (ts) ts.addEventListener("click", function () { tameSpeak(q.speak + "。" + q.speak); });
@@ -23131,7 +23352,10 @@
         el.style.cursor = "pointer";
         el.addEventListener("click", function () { tameSpeak(el.textContent); });
       });
-      if (S.state.tts) speakT = setTimeout(function () { tameSpeak(q.speak ? q.speak + "。" + q.speak : readTxt); }, 350);
+      if (S.state.tts) speakT = setTimeout(function () {
+        if (q.speak) tameSpeak(q.speak + "。" + q.speak);
+        else tameSpeakParts();
+      }, 350);
       var answered = false;
       ov.querySelectorAll(".tame-opt").forEach(function (b) {
         b.addEventListener("click", function () {

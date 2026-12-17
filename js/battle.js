@@ -503,7 +503,11 @@
     function doRead() {
       SFX.click();
       var txt = questionReadText(q);
-      if (txt) Speak.speak(txt, { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包。"); } });
+      var parts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(q) : [];
+      var failOpt = { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包。"); } };
+      /* v155：读题按片段顺序播离线语音包；任一缺失/失败整体回退原完整句系统语音 */
+      if (window.Speak && window.Speak.speakParts && parts.length) window.Speak.speakParts(parts, txt, failOpt);
+      else if (txt) Speak.speak(txt, failOpt);
     }
     if (readQ) readQ.addEventListener("click", doRead);
     // 点题干/短文/展示文字也能朗读

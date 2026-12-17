@@ -97,7 +97,7 @@
     });
     return {
       kind: "poem_next", key: "PN:" + poem.id + ":" + i,
-      prompt: "「" + cur + "」的下一句是？", show: cur, speak: cur,
+      subject: cur, prompt: "「" + cur + "」的下一句是？", show: cur, speak: cur,
       opts: optSet(next, pool, 4),
       explain: "出自" + poem.dynasty + "·" + poem.author + "《" + poem.title + "》。"
     };
@@ -110,7 +110,7 @@
     var pool = authors.filter(function (a) { return a !== poem.author; });
     return {
       kind: "poem_author", key: "PA:" + poem.id,
-      prompt: "《" + poem.title + "》的作者是谁？", show: poem.lines[0].t, speak: poem.lines[0].t,
+      subject: poem.title, prompt: "《" + poem.title + "》的作者是谁？", show: poem.lines[0].t, speak: poem.lines[0].t,
       opts: optSet(poem.author, pool, 4),
       explain: "《" + poem.title + "》是" + poem.dynasty + "代" + poem.author + "写的。"
     };
@@ -123,7 +123,7 @@
     var pool = uniqBy(poems.map(function (p) { return p.title; }), function (x) { return x; });
     return {
       kind: "poem_title", key: "PT:" + poem.id + ":" + line,
-      prompt: "「" + line + "」出自哪首诗？", show: line, speak: line,
+      subject: line, prompt: "「" + line + "」出自哪首诗？", show: line, speak: line,
       opts: optSet(poem.title, pool, 4),
       explain: "这句出自" + poem.dynasty + "·" + poem.author + "《" + poem.title + "》。"
     };
@@ -182,10 +182,126 @@
     return null;
   }
 
+  /* ---------- v155：读题片段（与后端语音包原子键逐字对齐） ---------- */
+  function optTexts(opts) {
+    return (opts || []).map(function (o) { return (o && typeof o === "object" && o.text != null) ? String(o.text) : String(o); });
+  }
+  function readParts(q) {
+    if (!q) return [];
+    if (q.kind === "quiz" && q.quiz) return readParts(q.quiz);
+    var parts = [];
+    function add(x) {
+      if (x == null) return;
+      var s = String(x);
+      if (s.replace(/[\u3000\uFEFF]/g, " ").trim() === "") return;
+      parts.push(s);
+    }
+    function addAll(arr) { (arr || []).forEach(add); }
+    var kind = q.kind || "";
+    if (kind === "listen") {
+      var sy = (D.SYLLABLES || [])[q.sylIdx] || {};
+      add("听一听，选出正确的拼音。");
+      add("例词：");
+      add(sy.w);
+      add("选项：");
+      (q.opts || []).forEach(function (i) {
+        if (typeof i === "number") { var s2 = (D.SYLLABLES || [])[i]; if (s2) add(s2.s); }
+        else if (i && typeof i === "object" && i.text != null) add(i.text);
+        else if (i != null) add(i);
+      });
+    } else if (kind === "math") {
+      var prob = q.q || {};
+      add("算一算。");
+      add(String(prob.a));
+      add(prob.op === "+" ? "加" : "减");
+      add(String(prob.b));
+      add("等于几？");
+      add("选项：");
+      addAll((q.opts || []).map(String));
+    } else if (kind === "char_pinyin") {
+      add("这个字读什么？");
+      add(q.show);
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "char_word") {
+      add("哪个词语里有");
+      add(q.show);
+      add("？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "char_listen") {
+      add("听一听，是哪个字？");
+      add(q.speak);
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "poem_next") {
+      add(q.subject || q.show || q.speak);
+      add("下一句是什么？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "poem_author") {
+      add(q.subject || "");
+      add("的作者是谁？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "poem_title") {
+      add(q.subject || q.show || q.speak);
+      add("出自哪首诗？");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "reading") {
+      add("短文：");
+      add(q.title || "");
+      add(q.passage || "");
+      add("题目：");
+      add(q.prompt || "");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (kind === "quiz" || kind === "riddle") {
+      add("题目：");
+      add(q.prompt || "");
+      add("选项：");
+      addAll(optTexts(q.opts));
+    } else if (q.prompt && q.opts) {
+      add("题目：");
+      add(q.prompt);
+      add("选项：");
+      addAll(optTexts(q.opts));
+    }
+    return parts;
+  }
+  function readText(q) {
+    if (!q) return "";
+    if (q.kind === "quiz" && q.quiz) q = q.quiz;
+    var kind = q.kind || "";
+    var opts = optTexts(q.opts);
+    if (kind === "listen") {
+      var sy = (D.SYLLABLES || [])[q.sylIdx] || {};
+      var ss = [];
+      (q.opts || []).forEach(function (i) { if (typeof i === "number" && (D.SYLLABLES || [])[i]) ss.push(D.SYLLABLES[i].s); });
+      return "听一听，选出正确的拼音。例词：" + (sy.w || "") + "。选项：" + ss.join("，") + "。";
+    }
+    if (kind === "math") {
+      var prob = q.q || {};
+      return "算一算。" + prob.a + " " + (prob.op === "+" ? "加" : "减") + " " + prob.b + " 等于几？选项：" + (q.opts || []).join("，") + "。";
+    }
+    if (kind === "char_pinyin") return "这个字读什么？" + (q.show || "") + "。选项：" + opts.join("，") + "。";
+    if (kind === "char_word") return "哪个词语里有「" + (q.show || "") + "」？选项：" + opts.join("，") + "。";
+    if (kind === "char_listen") return "听一听，是哪个字？" + (q.speak || "") + "。选项：" + opts.join("，") + "。";
+    if (kind === "poem_next") return "「" + (q.subject || q.show || "") + "」的下一句是什么？选项：" + opts.join("，") + "。";
+    if (kind === "poem_author") return "《" + (q.subject || "") + "》的作者是谁？选项：" + opts.join("，") + "。";
+    if (kind === "poem_title") return "「" + (q.subject || q.show || "") + "」出自哪首诗？选项：" + opts.join("，") + "。";
+    if (kind === "reading") {
+      return (q.title ? q.title + "。" : "") + (q.passage || "") + "。" + (q.prompt || "") + "。选项：" + opts.join("，") + "。";
+    }
+    var parts = readParts(q);
+    return parts.length ? parts.join("") : String(q.prompt || "");
+  }
+
   var API = {
     make: make, any: any, charPinyin: charPinyin, charWord: charWord, charListen: charListen,
     poemNext: poemNext, poemAuthor: poemAuthor, poemTitle: poemTitle, reading: reading, riddle: riddle,
-    charsFor: charsFor, readingsFor: readingsFor
+    charsFor: charsFor, readingsFor: readingsFor, readParts: readParts, readText: readText
   };
   if (typeof window !== "undefined") { window.Quiz = API; }
   if (typeof module !== "undefined" && module.exports) { module.exports = API; }

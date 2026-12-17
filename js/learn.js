@@ -424,7 +424,14 @@
     /* v127：阅读短文可朗读——不认识字的孩子也能听故事做题 */
     function rdSpeak(txt) { if (window.Speak) Speak.speak(txt, { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); }
     var rdRead = view.querySelector("#rdRead");
-    if (rdRead) rdRead.addEventListener("click", function () { rdSpeak(r.title + "。" + r.text + "。" + q.q + "。" + q.opts.join("，")); });
+    if (rdRead) rdRead.addEventListener("click", function () {
+      var fbTxt = r.title + "。" + r.text + "。" + q.q + "。" + q.opts.join("，");
+      var qObj = { kind: "reading", title: r.title, passage: r.text, prompt: q.q, opts: q.opts.map(function (t) { return { text: t }; }) };
+      var parts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(qObj) : [];
+      var failOpt = { onFail: function () { App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+      if (window.Speak && window.Speak.speakParts && parts.length) window.Speak.speakParts(parts, fbTxt, failOpt);
+      else rdSpeak(fbTxt);
+    });
     view.querySelectorAll(".passage,.q-prompt").forEach(function (el) {
       el.style.cursor = "pointer";
       el.addEventListener("click", function () { rdSpeak(el.textContent); });

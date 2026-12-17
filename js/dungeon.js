@@ -283,7 +283,11 @@
     }
     box.querySelector("#dgnRead").addEventListener("click", function () {
       SFX.click();
-      if (window.Speak) window.Speak.speak(readText(q), { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包"); } });
+      var fbTxt = readText(q);
+      var failOpt = { onFail: function () { if (App) App.toast("没有声音？检查静音开关或系统中文语音包"); } };
+      var parts = (window.Quiz && window.Quiz.readParts) ? window.Quiz.readParts(q) : [];
+      if (window.Speak && window.Speak.speakParts && parts.length) window.Speak.speakParts(parts, fbTxt, failOpt);
+      else if (window.Speak) window.Speak.speak(fbTxt, failOpt);
     });
     box.querySelector("#dgnTip").addEventListener("click", function () {
       if (dg.busy) return;

@@ -196,6 +196,90 @@
     return true;
   }
 
+  /* v155：读题按片段顺序播——全部命中才用一个 HTMLAudioElement 逐段换 src 播；否则整体回退系统语音读完整句 */
+  function speakPackParts(files, fallbackText, opts, ACtor) {
+    stopAudio();
+    cancelSystemSpeech();
+    var tok = ++audioTok;
+    var fellBack = false, idx = 0;
+    var rate = (opts && typeof opts.rate === "number" && isFinite(opts.rate) && opts.rate > 0 && opts.rate <= 4) ? opts.rate : 1;
+    var a;
+    try { a = new ACtor(packUrl(files[0])); } catch (e0) { return speakSystem(fallbackText, opts); }
+    audioEl = a;
+    try {
+      a.preload = "auto";
+      a.volume = 1;
+      a.playbackRate = rate;
+      if ("defaultPlaybackRate" in a) a.defaultPlaybackRate = rate;
+    } catch (e1) {}
+    function fallback() {
+      if (tok !== audioTok || fellBack) return;
+      fellBack = true;
+      clearAudioWatch();
+      if (audioEl === a) stopAudio();
+      else { try { a.onended = a.onerror = a.onplaying = a.onloadedmetadata = null; a.pause(); } catch (e) {} }
+      speakSystem(fallbackText, opts);
+    }
+    function arm() {
+      clearAudioWatch();
+      audioWatch = setTimeout(function () {
+        audioWatch = null;
+        if (tok === audioTok && !fellBack) fallback();
+      }, 4500);
+    }
+    function startPart(i) {
+      if (tok !== audioTok || fellBack) return;
+      try { a.src = packUrl(files[i]); } catch (e2) { fallback(); return; }
+      try { a.playbackRate = rate; if ("defaultPlaybackRate" in a) a.defaultPlaybackRate = rate; } catch (e3) {}
+      arm();
+      var pr = null;
+      try { pr = a.play(); } catch (e4) { fallback(); return; }
+      if (pr && typeof pr.then === "function") {
+        pr.then(function () {
+          if (tok === audioTok && !fellBack) { try { a.playbackRate = rate; } catch (e5) {} }
+        }, function () { fallback(); });
+      }
+    }
+    a.onplaying = function () { if (tok !== audioTok || fellBack) return; clearAudioWatch(); };
+    a.onended = function () {
+      if (tok !== audioTok || fellBack) return;
+      clearAudioWatch();
+      idx++;
+      if (idx < files.length) startPart(idx);
+      else if (audioEl === a) audioEl = null;
+    };
+    a.onerror = function () { fallback(); };
+    a.onloadedmetadata = function () { try { a.playbackRate = rate; } catch (e6) {} };
+    startPart(0);
+    return true;
+  }
+  function speakParts(parts, fallbackText, opts) {
+    opts = opts || {};
+    var arr = [];
+    (parts || []).forEach(function (p) {
+      if (p == null) return;
+      var s = String(p);
+      if (s.replace(/[\u3000\uFEFF]/g, " ").trim() === "") return;
+      arr.push(s);
+    });
+    var fbStr = fallbackText == null ? "" : String(fallbackText);
+    var fb = fbStr.replace(/[\u3000\uFEFF]/g, " ").trim() !== "" ? fbStr : arr.join("");
+    audioTok++;
+    stopAudio();
+    if (!arr.length) return speakSystem(fb, opts);
+    var files = [], allHit = true;
+    for (var i = 0; i < arr.length; i++) {
+      var f = packLookup(arr[i]);
+      if (!f) { allHit = false; break; }
+      files.push(f);
+    }
+    var ACtor = allHit ? audioCtor() : null;
+    if (allHit && ACtor) {
+      try { return speakPackParts(files, fb, opts, ACtor); } catch (e) {}
+    }
+    return speakSystem(fb, opts);
+  }
+
   /* ---------- 系统语音朗读（TTS · iOS/安卓兼容增强） ----------
    * iOS Safari 的坑：
    * 1) 必须先由用户手势"预热"一次，否则静默；
@@ -301,7 +385,7 @@
 
   if (typeof window !== "undefined") {
     window.SFX = SFX;
-    window.Speak = { speak: speak, stop: stopSpeak, ok: function () { return ttsOk() || packCount() > 0; }, prime: primeTTS, lastFailed: function () { return ttsFailed; }, packInfo: packInfo };
+    window.Speak = { speak: speak, speakParts: speakParts, stop: stopSpeak, ok: function () { return ttsOk() || packCount() > 0; }, prime: primeTTS, lastFailed: function () { return ttsFailed; }, packInfo: packInfo };
     // 首次触摸同时解锁 WebAudio 与语音合成（iOS 必需）
     document.addEventListener("pointerdown", function () { ac(); primeTTS(); }, { once: true, passive: true });
     document.addEventListener("touchstart", function () { ac(); primeTTS(); }, { once: true, passive: true });
@@ -313,5 +397,5 @@
       }
     } catch (e) {}
   }
-  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak, stop: stopSpeak, packInfo: packInfo }; }
+  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak, speakParts: speakParts, stop: stopSpeak, packInfo: packInfo }; }
 })(this);
