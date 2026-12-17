@@ -24965,7 +24965,14 @@
   "use strict";
   var D = (typeof window !== "undefined" && window.DATA) ? window.DATA
     : (typeof require === "function" ? require("./data.js") : {});
+  var SI = (typeof window !== "undefined" && window.SpeciesInfo) ? window.SpeciesInfo
+    : (typeof require === "function" ? require("./species-info.js") : null);
 
+  var CRISIS = {
+    SAFE_CAMP_R: 6, SAFE_BUILDING_R: 4, AGGRO_R: 6.5, WARN_MS: 1500,
+    CHASE_SPEED: 2.475, CATCH_DIST: 1.25, CHASE_MAX_MS: 9000, CHASE_MAX_DIST: 18,
+    INVULN_MS: 3000, DROP_MS: 8000, SCARE_MS: 10000, CALM_MS: 8000, PICK_R: 1.5
+  };
   var EGG_HATCH_MS = 15000;
   var BREED_COOLDOWN_MS = 30000;
   var PLOT_GROW_MS = 20000;
@@ -25119,6 +25126,31 @@
   }
 
   var COMMON_WILD = ["raptor", "oviraptor", "proto", "pachy", "stego", "kentro", "ankylo", "nodosaur", "dilopho", "ornitho", "styraco", "tuojiang"];
+  var DANGER_SPECIES = ["raptor", "dilopho"];
+  function isCarnivoreSpecies(id) {
+    if (DANGER_SPECIES.indexOf(id) !== -1) return true;
+    try {
+      var info = SI && SI.get ? SI.get(id) : null;
+      if (info && /肉/.test(String(info.diet || ""))) return true;
+    } catch (e) {}
+    return false;
+  }
+  function isDangerousWild(w) {
+    if (!w || typeof w !== "object") return false;
+    if (typeof w.danger === "boolean") return w.danger;
+    return isCarnivoreSpecies(w.speciesId);
+  }
+  function newWild(id, sid, rnd, radMin, radMax, danger, angleBase) {
+    var sp = (D.SPECIES || {})[sid] || {};
+    var ang = angleBase + rnd() * 0.3;
+    var rad = radMin + rnd() * (radMax - radMin);
+    var x = round1(Math.cos(ang) * rad), z = round1(Math.sin(ang) * rad);
+    return {
+      id: id, speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
+      x: x, z: z, homeX: x, homeZ: z, tameGot: 0,
+      danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0
+    };
+  }
   function genWilds(seed) {
     var spMap = D.SPECIES || {};
     var list = (D.SPECIES_LIST || []).filter(function (id) {
@@ -25129,23 +25161,31 @@
     if (common.length >= 4) list = common;
     if (!list.length) return [];
     var rnd = mulberry32((seed >>> 0) ^ 0x5bd1e995);
-    list = list.slice().sort();
-    for (var i = list.length - 1; i > 0; i--) {
-      var j = Math.floor(rnd() * (i + 1));
-      var t = list[i]; list[i] = list[j]; list[j] = t;
+    var dangerPool = DANGER_SPECIES.filter(function (id) { return list.indexOf(id) !== -1; }).sort();
+    var dangerSid = dangerPool.length ? dangerPool[Math.floor(rnd() * dangerPool.length) % dangerPool.length] : null;
+    var gentlePool = list.filter(function (id) { return id !== dangerSid && !isCarnivoreSpecies(id); }).sort();
+    if (gentlePool.length < 3) {
+      gentlePool = gentlePool.concat(list.filter(function (id) { return id !== dangerSid && gentlePool.indexOf(id) === -1; }).sort());
     }
-    var chosen = list.slice(0, Math.min(4, list.length));
-    var wilds = [];
-    for (var w = 0; w < 8; w++) {
-      var sid = chosen[w % chosen.length];
-      var sp = spMap[sid] || {};
-      var ang = (w / 8) * Math.PI * 2 + rnd() * 0.35;
-      var rad = 8 + rnd() * 8;
-      wilds.push({
-        id: "wild_" + (w + 1), speciesId: sid, name: sp.name || sid,
-        plan: sp.plan || "rapt", tier: sp.tier || 1,
-        x: round1(Math.cos(ang) * rad), z: round1(Math.sin(ang) * rad), tameGot: 0
-      });
+    for (var i = gentlePool.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = gentlePool[i]; gentlePool[i] = gentlePool[j]; gentlePool[j] = t;
+    }
+    var order = [];
+    if (dangerSid) order.push({ sid: dangerSid, danger: true });
+    while (order.length < 4 && gentlePool.length) {
+      order.push({ sid: gentlePool.shift(), danger: false });
+    }
+    if (order.length < 4) return [];
+    var wilds = [], k = 0;
+    for (var g = 0; g < order.length; g++) {
+      for (var c = 0; c < 2; c++) {
+        var ent = order[g];
+        var ang = (k / 8) * Math.PI * 2;
+        var radMin = ent.danger ? 13 : 8, radMax = ent.danger ? 17 : 15;
+        wilds.push(newWild("wild_" + (k + 1), ent.sid, rnd, radMin, radMax, ent.danger, ang));
+        k++;
+      }
     }
     return wilds;
   }
@@ -25164,6 +25204,7 @@
       seen: { crafted: {}, houseDone: false, guide: false },
       nodes: {}, wilds: [], tamed: [], buildings: [], plots: {}, eggs: [],
       stats: {}, breedCooldownUntil: 0,
+      drops: [], crisis: { invulnUntil: 0 },
       discovered: [], placed: 0, collected: 0, fed: 0, digs: 0, seenGuide: false, craftWrong: false
     };
     INV_KEYS.forEach(function (k) { st.inv[k] = 0; });
@@ -25213,17 +25254,51 @@
     ensureNodeStates(state);
 
     if (!Array.isArray(state.wilds)) state.wilds = genWilds(state.seed);
-    state.wilds = state.wilds.filter(function (w) {
-      return w && typeof w === "object" && w.speciesId && D.SPECIES && D.SPECIES[w.speciesId] && !D.SPECIES[w.speciesId].myth;
-    }).map(function (w) {
+    var rawWilds = state.wilds;
+    var hadDangerFlag = rawWilds.some(function (w) { return w && typeof w.danger === "boolean"; });
+    var keptWilds = [];
+    rawWilds.forEach(function (w) {
+      if (!w || typeof w !== "object" || !w.speciesId || !D.SPECIES || !D.SPECIES[w.speciesId] || D.SPECIES[w.speciesId].myth) return;
       var sp = D.SPECIES[w.speciesId];
-      return {
+      var wx = fin(w.x) ? w.x : 0, wz = fin(w.z) ? w.z : 0;
+      var out = {
         id: typeof w.id === "string" && w.id ? w.id : "wild_" + Math.random(),
         speciesId: w.speciesId, name: w.name || sp.name, plan: w.plan || sp.plan,
-        tier: int(w.tier, sp.tier || 1, 1), x: fin(w.x) ? w.x : 0, z: fin(w.z) ? w.z : 0,
-        tameGot: int(w.tameGot, 0, 0)
+        tier: int(w.tier, sp.tier || 1, 1), x: wx, z: wz,
+        homeX: fin(w.homeX) ? w.homeX : wx, homeZ: fin(w.homeZ) ? w.homeZ : wz,
+        tameGot: int(w.tameGot, 0, 0),
+        danger: typeof w.danger === "boolean" ? w.danger : isCarnivoreSpecies(w.speciesId),
+        scaredUntil: fin(w.scaredUntil) ? w.scaredUntil : 0,
+        warnUntil: fin(w.warnUntil) ? w.warnUntil : 0,
+        chaseStart: fin(w.chaseStart) ? w.chaseStart : 0,
+        calmUntil: fin(w.calmUntil) ? w.calmUntil : 0
       };
+      // 原地复用对象（保持外部持有的 wild 引用有效；tickCrisis 每帧不会分配新对象）
+      for (var k in out) if (Object.prototype.hasOwnProperty.call(out, k)) w[k] = out[k];
+      keptWilds.push(w);
     });
+    state.wilds.length = 0;
+    for (var kw = 0; kw < keptWilds.length; kw++) state.wilds.push(keptWilds[kw]);
+    if (!hadDangerFlag && !state.wilds.some(isDangerousWild)) {
+      // 旧存档迁移：没有任何凶猛龙时补 1 种食肉龙 ×2，放在外圈 13–17
+      var dPool = DANGER_SPECIES.filter(function (id) { return D.SPECIES && D.SPECIES[id] && !D.SPECIES[id].myth; }).sort();
+      var dSid = dPool.length ? dPool[Math.floor(mulberry32((state.seed >>> 0) ^ 0x27d4eb2d)() * dPool.length) % dPool.length] : null;
+      if (!dSid) {
+        var anyList = (D.SPECIES_LIST || []).filter(function (id) { var sp = D.SPECIES[id]; return sp && !sp.myth && sp.tier <= 2 && isCarnivoreSpecies(id); });
+        dSid = anyList.length ? anyList[0] : null;
+      }
+      if (dSid) {
+        var dRnd = mulberry32((state.seed >>> 0) ^ 0x165667b1);
+        var ids = {};
+        state.wilds.forEach(function (w) { ids[w.id] = 1; });
+        var n = state.wilds.length + 1;
+        for (var d = 0; d < 2; d++) {
+          while (ids["wild_" + n]) n++;
+          var wid = "wild_" + n++; ids[wid] = 1;
+          state.wilds.push(newWild(wid, dSid, dRnd, 13, 17, true, d * Math.PI));
+        }
+      }
+    }
     if (!Array.isArray(state.tamed)) state.tamed = [];
     state.tamed = state.tamed.filter(function (t) {
       return t && typeof t === "object" && t.speciesId && D.SPECIES && D.SPECIES[t.speciesId];
@@ -25278,6 +25353,20 @@
     STAT_KEYS.forEach(function (k) { state.stats[k] = int(state.stats[k], 0, 0); });
     state.breedCooldownUntil = fin(state.breedCooldownUntil) ? state.breedCooldownUntil : 0;
 
+    if (!Array.isArray(state.drops)) state.drops = [];
+    state.drops = state.drops.filter(function (d) {
+      return d && typeof d === "object" && fin(d.x) && fin(d.z) && fin(d.until);
+    }).map(function (d, idx) {
+      return {
+        id: typeof d.id === "string" && d.id ? d.id : "drop_" + (idx + 1),
+        item: (d.item === "berry" || d.item === "wood") ? d.item : null,
+        x: d.x, z: d.z, until: d.until,
+        pickupAt: fin(d.pickupAt) ? d.pickupAt : 0
+      };
+    });
+    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { invulnUntil: 0 };
+    state.crisis.invulnUntil = fin(state.crisis.invulnUntil) ? state.crisis.invulnUntil : 0;
+
     if (!Array.isArray(state.discovered)) state.discovered = [];
     state.discovered = state.discovered.filter(function (x) { return typeof x === "string" && x; });
     state.placed = int(state.placed, 0, 0);
@@ -25318,6 +25407,8 @@
     if (Array.isArray(old.eggs)) st.eggs = old.eggs;
     if (old.stats && typeof old.stats === "object") st.stats = Object.assign({}, old.stats);
     if (fin(old.breedCooldownUntil)) st.breedCooldownUntil = old.breedCooldownUntil;
+    if (Array.isArray(old.drops)) st.drops = old.drops;
+    if (old.crisis && typeof old.crisis === "object") st.crisis = { invulnUntil: fin(old.crisis.invulnUntil) ? old.crisis.invulnUntil : 0 };
     if (!Array.isArray(old.wilds)) st.wilds = genWilds(sd);
     return normalizeState(st);
   }
@@ -25336,20 +25427,26 @@
     return null;
   }
 
+  /* v157b：纯查询，不调用 normalizeState、不重建/不改写任何数组（nearestTarget 每帧对 22 个节点调用） */
   function nodeReady(state, node, now) {
     if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
-    normalizeState(state);
     var n = resolveNode(state, node);
     if (!n) return { ok: false, reason: "bad_node" };
     var def = NODE_DEFS[n.type];
     now = fin(now) ? now : Date.now();
-    var ns = state.nodes[n.id] || { readyAt: 0, used: false };
-    var ready = def.oneTime ? !ns.used : (now >= (ns.readyAt || 0));
+    var nodes = (state.nodes && typeof state.nodes === "object") ? state.nodes : null;
+    var ns = nodes ? nodes[n.id] : null;
+    if (!ns || typeof ns !== "object") {
+      return { ok: true, ready: true, nodeId: n.id, type: n.type, cooldownUntil: 0, remainingMs: 0, used: false };
+    }
+    var used = !!ns.used;
+    var readyAt = fin(ns.readyAt) ? ns.readyAt : 0;
+    var ready = def.oneTime ? !used : (now >= readyAt);
     return {
       ok: true, ready: ready, nodeId: n.id, type: n.type,
-      cooldownUntil: ns.readyAt || 0,
-      remainingMs: ready ? 0 : Math.max(0, (def.oneTime ? 0 : (ns.readyAt || 0) - now)),
-      used: !!ns.used
+      cooldownUntil: readyAt,
+      remainingMs: ready ? 0 : Math.max(0, (def.oneTime ? 0 : readyAt - now)),
+      used: used
     };
   }
 
@@ -25752,8 +25849,276 @@
     return makeOpts(answer, explain, prompt, "math", { grade: grade });
   }
 
+
+  /* ---------- v157：危机感（凶猛龙 / 安全区 / 勇气题吓退 / 掉落可捡回） ---------- */
+  function ensureCrisisState(state) {
+    if (!state || typeof state !== "object") return state;
+    var needFull = false;
+    if (!Array.isArray(state.drops)) state.drops = [];
+    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { invulnUntil: 0 };
+    if (!fin(state.crisis.invulnUntil)) state.crisis.invulnUntil = 0;
+    if (!Array.isArray(state.wilds)) { state.wilds = genWilds(fin(state.seed) ? state.seed : 20261217); needFull = true; }
+    if (!fin(state.px)) state.px = 0;
+    if (!fin(state.pz)) state.pz = 0;
+    for (var i = 0; i < state.wilds.length; i++) {
+      var w = state.wilds[i];
+      if (!w || typeof w !== "object" || !w.speciesId) { needFull = true; break; }
+      if (typeof w.danger !== "boolean") { needFull = true; break; }
+      if (!fin(w.x)) w.x = 0;
+      if (!fin(w.z)) w.z = 0;
+      if (!fin(w.homeX)) w.homeX = w.x;
+      if (!fin(w.homeZ)) w.homeZ = w.z;
+      if (!fin(w.scaredUntil)) w.scaredUntil = 0;
+      if (!fin(w.warnUntil)) w.warnUntil = 0;
+      if (!fin(w.chaseStart)) w.chaseStart = 0;
+      if (!fin(w.calmUntil)) w.calmUntil = 0;
+      if (!fin(w.tameGot)) w.tameGot = 0;
+      if (!w.name) w.name = (D.SPECIES && D.SPECIES[w.speciesId] && D.SPECIES[w.speciesId].name) || w.speciesId;
+    }
+    if (needFull) normalizeState(state);
+    return state;
+  }
+  function safeZones(state) {
+    var zones = [{ x: 0, z: 0, r: CRISIS.SAFE_CAMP_R, kind: "camp" }];
+    if (!state || typeof state !== "object") return zones;
+    var parts = [];
+    (state.buildings || []).forEach(function (b) {
+      var pid = b && (b.pieceId || b.piece);
+      if (pid === "wall_wood" || pid === "floor_wood" || pid === "roof_wood") parts.push(b);
+      if (pid === "nest") zones.push({ x: num(b.x), z: num(b.z), r: CRISIS.SAFE_BUILDING_R, kind: "nest", id: b.id });
+    });
+    if (parts.length) {
+      var sx = 0, sz = 0;
+      parts.forEach(function (b) { sx += num(b.x); sz += num(b.z); });
+      zones.push({ x: sx / parts.length, z: sz / parts.length, r: CRISIS.SAFE_BUILDING_R, kind: "house" });
+    }
+    return zones;
+  }
+  function inSafeZone(state, x, z) {
+    if (!fin(x) || !fin(z)) return false;
+    var zs = safeZones(state);
+    for (var i = 0; i < zs.length; i++) {
+      var dx = x - zs[i].x, dz = z - zs[i].z;
+      if (dx * dx + dz * dz <= zs[i].r * zs[i].r) return true;
+    }
+    return false;
+  }
+  function dist2d(ax, az, bx, bz) { var dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); }
+  function moveAwayFromPlayer(w, state, speed, dt) {
+    var dx = w.x - state.px, dz = w.z - state.pz;
+    var d = Math.sqrt(dx * dx + dz * dz);
+    if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
+    var step = speed * dt;
+    if (step <= 0) return;
+    w.x += (dx / d) * step;
+    w.z += (dz / d) * step;
+  }
+  function nextDropId(state) { return nextId(state.drops || [], "drop_"); }
+
+  function hashStr(str) {
+    var h = 2166136261;
+    str = String(str == null ? "" : str);
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  /* v157b：空闲凶猛龙围绕家缓慢巡逻，0.6 单位/秒、半径约 2.2；不进安全区、不出 ±22 */
+  function patrolIdleWild(w, state, dt, now) {
+    if (dt <= 0) return;
+    var hx = fin(w.homeX) ? w.homeX : (fin(w.x) ? w.x : 0);
+    var hz = fin(w.homeZ) ? w.homeZ : (fin(w.z) ? w.z : 0);
+    var phase = (hashStr(w.id || w.speciesId || "wild") % 6283) / 1000;
+    var ang = phase + (now / 1000) * (0.6 / 2.2);
+    var tx = hx + Math.cos(ang) * 2.2, tz = hz + Math.sin(ang) * 2.2;
+    var dx = tx - w.x, dz = tz - w.z;
+    var d = Math.sqrt(dx * dx + dz * dz);
+    if (d < 1e-6) return;
+    var step = Math.min(d, 0.6 * dt);
+    var nx = w.x + (dx / d) * step, nz = w.z + (dz / d) * step;
+    if (Math.abs(nx) > 22 || Math.abs(nz) > 22) return;
+    if (inSafeZone(state, nx, nz) && !inSafeZone(state, w.x, w.z)) return;
+    w.x = nx; w.z = nz;
+  }
+
+  function tickCrisis(state, dt, now) {
+    var out = { ok: false, threat: null, warns: [], catches: [], picked: [], drops: [] };
+    if (!state || typeof state !== "object") { out.reason = "bad_state"; return out; }
+    ensureCrisisState(state);
+    out.ok = true;
+    now = fin(now) ? now : Date.now();
+    dt = fin(dt) && dt > 0 ? dt : 0;
+    var playerInSafe = inSafeZone(state, state.px, state.pz);
+
+    /* ① 自动捡回掉落；过期移除（原地 splice，保持 drops 数组引用不变） */
+    var dropsArr = state.drops;
+    for (var i = 0; i < dropsArr.length; ) {
+      var dr = dropsArr[i];
+      if (now > dr.until) { dropsArr.splice(i, 1); continue; }
+      var d = dist2d(state.px, state.pz, dr.x, dr.z);
+      /* v157b：掉落物刚落地有 0.6s 缓冲，且落在离玩家 1.9 格处（>PICK_R），要孩子自己走一步/跑过去捡，才能在 3D 里看见并体现「8 秒内捡回」 */
+      var canPick = !(dr.pickupAt && now < dr.pickupAt);
+      if (d <= CRISIS.PICK_R && canPick) {
+        if (dr.item && INV_KEYS.indexOf(dr.item) !== -1) state.inv[dr.item] = (state.inv[dr.item] || 0) + 1;
+        out.picked.push({ type: "picked", id: dr.id, item: dr.item, x: dr.x, z: dr.z });
+        dropsArr.splice(i, 1);
+      } else {
+        i++;
+      }
+    }
+
+    var dangerWilds = [];
+    for (var wi = 0; wi < state.wilds.length; wi++) if (isDangerousWild(state.wilds[wi])) dangerWilds.push(state.wilds[wi]);
+
+    /* 受惊：以略快速度远离玩家，不进入安全区 */
+    for (var si = 0; si < dangerWilds.length; si++) {
+      var sw = dangerWilds[si];
+      if (sw.scaredUntil > now) {
+        sw.warnUntil = 0; sw.chaseStart = 0;
+        var oldX = sw.x, oldZ = sw.z;
+        moveAwayFromPlayer(sw, state, CRISIS.CHASE_SPEED * 1.15, dt);
+        if (inSafeZone(state, sw.x, sw.z) && !inSafeZone(state, oldX, oldZ)) { sw.x = oldX; sw.z = oldZ; }
+      }
+    }
+
+    /* 同时只允许 1 只处于 chase/warn：优先正在追的，否则预警的 */
+    var active = null, phase = null;
+    for (var ci = 0; ci < dangerWilds.length; ci++) {
+      var cw = dangerWilds[ci];
+      if (cw.scaredUntil > now) continue;
+      if (cw.chaseStart > 0) {
+        if (!active) { active = cw; phase = "chase"; }
+        else if (phase !== "chase") { active = cw; phase = "chase"; }
+        else cw.chaseStart = 0;
+      }
+    }
+    if (phase === "chase") {
+      for (var cj = 0; cj < dangerWilds.length; cj++) if (dangerWilds[cj] !== active) dangerWilds[cj].warnUntil = 0;
+    } else {
+      for (var wj = 0; wj < dangerWilds.length; wj++) {
+        var ww = dangerWilds[wj];
+        if (ww.scaredUntil > now) continue;
+        if (ww.warnUntil > 0) {
+          if (!active) { active = ww; phase = "warn"; }
+          else ww.warnUntil = 0;
+        }
+      }
+    }
+
+    /* ② 处理正在追的凶龙 */
+    if (active && phase === "chase") {
+      var w = active;
+      var dist = dist2d(state.px, state.pz, w.x, w.z);
+      var gaveUp = false;
+      if (playerInSafe) gaveUp = true;
+      else if (now - w.chaseStart > CRISIS.CHASE_MAX_MS) gaveUp = true;
+      else if (dist > CRISIS.CHASE_MAX_DIST) gaveUp = true;
+      if (gaveUp) {
+        w.chaseStart = 0; w.warnUntil = 0; w.calmUntil = now + CRISIS.CALM_MS;
+        active = null; phase = null;
+      } else {
+        if (dist > 1e-6 && dt > 0) {
+          var step = Math.min(dist, CRISIS.CHASE_SPEED * dt);
+          var nx = w.x + ((state.px - w.x) / dist) * step;
+          var nz = w.z + ((state.pz - w.z) / dist) * step;
+          if (!inSafeZone(state, nx, nz)) { w.x = nx; w.z = nz; }
+        }
+        dist = dist2d(state.px, state.pz, w.x, w.z);
+        if (dist < CRISIS.CATCH_DIST && now >= ((state.crisis && state.crisis.invulnUntil) || 0)) {
+          var item = null;
+          if ((state.inv.berry || 0) > 0) { state.inv.berry -= 1; item = "berry"; }
+          else if ((state.inv.wood || 0) > 0) { state.inv.wood -= 1; item = "wood"; }
+          var awayX = state.px - w.x, awayZ = state.pz - w.z;
+          var awayLen = Math.sqrt(awayX * awayX + awayZ * awayZ);
+          if (awayLen > 1e-6) { awayX /= awayLen; awayZ /= awayLen; } else { awayX = 1; awayZ = 0; }
+          var dropX = Math.max(-22, Math.min(22, state.px + awayX * 1.9));
+          var dropZ = Math.max(-22, Math.min(22, state.pz + awayZ * 1.9));
+          var drop = { id: nextDropId(state), item: item, x: dropX, z: dropZ, until: now + CRISIS.DROP_MS, pickupAt: now + 600 };
+          state.drops.push(drop);
+          state.crisis.invulnUntil = now + CRISIS.INVULN_MS;
+          w.scaredUntil = now + 5000;
+          w.calmUntil = now + CRISIS.CALM_MS;
+          w.warnUntil = 0; w.chaseStart = 0;
+          out.catches.push({ type: "caught", wildId: w.id, name: w.name, item: item, x: dropX, z: dropZ });
+          out.drops.push({ type: "drop", id: drop.id, item: drop.item, x: dropX, z: dropZ, until: drop.until });
+          active = null; phase = null;
+        }
+      }
+    }
+
+    /* ③ 预警中：原地不动；到点转追，或玩家进圈/离>9 取消 */
+    if (active && phase === "warn") {
+      var ww2 = active;
+      var wdist = dist2d(state.px, state.pz, ww2.x, ww2.z);
+      if (playerInSafe || wdist > 9) {
+        ww2.warnUntil = 0;
+        active = null; phase = null;
+      } else if (now >= ww2.warnUntil) {
+        ww2.warnUntil = 0;
+        ww2.chaseStart = now;
+        phase = "chase";
+      }
+    }
+
+    /* ④ 空闲凶猛龙：没有活跃威胁时，玩家不在安全区且距离≤6.5 触发预警 */
+    if (!active && !playerInSafe) {
+      for (var ti = 0; ti < dangerWilds.length; ti++) {
+        var dw = dangerWilds[ti];
+        if (dw.scaredUntil > now) continue;
+        if (now < (dw.calmUntil || 0)) continue;
+        if (dw.chaseStart > 0 || dw.warnUntil > now) continue;
+        var tdist = dist2d(state.px, state.pz, dw.x, dw.z);
+        if (tdist <= CRISIS.AGGRO_R) {
+          dw.warnUntil = now + CRISIS.WARN_MS;
+          dw.chaseStart = 0;
+          out.warns.push({ type: "warn", wildId: dw.id, name: dw.name });
+          active = dw; phase = "warn";
+          break;
+        }
+      }
+    }
+
+    /* ⑤ 空闲凶猛龙缓慢巡逻：未受惊、未预警、未追击且 now>=calmUntil 才动 */
+    for (var pi = 0; pi < dangerWilds.length; pi++) {
+      var pw = dangerWilds[pi];
+      if (pw.scaredUntil > now) continue;
+      if (pw.calmUntil > now) continue;
+      if (pw.chaseStart > 0 || pw.warnUntil > 0) continue;
+      if (pw === active) continue;
+      patrolIdleWild(pw, state, dt, now);
+    }
+
+    if (active) {
+      var ph = active.chaseStart > 0 ? "chase" : "warn";
+      out.threat = {
+        wildId: active.id, id: active.id, name: active.name, speciesId: active.speciesId,
+        phase: ph, x: active.x, z: active.z,
+        dist: dist2d(state.px, state.pz, active.x, active.z)
+      };
+    }
+    return out;
+  }
+
+  function scareWilds(state, now, radius) {
+    if (!state || typeof state !== "object") return 0;
+    ensureCrisisState(state);
+    now = fin(now) ? now : Date.now();
+    radius = fin(radius) ? radius : 24;
+    var n = 0;
+    (state.wilds || []).forEach(function (w) {
+      if (!isDangerousWild(w)) return;
+      if (dist2d(state.px, state.pz, w.x, w.z) <= radius) {
+        w.scaredUntil = now + CRISIS.SCARE_MS;
+        w.calmUntil = now + CRISIS.SCARE_MS;
+        w.warnUntil = 0; w.chaseStart = 0;
+        n++;
+      }
+    });
+    return n;
+  }
+
   var API = {
     ITEMS: ITEMS, RECIPES: RECIPES, PIECES: PIECES, NODE_DEFS: NODE_DEFS, STORIES: STORIES,
+    CRISIS: CRISIS,
+
     RECIPE_IDS: RECIPES.map(function (r) { return r.id; }),
     PIECE_IDS: PIECES.map(function (p) { return p.id; }),
     NODE_TYPES: NODE_DEFS.map(function (n) { return n.id; }),
@@ -25766,14 +26131,16 @@
     plant: plant, plotStage: plotStage, harvest: harvest,
     tameNeed: tameNeed, tameCorrect: tameCorrect, finishTame: finishTame,
     breedStatus: breedStatus, breedEgg: breedEgg, hatchEgg: hatchEgg,
-    makeCraftQuestion: makeCraftQuestion, makeHouseQuestion: makeHouseQuestion
+    makeCraftQuestion: makeCraftQuestion, makeHouseQuestion: makeHouseQuestion,
+    isDangerousWild: isDangerousWild, safeZones: safeZones, inSafeZone: inSafeZone,
+    tickCrisis: tickCrisis, scareWilds: scareWilds
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : this);
 
 ;
-/* 沙盒岛 v156 —— 3D 生存建造小世界（纯逻辑在 window.SandboxCore）
+/* 沙盒岛 v157 —— 3D 生存建造小世界 + 危机感（纯逻辑在 window.SandboxCore）
  * 采集 → 工坊（首次配方答题）→ 建造（小屋落成周长题）→ 农田 → 驯服 → 牧场繁殖/孵化
  * 蒙台梭利：不催不罚、自由选择、答错可重试；星只发首次（化石发现 2 / 首次合成 1 / 小屋落成 2）。
  * 无 WebGL 时自动降级：不崩，仍可打开物品/工坊/牧场/建造面板。
@@ -25792,6 +26159,10 @@
   var moveMove = null, moveUp = null;
   var camPointers = {}, camDrag = null, camPinch = null;
   var currentTarget = null, currentTargetKey = "";
+  var crisisThreat = null, crisisThreatKey = "", crisisDrumTimer = null, crisisAlertText = "", crisisCatchInfo = null;
+  var safeZoneMeshes = [], safeZoneKey = "", safeLabelEls = [], campMarker = null;
+  var CAMP_MARK = { x: -2.2, z: -1.5 };
+  var threatRing = null, threatSprite = null, dropMeshes = {};
   var sheetTab = "items", ranchTimer = null;
   var tamedAnim = [], wildAnim = [], eggAnim = [];
   var buildBarEl = null, actBtnEl = null;
@@ -25826,6 +26197,50 @@
   var GB_ICON = { axe: "🪓", spear: "🔱", hat: "👒", vest: "🦺", boots: "🥾" };
 
   function CORE() { return (typeof window !== "undefined" && window.SandboxCore) || null; }
+  var CRISIS_FB = { SAFE_CAMP_R: 6, SAFE_BUILDING_R: 4, AGGRO_R: 6.5, WARN_MS: 1500, CHASE_SPEED: 2.475, CATCH_DIST: 1.25, CHASE_MAX_MS: 9000, CHASE_MAX_DIST: 18, INVULN_MS: 3000, DROP_MS: 8000, SCARE_MS: 10000, CALM_MS: 8000, PICK_R: 1.5 };
+  function crisisCfg() {
+    var C = CORE();
+    return (C && C.CRISIS) ? C.CRISIS : CRISIS_FB;
+  }
+  function wildById(id) {
+    if (id == null || !state) return null;
+    var ws = wildsList();
+    for (var i = 0; i < ws.length; i++) if (String(ws[i].id) === String(id)) return ws[i];
+    return null;
+  }
+  function isDangerWild(w) {
+    var C = CORE();
+    if (C && typeof C.isDangerousWild === "function") { try { return !!C.isDangerousWild(w); } catch (e) {} }
+    if (!w) return false;
+    return !!(w.danger || /raptor|dilopho/i.test(String(w.speciesId || w.plan || "")) || /迅猛龙|双脊/.test(String(w.name || "")));
+  }
+  function safeZonesList() {
+    var C = CORE(), cfg = crisisCfg(), out = [];
+    if (C && typeof C.safeZones === "function") {
+      try {
+        var zs = C.safeZones(state);
+        if (Array.isArray(zs)) {
+          zs.forEach(function (z) {
+            if (!z || !isFinite(z.x) || !isFinite(z.z)) return;
+            out.push({ kind: z.kind || "camp", x: Number(z.x) || 0, z: Number(z.z) || 0, r: Number(z.r) || cfg.SAFE_CAMP_R || 6 });
+          });
+          return out;
+        }
+      } catch (e) {}
+    }
+    out.push({ kind: "camp", x: 0, z: 0, r: cfg.SAFE_CAMP_R || 6 });
+    var bs = buildingsList(), hs = [];
+    bs.forEach(function (b) { var pid = b && (b.pieceId || b.type); if (pid === "wall_wood" || pid === "floor_wood" || pid === "roof_wood") hs.push(b); });
+    if (hs.length) {
+      var sx = 0, sz = 0;
+      hs.forEach(function (b) { sx += Number(b.x) || 0; sz += Number(b.z) || 0; });
+      out.push({ kind: "house", x: sx / hs.length, z: sz / hs.length, r: cfg.SAFE_BUILDING_R || 4 });
+    }
+    bs.forEach(function (b) {
+      if (b && (b.pieceId || b.type) === "nest") out.push({ kind: "nest", x: Number(b.x) || 0, z: Number(b.z) || 0, r: cfg.SAFE_BUILDING_R || 4 });
+    });
+    return out;
+  }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -26285,6 +26700,208 @@
     if (nest) { var h = hashNum(e && e.id || ("e" + i)); return { x: (Number(nest.x) || 0) + ((h % 3) - 1) * 0.32, z: (Number(nest.z) || 0) + ((h % 5) - 2) * 0.18 }; }
     return { x: clamp((hashNum(e && e.id || i) % 10) - 5, -worldR + 1, worldR - 1), z: 0 };
   }
+  function makeThreatSprite() {
+    var T = window.THREE;
+    if (typeof document === "undefined" || !document.createElement || !T || !T.Sprite || !T.SpriteMaterial || !T.CanvasTexture) return null;
+    try {
+      var cv = document.createElement("canvas");
+      cv.width = 128; cv.height = 128;
+      var ctx = cv.getContext && cv.getContext("2d");
+      if (!ctx) return null;
+      ctx.beginPath(); ctx.arc(64, 64, 52, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,246,220,0.96)"; ctx.fill();
+      ctx.lineWidth = 8; ctx.strokeStyle = "#efa93d"; ctx.stroke();
+      ctx.fillStyle = "#b96e0c"; ctx.font = "bold 72px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("❓", 64, 68);
+      var tex = new T.CanvasTexture(cv);
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+      sp.scale.set(1.15, 1.15, 1); sp.visible = false; sp.renderOrder = 6;
+      return sp;
+    } catch (e) { return null; }
+  }
+  function makeZoneMesh(zone) {
+    var T = window.THREE;
+    var r = Number(zone.r) || 4, cx = Number(zone.x) || 0, cz = Number(zone.z) || 0;
+    var pos = [];
+    function pt(rad, ang) {
+      var lx = Math.cos(ang) * rad, lz = Math.sin(ang) * rad;
+      return [lx, groundY(cx + lx, cz + lz) + 0.16, lz];
+    }
+    function band(rIn, rOut, seg) {
+      for (var i = 0; i < seg; i++) {
+        var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+        var p00 = pt(rIn, a0), p01 = pt(rOut, a0), p10 = pt(rIn, a1), p11 = pt(rOut, a1);
+        pos.push(p00[0], p00[1], p00[2], p01[0], p01[1], p01[2], p11[0], p11[1], p11[2]);
+        pos.push(p00[0], p00[1], p00[2], p11[0], p11[1], p11[2], p10[0], p10[1], p10[2]);
+      }
+    }
+    band(Math.max(0.2, r - 0.09), r, 64);
+    band(Math.max(0.15, r - 0.42), Math.max(0.2, r - 0.35), 56);
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.computeBoundingSphere();
+    geo.__owned = true;
+    return new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xfff8e8, transparent: true, opacity: 0.46, depthWrite: false, side: T.DoubleSide }));
+  }
+  function makeCampMarker() {
+    var G3D = window.G3D, T = window.THREE, b = G3D.batch();
+    /* v157b：圆锥小帐篷 + 顶部交叉帐篷杆 + 小旗 + 营火，放在营地中心偏左下，不挡出生点与附近资源 */
+    b.add(G3D.prim.cone(1.05, 1.55, 8), 0xf2e2bd, [0, 0.78, 0], [0, 0.2, 0], [1, 1, 1]);
+    b.add(G3D.prim.cyl(1.07, 1.13, 0.12, 8), 0xc9a55a, [0, 0.06, 0], [0, 0.2, 0], [1, 1, 1]);
+    b.add(G3D.prim.cyl(0.035, 0.035, 2.6, 6), 0x8f6b45, [-0.35, 1.35, 0.06], [0, 0, 0.2], [1, 1, 1]);
+    b.add(G3D.prim.cyl(0.035, 0.035, 2.6, 6), 0x7a5230, [0.35, 1.35, -0.06], [0, 0, -0.2], [1, 1, 1]);
+    b.add(G3D.prim.cyl(0.028, 0.028, 0.9, 6), 0x8f6b45, [0, 2.35, 0], null, [1, 1, 1]);
+    b.add(G3D.prim.box(0.46, 0.28, 0.04), 0xf28a45, [0.24, 2.64, 0], null, [1, 1, 1]);
+    /* 营火放在帐篷左侧（离出生点约 3.5 格） */
+    var fx = -1.5, fz = 0.6;
+    b.add(G3D.prim.sph(0.15, 7, 5), 0x9aa3a8, [fx - 0.26, 0.07, fz + 0.05], null, [1, 0.7, 1]);
+    b.add(G3D.prim.sph(0.15, 7, 5), 0x8e979c, [fx + 0.25, 0.07, fz + 0.12], null, [1, 0.7, 1]);
+    b.add(G3D.prim.sph(0.14, 7, 5), 0x9aa3a8, [fx + 0.02, 0.07, fz - 0.24], null, [1, 0.7, 1]);
+    b.add(G3D.prim.cyl(0.07, 0.07, 0.66, 6), 0x7a5230, [fx, 0.15, fz], [Math.PI / 2, 0.5, 0], [1, 1, 1]);
+    b.add(G3D.prim.cyl(0.07, 0.07, 0.66, 6), 0x8d5d36, [fx, 0.17, fz], [Math.PI / 2, -0.7, 0], [1, 1, 1]);
+    b.add(G3D.prim.cone(0.2, 0.5, 6), 0xffad45, [fx, 0.42, fz], null, [1, 1, 1]);
+    b.add(G3D.prim.cone(0.11, 0.3, 6), 0xffe27a, [fx, 0.36, fz], null, [1, 1, 1]);
+    return new T.Mesh(b.geometry(), G3D.vcMat);
+  }
+  function zoneLabelText(kind) {
+    if (kind === "camp") return "🏕️ 安心圈";
+    if (kind === "house") return "🏠 安心圈";
+    if (kind === "nest") return "🪺 安心圈";
+    return "安心圈";
+  }
+  function rebuildSafeLabels(zones) {
+    var box = $("sbSafeLabels");
+    if (!box) { safeLabelEls = []; return; }
+    box.innerHTML = "";
+    safeLabelEls = [];
+    zones.forEach(function (z) {
+      var el = document.createElement("span");
+      el.className = "sb3d-safelabel" + (z.kind === "camp" ? " camp" : "");
+      el.textContent = zoneLabelText(z.kind);
+      el.style.display = "none";
+      box.appendChild(el);
+      safeLabelEls.push({ el: el, zone: z });
+    });
+  }
+  function clearSafeLabels() {
+    safeLabelEls = [];
+    var box = $("sbSafeLabels");
+    if (box) box.innerHTML = "";
+  }
+  function labelBlocked(px, py, cw, ch) {
+    if (px > cw - 88 && py < 124) return true;            /* 右上 🎒/模式 chip */
+    if (crisisThreat && !pausedUI && py < 108) return true; /* 顶部危机胶囊 */
+    if (buildMode && py < 72) return true;                /* 建造条 */
+    if (px < 136 && py > ch - 136) return true;           /* 左下摇杆 */
+    if (px > cw - 122 && py > ch - 108) return true;      /* 右下互动键 */
+    if (py > ch - 26) return true;                        /* 底部提示条 */
+    return false;
+  }
+  function labelOccluded(cam, wx, wy, wz) {
+    var cp = cam && cam.position;
+    if (!cp) return false;
+    var e = cam.matrixWorld && cam.matrixWorld.elements;
+    if (e) {
+      var fx = -e[8], fy = -e[9], fz = -e[10];
+      if ((wx - cp.x) * fx + (wy - cp.y) * fy + (wz - cp.z) * fz <= 0.2) return true;
+    }
+    for (var k = 0; k < 5; k++) {
+      var t = 0.4 + k * 0.12;
+      var x = cp.x + (wx - cp.x) * t, z = cp.z + (wz - cp.z) * t, y = cp.y + (wy - cp.y) * t;
+      if (groundY(x, z) > y - 0.12) return true;
+    }
+    return false;
+  }
+  function updateSafeLabels() {
+    if (!view3d || !view3d.view || !view3d.view.project) return;
+    var box = $("sbSafeLabels");
+    if (!box || !safeLabelEls.length) return;
+    var view = view3d.view;
+    var cw = box.clientWidth || view.width || 360, ch = box.clientHeight || view.height || 300;
+    var sx = cw / (view.width || cw), sy = ch / (view.height || ch);
+    var cam = view.camera || null;
+    for (var i = 0; i < safeLabelEls.length; i++) {
+      var item = safeLabelEls[i], el = item.el, z = item.zone;
+      var wx, wz, h;
+      if (z.kind === "camp") { wx = CAMP_MARK.x; wz = CAMP_MARK.z; h = 3.0; }
+      else if (z.kind === "house") { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 2.85; }
+      else { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 1.85; }
+      var wy = groundY(wx, wz) + h;
+      var pr = view.project({ x: wx, y: wy, z: wz });
+      var show = !!pr && pr.in !== false && !pr.behind;
+      if (show) {
+        var px = pr.x * sx, py = pr.y * sy;
+        var lw = el.offsetWidth || 82, lh = el.offsetHeight || 22;
+        if (px - lw / 2 - 6 < 4 || px + lw / 2 + 6 > cw - 4 || py - lh - 4 < 4 || py > ch - 4) show = false;
+        else if (labelBlocked(px, py, cw, ch)) show = false;
+        else if (labelOccluded(cam, wx, wy, wz)) show = false;
+        if (show) {
+          var lx = px.toFixed(1) + "px", ly = py.toFixed(1) + "px";
+          if (el.style.left !== lx) el.style.left = lx;
+          if (el.style.top !== ly) el.style.top = ly;
+          if (el.style.display !== "block") el.style.display = "block";
+        }
+      }
+      if (!show && el.style.display !== "none") el.style.display = "none";
+    }
+  }
+  function syncSafeZones() {
+    if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
+    var zones = safeZonesList();
+    var key = zones.map(function (z) { return z.kind + ":" + Math.round(z.x * 10) + "," + Math.round(z.z * 10) + ":" + z.r; }).join("|");
+    if (key === safeZoneKey) return;
+    safeZoneKey = key;
+    safeZoneMeshes.forEach(function (m) { disposeObj(m); });
+    safeZoneMeshes = [];
+    zones.forEach(function (z) {
+      var m = makeZoneMesh(z);
+      m.position.set(Number(z.x) || 0, 0, Number(z.z) || 0);
+      m.renderOrder = 2;
+      m.userData.zone = z;
+      view3d.scene.add(m);
+      safeZoneMeshes.push(m);
+    });
+    if (campMarker) { disposeObj(campMarker); campMarker = null; }
+    var camp = null;
+    zones.forEach(function (z) { if (z.kind === "camp" && !camp) camp = z; });
+    if (camp) {
+      campMarker = makeCampMarker();
+      campMarker.position.set(CAMP_MARK.x, groundY(CAMP_MARK.x, CAMP_MARK.z) + 0.02, CAMP_MARK.z);
+      campMarker.rotation.y = 0.1;
+      campMarker.scale.setScalar(0.95);
+      view3d.scene.add(campMarker);
+    }
+    rebuildSafeLabels(zones);
+    updateSafeLabels();
+  }
+  function makeDropMesh(d) {
+    var G3D = window.G3D, T = window.THREE;
+    var b = G3D.batch();
+    if (d.item === "wood") {
+      b.add(G3D.prim.cyl(0.12, 0.12, 0.72, 8), 0x9a6a3a, [0, 0.08, 0], [0, 0, Math.PI / 2], [1, 1, 1]);
+      b.add(G3D.prim.cyl(0.14, 0.14, 0.1, 8), 0xd9b27a, [0.34, 0.08, 0], [0, 0, Math.PI / 2], [1, 1, 1]);
+      b.add(G3D.prim.cyl(0.14, 0.14, 0.1, 8), 0xd9b27a, [-0.34, 0.08, 0], [0, 0, Math.PI / 2], [1, 1, 1]);
+    } else {
+      b.add(G3D.prim.sph(0.21, 10, 8), 0x7a4fd0, [0, 0.15, 0], null, [1, 1, 1]);
+      b.add(G3D.prim.sph(0.16, 8, 6), 0x8f62e0, [0.2, 0.05, 0.08], null, [1, 1, 1]);
+      b.add(G3D.prim.sph(0.15, 8, 6), 0x6a3fc0, [-0.17, 0.06, -0.1], null, [1, 1, 1]);
+      b.add(G3D.prim.sph(0.08, 6, 4), 0x67b854, [0.02, 0.35, 0], null, [1, 0.55, 1]);
+    }
+    b.add(G3D.prim.torus(0.46, 0.035, 5, 22), 0xffdf7a, [0, 0.02, 0], [-Math.PI / 2, 0, 0], [1, 1, 1]);
+    return new T.Mesh(b.geometry(), G3D.vcMat);
+  }
+  function syncDropMeshes() {
+    if (!view3d || !view3d.view) return;
+    var list = (state && Array.isArray(state.drops)) ? state.drops.filter(function (d) { return d && d.item; }) : [];
+    reconcile(dropMeshes, list, function (d) { return String(d.id); }, function (d) {
+      return makeDropMesh(d);
+    }, function (m, d) {
+      var x = Number(d.x) || 0, z = Number(d.z) || 0;
+      m.position.set(x, groundY(x, z) + 0.55, z);
+      m.userData.drop = d;
+      if (m.userData.phase == null) m.userData.phase = (hashNum(d.id) % 100) / 17;
+    });
+  }
   function syncEntities() {
     if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
     var T = window.THREE, G3D = window.G3D;
@@ -26313,7 +26930,8 @@
     }, function (m, w) {
       var x = Number(w.x) || 0, z = Number(w.z) || 0;
       m.position.set(x, groundY(x, z) + 0.02, z);
-      wildAnim.push({ mesh: m, phase: (hashNum(w.id) % 100) / 17 });
+      m.userData.danger = isDangerWild(w);
+      wildAnim.push({ mesh: m, phase: (hashNum(w.id) % 100) / 17, wildId: w.id });
     });
     /* 已驯养恐龙 + 宝宝 */
     tamedAnim = [];
@@ -26355,9 +26973,20 @@
       m.position.set(p.x, groundY(p.x, p.z) + 0.02, p.z);
       eggAnim.push({ mesh: m, egg: e, phase: (hashNum(e.id) % 100) / 17 });
     });
+    syncSafeZones();
   }
   function clearEntities() {
     clearMap(nodeMeshes); clearMap(wildMeshes); clearMap(tamedMeshes); clearMap(eggMeshes); clearMap(buildMeshes);
+    safeZoneMeshes.forEach(function (m) { disposeObj(m); });
+    safeZoneMeshes = []; safeZoneKey = "";
+    if (campMarker) { disposeObj(campMarker); campMarker = null; }
+    clearSafeLabels();
+    if (threatRing) { disposeObj(threatRing); threatRing = null; }
+    if (threatSprite) {
+      try { if (threatSprite.material && threatSprite.material.map && threatSprite.material.map.dispose) threatSprite.material.map.dispose(); } catch (e) {}
+      disposeObj(threatSprite); threatSprite = null;
+    }
+    clearMap(dropMeshes);
     tamedAnim = []; wildAnim = []; eggAnim = [];
     if (ghost) { disposeObj(ghost); ghost = null; }
     if (highlight) { disposeObj(highlight); highlight = null; }
@@ -26408,6 +27037,13 @@
     ghost = new T.Mesh(pieceGeometry(buildPiece || "wall_wood"),
       new T.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.42, depthWrite: false }));
     ghost.visible = false; scene.add(ghost);
+    threatRing = new T.Mesh(G3D.merge([
+      { g: G3D.prim.torus(1.3, 0.07, 6, 36), c: 0xff9a3c },
+      { g: G3D.prim.torus(0.98, 0.045, 6, 32), c: 0xffc46b }
+    ]), new T.MeshBasicMaterial({ color: 0xffa64d, transparent: true, opacity: 0.85, depthWrite: false }));
+    threatRing.rotation.x = -Math.PI / 2; threatRing.visible = false; threatRing.renderOrder = 3; scene.add(threatRing);
+    threatSprite = makeThreatSprite();
+    if (threatSprite) scene.add(threatSprite);
     view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300 };
     v.resize(view3d.canvasW, view3d.canvasH);
     bindCamera(canvas);
@@ -26567,6 +27203,13 @@
       btn.setAttribute && btn.setAttribute("aria-label", "放置" + pieceName(pieceById(buildPiece)));
       return;
     }
+    if (crisisThreat) {
+      btn.hidden = false;
+      if (ico) ico.textContent = "🛡️";
+      if (txt) txt.textContent = "勇气题";
+      btn.setAttribute && btn.setAttribute("aria-label", "勇气题：答对把凶猛恐龙吓退");
+      return;
+    }
     var t = currentTarget;
     if (!t) { btn.hidden = true; return; }
     btn.hidden = false;
@@ -26579,7 +27222,7 @@
     var key = buildMode ? ("build:" + buildPiece) : (currentTarget ? currentTarget.key : "");
     if (key !== currentTargetKey) { currentTargetKey = key; refreshActionBtn(); }
     if (highlight && view3d && view3d.view) {
-      if (currentTarget && !buildMode) {
+      if (currentTarget && !buildMode && !crisisThreat) {
         highlight.visible = true;
         highlight.position.set(currentTarget.x, groundY(currentTarget.x, currentTarget.z) + 0.12, currentTarget.z);
       } else highlight.visible = false;
@@ -26642,6 +27285,7 @@
       if (view3d) view3d.moving = moving;
       if (moving) { moveSaveAcc += dt; if (moveSaveAcc >= 1.6) { moveSaveAcc = 0; save(); } }
       updateGhost();
+      stepCrisis(dt);
     }
     updateTarget();
   }
@@ -26652,7 +27296,24 @@
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     if (playerObj && pausedUI) window.G3D.animateDino(playerObj, t, false, 0.5);
     wildAnim.forEach(function (o) {
-      window.G3D.animateDino(o.mesh, t + o.phase, false, 0.45);
+      var w = wildById(o.wildId);
+      var moving = false;
+      if (w) {
+        var wx = Number(w.x) || 0, wz = Number(w.z) || 0;
+        var dx = wx - o.mesh.position.x, dz = wz - o.mesh.position.z;
+        var d2 = dx * dx + dz * dz;
+        if (d2 > 0.000004) {
+          moving = true;
+          var tyaw = Math.atan2(dx, dz);
+          var cur = nearNum(o.mesh.rotation.y) ? o.mesh.rotation.y : tyaw;
+          var diff = tyaw - cur;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          o.mesh.rotation.y = cur + diff * Math.min(1, (dt || 0.016) * 8);
+        }
+        o.mesh.position.set(wx, groundY(wx, wz) + 0.02, wz);
+      }
+      window.G3D.animateDino(o.mesh, t + o.phase, moving, moving ? 0.9 : 0.45);
     });
     tamedAnim.forEach(function (o) {
       window.G3D.animateDino(o.mesh, t + o.phase, false, 0.4);
@@ -26662,6 +27323,38 @@
       var s = due ? 0.9 + Math.sin(t * 4 + o.phase) * 0.08 : 1;
       o.mesh.scale.setScalar(s);
     });
+    /* v157：安全区淡金圈轻微呼吸、掉落物浮动、威胁龙脚下橙环与头顶❓ */
+    if (safeZoneMeshes.length) {
+      var zo = 0.46 + Math.sin(t * 1.5) * 0.04;
+      safeZoneMeshes.forEach(function (m) { if (m && m.material) m.material.opacity = zo; });
+    }
+    syncDropMeshes();
+    Object.keys(dropMeshes).forEach(function (k) {
+      var dm = dropMeshes[k];
+      if (!dm || !dm.userData || !dm.userData.drop) return;
+      var dd = dm.userData.drop, ph = dm.userData.phase || 0;
+      var ddx = Number(dd.x) || 0, ddz = Number(dd.z) || 0;
+      dm.position.y = groundY(ddx, ddz) + 0.5 + Math.sin(t * 3 + ph) * 0.12;
+      dm.rotation.y = t * 1.1 + ph;
+    });
+    if (threatRing) {
+      var tw = crisisThreat ? wildById(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : null;
+      if (tw) {
+        var tx = Number(tw.x) || 0, tz = Number(tw.z) || 0;
+        var tp = 0.5 + 0.5 * Math.sin(t * 7);
+        threatRing.visible = true;
+        threatRing.position.set(tx, groundY(tx, tz) + 0.26, tz);
+        threatRing.scale.setScalar(0.92 + tp * 0.2);
+        threatRing.material.opacity = 0.5 + tp * 0.42;
+        if (threatSprite) {
+          threatSprite.visible = true;
+          threatSprite.position.set(tx, groundY(tx, tz) + 2.9 + Math.sin(t * 4) * 0.12, tz);
+        }
+      } else {
+        threatRing.visible = false;
+        if (threatSprite) threatSprite.visible = false;
+      }
+    }
     if (highlight && highlight.visible) {
       var hs = 0.92 + Math.sin(t * 4.2) * 0.1;
       highlight.scale.set(hs, hs, hs);
@@ -26672,6 +27365,7 @@
     }
     if (view3d.clouds) view3d.clouds.rotation.y = t * 0.0025;
     view3d.view.render();
+    updateSafeLabels();
   }
   function startLoop() {
     stopLoop();
@@ -26723,6 +27417,7 @@
     if (!state || pausedUI) return;
     var C = CORE();
     if (buildMode) { placeBuild(); return; }
+    if (crisisThreat) { openCourageQuestion(); return; }
     var t = currentTarget;
     if (!t) return;
     if (t.kind === "node") {
@@ -26877,6 +27572,8 @@
     stage.innerHTML = '<div class="sb-modal sb-sheet">' + html + "</div>";
     if (stage.classList) stage.classList.add("show");
     pausedUI = true;
+    stopCrisisDrum();
+    updateAlert();
     resetStick();
     keys = {};
   }
@@ -26888,6 +27585,7 @@
     currentTargetKey = "";
     updateTarget();
     refreshActionBtn();
+    updateAlert();
     updateHud();
     if (buildMode) updateGhost();
   }
@@ -27161,7 +27859,10 @@
     if (mb && mb.setAttribute) mb.setAttribute("aria-label", buildMode ? "退出建造模式，回到走路" : "打开建造面板，选择建筑部件");
     if (bar) bar.hidden = !buildMode;
     if (bn) bn.textContent = buildMode && buildPiece ? pieceIcon(pieceById(buildPiece)) + " " + pieceName(pieceById(buildPiece)) : "";
+    var vp = $("sbViewport");
+    if (vp && vp.classList) { if (buildMode) vp.classList.add("build-on"); else vp.classList.remove("build-on"); }
     refreshActionBtn();
+    updateAlert();
     updateGhost();
   }
 
@@ -27396,6 +28097,192 @@
     bind("sbTameOk", function () { closeSheet(); notify("🎉 " + nm + " 成了你的伙伴！"); });
   }
 
+  /* ---------- v157：危机感（凶猛龙/安心圈/掉落/勇气题） ---------- */
+  function playDrum() {
+    if (window.SFX && typeof SFX.body === "function") { try { SFX.body(); } catch (e) {} }
+  }
+  function startCrisisDrum() {
+    if (crisisDrumTimer) return;
+    crisisDrumTimer = setInterval(function () {
+      if (!crisisThreat || pausedUI || !state) return;
+      var ph = crisisThreat.phase || "warn";
+      if (ph === "warn") playDrum();
+    }, 1100);
+  }
+  function stopCrisisDrum() {
+    if (crisisDrumTimer) { clearInterval(crisisDrumTimer); crisisDrumTimer = null; }
+  }
+  function updateAlert() {
+    var el = $("sbAlert");
+    if (!el) return;
+    if (pausedUI || !crisisThreat) {
+      if (!el.hidden) el.hidden = true;
+      crisisAlertText = "";
+      return;
+    }
+    var tw = wildById(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id);
+    var nm = crisisThreat.name || (tw && tw.name) || "凶猛恐龙";
+    var phase = crisisThreat.phase || ((tw && Number(tw.chaseStart) > 0) ? "chase" : "warn");
+    var text;
+    if (phase === "chase") text = "⚠️ " + nm + "在追你！跑回淡金安心圈，或点右下「🛡️ 勇气题」";
+    else text = "❓ " + nm + "盯上你了…快跑回淡金安心圈，或准备「🛡️ 勇气题」";
+    if (buildMode && phase === "chase") text = "⚠️ " + nm + "在追你！先退出建造，跑回淡金安心圈，或点右下「🛡️ 勇气题」";
+    var cls = "sb3d-alert " + (phase === "chase" ? "chase" : "warn");
+    if (el.className !== cls) el.className = cls;
+    if (crisisAlertText !== text) { el.textContent = text; crisisAlertText = text; }
+    if (el.hidden) el.hidden = false;
+  }
+  function setCrisisThreat(t) {
+    var prev = crisisThreatKey;
+    crisisThreat = t || null;
+    var wid = t ? (t.wildId != null ? t.wildId : (t.id != null ? t.id : "")) : "";
+    var phase = t ? (t.phase || "chase") : "";
+    var key = t ? (wid + ":" + phase) : "";
+    crisisThreatKey = key;
+    if (key !== prev) {
+      if (!t) {
+        stopCrisisDrum();
+        if (threatRing) threatRing.visible = false;
+        if (threatSprite) threatSprite.visible = false;
+      } else if (phase === "warn") startCrisisDrum();
+      else stopCrisisDrum();
+      refreshActionBtn();
+    }
+    if (t && phase === "warn" && !crisisDrumTimer) startCrisisDrum();
+    updateAlert();
+  }
+  function onCatchEvent(c, now) {
+    var nm = c.name || "凶猛恐龙";
+    var item = c.item || null;
+    var wild = wildById(c.wildId);
+    if (!c.name && wild && wild.name) nm = wild.name;
+    crisisCatchInfo = { at: now, name: nm, item: item };
+    if (item) {
+      var it = itemDef(item);
+      msg("😱 " + nm + "撞落了你 " + (item === "wood" ? "1 根 " : "1 颗 ") + it.icon + " " + it.name + "，掉在脚边快捡回来！");
+    } else {
+      msg("😱 " + nm + "撞了你一下，还好背包里没有会掉的东西，快跑回淡金安心圈！");
+    }
+    try { if (window.FX && typeof window.FX.roar === "function") window.FX.roar("small"); } catch (e) {}
+    save();
+    updateHud();
+  }
+  function onPickedEvent(p) {
+    var item = p && typeof p === "object" ? (p.item || p.type) : p;
+    if (!item) return;
+    var it = itemDef(item);
+    var n = p && typeof p === "object" ? (Number(p.n != null ? p.n : (p.count != null ? p.count : 1)) || 1) : 1;
+    var ci = crisisCatchInfo;
+    if (ci && ci.item === item && (nowMs() - ci.at) < 1600) {
+      msg("😱 " + ci.name + "撞落了你 1 " + (item === "wood" ? "根" : "颗") + " " + it.icon + " " + it.name + "，还好就在脚边，已经捡回来啦！");
+      crisisCatchInfo = null;
+    } else {
+      crisisCatchInfo = null;
+      msg("✨ 捡回来了 " + it.icon + " " + it.name + " ×" + n + "！");
+    }
+    save();
+    updateHud();
+  }
+  function stepCrisis(dt) {
+    if (!state) return;
+    var C = CORE();
+    if (!C || typeof C.tickCrisis !== "function") return;
+    var now = nowMs(), res = null;
+    try { res = C.tickCrisis(state, dt, now); } catch (e) { return; }
+    if (!res) return;
+    if (Array.isArray(res.warns) && res.warns.length) { playDrum(); startCrisisDrum(); }
+    if (Array.isArray(res.catches)) res.catches.forEach(function (c) { onCatchEvent(c || {}, now); });
+    if (Array.isArray(res.picked)) res.picked.forEach(function (p) { onPickedEvent(p); });
+    setCrisisThreat(res.threat || null);
+  }
+  function openCourageQuestion() {
+    if (!state || pausedUI) return;
+    var C = CORE();
+    var tw = crisisThreat ? wildById(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : null;
+    var tname = (crisisThreat && crisisThreat.name) || (tw && tw.name) || "迅猛龙";
+    var q = (window.Quiz && window.Quiz.any) ? window.Quiz.any(grade(), advance()) : null;
+    function leave() {
+      save();
+      closeSheet();
+      msg("先跑开～跑回淡金安心圈就安全了");
+    }
+    if (!q || !q.opts || !q.opts.length) {
+      openSheetHTML(
+        '<div class="sb-sheet-head"><h3>🛡️ 勇气题</h3><button id="sbSheetClose">先跑开</button></div>' +
+        '<div class="sb-empty">题目暂时出不来，先跑回淡金安心圈吧～</div>' +
+        '<div class="sb-sheet-foot"><button class="blue" id="sbCourageClose">先跑开</button></div>'
+      );
+      bind("sbSheetClose", leave);
+      bind("sbCourageClose", leave);
+      return;
+    }
+    var domain = (q.domain === "math") ? "math" : "reading";
+    var hasSpear = !!(state && state.tools && state.tools.spear);
+    var retryLeft = hasSpear ? 1 : 0;
+    var locked = false, ended = false;
+    var optsHtml = q.opts.map(function (o, i) { return '<button class="sb-opt" data-ci="' + i + '">' + esc(o.text) + "</button>"; }).join("");
+    var oneCol = q.opts.some(function (o) { return String(o.text || "").length > 6; }) || !!q.passage;
+    var passage = q.passage ? '<div class="passage tame-passage"><div class="pt">📖 ' + esc(q.title || "阅读短文") + "</div>" + esc(q.passage) + "</div>" : "";
+    var show = (!q.passage && q.show) ? '<div class="sb-eq"><b>' + esc(q.show) + "</b></div>" : "";
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🛡️ 勇气题</h3><button id="sbSheetClose">先跑开</button></div>' +
+      '<div class="sub">答对就把「' + esc(tname) + '」吓退！答错不扣任何东西，也可以随时关掉跑回淡金安心圈。' + (hasSpear ? "（石矛：答错可以多试一次）" : "") + "</div>" +
+      passage + show +
+      '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
+      '<button class="btn blue sm" id="sbCourageRead">🔊 读题（不认识字可以听）</button>' +
+      '<div class="sb-opts" style="margin-top:8px;' + (oneCol ? "grid-template-columns:1fr" : "") + '">' + optsHtml + "</div>" +
+      '<div class="sb-fb" id="sbCourageFb"></div>' +
+      '<div class="sb-sheet-foot"><button id="sbCourageClose">先跑开</button></div>'
+    );
+    bind("sbSheetClose", leave);
+    bind("sbCourageClose", leave);
+    bind("sbCourageRead", function () {
+      if (!window.Speak) return;
+      var failOpt = { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+      if (window.Quiz && window.Quiz.readParts && window.Speak.speakParts) {
+        var parts = window.Quiz.readParts(q);
+        var fbTxt = window.Quiz.readText ? window.Quiz.readText(q) : (q.prompt || "");
+        window.Speak.speakParts(parts, fbTxt, failOpt);
+      } else {
+        var txt = (q.passage ? (q.title ? q.title + "。" : "") + q.passage + "。" : "") + (q.prompt || "") + "。" + q.opts.map(function (o) { return o.text; }).join("，");
+        window.Speak.speak(txt, failOpt);
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (locked || ended) return;
+        var o = q.opts[parseInt(btn.getAttribute("data-ci"), 10)];
+        var fb = $("sbCourageFb");
+        if (o && o.ok) {
+          locked = true;
+          Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (b) { b.disabled = true; });
+          if (S && S.recordAnswer) S.recordAnswer(domain, true, true);
+          if (window.SFX) SFX.correct();
+          var scared = 0;
+          try { if (C && typeof C.scareWilds === "function") scared = C.scareWilds(state, nowMs(), 24) || 0; } catch (e) { scared = 0; }
+          crisisThreat = null; crisisThreatKey = ""; stopCrisisDrum();
+          if (threatRing) threatRing.visible = false;
+          if (threatSprite) threatSprite.visible = false;
+          save();
+          closeSheet();
+          updateTarget();
+          notify("🛡️ 勇气题答对！" + tname + "被吓退了" + (scared > 1 ? "（" + scared + " 只）" : ""));
+        } else {
+          if (S && S.recordAnswer) S.recordAnswer(domain, false);
+          if (window.SFX) SFX.wrong();
+          if (retryLeft > 0) {
+            retryLeft--;
+            if (fb) { fb.className = "sb-fb no"; fb.textContent = "再想想～ " + (q.explain || "") + "（石矛帮你多争取了一次机会，再选一次吧；不扣东西）"; }
+          } else {
+            ended = true;
+            Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (b) { b.disabled = true; });
+            if (fb) { fb.className = "sb-fb no"; fb.textContent = "再想想～ " + (q.explain || "") + "（不扣东西）先点「先跑开」跑回淡金安心圈，下次再来试。"; }
+          }
+        }
+      });
+    });
+  }
+
   /* ---------- 引导 ---------- */
   var GUIDE_STEPS = [
     ["🕹️", "在 3D 小岛走一走", "左下摇杆走路，按住画面拖动转视角；靠近树/石/莓果/恐龙/农田时，右下会出现互动按钮，地上有金圈。"],
@@ -27403,7 +28290,7 @@
     ["🛠️", "工坊做工具", "点右上角 🎒 → 工坊：第一次做新配方会做一道算术题，答对就做好；学会以后再做不用答题。"],
     ["🏠", "建造与农田", "点右上角 🏗️ 挑选部件，在面前半透明预览处点「放置」：4 面木墙 + 屋顶 + 地板就是小屋（落成算周长）；农田种莓果 20 秒成熟。"],
     ["👋", "认识恐龙与孵宝宝", "靠近野生恐龙点「认识恐龙」，答对亲近 +1，石矛可少答 1 题；同种 2 只 + 恐龙窝 + 2 颗莓果可在牧场配对孵蛋。"],
-    ["🌈", "慢慢玩", "没有时间限制，也不会失败；答错可以再试一次，不扣材料、不扣亲近度。"]
+    ["🌈", "慢慢玩，有危险也不怕", "岛上只有 2 只凶猛恐龙会巡逻：看到顶部「❓」预警就跑回淡金安心圈；被撞只会掉 1 颗莓果或 1 根木头，8 秒内捡回；点右下「🛡️ 勇气题」答对能吓退它（石矛多一次重试，不发星）。没有倒计时、不会失败。"]
   ];
   function showGuide() {
     openSheetHTML(
@@ -27460,6 +28347,7 @@
     var seq = bootSeq;
     no3D = false;
     buildMode = false; buildPiece = null; pausedUI = false; currentTarget = null; currentTargetKey = ""; sheetTab = "items";
+    stopCrisisDrum(); crisisThreat = null; crisisThreatKey = ""; crisisAlertText = ""; crisisCatchInfo = null;
     if (!isFinite(state.px)) state.px = 0;
     if (!isFinite(state.pz)) state.pz = 0;
     worldR = computeRadius();
@@ -27475,7 +28363,9 @@
         "</div>" +
         '<div class="sb3d-viewport" id="sbViewport">' +
           '<canvas id="sb3dCanvas"></canvas>' +
+          '<div class="sb3d-safelabels" id="sbSafeLabels"></div>' +
           '<div class="sb3d-no3d" id="sbLoading">🏝️ 小岛正在醒来…</div>' +
+          '<div class="sb3d-alert" id="sbAlert" hidden></div>' +
           '<div class="sb3d-side">' +
             '<button id="sbPack" aria-label="打开背包、工坊与牧场"><i>🎒</i><span>背包</span></button>' +
             '<button id="sbMode" aria-label="切换走路或建造模式"><i id="sbModeIco">🚶</i><span id="sbModeTxt">走路</span></button>' +
@@ -27487,7 +28377,7 @@
           '<div class="sb3d-hint" id="sbHint">摇杆走路 · 拖屏转视角 · 靠近目标有金圈</div>' +
         "</div>" +
         '<div class="sb3d-msg" id="sbMsg"></div>' +
-        '<div class="sb3d-tip">🌳 树→木头 · 🪨 石头 · 🫐 莓果丛（还带纤维）· 🦴 化石丘讲故事 · 🦖 靠近野龙可以认识它。没有计时、不会失败，慢慢玩～</div>' +
+        '<div class="sb3d-tip">🌳 砍树 · 🪨 采石 · 🫐 莓果丛（带纤维）· 🦴 化石丘讲故事 · 🦖 靠近野龙可认识它。遇到凶猛恐龙别怕：跑回淡金安心圈，或点「🛡️ 勇气题」；没有倒计时、不会失败～</div>' +
         '<div class="sb-stage" id="sbStage"></div>' +
       "</div>";
     bind("sbBack", function () { if (window.SFX) SFX.click(); stopAll(); if (App) App.go("home"); });
@@ -27518,6 +28408,10 @@
     if (state && S && S.save) { try { S.save(); } catch (e0) {} }
     bootSeq++;
     stopLoop();
+    stopCrisisDrum();
+    crisisThreat = null; crisisThreatKey = ""; crisisAlertText = ""; crisisCatchInfo = null;
+    var alertEl = $("sbAlert"); if (alertEl) { alertEl.hidden = true; alertEl.textContent = ""; }
+    clearSafeLabels();
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
     removeEvs();
     resetStick();
@@ -27543,7 +28437,10 @@
     _rec: function () { return state || ensureState(); },
     _three: function () { return !!(view3d && view3d.view); },
     _core: function () { return CORE(); },
-    _guide: GUIDE_STEPS
+    _guide: GUIDE_STEPS,
+    _crisis: function () { return crisisThreat; },
+    _stepCrisis: function (dt) { stepCrisis(dt || 0.016); updateTarget(); },
+    _safeZones: function () { return safeZonesList(); }
   };
 })();
 

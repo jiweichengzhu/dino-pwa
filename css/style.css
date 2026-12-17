@@ -2634,3 +2634,24 @@ input:focus{border-color:#e59a2c}
   .sb3d-tip{font-size:11.5px;line-height:1.42}
   .sb3d-hint{font-size:10px;bottom:4px}
 }
+
+/* ===== v157：沙盒岛危机感（顶部轻胶囊 / 安心圈 / 勇气题） ===== */
+.sb3d-alert{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:13;max-width:calc(100% - 124px);display:flex;align-items:center;justify-content:center;text-align:center;background:linear-gradient(180deg,#fff8e6,#ffeec4);color:#6b4a12;border:1.5px solid #eac271;border-radius:14px;padding:5px 10px;font-size:12px;font-weight:800;line-height:1.35;box-shadow:0 3px 10px rgba(90,60,10,.16);pointer-events:none}
+.sb3d-alert.chase{background:linear-gradient(180deg,#fff3d8,#ffe1a6);border-color:#e6aa52;color:#684209}
+.sb3d-alert[hidden]{display:none}
+.sb3d-viewport.build-on .sb3d-alert{top:56px}
+@media (max-height:700px){
+  .sb3d-alert{font-size:11.5px;padding:4px 9px;top:8px;max-width:calc(100% - 112px)}
+  .sb3d-viewport.build-on .sb3d-alert{top:52px}
+}
+
+.sb-sheet .sub{font-size:12px;line-height:1.5;color:#57666f;margin:0 0 6px;font-weight:600}
+.sb3d-viewport:not(.build-on) .sb3d-alert:not([hidden]) ~ .sb3d-pop{top:74px}
+.sb3d-viewport.build-on .sb3d-alert:not([hidden]) ~ .sb3d-pop{top:116px}
+
+/* ===== v157b：安心圈可读性（暖白描边 / 营地标志 / 3D 投影标签） ===== */
+.sb3d-safelabels{position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden}
+.sb3d-safelabel{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:none;white-space:nowrap;pointer-events:none;user-select:none;-webkit-user-select:none;font-size:12px;font-weight:800;line-height:1.35;color:#5b4a2c;background:rgba(255,250,238,.88);border:1px solid rgba(230,208,158,.85);border-radius:999px;padding:2px 8px;box-shadow:0 1px 4px rgba(90,70,30,.14)}
+@media (max-height:700px){
+  .sb3d-safelabel{font-size:12px;padding:2px 7px}
+}
