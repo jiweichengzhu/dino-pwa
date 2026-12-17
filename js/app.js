@@ -247,7 +247,7 @@
     /* v150：三组入口（3D 探险常驻，学本领/一起玩折叠；家长隐藏全部入口时整组不渲染） */
     var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
       T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
-      T("btnSandbox", "🏝️", "沙盒岛", "点格子采集 · 放墙 · 合成木板", "green");
+      T("btnSandbox", "🏝️", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
     var gLearn = T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
       T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
       T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +

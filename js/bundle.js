@@ -24954,380 +24954,2596 @@
 })();
 
 ;
-/* 沙盒岛（v144）—— 我的世界式自由建造 + 蒙台梭利感官/数感
- *
- * 10x8 格小岛：格子够大看得清。底部「🚶 走路」或选材料，点一格再点一次同一格确认：
- *   - 走路模式：点同一格两次走过去；到树/石/莓果上自动采集，到化石丘挖故事；点墙可拆回材料
- *   - 建造模式：选「木墙/石墙/木板」，连点两下草地或沙地就放上去（材料不够会提示去哪采）
- *   - 合成：用库存里真实的木头做减法，答对第一次才发星；可「先不合成」退出
- *   - 莓果可以喂恐龙（纯互动，不发星）
- * 无目标无计时不失败；全部持久化。奖励口径：合成第一次就对 addStars；化石首次发现 grantStars；
- * 放置/采集/喂食不发星（避免刷）。
+/* ===== 3D 沙盒岛核心纯逻辑（v156 精简版，不碰 DOM / THREE） =====
+ * 闭环：采集 → 工坊合成（木板/石斧/石矛/草帽/皮甲/草鞋）→ 建造（木墙/木地板/屋顶/农田/恐龙窝）
+ *       → 农田种植收获 → 驯服野生恐龙 → 同种配对繁殖孵宝宝。
+ * 对外 window.SandboxCore（Node 侧 module.exports 同对象）。
+ * 约定：所有动作/查询先做参数校验并返回 {ok,...}；错不罚，失败只说明原因。
+ * 明确不做：铁矿/石镐/石砖/石墙/栅栏/收获题/繁殖题（留给 v2）。
  */
-(function () {
-  var App = null, S = null;
-  var W = 10, H = 8;
-  var live = null, walkTimer = null;
-  var pending = null, pendTimer = null, newArm = false, newTimer = null;
+(function (root) {
+  "use strict";
+  var D = (typeof window !== "undefined" && window.DATA) ? window.DATA
+    : (typeof require === "function" ? require("./data.js") : {});
 
-  /* tile: 0草 1水 2沙 3石 4树 5莓 6化石丘 7木墙 8石墙 9木板 */
-  var TILE_E = ["", "🌊", "", "🪨", "🌳", "🫐", "🦴", "🪵", "🧱", "🟫"];
-  var TILE_N = ["草地", "水", "沙地", "石头", "树", "莓果丛", "化石丘", "木墙", "石墙", "木板"];
-  var MATS = [{ id: "wood", code: 7, e: "🪵", n: "木墙" }, { id: "stone", code: 8, e: "🧱", n: "石墙" }, { id: "plank", code: 9, e: "🟫", n: "木板" }];
-  var RECIPES = [{ cost: { wood: 2 } }];
-  var DISC_STORIES = [
-    { t: "化石丘", m: "挖到一块骨头化石。它曾是真恐龙的一部分——慢慢挖、轻轻刷，耐心才能看见完整的样子。" },
-    { t: "琥珀", m: "琥珀里封着一只小虫。树脂滴落的一瞬间被保存了千万年——观察细小的东西，会有大发现。" },
-    { t: "脚印", m: "一串脚印通向湖边。跟着证据走，就能猜出谁去过哪里——先观察再下结论。" }
+  var EGG_HATCH_MS = 15000;
+  var BREED_COOLDOWN_MS = 30000;
+  var PLOT_GROW_MS = 20000;
+  var WILD_TIERS = [2, 3, 3, 4]; // tier 1..4 基础需要答对题数
+
+  /* ---------- 物品 ---------- */
+  var ITEMS = [
+    { id: "wood", name: "木头", icon: "🪵", desc: "砍树获得，建造和合成的基础材料" },
+    { id: "stone", name: "石头", icon: "🪨", desc: "采石获得，可做石斧和石矛" },
+    { id: "fiber", name: "纤维", icon: "🌿", desc: "采莓果丛获得，可做草帽、皮甲和草鞋" },
+    { id: "berry", name: "莓果", icon: "🫐", desc: "甜甜的果子，可以种植、喂恐龙和繁殖" },
+    { id: "plank", name: "木板", icon: "🟫", desc: "2 木头合成的板材，用来建墙、地板、屋顶和农田" },
+    { id: "axe", name: "石斧", icon: "🪓", desc: "砍树时额外 +1 木头", kind: "tool" },
+    { id: "spear", name: "石矛", icon: "🔱", desc: "驯服恐龙少答 1 题（最少 2 题）", kind: "tool" },
+    { id: "hat", name: "草帽", icon: "👒", desc: "采莓果/纤维时额外 +1 莓果", kind: "gear" },
+    { id: "vest", name: "皮甲", icon: "🦺", desc: "农田收获时额外 +1 莓果", kind: "gear" },
+    { id: "boots", name: "草鞋", icon: "🥾", desc: "走路速度 +15%", kind: "gear" }
   ];
-  var GUIDE_STEPS = [
-    ["👆", "点一个格子 → 再点一次同一格", "「🚶 走路」模式下，恐龙就一步步走过去。"],
-    ["🌳", "连点两下树 / 石头 / 莓果", "恐龙走过去自动采集：树→🪵木头，石头→🪨石头，莓果→🫐莓果。"],
-    ["🧱", "选一个材料，连点两下草地", "就能放墙（木墙 / 石墙 / 木板）；连点两下墙可以拆掉，收回材料。"],
-    ["🔨", "点「合成木板」", "算一算：用掉 2 根木头，还剩几根？答对就多一块木板。"],
-    ["🦴", "走到化石丘上", "挖出一段古生物的小故事——第一次发现还送 ⭐2。"]
+  ITEMS.forEach(function (it) { ITEMS[it.id] = it; });
+
+  /* ---------- 合成表 ---------- */
+  var RECIPES = [
+    { id: "plank", name: "木板", icon: "🟫", kind: "item", cost: { wood: 2 }, desc: "2 根木头做成 1 块木板" },
+    { id: "axe", name: "石斧", icon: "🪓", kind: "tool", cost: { wood: 2, stone: 2, fiber: 1 }, desc: "砍树时额外 +1 木头" },
+    { id: "spear", name: "石矛", icon: "🔱", kind: "tool", cost: { wood: 3, stone: 1, fiber: 2 }, desc: "驯服恐龙少答 1 题（最少 2 题）" },
+    { id: "hat", name: "草帽", icon: "👒", kind: "gear", cost: { fiber: 3 }, desc: "采莓果/纤维额外 +1 莓果" },
+    { id: "vest", name: "皮甲", icon: "🦺", kind: "gear", cost: { fiber: 4, wood: 2 }, desc: "农田收获额外 +1 莓果" },
+    { id: "boots", name: "草鞋", icon: "🥾", kind: "gear", cost: { fiber: 3, wood: 1 }, desc: "走路速度 +15%" }
   ];
+  RECIPES.forEach(function (r) { RECIPES[r.id] = r; });
 
-  function rec() {
-    var sb = S.state.sandbox;
-    if (!sb || !Array.isArray(sb.world) || sb.world.length !== W * H) {
-      // 旧版 20x14 存档：换新岛，但保留仓库 / 发现 / 计数
-      var keep = sb || {};
-      var w = genWorld();
-      sb = {
-        world: w, inv: keep.inv || { wood: 0, stone: 0, berry: 0, plank: 0 },
-        px: 2, py: 2, placed: keep.placed || 0, collected: keep.collected || 0,
-        discovered: keep.discovered || [], digs: keep.digs || 0, fed: keep.fed || 0,
-        sel: "walk", seenGuide: keep.seenGuide || false, craftWrong: !!keep.craftWrong
-      };
-      S.state.sandbox = sb;
-      if (S && S.save) S.save();
-    }
-    if (!sb.inv) sb.inv = { wood: 0, stone: 0, berry: 0, plank: 0 };
-    if (!sb.inv.berry && sb.inv.berry !== 0) sb.inv.berry = 0;
-    if (["walk", "wood", "stone", "plank"].indexOf(sb.sel) === -1) sb.sel = "walk";
-    if (!sb.discovered) sb.discovered = [];
-    if (typeof sb.placed !== "number") sb.placed = 0;
-    if (typeof sb.collected !== "number") sb.collected = 0;
-    if (typeof sb.fed !== "number") sb.fed = 0;
-    if (typeof sb.craftWrong !== "boolean") sb.craftWrong = false;
-    return sb;
-  }
-  function save() { if (S.save) S.save(); }
-  function $(id) { return document.getElementById(id); }
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  function rnd() { return Math.random(); }
+  /* ---------- 建造件 ---------- */
+  var PIECES = [
+    { id: "wall_wood", name: "木墙", icon: "🪵", kind: "wall", cost: { plank: 1 } },
+    { id: "floor_wood", name: "木地板", icon: "🟫", kind: "floor", cost: { plank: 1 } },
+    { id: "roof_wood", name: "屋顶", icon: "🏠", kind: "roof", cost: { plank: 1, fiber: 2 } },
+    { id: "farm", name: "农田", icon: "🌱", kind: "farm", cost: { plank: 2, fiber: 2 } },
+    { id: "nest", name: "恐龙窝", icon: "🪹", kind: "nest", cost: { fiber: 4, plank: 1 } }
+  ];
+  PIECES.forEach(function (p) { PIECES[p.id] = p; });
 
-  function genWorld() {
-    var w = [];
-    for (var i = 0; i < W * H; i++) {
-      var r = rnd();
-      w.push(r < 0.08 ? 1 : r < 0.18 ? 2 : r < 0.28 ? 3 : r < 0.41 ? 4 : r < 0.48 ? 5 : r < 0.53 ? 6 : 0);
-    }
-    // 出生点 (2,2) 周围 2x2 清成草地，保证起步不会被水/树围住
-    w[2 * W + 2] = 0; w[2 * W + 3] = 0; w[3 * W + 2] = 0; w[3 * W + 3] = 0;
-    return w;
-  }
+  /* ---------- 野外资源点 ---------- */
+  var NODE_DEFS = [
+    { id: "tree", name: "树", icon: "🌳", yields: { wood: 2 }, bonusTool: "axe", bonusAdd: { wood: 1 }, cooldown: 30000, desc: "2 木头（有石斧 +1）" },
+    { id: "rock", name: "石头", icon: "🪨", yields: { stone: 2 }, cooldown: 40000, desc: "2 石头" },
+    { id: "berry", name: "莓果丛", icon: "🫐", yields: { berry: 2, fiber: 1 }, bonusTool: "hat", bonusAdd: { berry: 1 }, cooldown: 35000, desc: "2 莓果 + 1 纤维（有草帽多 +1 莓果）" },
+    { id: "fossil", name: "化石", icon: "🦴", oneTime: true, cooldown: 0, desc: "挖出一段古生物小故事（首次发现由前端 +2 ⭐）" }
+  ];
+  NODE_DEFS.forEach(function (n) { NODE_DEFS[n.id] = n; });
 
-  function render() {
-    stop();
-    if (pendTimer) { clearTimeout(pendTimer); pendTimer = null; }
-    pending = null;
-    var r = rec();
-    live = { busy: false };
-    var view = $("view");
-    view.innerHTML =
-      '<div class="sb-wrap">' +
-      '<div class="card sb-head"><div class="sb-titlerow"><button class="btn ghost sm" id="sbBack">← 返回</button><div class="sb-title"><h2>🏝️ 沙盒岛</h2><span class="sub">采集 · 建造 · 合成 · 探索</span></div><button class="btn ghost sm" id="sbHow">❓ 怎么玩</button></div>' +
-      '<div class="sb-inv" id="sbInv"></div>' +
-      '<div class="sb-hud"><span>🧱 放墙 <b id="sbPlaced">' + r.placed + '</b></span><span>🧺 采集 <b id="sbCollected">' + r.collected + '</b></span><span>🦴 发现 <b id="sbDisc">' + r.discovered.length + "</b></span></div></div>" +
-      '<div class="sb-mats" id="sbMats"></div>' +
-      '<div class="sb-board" id="sbBoard"></div>' +
-      '<div class="sb-legend" id="sbLegend"><span>🌊 水不能走</span><span>🌳 树→🪵</span><span>🪨 石头：走过去采 +1</span><span>🫐 莓果→喂恐龙</span><span>🦴 化石→故事</span><span>🧱 墙可拆</span></div>' +
-      '<div class="sb-msg" id="sbMsg">点格子两次确认：走路去采集，选材料再点两下放墙。</div>' +
-      '<div class="sb-actions"><button class="btn blue sm" id="sbCraft">🔨 合成木板</button><button class="btn ghost sm" id="sbFeed">🫐 喂恐龙</button><button class="btn ghost sm" id="sbNew">🌍 新岛</button></div>' +
-      '<div class="sb-stage" id="sbStage"></div>' +
-      "</div>";
-    $("sbBack").onclick = function () { stop(); App.go("home"); };
-    $("sbHow").onclick = function () { if (live && live.busy) { msg("🦕 正在走过去，等它走到再点。"); return; } showGuide(); };
-    $("sbCraft").onclick = function () { if (live && live.busy) { msg("🦕 正在走过去，等它走到再点。"); return; } craft(); };
-    $("sbFeed").onclick = function () { if (live && live.busy) { msg("🦕 正在走过去，等它走到再点。"); return; } feed(); };
-    $("sbNew").onclick = function () {
-      if (!newArm) { newArm = true; msg("再点一次「🌍 新岛」换新岛（材料和发现都保留）。"); clearTimeout(newTimer); newTimer = setTimeout(function () { newArm = false; }, 2000); return; }
-      clearTimeout(newTimer); newArm = false;
-      var old = rec(), keepInv = old.inv, keepDisc = old.discovered.slice();
-      S.state.sandbox = null; var nr = rec(); nr.inv = keepInv; nr.discovered = keepDisc; nr.seenGuide = true; save(); render();
+  var STORIES = [
+    { id: "fossil_1", title: "化石丘", text: "挖到一块骨头化石。它曾是真恐龙的一部分——慢慢挖、轻轻刷，耐心才能看见完整的样子。" },
+    { id: "fossil_2", title: "琥珀", text: "琥珀里封着一只小虫。树脂滴落的一瞬间被保存了千万年——观察细小的东西，会有大发现。" },
+    { id: "fossil_3", title: "脚印", text: "一串脚印通向湖边。跟着证据走，就能猜出谁去过哪里——先观察再下结论。" }
+  ];
+  STORIES.forEach(function (s) { s.t = s.title; s.m = s.text; });
+
+  /* ---------- 小工具 ---------- */
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function num(v, def) { var n = Number(v); return isFinite(n) ? n : (def || 0); }
+  function int(v, def, lo) { var n = Math.floor(num(v, def)); if (lo != null && n < lo) n = lo; return n; }
+  function fin(v) { return typeof v === "number" && isFinite(v); }
+  function mulberry32(a) {
+    a = (a >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), 1 | t);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    drawMats(); drawInv(); drawBoard();
-    if (!r.seenGuide) { r.seenGuide = true; save(); showGuide(); }
+  }
+  function seedOf(state) { return (state && fin(state.seed)) ? (state.seed >>> 0) : 20261217; }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  function hasTool(state, id) {
+    return !!(state && ((state.tools && state.tools[id]) || (state.gear && state.gear[id])));
+  }
+  function nextId(list, prefix) {
+    var max = 0;
+    (list || []).forEach(function (x) {
+      var m = new RegExp("^" + prefix + "(\\d+)$").exec(String(x && x.id || ""));
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    });
+    return prefix + (max + 1);
+  }
+  function costPhrase(cost) {
+    return Object.keys(cost || {}).map(function (k) {
+      var it = ITEMS[k] || { name: k };
+      return cost[k] + " 个" + it.name;
+    }).join("、");
+  }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function makeOpts(answer, explain, prompt, domain, extra) {
+    answer = Math.max(0, Math.round(Number(answer) || 0));
+    var vals = [answer];
+    var cands = [answer + 1, answer - 1, answer + 2, answer - 2, answer + 3, answer + 4, answer + 5, answer + 10, Math.floor(answer / 2), answer * 2];
+    for (var i = 0; i < cands.length && vals.length < 4; i++) {
+      var v = Math.round(cands[i]);
+      if (v >= 0 && vals.indexOf(v) === -1) vals.push(v);
+    }
+    var k = 1;
+    while (vals.length < 4) { if (vals.indexOf(answer + k) === -1) vals.push(answer + k); k++; }
+    var opts = shuffle(vals).map(function (v) { return { text: String(v), ok: v === answer }; });
+    var out = { ok: true, prompt: prompt, opts: opts, explain: explain, domain: domain || "math", answer: answer };
+    if (extra) for (var key in extra) if (Object.prototype.hasOwnProperty.call(extra, key)) out[key] = extra[key];
+    return out;
   }
 
-  function showGuide() {
-    var stage = $("sbStage");
-    if (!stage) return;
-    stage.innerHTML = '<div class="sb-modal sb-guide"><div class="sb-eq"><b>🏝️ 怎么玩沙盒岛</b></div>' +
-      '<div class="sb-guide-list">' + GUIDE_STEPS.map(function (g) {
-        return '<div class="sb-guide-row"><span class="sb-guide-ico">' + g[0] + '</span><div><b>' + esc(g[1]) + "</b><small>" + esc(g[2]) + "</small></div></div>";
-      }).join("") + "</div>" +
-      '<div class="sb-text">没有时间限制，也不会失败——想采集就采集，想盖就盖，想逛就逛。</div>' +
-      '<div class="sb-opts"><button class="sb-opt sb-go" id="sbGuideOk">开始探索 ▶</button></div></div>';
-    stage.classList.add("show");
-    $("sbGuideOk").onclick = function () { stage.classList.remove("show"); msg("先点一个格子，再点一次同一格确认。"); };
+  /* ---------- 固定种子世界生成 ---------- */
+  function genNodes(seed) {
+    var rnd = mulberry32((seed >>> 0) ^ 0x9e3779b9);
+    /* v156b：出生点附近先放 3 个可见资源点（树/石/莓果），首屏不空，孩子一进岛就知道能做什么；其余资源仍离中心≥6、彼此间距≥2.5 */
+    var nodes = [
+      { id: "tree_1", type: "tree", x: 3.2, z: 1.8 },
+      { id: "rock_1", type: "rock", x: -2.7, z: 2.8 },
+      { id: "berry_1", type: "berry", x: 1.4, z: -3.6 }
+    ];
+    var counts = [["tree", 7], ["rock", 5], ["berry", 4], ["fossil", 3]];
+    var startNo = { tree: 2, rock: 2, berry: 2, fossil: 1 };
+    function farEnough(x, z, spacing) {
+      if (Math.sqrt(x * x + z * z) < 6.0) return false;
+      for (var i = 0; i < nodes.length; i++) {
+        var dx = nodes[i].x - x, dz = nodes[i].z - z;
+        if (dx * dx + dz * dz < spacing * spacing) return false;
+      }
+      return true;
+    }
+    counts.forEach(function (pair) {
+      var type = pair[0], n = pair[1];
+      for (var i = 0; i < n; i++) {
+        var x = 0, z = 0, ok = false;
+        for (var tryN = 0; tryN < 600 && !ok; tryN++) {
+          var spacing = tryN < 420 ? 2.5 : (tryN < 540 ? 1.6 : 0.8);
+          x = round1((rnd() * 2 - 1) * 22);
+          z = round1((rnd() * 2 - 1) * 22);
+          ok = farEnough(x, z, spacing);
+        }
+        var node = { id: type + "_" + (startNo[type] + i), type: type, x: x, z: z };
+        if (type === "fossil") node.storyIndex = i;
+        nodes.push(node);
+      }
+    });
+    return nodes;
   }
 
-  function drawInv() {
-    var r = rec();
-    var el = $("sbInv");
-    if (!el) return;
-    el.innerHTML =
-      '<span class="sb-inv-item">🪵 木头 <b>' + r.inv.wood + '</b></span>' +
-      '<span class="sb-inv-item">🪨 石头 <b>' + r.inv.stone + '</b></span>' +
-      '<span class="sb-inv-item">🫐 莓果 <b>' + r.inv.berry + '</b></span>' +
-      '<span class="sb-inv-item">🟫 木板 <b>' + r.inv.plank + '</b></span>';
+  var COMMON_WILD = ["raptor", "oviraptor", "proto", "pachy", "stego", "kentro", "ankylo", "nodosaur", "dilopho", "ornitho", "styraco", "tuojiang"];
+  function genWilds(seed) {
+    var spMap = D.SPECIES || {};
+    var list = (D.SPECIES_LIST || []).filter(function (id) {
+      var sp = spMap[id];
+      return sp && !sp.myth && sp.tier >= 1 && sp.tier <= 2;
+    });
+    var common = COMMON_WILD.filter(function (id) { return list.indexOf(id) !== -1; });
+    if (common.length >= 4) list = common;
+    if (!list.length) return [];
+    var rnd = mulberry32((seed >>> 0) ^ 0x5bd1e995);
+    list = list.slice().sort();
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = list[i]; list[i] = list[j]; list[j] = t;
+    }
+    var chosen = list.slice(0, Math.min(4, list.length));
+    var wilds = [];
+    for (var w = 0; w < 8; w++) {
+      var sid = chosen[w % chosen.length];
+      var sp = spMap[sid] || {};
+      var ang = (w / 8) * Math.PI * 2 + rnd() * 0.35;
+      var rad = 8 + rnd() * 8;
+      wilds.push({
+        id: "wild_" + (w + 1), speciesId: sid, name: sp.name || sid,
+        plan: sp.plan || "rapt", tier: sp.tier || 1,
+        x: round1(Math.cos(ang) * rad), z: round1(Math.sin(ang) * rad), tameGot: 0
+      });
+    }
+    return wilds;
   }
-  function drawMats() {
-    var r = rec();
-    var el = $("sbMats");
-    if (!el) return;
-    var html = '<button class="sb-mat sb-walk' + (r.sel === "walk" ? " on" : "") + '" data-m="walk">🚶 走路</button>';
-    html += MATS.map(function (m) {
-      return '<button class="sb-mat' + (r.sel === m.id ? " on" : "") + '" data-m="' + m.id + '">' + m.e + " " + m.n + " ×" + r.inv[m.id] + "</button>";
-    }).join("");
-    el.innerHTML = html;
-    Array.prototype.forEach.call(el.children, function (b) {
-      b.onclick = function () {
-        clearPend();
-        r.sel = b.getAttribute("data-m"); save(); drawMats();
-        var m = MATS.filter(function (x) { return x.id === r.sel; })[0];
-        msg(m ? "现在是建造模式：连点两下草地/沙地放「" + m.n + "」（现在有 " + m.n + " ×" + r.inv[m.id] + "）；点「🚶 走路」回去走动。" : "现在是走路模式：点一个格子，再点一次走过去。");
+
+  /* ---------- 状态创建 / 自愈 ---------- */
+  var INV_KEYS = ["wood", "stone", "fiber", "berry", "plank"];
+  var TOOL_KEYS = ["axe", "spear"];
+  var GEAR_KEYS = ["hat", "vest", "boots"];
+  var STAT_KEYS = ["gathered", "crafted", "built", "tamed", "harvested", "bred", "fossil", "planted"];
+
+  function defaultState(seed) {
+    seed = fin(seed) ? (seed >>> 0) : 20261217;
+    var st = {
+      v: 2, seed: seed, px: 0, pz: 0,
+      inv: {}, tools: {}, gear: {},
+      seen: { crafted: {}, houseDone: false, guide: false },
+      nodes: {}, wilds: [], tamed: [], buildings: [], plots: {}, eggs: [],
+      stats: {}, breedCooldownUntil: 0,
+      discovered: [], placed: 0, collected: 0, fed: 0, digs: 0, seenGuide: false, craftWrong: false
+    };
+    INV_KEYS.forEach(function (k) { st.inv[k] = 0; });
+    TOOL_KEYS.forEach(function (k) { st.tools[k] = false; });
+    GEAR_KEYS.forEach(function (k) { st.gear[k] = false; });
+    STAT_KEYS.forEach(function (k) { st.stats[k] = 0; });
+    return st;
+  }
+
+  function ensureNodeStates(state) {
+    if (!state.nodes || typeof state.nodes !== "object" || Array.isArray(state.nodes)) state.nodes = {};
+    var all = genNodes(state.seed);
+    all.forEach(function (n) {
+      var cur = state.nodes[n.id];
+      if (!cur || typeof cur !== "object") state.nodes[n.id] = { readyAt: 0, used: false, gathers: 0 };
+      else {
+        if (!fin(cur.readyAt)) cur.readyAt = 0;
+        cur.used = !!cur.used;
+        cur.gathers = int(cur.gathers, 0, 0);
+      }
+    });
+    return all;
+  }
+
+  function normalizeState(state) {
+    if (!state || typeof state !== "object") return state;
+    state.v = 2;
+    if (!fin(state.seed)) state.seed = 20261217;
+    state.seed = state.seed >>> 0;
+    state.px = fin(state.px) ? state.px : 0;
+    state.pz = fin(state.pz) ? state.pz : 0;
+
+    if (!state.inv || typeof state.inv !== "object") state.inv = {};
+    INV_KEYS.forEach(function (k) { state.inv[k] = int(state.inv[k], 0, 0); });
+    if (!state.tools || typeof state.tools !== "object") state.tools = {};
+    TOOL_KEYS.forEach(function (k) { state.tools[k] = !!state.tools[k]; });
+    if (!state.gear || typeof state.gear !== "object") state.gear = {};
+    GEAR_KEYS.forEach(function (k) { state.gear[k] = !!state.gear[k]; });
+
+    if (!state.seen || typeof state.seen !== "object") state.seen = {};
+    if (!state.seen.crafted || typeof state.seen.crafted !== "object" || Array.isArray(state.seen.crafted)) state.seen.crafted = {};
+    state.seen.houseDone = !!state.seen.houseDone;
+    if (state.seen.guide) state.seenGuide = true;
+    state.seenGuide = !!state.seenGuide;
+    if (state.seenGuide) state.seen.guide = true;
+
+    ensureNodeStates(state);
+
+    if (!Array.isArray(state.wilds)) state.wilds = genWilds(state.seed);
+    state.wilds = state.wilds.filter(function (w) {
+      return w && typeof w === "object" && w.speciesId && D.SPECIES && D.SPECIES[w.speciesId] && !D.SPECIES[w.speciesId].myth;
+    }).map(function (w) {
+      var sp = D.SPECIES[w.speciesId];
+      return {
+        id: typeof w.id === "string" && w.id ? w.id : "wild_" + Math.random(),
+        speciesId: w.speciesId, name: w.name || sp.name, plan: w.plan || sp.plan,
+        tier: int(w.tier, sp.tier || 1, 1), x: fin(w.x) ? w.x : 0, z: fin(w.z) ? w.z : 0,
+        tameGot: int(w.tameGot, 0, 0)
       };
     });
-  }
-  function drawBoard() {
-    var r = rec();
-    var b = $("sbBoard");
-    if (!b) return;
-    var tiles = $("sbTiles");
-    if (!tiles) { b.innerHTML = '<div class="sb-tiles" id="sbTiles"></div><div class="sb-token" id="sbToken">🦕</div>'; tiles = $("sbTiles"); }
-    var html = "";
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-      var t = r.world[y * W + x];
-      html += '<button class="sb-tile t' + t + (r.px === x && r.py === y ? " here" : "") + '" data-x="' + x + '" data-y="' + y + '" style="grid-column:' + (x + 1) + ";grid-row:" + (y + 1) + '" aria-label="' + TILE_N[t] + '">' +
-        TILE_E[t] + "</button>";
-    }
-    tiles.innerHTML = html;
-    Array.prototype.forEach.call(tiles.children, function (el) {
-      el.onclick = function () { tileClick(+el.getAttribute("data-x"), +el.getAttribute("data-y")); };
+    if (!Array.isArray(state.tamed)) state.tamed = [];
+    state.tamed = state.tamed.filter(function (t) {
+      return t && typeof t === "object" && t.speciesId && D.SPECIES && D.SPECIES[t.speciesId];
+    }).map(function (t) {
+      var sp = D.SPECIES[t.speciesId] || {};
+      var out = {
+        id: typeof t.id === "string" && t.id ? t.id : "tamed_" + Math.random(),
+        speciesId: t.speciesId, name: t.name || sp.name || t.speciesId,
+        plan: t.plan || sp.plan || "rapt", tier: int(t.tier, sp.tier || 1, 1),
+        x: fin(t.x) ? t.x : 0, z: fin(t.z) ? t.z : 0, tameGot: int(t.tameGot, 0, 0)
+      };
+      if (t.baby) out.baby = true;
+      if (fin(t.bornAt)) out.bornAt = t.bornAt;
+      return out;
     });
-    moveToken();
-  }
-  function moveToken() {
-    var r = rec(), tk = $("sbToken");
-    if (tk) { tk.style.left = ((r.px + 0.5) / W * 100) + "%"; tk.style.top = ((r.py + 0.5) / H * 100) + "%"; }
-    var tiles = $("sbTiles");
-    if (tiles) Array.prototype.forEach.call(tiles.children, function (el) {
-      if (el.classList) el.classList.toggle("here", +el.getAttribute("data-x") === r.px && +el.getAttribute("data-y") === r.py);
+
+    if (!Array.isArray(state.buildings)) state.buildings = [];
+    state.buildings = state.buildings.filter(function (b) {
+      return b && typeof b === "object" && (b.pieceId || b.piece) && PIECES[b.pieceId || b.piece];
+    }).map(function (b) {
+      var pid = b.pieceId || b.piece;
+      return {
+        id: typeof b.id === "string" && b.id ? b.id : "bld_" + Math.random(),
+        pieceId: pid, piece: pid, name: (PIECES[pid] || {}).name || pid,
+        x: fin(b.x) ? b.x : 0, z: fin(b.z) ? b.z : 0, rot: fin(b.rot) ? b.rot : 0
+      };
     });
-  }
-  function clearPend() {
-    if (pendTimer) { clearTimeout(pendTimer); pendTimer = null; }
-    var el = document.querySelector(".sb-tile.sb-pend"); if (el && el.classList) el.classList.remove("sb-pend");
-    pending = null;
-  }
-  function markPend(x, y) {
-    var el = document.querySelector('.sb-tile[data-x="' + x + '"][data-y="' + y + '"]');
-    if (el && el.classList) el.classList.add("sb-pend");
-  }
-  function planFor(x, y, t, r) {
-    if (t === 7 || t === 8 || t === 9) {
-      var back = t === 7 ? "木墙→木头" : t === 8 ? "石墙→石头" : "木板→木板";
-      return { label: "拆掉" + TILE_N[t] + "（" + back + "收回）", run: function () { act(x, y); } };
-    }
-    if (t === 4) return { label: "走过去采木头 +1 🪵", run: function () { goTo(x, y); } };
-    if (t === 3) return { label: "走过去采石头 +1 🪨", run: function () { goTo(x, y); } };
-    if (t === 5) return { label: "走过去采莓果 +1 🫐", run: function () { goTo(x, y); } };
-    if (t === 6) return { label: "走过去挖化石、听故事", run: function () { goTo(x, y); } };
-    // t === 0 草地 / 2 沙地
-    if (r.sel !== "walk") {
-      var m = MATS.filter(function (z) { return z.id === r.sel; })[0];
-      if (x === r.px && y === r.py) return { noArm: true, run: function () { msg("你正站在这格上，先走到别处再放材料。"); } };
-      if (r.inv[m.id] <= 0) return { noArm: true, run: function () { msg("没有" + m.n + "了——先去采材料（树→木头、石头→石头），或用「🔨 合成木板」。"); } };
-      return { label: "放下" + m.n + "（用 1，库存 " + r.inv[m.id] + "）", run: function () { act(x, y); } };
-    }
-    return { label: "走过去（" + TILE_N[t] + "）", run: function () { goTo(x, y); } };
-  }
-  function tileClick(x, y) {
-    if (!live) return;
-    var r = rec();
-    if (pending && pending.x === x && pending.y === y) {
-      var run = pending.run; clearTimeout(pendTimer); clearPend(); run(); return;
-    }
-    clearPend();
-    var t = r.world[y * W + x];
-    if (t === 1) { msg("🌊 那是水，走不过去哦。换个格子试试。"); return; }
-    var plan = planFor(x, y, t, r);
-    if (!plan) return;
-    if (plan.noArm) { plan.run(); return; }
-    pending = { x: x, y: y, run: plan.run };
-    markPend(x, y);
-    msg("再点一次同一格：" + plan.label + "。");
-    clearTimeout(pendTimer); pendTimer = setTimeout(clearPend, 2500);
-  }
-  function msg(s) { var m = $("sbMsg"); if (m) m.textContent = s; }
-  function syncHud() {
-    var r = rec();
-    if ($("sbPlaced")) $("sbPlaced").textContent = r.placed;
-    if ($("sbCollected")) $("sbCollected").textContent = r.collected;
-    if ($("sbDisc")) $("sbDisc").textContent = r.discovered.length;
-    drawInv(); drawMats();
+
+    if (!state.plots || typeof state.plots !== "object" || Array.isArray(state.plots)) state.plots = {};
+    Object.keys(state.plots).forEach(function (k) {
+      var pl = state.plots[k];
+      if (!pl || typeof pl !== "object" || !fin(pl.plantedAt)) { delete state.plots[k]; return; }
+      if (!fin(pl.ripeAt)) pl.ripeAt = fin(pl.readyAt) ? pl.readyAt : (pl.plantedAt + PLOT_GROW_MS);
+      delete pl.readyAt;
+      pl.crop = pl.crop || "berry";
+    });
+
+    if (!Array.isArray(state.eggs)) state.eggs = [];
+    state.eggs = state.eggs.filter(function (e) {
+      return e && typeof e === "object" && e.speciesId && D.SPECIES && D.SPECIES[e.speciesId] && fin(e.hatchAt);
+    }).map(function (e) {
+      var out = {
+        id: typeof e.id === "string" && e.id ? e.id : "egg_" + Math.random(),
+        speciesId: e.speciesId, x: fin(e.x) ? e.x : 0, z: fin(e.z) ? e.z : 0,
+        hatchAt: e.hatchAt, laidAt: fin(e.laidAt) ? e.laidAt : (e.hatchAt - EGG_HATCH_MS)
+      };
+      if (e.nestId) out.nestId = e.nestId;
+      return out;
+    });
+
+    if (!state.stats || typeof state.stats !== "object") state.stats = {};
+    STAT_KEYS.forEach(function (k) { state.stats[k] = int(state.stats[k], 0, 0); });
+    state.breedCooldownUntil = fin(state.breedCooldownUntil) ? state.breedCooldownUntil : 0;
+
+    if (!Array.isArray(state.discovered)) state.discovered = [];
+    state.discovered = state.discovered.filter(function (x) { return typeof x === "string" && x; });
+    state.placed = int(state.placed, 0, 0);
+    state.collected = int(state.collected, 0, 0);
+    state.fed = int(state.fed, 0, 0);
+    state.digs = int(state.digs, 0, 0);
+    state.craftWrong = !!state.craftWrong;
+    return state;
   }
 
-  function blocked(t) { return t === 1 || t === 7 || t === 8 || t === 9; }
-  function bfs(sx, sy, tx, ty) {
-    var r = rec();
-    if (tx < 0 || ty < 0 || tx >= W || ty >= H) return null;
-    if (blocked(r.world[ty * W + tx])) return null;
-    var prev = {}, q = [[sx, sy]], seen = {};
-    seen[sy * W + sx] = true;
-    while (q.length) {
-      var c = q.shift(), x = c[0], y = c[1];
-      if (x === tx && y === ty) {
-        var path = [], k = ty * W + tx;
-        while (k !== sy * W + sx) { path.unshift([k % W, Math.floor(k / W)]); k = prev[k]; }
-        return path;
-      }
-      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
-        var nx = x + d[0], ny = y + d[1];
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H) return;
-        var nk = ny * W + nx;
-        if (seen[nk] || blocked(r.world[nk])) return;
-        seen[nk] = true; prev[nk] = y * W + x; q.push([nx, ny]);
-      });
+  function createState(oldState, seed) {
+    var old = (oldState && typeof oldState === "object") ? oldState : {};
+    var sd = fin(seed) ? seed : (fin(old.seed) ? old.seed : 20261217);
+    var st = defaultState(sd);
+    // 旧 2D 存档字段：inv wood/stone/berry/plank、discovered、placed、collected、fed、digs、seenGuide
+    if (old.inv && typeof old.inv === "object") {
+      INV_KEYS.forEach(function (k) { if (fin(old.inv[k])) st.inv[k] = Math.max(0, Math.floor(old.inv[k])); });
+    }
+    if (Array.isArray(old.discovered)) st.discovered = old.discovered.filter(function (x) { return typeof x === "string" && x; });
+    if (fin(old.placed)) st.placed = Math.max(0, Math.floor(old.placed));
+    if (fin(old.collected)) st.collected = Math.max(0, Math.floor(old.collected));
+    if (fin(old.fed)) st.fed = Math.max(0, Math.floor(old.fed));
+    if (fin(old.digs)) st.digs = Math.max(0, Math.floor(old.digs));
+    if (old.seenGuide === true) { st.seenGuide = true; st.seen.guide = true; }
+    if (old.seen && typeof old.seen === "object") {
+      if (old.seen.crafted && typeof old.seen.crafted === "object") st.seen.crafted = Object.assign({}, old.seen.crafted);
+      st.seen.houseDone = !!old.seen.houseDone;
+      if (old.seen.guide) st.seen.guide = true;
+    }
+    if (old.tools && typeof old.tools === "object") TOOL_KEYS.forEach(function (k) { st.tools[k] = !!old.tools[k]; });
+    if (old.gear && typeof old.gear === "object") GEAR_KEYS.forEach(function (k) { st.gear[k] = !!old.gear[k]; });
+    if (fin(old.px)) st.px = old.px;
+    if (fin(old.pz)) st.pz = old.pz;
+    if (Array.isArray(old.wilds)) st.wilds = old.wilds;
+    if (Array.isArray(old.tamed)) st.tamed = old.tamed;
+    if (Array.isArray(old.buildings)) st.buildings = old.buildings;
+    if (old.plots && typeof old.plots === "object") st.plots = old.plots;
+    if (Array.isArray(old.eggs)) st.eggs = old.eggs;
+    if (old.stats && typeof old.stats === "object") st.stats = Object.assign({}, old.stats);
+    if (fin(old.breedCooldownUntil)) st.breedCooldownUntil = old.breedCooldownUntil;
+    if (!Array.isArray(old.wilds)) st.wilds = genWilds(sd);
+    return normalizeState(st);
+  }
+
+  /* ---------- 采集 ---------- */
+  function resolveNode(state, node) {
+    if (!node) return null;
+    if (typeof node === "string") {
+      var all = genNodes(seedOf(state));
+      for (var i = 0; i < all.length; i++) if (all[i].id === node) return all[i];
+      return null;
+    }
+    if (typeof node === "object" && node.type && NODE_DEFS[node.type]) {
+      return { id: node.id || (node.type + "_x"), type: node.type, x: fin(node.x) ? node.x : 0, z: fin(node.z) ? node.z : 0, storyIndex: node.storyIndex };
     }
     return null;
   }
 
-  function goTo(tx, ty) {
-    if (!live) return;
-    var r = rec();
-    if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; }
-    var path = bfs(r.px, r.py, tx, ty);
-    if (!path) {
-      var tt = r.world[ty * W + tx];
-      if (tt === 7 || tt === 8 || tt === 9) { act(tx, ty); return; }
-      msg("那里走不过去（水或墙挡路），换个格子试试。");
-      return;
-    }
-    if (!path.length) { act(tx, ty); return; }
-    live.busy = true;
-    var i = 0;
-    function step() {
-      if (!live) return;
-      if (i >= path.length) { live.busy = false; act(tx, ty); return; }
-      r.px = path[i][0]; r.py = path[i][1]; i++;
-      moveToken();
-      walkTimer = setTimeout(step, 150);
-    }
-    step();
+  function nodeReady(state, node, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var n = resolveNode(state, node);
+    if (!n) return { ok: false, reason: "bad_node" };
+    var def = NODE_DEFS[n.type];
+    now = fin(now) ? now : Date.now();
+    var ns = state.nodes[n.id] || { readyAt: 0, used: false };
+    var ready = def.oneTime ? !ns.used : (now >= (ns.readyAt || 0));
+    return {
+      ok: true, ready: ready, nodeId: n.id, type: n.type,
+      cooldownUntil: ns.readyAt || 0,
+      remainingMs: ready ? 0 : Math.max(0, (def.oneTime ? 0 : (ns.readyAt || 0) - now)),
+      used: !!ns.used
+    };
   }
 
-  function act(tx, ty) {
-    var r = rec();
-    var idx = ty * W + tx;
-    var t = r.world[idx];
-    if (t === 4) { r.inv.wood++; r.collected++; r.world[idx] = 0; msg("🪵 采到木头 +1（共 " + r.inv.wood + "）"); }
-    else if (t === 3) { r.inv.stone++; r.collected++; r.world[idx] = 0; msg("🪨 采到石头 +1（共 " + r.inv.stone + "）"); }
-    else if (t === 5) { r.inv.berry++; r.collected++; r.world[idx] = 0; msg("🫐 采到莓果 +1（共 " + r.inv.berry + "）"); }
-    else if (t === 6) {
-      r.world[idx] = 0;
-      r.digs = (r.digs || 0) + 1;
-      var d = DISC_STORIES[(r.digs - 1) % DISC_STORIES.length];
-      var isNew = r.discovered.indexOf(d.t) === -1;
-      if (isNew) { r.discovered.push(d.t); S.grantStars(2, "sandbox-discovery"); }
-      showStory(d);
-      msg(isNew ? "🦴 新发现：" + d.t + "！" : "🦴 又见到「" + d.t + "」，故事还记得吗？（重复发现不再发星）");
-    }
-    else if (t === 7 || t === 8 || t === 9) {
-      var back = t === 7 ? "wood" : t === 8 ? "stone" : "plank";
-      r.world[idx] = 0; r.inv[back]++; r.placed = Math.max(0, r.placed - 1);
-      msg("🧹 拆掉了，材料收回（现在 " + (back === "wood" ? "木头 " + r.inv.wood : back === "stone" ? "石头 " + r.inv.stone : "木板 " + r.inv.plank) + "）。可以重新规划，不用换新岛。");
-    }
-    else if (t === 0 || t === 2) {
-      var m = MATS.filter(function (x) { return x.id === r.sel; })[0];
-      if (!m) { msg("走到了" + TILE_N[t] + "。"); }
-      else if (tx === r.px && ty === r.py) { msg("你正站在这格上，先走开一格再放，别把自己封进墙里。"); }
-      else if (r.inv[m.id] > 0) { r.inv[m.id]--; r.world[idx] = m.code; r.placed++; msg("🧱 放下 " + m.n + "（剩 " + r.inv[m.id] + "）"); }
-      else msg("没有 " + m.n + " 了——树给木头、石头给石头，木板要合成（🔨）。");
-    }
-    save(); drawBoard(); syncHud();
-  }
+  function gather(state, node, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var n = resolveNode(state, node);
+    if (!n) return { ok: false, reason: "bad_node" };
+    var def = NODE_DEFS[n.type];
+    now = fin(now) ? now : Date.now();
+    var st = state.nodes[n.id];
+    if (!st) { st = state.nodes[n.id] = { readyAt: 0, used: false, gathers: 0 }; }
 
-  function feed() {
-    var r = rec();
-    if (r.inv.berry <= 0) { msg("还没有莓果——走到 🫐 莓果丛上采一些，再来喂恐龙。"); return; }
-    r.inv.berry--; r.fed = (r.fed || 0) + 1; save(); syncHud();
-    msg("🦕 啊呜！真好吃～ 已经喂了 " + r.fed + " 颗莓果。");
-    if (App && App.hearts) { try { App.hearts(); } catch (e) {} }
-  }
-
-  function showStory(d) {
-    var stage = $("sbStage");
-    if (!stage) return;
-    stage.innerHTML = '<div class="sb-modal"><div class="sb-eq"><b>🦴 ' + esc(d.t) + '</b></div><div class="sb-text">' + esc(d.m) + "</div>" +
-      '<div class="sb-opts"><button class="sb-opt sb-go" id="sbOk">记住啦</button></div></div>';
-    stage.classList.add("show");
-    $("sbOk").onclick = function () { stage.classList.remove("show"); };
-  }
-
-  function craft() {
-    var r = rec();
-    var rc = RECIPES[0];
-    if (r.inv.wood < rc.cost.wood) { msg("合成木板要 2 根木头，你现在只有 " + r.inv.wood + " 根——先去采树（🌳）。"); return; }
-    var stage = $("sbStage");
-    if (!stage) return;
-    var have = r.inv.wood, use = rc.cost.wood;
-    var res = have - use;
-    var opts = [res], g = 0;
-    while (opts.length < 4 && g++ < 60) { var d = res + (Math.floor(rnd() * 7) - 3); if (d !== res && d >= 0 && opts.indexOf(d) === -1) opts.push(d); }
-    while (opts.length < 4) opts.push(res + opts.length + 1);
-    opts.sort(function () { return rnd() - 0.5; });
-    var first = !r.craftWrong;
-    stage.innerHTML = '<div class="sb-modal"><div class="sb-eq"><b>' + have + '</b><span class="sb-op">−</span><b>' + use + '</b><span class="sb-op">=</span><b class="sb-res">?</b></div>' +
-      '<div class="sb-text">你有 ' + have + ' 根木头，合成木板用掉 ' + use + ' 根，还剩几根？</div>' +
-      '<div class="sb-opts">' + opts.map(function (o) { return '<button class="sb-opt" data-v="' + o + '">' + o + "</button>"; }).join("") + "</div>" +
-      '<div class="sb-fb"></div>' +
-      '<button class="btn ghost sm" id="sbCraftCancel" style="margin-top:8px">先不合成</button></div>';
-    stage.classList.add("show");
-    $("sbCraftCancel").onclick = function () { stage.classList.remove("show"); msg("先不合成，材料都还在。"); };
-    Array.prototype.forEach.call(stage.querySelectorAll(".sb-opt"), function (btn) {
-      btn.onclick = function () {
-        var v = +btn.getAttribute("data-v");
-        if (v === res) {
-          if (first) { S.addStars(1, "sandbox-craft"); }
-          /* 首次答对已由 addStars 记今日答对；答错过再答对也要记一次 */
-          if (S.recordAnswer) S.recordAnswer("math", true, !first);
-          r.craftWrong = false;
-          r.inv.wood -= rc.cost.wood; r.inv.plank++;
-          save(); syncHud();
-          stage.classList.remove("show");
-          msg("🔨 合成成功：木板 +1（共 " + r.inv.plank + "）");
-        } else {
-          first = false;
-          r.craftWrong = true;
-          if (S.recordAnswer) S.recordAnswer("math", false);
-          save();
-          stage.querySelector(".sb-fb").textContent = "再想想：" + have + " − " + use + "。可以掰手指。";
-          btn.disabled = true;
-        }
+    if (def.oneTime) {
+      if (st.used) return { ok: false, reason: "used", nodeId: n.id, type: n.type };
+      st.used = true; st.gathers++;
+      var story = STORIES[(n.storyIndex != null ? n.storyIndex : 0) % STORIES.length];
+      var first = state.discovered.indexOf(story.title) === -1;
+      if (first) state.discovered.push(story.title);
+      state.digs = (state.digs || 0) + 1;
+      state.collected = (state.collected || 0) + 1;
+      state.stats.gathered++;
+      state.stats.fossil++;
+      return {
+        ok: true, nodeId: n.id, type: "fossil", yields: {}, got: {},
+        story: story, firstDiscovery: first, discovered: story.title,
+        cooldownUntil: 0, collected: state.collected
       };
+    }
+
+    if (now < (st.readyAt || 0)) {
+      return { ok: false, reason: "cooldown", nodeId: n.id, type: n.type, remainingMs: Math.max(0, (st.readyAt || 0) - now), cooldownUntil: st.readyAt || 0 };
+    }
+
+    var got = {}, bonus = {}, usedTool = null;
+    Object.keys(def.yields || {}).forEach(function (k) { got[k] = def.yields[k]; });
+    if (def.bonusTool && hasTool(state, def.bonusTool)) {
+      usedTool = def.bonusTool;
+      Object.keys(def.bonusAdd || {}).forEach(function (k) { bonus[k] = def.bonusAdd[k]; got[k] = (got[k] || 0) + def.bonusAdd[k]; });
+    }
+    Object.keys(got).forEach(function (k) {
+      if (INV_KEYS.indexOf(k) === -1) return;
+      state.inv[k] = (state.inv[k] || 0) + got[k];
+    });
+    st.gathers = (st.gathers || 0) + 1;
+    st.used = false;
+    st.readyAt = now + def.cooldown;
+    state.collected = (state.collected || 0) + 1;
+    state.stats.gathered++;
+    return {
+      ok: true, nodeId: n.id, type: n.type, yields: got, got: got, bonus: bonus,
+      tool: usedTool, cooldownUntil: st.readyAt, collected: state.collected, inv: state.inv
+    };
+  }
+
+  /* ---------- 合成 ---------- */
+  function missingFor(state, cost) {
+    var miss = {};
+    Object.keys(cost || {}).forEach(function (k) {
+      var have = (state.inv && state.inv[k]) || 0;
+      if (have < cost[k]) miss[k] = cost[k] - have;
+    });
+    return miss;
+  }
+
+  function canCraft(state, recipeId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var r = RECIPES[recipeId];
+    if (!r) return { ok: false, reason: "bad_recipe", recipeId: recipeId };
+    if (r.kind === "tool" && state.tools[recipeId]) return { ok: false, can: false, reason: "owned", recipeId: recipeId, recipe: r };
+    if (r.kind === "gear" && state.gear[recipeId]) return { ok: false, can: false, reason: "owned", recipeId: recipeId, recipe: r };
+    var miss = missingFor(state, r.cost);
+    if (Object.keys(miss).length) return { ok: false, can: false, reason: "missing", missing: miss, cost: r.cost, recipeId: recipeId, recipe: r };
+    return { ok: true, can: true, missing: {}, cost: r.cost, recipeId: recipeId, recipe: r };
+  }
+
+  function applyCraft(state, recipeId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var chk = canCraft(state, recipeId);
+    if (!chk.ok) return chk;
+    var r = RECIPES[recipeId];
+    Object.keys(r.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) - r.cost[k]; });
+    if (r.kind === "tool") state.tools[recipeId] = true;
+    else if (r.kind === "gear") state.gear[recipeId] = true;
+    else state.inv[recipeId] = (state.inv[recipeId] || 0) + 1;
+    var first = !state.seen.crafted[recipeId];
+    state.seen.crafted[recipeId] = true;
+    state.stats.crafted++;
+    return {
+      ok: true, recipeId: recipeId, recipe: r, item: r, cost: r.cost,
+      firstTime: first, inv: state.inv, tools: state.tools, gear: state.gear
+    };
+  }
+
+  /* ---------- 建造 ---------- */
+  function pieceById(pieceId) { return PIECES[pieceId] || null; }
+
+  function houseCounts(state) {
+    var walls = 0, roofs = 0, floors = 0;
+    (state.buildings || []).forEach(function (b) {
+      var p = PIECES[b.pieceId || b.piece];
+      if (!p) return;
+      if (p.kind === "wall") walls++;
+      else if (p.kind === "roof") roofs++;
+      else if (p.kind === "floor") floors++;
+    });
+    return { walls: walls, roofs: roofs, floors: floors };
+  }
+
+  function applyBuild(state, pieceId, x, z, rot) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var p = PIECES[pieceId];
+    if (!p) return { ok: false, reason: "bad_piece", pieceId: pieceId };
+    if (!fin(x) || !fin(z)) return { ok: false, reason: "bad_position" };
+    var miss = missingFor(state, p.cost);
+    if (Object.keys(miss).length) return { ok: false, reason: "missing", missing: miss, cost: p.cost, pieceId: pieceId };
+    Object.keys(p.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) - p.cost[k]; });
+    var bid = nextId(state.buildings, "bld_");
+    var b = { id: bid, pieceId: pieceId, piece: pieceId, name: p.name, x: num(x), z: num(z), rot: num(rot) };
+    state.buildings.push(b);
+    state.placed = (state.placed || 0) + 1;
+    state.stats.built++;
+    var hc = houseCounts(state);
+    var done = hc.walls >= 4 && hc.roofs >= 1 && hc.floors >= 1;
+    var just = done && !state.seen.houseDone;
+    if (just) state.seen.houseDone = true;
+    return {
+      ok: true, building: b, piece: p, houseJustCompleted: just, houseDone: !!state.seen.houseDone,
+      counts: hc, inv: state.inv
+    };
+  }
+
+  function removeBuilding(state, id) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var idx = -1;
+    for (var i = 0; i < state.buildings.length; i++) if (state.buildings[i].id === id) { idx = i; break; }
+    if (idx < 0) return { ok: false, reason: "not_found", id: id };
+    var b = state.buildings[idx];
+    var p = PIECES[b.pieceId || b.piece];
+    if (b.pieceId === "farm" || (p && p.kind === "farm")) {
+      var pl = state.plots[id];
+      if (pl && fin(pl.plantedAt)) return { ok: false, reason: "crop", hint: "农田里还有作物，收割后再拆。", id: id };
+    }
+    if (b.pieceId === "nest" || (p && p.kind === "nest")) {
+      var hasEgg = state.eggs.some(function (e) { return e.nestId === id || (Math.abs(e.x - b.x) < 0.01 && Math.abs(e.z - b.z) < 0.01); });
+      if (hasEgg) return { ok: false, reason: "egg", hint: "恐龙窝里还有蛋，孵化后再拆。", id: id };
+    }
+    state.buildings.splice(idx, 1);
+    if (state.plots[id]) delete state.plots[id];
+    var refund = {};
+    Object.keys(p.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) + p.cost[k]; refund[k] = p.cost[k]; });
+    state.placed = Math.max(0, (state.placed || 0) - 1);
+    return { ok: true, id: id, building: b, refund: refund, piece: p, inv: state.inv };
+  }
+
+  /* ---------- 农田 / 种植 ---------- */
+  function findBuilding(state, id) {
+    for (var i = 0; i < (state.buildings || []).length; i++) if (state.buildings[i].id === id) return state.buildings[i];
+    return null;
+  }
+
+  function plant(state, farmId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var farm = findBuilding(state, farmId);
+    if (!farm || (farm.pieceId || farm.piece) !== "farm") return { ok: false, reason: "no_farm", farmId: farmId };
+    var cur = state.plots[farmId];
+    if (cur && fin(cur.plantedAt)) return { ok: false, reason: "occupied", farmId: farmId };
+    if ((state.inv.berry || 0) < 1) return { ok: false, reason: "no_berry", farmId: farmId };
+    now = fin(now) ? now : Date.now();
+    state.inv.berry -= 1;
+    var plot = { crop: "berry", plantedAt: now, ripeAt: now + PLOT_GROW_MS };
+    state.plots[farmId] = plot;
+    state.stats.planted++;
+    return { ok: true, farmId: farmId, plot: plot, ripeAt: plot.ripeAt, berries: state.inv.berry };
+  }
+
+  function plotStage(plot, now) {
+    now = fin(now) ? now : Date.now();
+    if (!plot || typeof plot !== "object" || !fin(plot.plantedAt)) {
+      return { ok: true, stage: 0, mature: false, empty: true, remainingMs: 0, ripeAt: 0, elapsedMs: 0 };
+    }
+    var ripeAt = fin(plot.ripeAt) ? plot.ripeAt : (fin(plot.readyAt) ? plot.readyAt : plot.plantedAt + PLOT_GROW_MS);
+    var elapsed = Math.max(0, now - plot.plantedAt);
+    var remaining = Math.max(0, ripeAt - now);
+    var stage = remaining <= 0 ? 3 : (elapsed < 7000 ? 1 : 2);
+    return {
+      ok: true, stage: stage, mature: stage === 3, empty: false,
+      remainingMs: remaining, ripeAt: ripeAt, elapsedMs: elapsed
+    };
+  }
+
+  function harvest(state, farmId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var farm = findBuilding(state, farmId);
+    if (!farm || (farm.pieceId || farm.piece) !== "farm") return { ok: false, reason: "no_farm", farmId: farmId };
+    var plot = state.plots[farmId];
+    if (!plot || !fin(plot.plantedAt)) return { ok: false, reason: "empty", farmId: farmId };
+    now = fin(now) ? now : Date.now();
+    var ps = plotStage(plot, now);
+    if (!ps.mature) return { ok: false, reason: "not_ready", farmId: farmId, remainingMs: ps.remainingMs, stage: ps.stage };
+    var vest = state.gear.vest ? 1 : 0;
+    var yieldN = 3 + vest;
+    state.inv.berry = (state.inv.berry || 0) + yieldN;
+    delete state.plots[farmId];
+    state.stats.harvested++;
+    return { ok: true, farmId: farmId, yield: yieldN, vest: vest, got: { berry: yieldN }, berries: state.inv.berry };
+  }
+
+  /* ---------- 驯服 ---------- */
+  function findWild(state, wildId) {
+    for (var i = 0; i < (state.wilds || []).length; i++) if (state.wilds[i].id === wildId) return state.wilds[i];
+    return null;
+  }
+
+  function tameNeed(state, wildId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var w = findWild(state, wildId);
+    if (!w) return { ok: false, reason: "not_found", wildId: wildId };
+    var tier = clamp(int(w.tier, 1, 1), 1, 4);
+    var base = WILD_TIERS[tier - 1];
+    var spear = hasTool(state, "spear");
+    var need = Math.max(2, base - (spear ? 1 : 0));
+    var got = clamp(int(w.tameGot, 0, 0), 0, need);
+    return { ok: true, wildId: wildId, tier: tier, base: base, need: need, spear: spear, got: got, remaining: need - got };
+  }
+
+  function tameCorrect(state, wildId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var q = tameNeed(state, wildId);
+    if (!q.ok) return q;
+    var w = findWild(state, wildId);
+    var got = Math.min(q.need, q.got + 1);
+    w.tameGot = got;
+    return { ok: true, wildId: wildId, got: got, need: q.need, done: got >= q.need, remaining: q.need - got };
+  }
+
+  function finishTame(state, wildId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var q = tameNeed(state, wildId);
+    if (!q.ok) return q;
+    if (q.got < q.need) return { ok: false, reason: "not_done", wildId: wildId, got: q.got, need: q.need };
+    var idx = -1;
+    for (var i = 0; i < state.wilds.length; i++) if (state.wilds[i].id === wildId) { idx = i; break; }
+    var w = state.wilds[idx];
+    state.wilds.splice(idx, 1);
+    var entry = { id: w.id, speciesId: w.speciesId, name: w.name, plan: w.plan, tier: w.tier, x: w.x, z: w.z, tameGot: 0 };
+    state.tamed.push(entry);
+    state.stats.tamed++;
+    return { ok: true, wildId: wildId, tamed: entry, tamedCount: state.tamed.length };
+  }
+
+  /* ---------- 繁殖 ---------- */
+  function findNest(state) {
+    for (var i = 0; i < (state.buildings || []).length; i++) {
+      var b = state.buildings[i];
+      if ((b.pieceId || b.piece) === "nest") return b;
+    }
+    return null;
+  }
+
+  function breedStatus(state, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    now = fin(now) ? now : Date.now();
+    var nest = findNest(state);
+    var hasNest = !!nest;
+    var berries = state.inv.berry || 0;
+    var cdUntil = fin(state.breedCooldownUntil) ? state.breedCooldownUntil : 0;
+    var cooling = now < cdUntil;
+    var groups = {};
+    state.tamed.forEach(function (t) {
+      if (!groups[t.speciesId]) {
+        var sp = (D.SPECIES || {})[t.speciesId] || {};
+        groups[t.speciesId] = { speciesId: t.speciesId, name: sp.name || t.name || t.speciesId, count: 0 };
+      }
+      groups[t.speciesId].count++;
+    });
+    var species = Object.keys(groups).map(function (sid) {
+      var g = groups[sid];
+      var paired = g.count >= 2;
+      var reason = !paired ? "need_pair" : (!hasNest ? "no_nest" : (berries < 2 ? "no_berry" : (cooling ? "cooldown" : null)));
+      return { speciesId: sid, name: g.name, count: g.count, paired: paired, ready: !reason, reason: reason };
+    });
+    var readySpecies = species.filter(function (x) { return x.ready; }).map(function (x) { return x.speciesId; });
+    return {
+      ok: true, now: now, hasNest: hasNest, nestId: nest ? nest.id : null, nest: nest,
+      berries: berries, cooldownUntil: cdUntil, coolingDown: cooling,
+      cooldownRemainingMs: cooling ? Math.max(0, cdUntil - now) : 0,
+      species: species, readySpecies: readySpecies, canBreed: readySpecies.length > 0
+    };
+  }
+
+  function breedEgg(state, speciesId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    now = fin(now) ? now : Date.now();
+    if (!D.SPECIES || !D.SPECIES[speciesId]) return { ok: false, reason: "bad_species", speciesId: speciesId };
+    var count = state.tamed.filter(function (t) { return t.speciesId === speciesId; }).length;
+    if (count < 2) return { ok: false, reason: "need_pair", speciesId: speciesId, count: count };
+    var nest = findNest(state);
+    if (!nest) return { ok: false, reason: "no_nest" };
+    if ((state.inv.berry || 0) < 2) return { ok: false, reason: "no_berry", berries: state.inv.berry || 0 };
+    if (now < (state.breedCooldownUntil || 0)) {
+      return { ok: false, reason: "cooldown", cooldownUntil: state.breedCooldownUntil, remainingMs: Math.max(0, state.breedCooldownUntil - now) };
+    }
+    state.inv.berry -= 2;
+    var egg = {
+      id: nextId(state.eggs, "egg_"), speciesId: speciesId,
+      x: nest.x, z: nest.z, laidAt: now, hatchAt: now + EGG_HATCH_MS, nestId: nest.id
+    };
+    state.eggs.push(egg);
+    state.breedCooldownUntil = now + BREED_COOLDOWN_MS;
+    return { ok: true, egg: egg, speciesId: speciesId, cooldownUntil: state.breedCooldownUntil, hatchAt: egg.hatchAt, berries: state.inv.berry };
+  }
+
+  function hatchEgg(state, eggId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    now = fin(now) ? now : Date.now();
+    var idx = -1;
+    for (var i = 0; i < state.eggs.length; i++) if (state.eggs[i].id === eggId) { idx = i; break; }
+    if (idx < 0) return { ok: false, reason: "not_found", eggId: eggId };
+    var egg = state.eggs[idx];
+    if (now < egg.hatchAt) return { ok: false, reason: "not_ready", eggId: eggId, remainingMs: Math.max(0, egg.hatchAt - now), hatchAt: egg.hatchAt };
+    var sp = (D.SPECIES || {})[egg.speciesId] || {};
+    state.eggs.splice(idx, 1);
+    var baby = {
+      id: nextId(state.tamed, "tamed_"), speciesId: egg.speciesId,
+      name: sp.name || egg.speciesId, plan: sp.plan || "rapt", tier: sp.tier || 1,
+      x: egg.x, z: egg.z, tameGot: 0, baby: true, bornAt: now
+    };
+    state.tamed.push(baby);
+    state.stats.bred++;
+    return { ok: true, eggId: eggId, egg: egg, baby: baby, tamedCount: state.tamed.length };
+  }
+
+  /* ---------- 学习题（仅两题：合成库存题 / 小屋周长面积题） ---------- */
+  function makeCraftQuestion(state, recipeId, grade) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    normalizeState(state);
+    var r = RECIPES[recipeId];
+    if (!r) return { ok: false, reason: "bad_recipe", recipeId: recipeId };
+    grade = int(grade, 1, 1);
+    var keys = Object.keys(r.cost);
+    var mat = keys[0];
+    var need = r.cost[mat];
+    var have = state.inv[mat] || 0;
+    var name = (ITEMS[mat] || {}).name || mat;
+    var prompt, answer, explain;
+    if (grade <= 2) {
+      if (have >= need) {
+        answer = have - need;
+        prompt = "你有 " + have + " 个" + name + "，做 1 份" + r.name + "要用 " + need + " 个，做完还剩多少个？";
+        explain = have + " − " + need + " = " + answer + "，还剩 " + answer + " 个" + name + "。";
+      } else {
+        answer = need - have;
+        prompt = "做 1 份" + r.name + "要用 " + need + " 个" + name + "，你现在有 " + have + " 个，还差多少个？";
+        explain = need + " − " + have + " = " + answer + "，还差 " + answer + " 个" + name + "。";
+      }
+    } else if (keys.length >= 2) {
+      var k = grade >= 5 ? 3 : 2;
+      var one = keys.reduce(function (a, key) { return a + r.cost[key]; }, 0);
+      answer = one * k;
+      prompt = "做 " + k + " 份" + r.name + "，每份要 " + costPhrase(r.cost) + "，一共要多少个材料？";
+      explain = "每份 " + one + " 个材料，" + k + " 份就是 " + one + " × " + k + " = " + answer + " 个。";
+    } else {
+      var k2 = grade >= 5 ? 3 : 2;
+      var needAll = need * k2;
+      if (have >= needAll) {
+        answer = have - needAll;
+        prompt = "你有 " + have + " 个" + name + "，做 " + k2 + " 份" + r.name + "要用 " + needAll + " 个，做完还剩多少个？";
+        explain = need + " × " + k2 + " = " + needAll + "，" + have + " − " + needAll + " = " + answer + "。";
+      } else {
+        answer = needAll - have;
+        prompt = "做 " + k2 + " 份" + r.name + "要用 " + needAll + " 个" + name + "，你现在有 " + have + " 个，还差多少个？";
+        explain = need + " × " + k2 + " = " + needAll + "，" + needAll + " − " + have + " = " + answer + "。";
+      }
+    }
+    return makeOpts(answer, explain, prompt, "math", { recipeId: recipeId, grade: grade });
+  }
+
+  function makeHouseQuestion(state, grade) {
+    grade = int(grade, 1, 1);
+    var prompt, answer, explain;
+    if (grade <= 2) {
+      answer = 8;
+      prompt = "4 面一样长的墙围成正方形小屋，每边长 2 米，小屋一圈是多少米？";
+      explain = "正方形有 4 条边：2 × 4 = 8 米。";
+    } else {
+      answer = 4;
+      prompt = "正方形小屋每边长 2 米，屋里的地面面积是多少平方米？";
+      explain = "正方形面积 = 边长 × 边长：2 × 2 = 4 平方米。";
+    }
+    return makeOpts(answer, explain, prompt, "math", { grade: grade });
+  }
+
+  var API = {
+    ITEMS: ITEMS, RECIPES: RECIPES, PIECES: PIECES, NODE_DEFS: NODE_DEFS, STORIES: STORIES,
+    RECIPE_IDS: RECIPES.map(function (r) { return r.id; }),
+    PIECE_IDS: PIECES.map(function (p) { return p.id; }),
+    NODE_TYPES: NODE_DEFS.map(function (n) { return n.id; }),
+    EGG_HATCH_MS: EGG_HATCH_MS, BREED_COOLDOWN_MS: BREED_COOLDOWN_MS, PLOT_GROW_MS: PLOT_GROW_MS,
+    genNodes: genNodes, genWilds: genWilds,
+    createState: createState, normalizeState: normalizeState,
+    nodeReady: nodeReady, gather: gather,
+    canCraft: canCraft, applyCraft: applyCraft,
+    pieceById: pieceById, applyBuild: applyBuild, removeBuilding: removeBuilding,
+    plant: plant, plotStage: plotStage, harvest: harvest,
+    tameNeed: tameNeed, tameCorrect: tameCorrect, finishTame: finishTame,
+    breedStatus: breedStatus, breedEgg: breedEgg, hatchEgg: hatchEgg,
+    makeCraftQuestion: makeCraftQuestion, makeHouseQuestion: makeHouseQuestion
+  };
+  if (typeof window !== "undefined") window.SandboxCore = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : this);
+
+;
+/* 沙盒岛 v156 —— 3D 生存建造小世界（纯逻辑在 window.SandboxCore）
+ * 采集 → 工坊（首次配方答题）→ 建造（小屋落成周长题）→ 农田 → 驯服 → 牧场繁殖/孵化
+ * 蒙台梭利：不催不罚、自由选择、答错可重试；星只发首次（化石发现 2 / 首次合成 1 / 小屋落成 2）。
+ * 无 WebGL 时自动降级：不崩，仍可打开物品/工坊/牧场/建造面板。
+ */
+(function () {
+  "use strict";
+  var App = null, S = null;
+  var state = null, view3d = null, no3D = false;
+  var rafId = null, loopTimer = null, lastT = 0, uiTick = 0, bootSeq = 0;
+  var nodeMeshes = {}, wildMeshes = {}, tamedMeshes = {}, eggMeshes = {}, buildMeshes = {};
+  var playerObj = null, highlight = null, ghost = null;
+  var buildMode = false, buildPiece = null, pausedUI = false;
+  var stick = { active: false, x: 0, y: 0, mag: 0 };
+  var keys = {};
+  var evList = [];
+  var moveMove = null, moveUp = null;
+  var camPointers = {}, camDrag = null, camPinch = null;
+  var currentTarget = null, currentTargetKey = "";
+  var sheetTab = "items", ranchTimer = null;
+  var tamedAnim = [], wildAnim = [], eggAnim = [];
+  var buildBarEl = null, actBtnEl = null;
+  var worldR = 26;
+  var moveSaveAcc = 0;
+  var STAGE_SCALE = [0.82, 0.9, 1.0, 1.08, 1.16];
+  var NODE_META = {
+    tree: { icon: "🌳", name: "树", verb: "🪓砍树", item: "wood", unit: "木头" },
+    rock: { icon: "🪨", name: "石头", verb: "⛏采石", item: "stone", unit: "石头" },
+    berry: { icon: "🫐", name: "莓果丛", verb: "🫐采莓", item: "berry", unit: "莓果" },
+    fossil: { icon: "🦴", name: "化石丘", verb: "🦴挖化石", item: "fossil", unit: "化石" }
+  };
+  var PIECE_META = {
+    wall_wood: { icon: "🪵", name: "木墙", desc: "搭小屋的墙（4 面墙 + 1 屋顶 + 1 地板）" },
+    floor_wood: { icon: "🟫", name: "木地板", desc: "小屋的地板" },
+    roof_wood: { icon: "🏠", name: "屋顶", desc: "小屋的屋顶" },
+    farm: { icon: "🌱", name: "农田", desc: "种下莓果，约 20 秒成熟可收获" },
+    nest: { icon: "🪺", name: "恐龙窝", desc: "同种 2 只驯养恐龙 + 2 颗莓果在这里孵蛋" }
+  };
+  var FALLBACK_META = {
+    wood: { icon: "🪵", name: "木头", desc: "建造和做工具的基础材料" },
+    stone: { icon: "🪨", name: "石头", desc: "做石斧、石矛用" },
+    fiber: { icon: "🌿", name: "纤维", desc: "做草帽、皮甲、草鞋和屋顶用" },
+    berry: { icon: "🫐", name: "莓果", desc: "种田、繁殖和驯养伙伴都要用到" },
+    plank: { icon: "🟫", name: "木板", desc: "盖木墙、木地板、屋顶、农田用" },
+    axe: { icon: "🪓", name: "石斧", desc: "砍树每次多 +1 木头" },
+    spear: { icon: "🔱", name: "石矛", desc: "驯服恐龙少答 1 题（最少 2 题）" },
+    hat: { icon: "👒", name: "草帽", desc: "采莓果、采纤维每次多 +1" },
+    vest: { icon: "🦺", name: "皮甲", desc: "农田收获每次多 +1 莓果" },
+    boots: { icon: "🥾", name: "草鞋", desc: "走路速度 +15%" }
+  };
+  var GB_ICON = { axe: "🪓", spear: "🔱", hat: "👒", vest: "🦺", boots: "🥾" };
+
+  function CORE() { return (typeof window !== "undefined" && window.SandboxCore) || null; }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function nowMs() { return Date.now(); }
+  function grade() { return (S && S.state && S.state.gradeLevel) || 1; }
+  function advance() { return !!(S && S.state && S.state.allowAdvance); }
+  function save() { if (S && S.save) S.save(); }
+  function resOk(r) { return r === true || !!(r && r.ok); }
+  var REASON_TEXT = {
+    bad_state: "沙盒状态有点问题，稍后再试", bad_node: "这个资源点不在这里", bad_recipe: "还没有这个配方",
+    bad_piece: "还没有这个建造部件", bad_position: "这里放不下", missing: "材料还不够", owned: "已经拥有啦",
+    used: "这里已经挖过啦", cooldown: "还要等一小会儿才能再采", crop: "农田里还有作物，收割后再拆。",
+    egg: "恐龙窝里还有蛋，孵化后再拆。", not_ready: "还没成熟，再等一会儿", occupied: "这块田已经种着东西啦",
+    no_berry: "需要 2 颗 🫐 莓果（现在不够）", need_pair: "需要同种 2 只恐龙", no_nest: "需要先建造一个 🪺 恐龙窝",
+    not_found: "没找到目标", no_farm: "这里不是农田", empty: "田里还没有种东西", not_done: "亲近度还不够",
+    bad_species: "这个物种不能繁殖", bad_wild: "没找到这只恐龙"
+  };
+  function resText(res, fallback) {
+    if (res && res.hint) return res.hint;
+    if (res && res.missing && typeof res.missing === "object") {
+      var miss = missingCost(res.missing || {});
+      if (!miss.length) {
+        Object.keys(res.missing).forEach(function (k) { miss.push(itemDef(k).icon + itemDef(k).name + "×" + res.missing[k]); });
+      }
+      if (miss.length) return "材料还差：" + miss.join("，");
+    }
+    if (res && res.reason) {
+      if (res.reason === "cooldown" && res.remainingMs != null) return "还要等 " + Math.max(1, Math.ceil(res.remainingMs / 1000)) + " 秒";
+      if (res.reason === "not_ready" && res.remainingMs != null) return "还要等约 " + Math.max(1, Math.ceil(res.remainingMs / 1000)) + " 秒";
+      if (REASON_TEXT[res.reason]) return REASON_TEXT[res.reason];
+    }
+    if (res && (res.msg || res.message)) return res.msg || res.message;
+    return fallback || "现在还不能这样做";
+  }
+  function itemDef(id) {
+    var C = CORE(), it = (C && C.ITEMS && C.ITEMS[id]) || {};
+    var fb = FALLBACK_META[id] || { icon: "•", name: id, desc: "" };
+    return { id: id, name: it.name || fb.name, icon: it.icon || fb.icon, desc: it.desc || it.effect || fb.desc };
+  }
+  function listFrom(src) {
+    if (!src) return [];
+    if (Array.isArray(src)) {
+      return src.map(function (r, i) {
+        if (!r || typeof r !== "object") return { id: String(i) };
+        if (r.id != null) return r;
+        var o = {}; for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
+        o.id = r.key != null ? r.key : ("r" + i);
+        return o;
+      });
+    }
+    return Object.keys(src).map(function (k) {
+      var r = src[k] || {}; var o = {};
+      for (var f in r) if (Object.prototype.hasOwnProperty.call(r, f)) o[f] = r[f];
+      if (o.id == null) o.id = r.key != null ? r.key : k;
+      return o;
+    });
+  }
+  function recipes() { var C = CORE(); return listFrom(C && C.RECIPES); }
+  function pieces() { var C = CORE(); return listFrom(C && C.PIECES); }
+  function recipeById(id) { var a = recipes(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function pieceById(id) {
+    var a = pieces();
+    for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i];
+    var C = CORE();
+    if (C && C.pieceById) { try { var p = C.pieceById(id); if (p) return Object.assign({ id: id }, p); } catch (e) {} }
+    var m = PIECE_META[id] || { icon: "🧱", name: id, desc: "" };
+    return { id: id, name: m.name, icon: m.icon, desc: m.desc, cost: {} };
+  }
+  function recipeCost(r) { return (r && (r.cost || r.mats || r.materials || r.need || r.inputs)) || {}; }
+  function recipeName(r) { return (r && (r.name || r.title)) || itemDef(r && r.id).name || (r && r.id) || ""; }
+  function recipeIcon(r) { return (r && r.icon) || itemDef(r && r.id).icon || "•"; }
+  function recipeDesc(r) { return (r && (r.desc || r.effect || r.note)) || itemDef(r && r.id).desc || ""; }
+  function pieceCost(p) { return (p && (p.cost || p.mats || p.materials || p.need)) || {}; }
+  function pieceName(p) { return (p && (p.name || p.title)) || (PIECE_META[p && p.id] || {}).name || (p && p.id) || ""; }
+  function pieceIcon(p) { return (p && p.icon) || (PIECE_META[p && p.id] || {}).icon || "🧱"; }
+  function pieceDesc(p) { return (p && (p.desc || p.effect)) || (PIECE_META[p && p.id] || {}).desc || ""; }
+  function inv() { if (!state) return {}; state.inv = state.inv || {}; return state.inv; }
+  function countOf(id) { return inv()[id] || 0; }
+  function owned(id) {
+    if (!state) return false;
+    if (state.tools && state.tools[id]) return true;
+    if (state.gear && state.gear[id]) return true;
+    return false;
+  }
+  function isOwnedRecipe(id) {
+    return id === "axe" || id === "spear" || id === "hat" || id === "vest" || id === "boots";
+  }
+  function costText(cost) {
+    var out = [];
+    Object.keys(cost || {}).forEach(function (k) {
+      if (!cost[k]) return;
+      var it = itemDef(k);
+      out.push(it.icon + it.name + "×" + cost[k]);
+    });
+    return out.join(" ");
+  }
+  function shortCost(cost) {
+    var out = [];
+    Object.keys(cost || {}).forEach(function (k) {
+      if (!cost[k]) return;
+      out.push(itemDef(k).icon + cost[k]);
+    });
+    return out.join(" ");
+  }
+  /* v156b：工坊/建造里「现有」必须显示玩家真实库存，而不是把配方需要量当现有 */
+  function haveCost(cost) {
+    var out = [];
+    Object.keys(cost || {}).forEach(function (k) {
+      if (!cost[k]) return;
+      var it = itemDef(k);
+      out.push(it.icon + it.name + "×" + countOf(k));
+    });
+    return out.join(" ");
+  }
+  function missingCost(cost) {
+    var out = [];
+    Object.keys(cost || {}).forEach(function (k) {
+      var need = cost[k] || 0, have = countOf(k);
+      if (have < need) out.push(itemDef(k).icon + itemDef(k).name + "还差 " + (need - have));
+    });
+    return out;
+  }
+  function canAfford(cost) {
+    var ok = true;
+    Object.keys(cost || {}).forEach(function (k) { if (countOf(k) < (cost[k] || 0)) ok = false; });
+    return ok;
+  }
+  function ensureState() {
+    var C = CORE();
+    if (!C || !S || !S.state) return null;
+    var old = S.state.sandbox;
+    var seed = (old && old.seed != null) ? old.seed : ((Date.now() ^ 0x5bd1e995) >>> 0);
+    var st;
+    if (old && old.v === 2) {
+      st = old;
+      if (C.normalizeState) { try { var n = C.normalizeState(st); if (n) st = n; } catch (e) {} }
+    } else {
+      st = C.createState ? C.createState(old || null, seed) : null;
+      if (st && C.normalizeState) { try { st = C.normalizeState(st) || st; } catch (e2) {} }
+    }
+    if (!st) return null;
+    if (st.seed == null) st.seed = seed;
+    if (S.state.sandbox !== st) { S.state.sandbox = st; save(); }
+    return st;
+  }
+  function nodesList() {
+    if (!state) return [];
+    var C = CORE();
+    var defs = [];
+    if (C && C.genNodes) { try { defs = C.genNodes(state.seed) || []; } catch (e) {} }
+    if (!state.nodes) state.nodes = {};
+    if (defs.length) {
+      return defs.map(function (d) {
+        var cur = (state.nodes && state.nodes[d.id]) || {};
+        return { id: d.id, type: d.type, x: d.x, z: d.z, storyIndex: d.storyIndex, readyAt: cur.readyAt || 0, used: !!cur.used, gathers: cur.gathers || 0 };
+      });
+    }
+    if (Array.isArray(state.nodes)) return state.nodes.filter(Boolean);
+    return Object.keys(state.nodes).map(function (k) {
+      var n = state.nodes[k]; if (!n) return null;
+      if (n.id == null) n.id = k;
+      return n;
+    }).filter(Boolean);
+  }
+  function wildsList() { return (state && Array.isArray(state.wilds)) ? state.wilds : []; }
+  function tamedList() { return (state && Array.isArray(state.tamed)) ? state.tamed : []; }
+  function buildingsList() { return (state && Array.isArray(state.buildings)) ? state.buildings : []; }
+  function eggsList() { return (state && Array.isArray(state.eggs)) ? state.eggs : []; }
+  function plotOf(farmId) {
+    if (!state) return null;
+    if (state.plots && state.plots[farmId]) return state.plots[farmId];
+    var bs = buildingsList();
+    for (var i = 0; i < bs.length; i++) if (bs[i].id === farmId) return bs[i].plot || bs[i].crop || null;
+    return null;
+  }
+  function nodeReady(node) {
+    var C = CORE();
+    if (C && C.nodeReady) {
+      try {
+        var r = C.nodeReady(state, node, nowMs());
+        if (r && typeof r === "object") return !!(r.ok && r.ready);
+        return !!r;
+      } catch (e) {}
+    }
+    return !(!node.used && (!node.readyAt || node.readyAt <= nowMs()));
+  }
+  function plotStage(plot) {
+    if (!plot) return 0;
+    var C = CORE(), now = nowMs();
+    if (C && C.plotStage) {
+      try {
+        var st = C.plotStage(plot, now);
+        if (st && typeof st === "object" && st.stage != null) return Number(st.stage) || 0;
+        if (typeof st === "number") return st;
+        if (typeof st === "string") {
+          if (/ripe|ready|mature|熟/i.test(st)) return 3;
+          if (/grow|young|苗|长/i.test(st)) return 2;
+          if (/plant|seed|sprout|种/i.test(st)) return 1;
+          if (/empty|none|空/i.test(st)) return 0;
+        }
+      } catch (e) {}
+    }
+    var ripeAt = plot.ripeAt != null ? plot.ripeAt : (plot.readyAt != null ? plot.readyAt : null);
+    if (ripeAt != null && ripeAt > 0) {
+      var left = ripeAt - now;
+      if (left <= 0) return 3;
+      return left < 10000 ? 2 : 1;
+    }
+    if (plot.plantedAt != null) {
+      var el = now - plot.plantedAt;
+      if (plot.plantedAt && el >= 20000) return 3;
+      return el >= 10000 ? 2 : 1;
+    }
+    if (plot.berry != null || plot.crop || plot.seed) return 1;
+    if (typeof plot.stage === "number") return plot.stage;
+    return 0;
+  }
+  function plotEmpty(plot) {
+    if (!plot) return true;
+    if (plot.ripeAt != null) return !(plot.ripeAt > 0);
+    if (plot.plantedAt != null && plot.plantedAt > 0) return false;
+    return !(plot.berry != null || plot.crop || plot.seed || plot.stage || plot.harvestAt);
+  }
+  function plotLeftMs(plot) {
+    if (!plot) return 0;
+    var now = nowMs();
+    var ripeAt = plot.ripeAt != null ? plot.ripeAt : (plot.readyAt != null ? plot.readyAt : (plot.plantedAt ? plot.plantedAt + 20000 : 0));
+    return Math.max(0, ripeAt - now);
+  }
+  function plotById(id) {
+    var p = plotOf(id);
+    return p || {};
+  }
+  function guideSeen() {
+    if (!state) return true;
+    if (state.seen && state.seen.guide) return true;
+    return !!state.seenGuide;
+  }
+  function markGuideSeen() {
+    if (!state) return;
+    state.seen = state.seen || {};
+    state.seen.guide = true;
+    state.seenGuide = true;
+    save();
+  }
+  function coreStateFor(action, arg1, arg2) { return state; }
+
+  /* ---------- 3D 世界 ---------- */
+  function hashNum(s) {
+    var h = 2166136261, t = String(s == null ? "x" : s);
+    for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = (h * 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function computeRadius() {
+    var R = 22;
+    nodesList().forEach(function (n) { if (n && isFinite(n.x) && isFinite(n.z)) R = Math.max(R, Math.abs(n.x) + 5, Math.abs(n.z) + 5); });
+    wildsList().forEach(function (w) { if (w && isFinite(w.x) && isFinite(w.z)) R = Math.max(R, Math.abs(w.x) + 5, Math.abs(w.z) + 5); });
+    return Math.min(60, R);
+  }
+  function groundY(x, z) {
+    return 0.22 * Math.sin(x / 8.5) + 0.16 * Math.cos(z / 7.5) + 0.06 * Math.sin((x + z) / 12);
+  }
+  function terrainColor(x, z, T) {
+    var c = new T.Color(0x6fc45e);
+    var n = Math.sin(x * 0.31) + Math.cos(z * 0.27);
+    c.offsetHSL(0, 0, n * 0.024);
+    var r = Math.sqrt(x * x + z * z);
+    if (r > worldR - 1.2) c.lerp(new T.Color(0xe3cb90), clamp((r - (worldR - 1.2)) / 2.4, 0, 0.75));
+    return c;
+  }
+  function addEv(target, type, fn, opt) {
+    if (!target || !target.addEventListener) return;
+    try { target.addEventListener(type, fn, opt || false); } catch (e) { target.addEventListener(type, fn, false); }
+    evList.push({ target: target, type: type, fn: fn });
+  }
+  function removeEvs() {
+    while (evList.length) {
+      var e = evList.pop();
+      try { if (e.target.removeEventListener) e.target.removeEventListener(e.type, e.fn); else if (e.target.removeListener) e.target.removeListener(e.type, e.fn); } catch (er) {}
+    }
+  }
+  function disposeObj(o) {
+    if (!o) return;
+    var G3D = window.G3D;
+    if (view3d && view3d.view) { try { view3d.view.scene.remove(o); } catch (e) {} }
+    if (G3D && G3D.disposeObj) { try { G3D.disposeObj(o); } catch (e2) {} }
+  }
+  function clearMap(map) {
+    Object.keys(map).forEach(function (k) { disposeObj(map[k]); delete map[k]; });
+  }
+  function dinoModelReady(plan) {
+    var G3D = window.G3D;
+    return !!(G3D && G3D.modelReady && G3D.modelReady(plan));
+  }
+  function activeInfo() {
+    var active = (S && S.getActive) ? S.getActive() : null;
+    var sp = (active && window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[active.id]) || {};
+    return { active: active, sp: sp, plan: sp.plan || "ther", stage: (active && S.shownStage) ? S.shownStage(active) : 2 };
+  }
+  function syncPlayer() {
+    if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
+    var T = window.THREE, G3D = window.G3D;
+    if (playerObj) { disposeObj(playerObj); playerObj = null; }
+    var ai = activeInfo();
+    playerObj = G3D.dino(ai.plan, {
+      scale: STAGE_SCALE[ai.stage] || 1, stage: ai.stage, seed: (ai.active && ai.active.id) || "player",
+      hue: ai.sp.hue, p: ai.sp.p, flags: ai.sp.flags, equip: (ai.active && ai.active.equip) || null,
+      model: dinoModelReady(ai.plan)
+    });
+    var px = state.px != null ? state.px : 0, pz = state.pz != null ? state.pz : 0;
+    playerObj.position.set(px, groundY(px, pz), pz);
+    /* v156b：给玩家脚下加一圈亮色选中环，绿恐龙站在绿地上也能一眼找到自己 */
+    try {
+      var ring = new T.Mesh(new T.RingGeometry(0.62, 0.82, 28), new T.MeshBasicMaterial({ color: 0xfff29a, transparent: true, opacity: 0.92, side: T.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.09;
+      ring.renderOrder = 2;
+      playerObj.add(ring);
+    } catch (eRing) {}
+    view3d.view.scene.add(playerObj);
+  }
+  function pieceGeometry(pieceId) {
+    var G3D = window.G3D, b = G3D.batch();
+    if (pieceId === "wall_wood") {
+      b.add(G3D.prim.box(1.72, 1.8, 0.22), 0xb07845, [0, 0.92, 0]);
+      for (var i = -1; i <= 1; i += 2) b.add(G3D.prim.box(0.18, 1.92, 0.3), 0x7a5230, [i * 0.8, 0.96, 0]);
+      for (var j = 0; j < 3; j++) b.add(G3D.prim.box(1.52, 0.06, 0.25), 0x8d5d36, [0, 0.46 + j * 0.46, 0.01]);
+    } else if (pieceId === "floor_wood") {
+      b.add(G3D.prim.box(1.76, 0.12, 1.76), 0xb98a5a, [0, 0.07, 0]);
+      for (var k = -1; k <= 1; k++) b.add(G3D.prim.box(0.06, 0.02, 1.7), 0x8a623c, [k * 0.55, 0.14, 0]);
+    } else if (pieceId === "roof_wood") {
+      b.add(G3D.prim.cone(1.36, 1.15, 4), 0xc0503f, [0, 0.62, 0], [0, Math.PI / 4, 0]);
+      b.add(G3D.prim.box(1.92, 0.12, 1.92), 0xb07845, [0, 0.07, 0]);
+      b.add(G3D.prim.sph(0.12, 8, 6), 0xffe066, [0, 1.22, 0]);
+    } else if (pieceId === "farm") {
+      b.add(G3D.prim.box(1.72, 0.14, 1.72), 0x8a5a3a, [0, 0.07, 0]);
+      for (var fx = -0.5; fx <= 0.5; fx += 0.5) for (var fz = -0.5; fz <= 0.5; fz += 0.5) b.add(G3D.prim.box(0.12, 0.04, 1.52), 0x6d4329, [fx, 0.15, fz]);
+    } else if (pieceId === "nest") {
+      b.add(G3D.prim.torus(0.76, 0.17, 6, 18), 0xc9a55a, [0, 0.2, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.sph(1, 12, 8), 0xe0c27e, [0, 0.12, 0], null, [0.62, 0.16, 0.62]);
+      b.add(G3D.prim.sph(1, 8, 5), 0xa9854a, [0.46, 0.28, 0.3], null, [0.2, 0.1, 0.16]);
+      b.add(G3D.prim.sph(1, 8, 5), 0xa9854a, [-0.42, 0.28, -0.25], null, [0.2, 0.1, 0.16]);
+    }
+    return b.geometry();
+  }
+  function pieceMesh(pieceId) {
+    var T = window.THREE, G3D = window.G3D;
+    var g = new T.Group();
+    g.add(new T.Mesh(pieceGeometry(pieceId), G3D.vcMat));
+    return g;
+  }
+  function updateFarmMesh(g) {
+    if (!g || !g.userData || !g.userData.plantGroup) return;
+    var T = window.THREE, G3D = window.G3D;
+    var pg = g.userData.plantGroup;
+    var plot = plotOf(g.userData.farmId);
+    var st = plotEmpty(plot) ? 0 : plotStage(plot);
+    if (g.userData._stage === st) return;
+    g.userData._stage = st;
+    while (pg.children.length) { var old = pg.children.pop(); if (old.geometry) { try { old.geometry.dispose(); } catch (e) {} } }
+    if (st <= 0) return;
+    var parts = [];
+    var cols = [0x3d8a45, 0x56a858, 0x7a4fb0];
+    for (var i = 0; i < 4; i++) {
+      var ox = (i % 2 ? 0.42 : -0.42), oz = (i < 2 ? 0.42 : -0.42);
+      var h = st === 1 ? 0.16 : (st === 2 ? 0.34 : 0.48);
+      parts.push({ g: G3D.prim.cyl(0.035, 0.045, h, 5), c: cols[0], p: [ox, 0.16 + h / 2, oz] });
+      parts.push({ g: G3D.prim.sph(1, 7, 5), c: cols[1], p: [ox, 0.16 + h + 0.03, oz], s: [0.16, 0.11, 0.16] });
+      if (st >= 3) {
+        parts.push({ g: G3D.prim.sph(0.075, 6, 4), c: cols[2], p: [ox + 0.1, 0.16 + h - 0.02, oz + 0.08] });
+        parts.push({ g: G3D.prim.sph(0.07, 6, 4), c: cols[2], p: [ox - 0.11, 0.16 + h + 0.05, oz - 0.06] });
+      }
+    }
+    var mesh = new T.Mesh(G3D.merge(parts), G3D.vcMat);
+    pg.add(mesh);
+  }
+  function reconcile(map, list, keyFn, makeFn, updateFn) {
+    var seen = {};
+    list.forEach(function (it) {
+      var k = keyFn(it);
+      seen[k] = true;
+      var m = map[k];
+      if (!m) {
+        m = makeFn(it);
+        if (m) {
+          map[k] = m;
+          if (view3d && view3d.view) view3d.view.scene.add(m);
+        }
+      }
+      if (m && updateFn) updateFn(m, it);
+    });
+    Object.keys(map).forEach(function (k) {
+      if (seen[k]) return;
+      disposeObj(map[k]);
+      delete map[k];
+    });
+  }
+  function nodeKey(n) { return String(n.id != null ? n.id : (n.type + ":" + n.x + ":" + n.z)); }
+  function makeNodeMesh(node) {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var b = G3D.batch();
+    var seed = hashNum(nodeKey(node)) % 1000 + 1;
+    var type = node.type || node.kind || "tree";
+    if (type === "tree") {
+      var kinds = ["broad", "pine", "palm"];
+      G3D.addTree(b, kinds[seed % 3], 0, 0, 0, 1.02 + (seed % 4) * 0.07, seed);
+    } else if (type === "rock") {
+      G3D.addRock(b, 0, 0, 0, 1.05, seed, false);
+      G3D.addRock(b, 0.45, 0, 0.3, 0.55, seed + 7, false);
+    } else if (type === "berry") {
+      G3D.addBush(b, 0, 0.35, 0, 1.1, seed, 0);
+      for (var i = 0; i < 4; i++) {
+        var ang = i * 1.7 + (seed % 5) * 0.3;
+        b.add(G3D.prim.sph(0.105, 6, 4), 0x6a4bb3, [Math.cos(ang) * 0.55, 0.55 + (i % 2) * 0.22, Math.sin(ang) * 0.55]);
+      }
+    } else {
+      G3D.addBone(b, 0, 0.28, 0, 1.05);
+      G3D.addRock(b, -0.35, 0, 0.25, 0.42, seed + 3, false);
+      b.add(G3D.prim.sph(0.2, 8, 5), 0xd8c49a, [0.4, 0.15, -0.25], null, [1, 0.45, 1]);
+    }
+    var m = new T.Mesh(b.geometry(), G3D.vcMat);
+    m.userData.node = node;
+    m.userData.type = type;
+    return m;
+  }
+  function farmBuilding(b) { return b.pieceId === "farm" || b.kind === "farm"; }
+  function nestBuilding(b) { return b.pieceId === "nest" || b.kind === "nest"; }
+  function makeBuildingMesh(b) {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var pid = b.pieceId || b.type || b.id;
+    var g = pieceMesh(pid);
+    g.userData.buildingId = b.id;
+    if (b.pieceId === "farm") {
+      var pg = new T.Group();
+      g.add(pg);
+      g.userData.farmId = b.id;
+      g.userData.plantGroup = pg;
+      g.userData._stage = -1;
+    }
+    return g;
+  }
+  function buildingPos(b) { return { x: Number(b.x) || 0, z: Number(b.z) || 0 }; }
+  function tamedPos(t, i) {
+    if (t && typeof t.x === "number" && typeof t.z === "number") return { x: t.x, z: t.z };
+    var nest = buildingsList().filter(nestBuilding)[0];
+    var cx = nest ? Number(nest.x) || 0 : 0, cz = nest ? Number(nest.z) || 0 : 0;
+    var h = hashNum(t && (t.id || t.speciesId) || ("t" + i));
+    var ang = (h % 360) / 180 * Math.PI;
+    var rad = 2.0 + (h % 3) * 0.65;
+    return { x: clamp(cx + Math.cos(ang) * rad, -worldR + 1, worldR - 1), z: clamp(cz + Math.sin(ang) * rad, -worldR + 1, worldR - 1) };
+  }
+  function eggPos(e, i) {
+    if (e && typeof e.x === "number" && typeof e.z === "number") return { x: e.x, z: e.z };
+    var nest = buildingsList().filter(nestBuilding)[0];
+    if (nest) { var h = hashNum(e && e.id || ("e" + i)); return { x: (Number(nest.x) || 0) + ((h % 3) - 1) * 0.32, z: (Number(nest.z) || 0) + ((h % 5) - 2) * 0.18 }; }
+    return { x: clamp((hashNum(e && e.id || i) % 10) - 5, -worldR + 1, worldR - 1), z: 0 };
+  }
+  function syncEntities() {
+    if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
+    var T = window.THREE, G3D = window.G3D;
+    worldR = computeRadius();
+    /* 资源点 */
+    reconcile(nodeMeshes, nodesList(), nodeKey, makeNodeMesh, function (m, node) {
+      var type = node.type || node.kind || "tree";
+      var x = Number(node.x) || 0, z = Number(node.z) || 0;
+      m.position.set(x, groundY(x, z), z);
+      m.rotation.y = (hashNum(nodeKey(node)) % 628) / 100;
+      m.visible = nodeReady(node);
+      m.userData.node = node;
+      m.userData.type = type;
+    });
+    /* 野生恐龙 */
+    wildAnim = [];
+    reconcile(wildMeshes, wildsList(), function (w) { return String(w.id); }, function (w) {
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[w.speciesId]) || {};
+      var plan = w.plan || sp.plan || "rapt";
+      var tier = Math.max(1, Math.min(4, w.tier || sp.tier || 1));
+      var m = G3D.dino(plan, {
+        scale: 0.7 + (tier - 1) * 0.08, stage: 2, seed: w.speciesId || (plan + w.id),
+        hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan)
+      });
+      return m;
+    }, function (m, w) {
+      var x = Number(w.x) || 0, z = Number(w.z) || 0;
+      m.position.set(x, groundY(x, z) + 0.02, z);
+      wildAnim.push({ mesh: m, phase: (hashNum(w.id) % 100) / 17 });
+    });
+    /* 已驯养恐龙 + 宝宝 */
+    tamedAnim = [];
+    reconcile(tamedMeshes, tamedList(), function (t) { return String(t.id != null ? t.id : (t.speciesId + ":" + (t.baby ? "b" : "a") + ":" + t.x + ":" + t.z)); }, function (t) {
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[t.speciesId]) || {};
+      var plan = t.plan || sp.plan || "rapt";
+      var baby = !!t.baby;
+      var m = G3D.dino(plan, {
+        scale: baby ? 0.45 : 0.8, stage: baby ? 1 : 2, seed: (t.speciesId || plan) + (t.id || ""),
+        hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan)
+      });
+      return m;
+    }, function (m, t) {
+      var p = tamedPos(t, 0);
+      m.position.set(p.x, groundY(p.x, p.z) + 0.02, p.z);
+      m.rotation.y = (hashNum(t.id || t.speciesId) % 628) / 100;
+      tamedAnim.push({ mesh: m, phase: (hashNum(t.id || t.speciesId) % 100) / 17 });
+    });
+    /* 建筑件 */
+    reconcile(buildMeshes, buildingsList(), function (b) { return String(b.id) + ":" + (b.pieceId || b.type || ""); }, function (b) {
+      return makeBuildingMesh(b);
+    }, function (g, b) {
+      var p = buildingPos(b);
+      g.position.set(p.x, groundY(p.x, p.z), p.z);
+      g.rotation.y = (typeof b.rot === "number" ? b.rot : 0);
+      if (b.pieceId === "farm") updateFarmMesh(g);
+    });
+    /* 蛋 */
+    eggAnim = [];
+    reconcile(eggMeshes, eggsList(), function (e) { return String(e.id); }, function (e) {
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[e.speciesId]) || {};
+      var b = G3D.batch();
+      b.add(G3D.prim.sph(0.26, 10, 8), 0xf6ecd8, [0, 0.22, 0], null, [0.82, 1.12, 0.82]);
+      b.add(G3D.prim.sph(0.08, 6, 4), sp.hue != null ? 0xe7c9a0 : 0xd9bf96, [0.12, 0.3, 0.1], null, [1, 0.7, 0.6]);
+      b.add(G3D.prim.sph(0.065, 6, 4), 0xd9bf96, [-0.12, 0.15, 0.14], null, [1, 0.7, 0.6]);
+      return new T.Mesh(b.geometry(), G3D.vcMat);
+    }, function (m, e) {
+      var p = eggPos(e, 0);
+      m.position.set(p.x, groundY(p.x, p.z) + 0.02, p.z);
+      eggAnim.push({ mesh: m, egg: e, phase: (hashNum(e.id) % 100) / 17 });
+    });
+  }
+  function clearEntities() {
+    clearMap(nodeMeshes); clearMap(wildMeshes); clearMap(tamedMeshes); clearMap(eggMeshes); clearMap(buildMeshes);
+    tamedAnim = []; wildAnim = []; eggAnim = [];
+    if (ghost) { disposeObj(ghost); ghost = null; }
+    if (highlight) { disposeObj(highlight); highlight = null; }
+    if (playerObj) { disposeObj(playerObj); playerObj = null; }
+  }
+
+  function init3D() {
+    if (no3D) return false;
+    var canvas = $("sb3dCanvas");
+    if (!canvas || !window.G3D || !window.THREE) return false;
+    var G3D = window.G3D, T = window.THREE;
+    var v = G3D.create(canvas, { sky: 0x9fd8ff, fog: { color: 0xcfeeff, near: 48, far: 140 }, fov: 54, maxDpr: 1.5 });
+    if (!v) return false;
+    worldR = computeRadius();
+    var size = Math.max(52, worldR * 2 + 10);
+    var scene = v.scene;
+    var sea = new T.Mesh(new T.PlaneGeometry(size * 4, size * 4), new T.MeshLambertMaterial({ color: 0x3f95c9 }));
+    sea.rotation.x = -Math.PI / 2; sea.position.y = -0.58; scene.add(sea);
+    scene.add(new T.Mesh(G3D.terrain({
+      size: size, seg: 56,
+      heightAt: function (x, z) { return groundY(x, z); },
+      colorAt: function (x, z) { return terrainColor(x, z, T); }
+    }), G3D.vcMat));
+    /* 岛边装饰（不挡资源点，资源点会在 syncEntities 里单独显示） */
+    var batch = G3D.batch();
+    for (var i = 0; i < 26; i++) {
+      var a = i * 2.39996, rr = worldR - 2.2 + (i % 4) * 0.8;
+      if (i % 3 === 0) rr = worldR * 0.55 + (i % 5) * 1.5;
+      var dx = Math.cos(a) * rr, dz = Math.sin(a) * rr;
+      var gy = groundY(dx, dz);
+      if (i % 4 === 0) G3D.addTree(batch, i % 8 === 0 ? "pine" : "broad", dx, gy, dz, 0.62 + (i % 3) * 0.08, i + 3);
+      else if (i % 4 === 1) G3D.addBush(batch, dx, gy, dz, 0.7 + (i % 3) * 0.08, i + 5, i % 7 === 0 ? 1 : 0);
+      else if (i % 4 === 2) G3D.addRock(batch, dx, gy, dz, 0.42 + (i % 3) * 0.08, i + 7, false);
+      else G3D.addGrass(batch, dx, gy, dz, 0.85, i + 9);
+    }
+    scene.add(new T.Mesh(batch.geometry(), G3D.vcMat));
+    var clouds = G3D.clouds({ n: 10, radius: Math.max(60, worldR * 3), y: 28 });
+    scene.add(clouds);
+    scene.add(G3D.sunDisc([60, 80, 30]));
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var rig = G3D.rig(v.camera, { yaw: 0, pitch: 0.5, dist: 12, minDist: 6, maxDist: 24 });
+    rig.setTarget(px, groundY(px, pz) + 1.2, pz);
+    rig.snap();
+    rig.update(0.016);
+    highlight = new T.Mesh(G3D.merge([{ g: G3D.prim.torus(0.88, 0.06, 6, 22), c: 0xffd166 }]),
+      new T.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.86, depthWrite: false }));
+    highlight.rotation.x = -Math.PI / 2; highlight.visible = false; scene.add(highlight);
+    ghost = new T.Mesh(pieceGeometry(buildPiece || "wall_wood"),
+      new T.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.42, depthWrite: false }));
+    ghost.visible = false; scene.add(ghost);
+    view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300 };
+    v.resize(view3d.canvasW, view3d.canvasH);
+    bindCamera(canvas);
+    syncPlayer();
+    if (buildMode) updateGhost();
+    return true;
+  }
+  function dispose3D() {
+    clearEntities();
+    if (view3d && view3d.view) { try { view3d.view.dispose(); } catch (e) {} }
+    view3d = null;
+  }
+  function bindCamera(canvas) {
+    if (!canvas) return;
+    addEv(canvas, "pointerdown", function (ev) {
+      if (!view3d || !view3d.rig || pausedUI) return;
+      if (ev && ev.preventDefault) ev.preventDefault();
+      camPointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      if (canvas.setPointerCapture && ev.pointerId != null) { try { canvas.setPointerCapture(ev.pointerId); } catch (e0) {} }
+      var ids = Object.keys(camPointers);
+      if (ids.length === 1) { camDrag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }; camPinch = null; }
+      else if (ids.length === 2) {
+        var a = camPointers[ids[0]], b = camPointers[ids[1]];
+        camPinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; camDrag = null;
+      }
+    });
+    addEv(canvas, "pointermove", function (ev) {
+      if (!view3d || !view3d.rig || !camPointers[ev.pointerId]) return;
+      camPointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+      var ids = Object.keys(camPointers);
+      if (camPinch && ids.length >= 2) {
+        var a = camPointers[ids[0]], b = camPointers[ids[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d > 8) { view3d.rig.zoomBy((camPinch.d - d) * 0.045); camPinch.d = d; }
+        if (ev.preventDefault) ev.preventDefault();
+        return;
+      }
+      if (camDrag && camDrag.id === ev.pointerId) {
+        var dx = ev.clientX - camDrag.x, dy = ev.clientY - camDrag.y;
+        if (Math.abs(dx) + Math.abs(dy) > 0) {
+          view3d.rig.rotate(dx * 0.0065, dy * 0.0045);
+          camDrag.x = ev.clientX; camDrag.y = ev.clientY;
+        }
+        if (ev.preventDefault) ev.preventDefault();
+      }
+    });
+    function pup(ev) {
+      delete camPointers[ev.pointerId];
+      if (camDrag && camDrag.id === ev.pointerId) camDrag = null;
+      if (Object.keys(camPointers).length < 2) camPinch = null;
+    }
+    addEv(canvas, "pointerup", pup);
+    addEv(canvas, "pointercancel", pup);
+    addEv(canvas, "wheel", function (ev) {
+      if (!view3d || !view3d.rig) return;
+      if (ev.preventDefault) ev.preventDefault();
+      view3d.rig.zoomBy((ev.deltaY || 0) * 0.01);
+    }, { passive: false });
+  }
+  function resetStick() {
+    stick.active = false; stick.x = 0; stick.y = 0; stick.mag = 0;
+    var k = $("sbKnob");
+    if (k && k.style) k.style.transform = "translate(-50%,-50%)";
+    if (moveMove) { try { window.removeEventListener("pointermove", moveMove); } catch (e) {} moveMove = null; }
+    if (moveUp) { try { window.removeEventListener("pointerup", moveUp); window.removeEventListener("pointercancel", moveUp); } catch (e2) {} moveUp = null; }
+  }
+  function bindStick(el) {
+    if (!el || !el.addEventListener) return;
+    el.addEventListener("pointerdown", function (ev) {
+      if (!state || pausedUI) return;
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var r = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0, width: 90, height: 90 };
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var max = Math.max(24, r.width * 0.32);
+      function apply(x, y) {
+        var dx = x - cx, dy = y - cy, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var mag = Math.min(1, len / max);
+        stick.x = dx / len; stick.y = dy / len; stick.mag = mag; stick.active = mag > 0.08;
+        var knob = $("sbKnob");
+        if (knob && knob.style) {
+          knob.style.transform = "translate(-50%,-50%) translate(" + Math.round((dx / len) * max * mag) + "px," + Math.round((dy / len) * max * mag) + "px)";
+          if (knob.classList) knob.classList.toggle("hot", mag > 0.72);
+        }
+      }
+      apply(ev.clientX, ev.clientY);
+      var pid = ev.pointerId;
+      moveMove = function (e2) { if (e2 && e2.pointerId !== undefined && e2.pointerId !== pid) return; if (e2 && e2.preventDefault) e2.preventDefault(); apply(e2.clientX, e2.clientY); };
+      moveUp = function (e2) { if (e2 && e2.pointerId !== undefined && e2.pointerId !== pid) return; resetStick(); };
+      window.addEventListener("pointermove", moveMove);
+      window.addEventListener("pointerup", moveUp);
+      window.addEventListener("pointercancel", moveUp);
+    });
+  }
+  function bindKeys() {
+    addEv(window, "keydown", function (e) {
+      if (!state || pausedUI) return;
+      var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+      if (map[e.key]) { keys[map[e.key]] = true; if (e.preventDefault) e.preventDefault(); }
+    });
+    addEv(window, "keyup", function (e) {
+      var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+      if (map[e.key]) keys[map[e.key]] = false;
+    });
+  }
+  function bindResize() {
+    addEv(window, "resize", function () {
+      if (!view3d || !view3d.view) return;
+      var vp = $("sbViewport"), cv = $("sb3dCanvas");
+      var w = (vp && vp.clientWidth) || (cv && cv.clientWidth) || 360;
+      var h = (vp && vp.clientHeight) || (cv && cv.clientHeight) || 300;
+      view3d.view.resize(w, h);
     });
   }
 
-  function stop() { if (walkTimer) { clearTimeout(walkTimer); walkTimer = null; } if (pendTimer) { clearTimeout(pendTimer); pendTimer = null; } if (newTimer) { clearTimeout(newTimer); newTimer = null; } pending = null; newArm = false; if (live) { live.busy = false; } }
-  function setApp(a) { App = a; S = a.Store || window.Store; }
+  function playerSpeed() { return 3.3 * (owned("boots") ? 1.15 : 1); }
+  function distUnits(x, z) { var dx = (Number(x) || 0) - (state.px || 0), dz = (Number(z) || 0) - (state.pz || 0); return Math.sqrt(dx * dx + dz * dz); }
+  function inRange(x, z, r) { return distUnits(x, z) <= r; }
+  function nearestTarget() {
+    if (!state) return null;
+    var best = null, bd = 1e9;
+    function consider(kind, obj, x, z, range, icon, txt) {
+      var d = distUnits(x, z);
+      if (d > range || d >= bd) return;
+      bd = d; best = { kind: kind, obj: obj, x: Number(x) || 0, z: Number(z) || 0, icon: icon, txt: txt, key: kind + ":" + (obj && obj.id != null ? obj.id : x + "," + z) };
+    }
+    nodesList().forEach(function (n) {
+      if (!nodeReady(n)) return;
+      var type = n.type || n.kind || "tree";
+      var meta = NODE_META[type] || NODE_META.tree;
+      consider("node", n, n.x, n.z, 3.1, meta.icon, meta.verb);
+    });
+    wildsList().forEach(function (w) { consider("wild", w, w.x, w.z, 3.0, "👋", "认识恐龙"); });
+    eggsList().forEach(function (e) {
+      var due = nowMs() >= (Number(e.hatchAt) || 0);
+      consider("egg", e, e.x != null ? e.x : eggPos(e, 0).x, e.z != null ? e.z : eggPos(e, 0).z, 2.6, due ? "🐣" : "🥚", due ? "孵化" : "看看蛋");
+    });
+    buildingsList().forEach(function (b) {
+      var pid = b.pieceId || b.type;
+      if (pid === "farm") {
+        var plot = plotOf(b.id);
+        if (plotEmpty(plot)) consider("farm", b, b.x, b.z, 2.7, "🌱", "种下");
+        else if (plotStage(plot) >= 3) consider("farm", b, b.x, b.z, 2.7, "🌾", "收获");
+        else consider("farm", b, b.x, b.z, 2.7, "🌱", "看看农田");
+      } else if (pid === "nest") {
+        consider("nest", b, b.x, b.z, 2.8, "🥚", "看看蛋");
+      }
+    });
+    return best;
+  }
+  function refreshActionBtn() {
+    var btn = $("sbAct"), ico = $("sbActIco"), txt = $("sbActTxt");
+    if (!btn) return;
+    if (buildMode) {
+      btn.hidden = false;
+      if (ico) ico.textContent = "🔨";
+      if (txt) txt.textContent = "放置";
+      btn.setAttribute && btn.setAttribute("aria-label", "放置" + pieceName(pieceById(buildPiece)));
+      return;
+    }
+    var t = currentTarget;
+    if (!t) { btn.hidden = true; return; }
+    btn.hidden = false;
+    if (ico) ico.textContent = t.icon;
+    if (txt) txt.textContent = t.txt;
+    btn.setAttribute && btn.setAttribute("aria-label", t.txt);
+  }
+  function updateTarget() {
+    currentTarget = nearestTarget();
+    var key = buildMode ? ("build:" + buildPiece) : (currentTarget ? currentTarget.key : "");
+    if (key !== currentTargetKey) { currentTargetKey = key; refreshActionBtn(); }
+    if (highlight && view3d && view3d.view) {
+      if (currentTarget && !buildMode) {
+        highlight.visible = true;
+        highlight.position.set(currentTarget.x, groundY(currentTarget.x, currentTarget.z) + 0.12, currentTarget.z);
+      } else highlight.visible = false;
+    }
+  }
+  function updateGhost() {
+    if (!ghost || !view3d) return;
+    if (!buildMode || !buildPiece || pausedUI) { ghost.visible = false; return; }
+    var yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : 0;
+    var tx = (state.px || 0) + Math.sin(yaw) * 1.8;
+    var tz = (state.pz || 0) + Math.cos(yaw) * 1.8;
+    tx = Math.round(tx / 1.8) * 1.8;
+    tz = Math.round(tz / 1.8) * 1.8;
+    tx = clamp(tx, -worldR + 1.5, worldR - 1.5);
+    tz = clamp(tz, -worldR + 1.5, worldR - 1.5);
+    if (ghost.userData.pieceId !== buildPiece) {
+      if (ghost.geometry && ghost.geometry.dispose) { try { ghost.geometry.dispose(); } catch (e) {} }
+      ghost.geometry = pieceGeometry(buildPiece);
+      ghost.userData.pieceId = buildPiece;
+    }
+    ghost.visible = true;
+    ghost.position.set(tx, groundY(tx, tz) + 0.02, tz);
+    ghost.rotation.y = 0;
+  }
+  function nearNum(v) { return typeof v === "number" && isFinite(v); }
+  function tick(dt) {
+    if (!state) return;
+    if (!pausedUI) {
+      var sx = 0, sy = 0;
+      if (keys.left) sx -= 1;
+      if (keys.right) sx += 1;
+      if (keys.up) sy -= 1;
+      if (keys.down) sy += 1;
+      if (stick.active && stick.mag > 0.08) { sx = stick.x * stick.mag; sy = stick.y * stick.mag; }
+      var moving = false;
+      if (Math.abs(sx) + Math.abs(sy) > 0.08) {
+        var yaw = (view3d && view3d.rig) ? view3d.rig.yaw : 0;
+        var ax = Math.cos(yaw) * sx + Math.sin(yaw) * sy;
+        var az = -Math.sin(yaw) * sx + Math.cos(yaw) * sy;
+        var len = Math.sqrt(ax * ax + az * az) || 1;
+        var sp = playerSpeed() * Math.min(1, len) * dt;
+        var nx = (state.px || 0) + (ax / len) * sp;
+        var nz = (state.pz || 0) + (az / len) * sp;
+        var rr = Math.sqrt(nx * nx + nz * nz);
+        if (rr > worldR - 1) { nx = nx / rr * (worldR - 1); nz = nz / rr * (worldR - 1); }
+        state.px = nx; state.pz = nz; moving = true;
+        if (playerObj) {
+          var tyaw = Math.atan2(ax, az);
+          var cur = nearNum(playerObj.rotation.y) ? playerObj.rotation.y : tyaw;
+          var diff = tyaw - cur;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          playerObj.rotation.y = cur + diff * Math.min(1, dt * 12);
+        }
+      }
+      if (playerObj && view3d) {
+        playerObj.position.set(Number(state.px) || 0, groundY(Number(state.px) || 0, Number(state.pz) || 0), Number(state.pz) || 0);
+        window.G3D.animateDino(playerObj, view3d.t, moving, moving ? 1 : 0.5);
+      }
+      if (view3d) view3d.moving = moving;
+      if (moving) { moveSaveAcc += dt; if (moveSaveAcc >= 1.6) { moveSaveAcc = 0; save(); } }
+      updateGhost();
+    }
+    updateTarget();
+  }
+  function render3D(dt) {
+    if (!view3d || !view3d.view || !window.G3D) return;
+    view3d.t += dt;
+    var t = view3d.t;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    if (playerObj && pausedUI) window.G3D.animateDino(playerObj, t, false, 0.5);
+    wildAnim.forEach(function (o) {
+      window.G3D.animateDino(o.mesh, t + o.phase, false, 0.45);
+    });
+    tamedAnim.forEach(function (o) {
+      window.G3D.animateDino(o.mesh, t + o.phase, false, 0.4);
+    });
+    eggAnim.forEach(function (o) {
+      var due = nowMs() >= (Number(o.egg.hatchAt) || 0);
+      var s = due ? 0.9 + Math.sin(t * 4 + o.phase) * 0.08 : 1;
+      o.mesh.scale.setScalar(s);
+    });
+    if (highlight && highlight.visible) {
+      var hs = 0.92 + Math.sin(t * 4.2) * 0.1;
+      highlight.scale.set(hs, hs, hs);
+    }
+    if (view3d.rig) {
+      view3d.rig.setTarget(px, groundY(px, pz) + 1.25, pz);
+      view3d.rig.update(dt || 0.016);
+    }
+    if (view3d.clouds) view3d.clouds.rotation.y = t * 0.0025;
+    view3d.view.render();
+  }
+  function startLoop() {
+    stopLoop();
+    if (!view3d || no3D) return;
+    lastT = Date.now();
+    if (typeof requestAnimationFrame === "function") {
+      var frame = function () {
+        if (!view3d || !state) { rafId = null; return; }
+        var now = Date.now();
+        var dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
+        lastT = now;
+        try {
+          tick(dt);
+          uiTick += dt;
+          if (uiTick >= 0.4) {
+            uiTick = 0;
+            var n = nowMs();
+            Object.keys(nodeMeshes).forEach(function (k) { var m = nodeMeshes[k]; if (m && m.userData && m.userData.node) m.visible = nodeReady(m.userData.node); });
+            Object.keys(buildMeshes).forEach(function (k) { var g = buildMeshes[k]; if (g && g.userData && g.userData.farmId) updateFarmMesh(g); });
+          }
+          render3D(dt);
+        } catch (e) {
+          if (window.console && console.warn) console.warn("sandbox frame:", e && e.message);
+        }
+        rafId = requestAnimationFrame(frame);
+      };
+      rafId = requestAnimationFrame(frame);
+    } else {
+      loopTimer = setInterval(function () {
+        if (!view3d || !state) return;
+        try { tick(0.04); render3D(0.04); } catch (e2) {}
+      }, 40);
+    }
+  }
+  function stopLoop() {
+    if (rafId != null && typeof cancelAnimationFrame === "function") { cancelAnimationFrame(rafId); rafId = null; }
+    if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+  }
+
+  /* ---------- 交互动作 ---------- */
+  function msg(text) {
+    var m = $("sbMsg"); if (m) m.textContent = text;
+    var p = $("sbPop");
+    if (p) { p.textContent = text; p.classList.add("show"); clearTimeout(p._tm); p._tm = setTimeout(function () { if (p.classList) p.classList.remove("show"); }, 1900); }
+  }
+  function toast(text) { msg(text); }
+  function refreshAll() { save(); updateHud(); if (view3d) syncEntities(); updateTarget(); }
+  function doInteract() {
+    if (!state || pausedUI) return;
+    var C = CORE();
+    if (buildMode) { placeBuild(); return; }
+    var t = currentTarget;
+    if (!t) return;
+    if (t.kind === "node") {
+      var node = t.obj, type = node.type || node.kind || "tree";
+      var res = null;
+      try { res = C.gather(state, node, nowMs()); } catch (e) { msg("现在采不了，稍后再试"); return; }
+      if (!resOk(res)) { msg(resText(res, "现在还不能采这个")); return; }
+      if (res.firstDiscovery) {
+        S.grantStars(2, "sandbox-discovery");
+        save();
+      }
+      if (type === "fossil" || res.story) {
+        save(); updateHud(); syncEntities();
+        openStory(res.story || res.text || "发现了一段古生物的小故事。", !!res.firstDiscovery);
+        return;
+      }
+      var got = res.got || res.gain || res.gained || res.yield || null;
+      var mm = NODE_META[type] || NODE_META.tree;
+      var gainTxt = "";
+      if (got && typeof got === "object") {
+        Object.keys(got).forEach(function (k) { if (got[k]) gainTxt += " " + itemDef(k).icon + itemDef(k).name + "×" + got[k]; });
+      } else if (got != null) {
+        gainTxt = " " + mm.icon + mm.unit + "×" + got;
+      } else if (res.item) {
+        var itn = itemDef(res.item);
+        gainTxt = " " + itn.icon + itn.name + "×" + (res.n != null ? res.n : (res.count != null ? res.count : 1));
+      }
+      refreshAll();
+      msg("采到了" + gainTxt + "！");
+      return;
+    }
+    if (t.kind === "wild") { openTamePanel(t.obj); return; }
+    if (t.kind === "farm") {
+      var farm = t.obj, plot = plotOf(farm.id);
+      if (plotEmpty(plot)) {
+        if (countOf("berry") < 1) { msg("需要 1 颗 🫐 莓果才能种下——先去莓果丛采一些"); return; }
+        var rp = null;
+        try { rp = C.plant(state, farm.id, nowMs()); } catch (e2) { rp = null; }
+        if (!resOk(rp)) { msg(resText(rp, "现在种不了")); return; }
+        refreshAll();
+        updateFarmMeshes();
+        msg("🌱 种下了莓果，约 20 秒后成熟，记得回来收获～");
+        return;
+      }
+      if (plotStage(plot) >= 3) {
+        var rh = null;
+        try { rh = C.harvest(state, farm.id, nowMs()); } catch (e3) { rh = null; }
+        if (!resOk(rh)) { msg(resText(rh, "还没法收获")); return; }
+        var yv = (rh && rh.yield != null) ? rh.yield : ((rh && rh.gain != null) ? rh.gain : 3);
+        refreshAll();
+        updateFarmMeshes();
+        msg("🌾 丰收啦！收下 🫐 莓果 ×" + yv + "（篮子里现在 " + countOf("berry") + " 颗）");
+        return;
+      }
+      var left = Math.ceil(plotLeftMs(plot) / 1000);
+      msg("🌱 莓果还在长，约 " + left + " 秒后成熟");
+      return;
+    }
+    if (t.kind === "egg") {
+      var egg = t.obj;
+      if (nowMs() < (Number(egg.hatchAt) || 0)) {
+        var left2 = Math.max(1, Math.ceil(((Number(egg.hatchAt) || 0) - nowMs()) / 1000));
+        msg("🥚 蛋还在暖着，约 " + left2 + " 秒后孵化");
+        return;
+      }
+      var re = null;
+      try { re = C.hatchEgg(state, egg.id, nowMs()); } catch (e4) { re = null; }
+      if (!resOk(re)) { msg(resText(re, "现在还不能孵化")); return; }
+      refreshAll();
+      var babyName = re && re.baby && re.baby.name ? re.baby.name : ((window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[egg.speciesId] || {}).name || "恐龙宝宝");
+      msg("🐣 破壳啦！一只「" + babyName + "」宝宝加入你的牧场");
+      return;
+    }
+    if (t.kind === "nest") {
+      msg("🪺 恐龙窝：去 🎒 的牧场页看看哪两种恐龙可以配对繁殖吧");
+      return;
+    }
+  }
+  function updateFarmMeshes() {
+    Object.keys(buildMeshes).forEach(function (k) { var g = buildMeshes[k]; if (g && g.userData && g.userData.farmId) updateFarmMesh(g); });
+  }
+  function placeBuild() {
+    if (!state || !buildMode || !buildPiece) return;
+    var C = CORE();
+    var yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : 0;
+    var tx = (state.px || 0) + Math.sin(yaw) * 1.8, tz = (state.pz || 0) + Math.cos(yaw) * 1.8;
+    tx = Math.round(tx / 1.8) * 1.8; tz = Math.round(tz / 1.8) * 1.8;
+    tx = clamp(tx, -worldR + 1.5, worldR - 1.5); tz = clamp(tz, -worldR + 1.5, worldR - 1.5);
+    var res = null;
+    try { res = C.applyBuild(state, buildPiece, tx, tz, 0); } catch (e) { res = null; }
+    if (!resOk(res)) { msg(resText(res, "材料不够或这里放不下")); return; }
+    save();
+    updateHud();
+    syncEntities();
+    updateGhost();
+    var pname = pieceName(pieceById(buildPiece));
+    if (res.houseJustCompleted) {
+      msg("🏠 小屋落成了！墙 4 面 + 屋顶 + 地板，真棒！");
+      openHouseQuestion();
+    } else {
+      msg(pname + " 放好了！");
+    }
+    if (!canAfford(pieceCost(pieceById(buildPiece)))) {
+      /* 材料不够继续放会失败，保留建造模式让提示出现即可 */
+    }
+  }
+  function removeNearestBuilding() {
+    if (!state) return;
+    var C = CORE();
+    var bs = buildingsList();
+    var best = null, bd = 1e9;
+    bs.forEach(function (b) {
+      var d = distUnits(b.x, b.z);
+      if (d < 4.2 && d < bd) { bd = d; best = b; }
+    });
+    if (!best) { msg("附近没有可以拆的建筑，走近一点再拆～"); return; }
+    var res = null;
+    try { res = C.removeBuilding(state, best.id); } catch (e) { res = null; }
+    if (!resOk(res)) { msg(resText(res, "这里还有东西，先收获/孵化再拆")); return; }
+    refreshAll();
+    msg("🧹 拆掉了，材料都退回背包了");
+    if (buildMode) updateGhost();
+  }
+  function openStory(story, first) {
+    var text = "", title = "🦴 发现化石！";
+    if (typeof story === "string") text = story;
+    else if (story && typeof story === "object") { title = "🦴 " + (story.title || story.t || "发现化石！"); text = story.text || story.m || story.story || ""; }
+    if (!text) text = "一块古老的骨头化石，藏着千万年前的故事。";
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>' + esc(title) + "</h3><button id=\"sbSheetClose\">关闭</button></div>" +
+      (first ? '<div class="sb-eq"><span>🌟 首次发现化石</span><b class="sb-op">+2 ⭐</b></div>' : "") +
+      '<div class="sb-text">' + esc(text) + "</div>" +
+      '<div class="sb-sheet-foot"><button id="sbStoryRead">🔊 读故事</button><button class="blue" id="sbStoryOk">记住啦</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbStoryOk", closeSheet);
+    bind("sbStoryRead", function () {
+      if (window.Speak) window.Speak.speak(text, { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包"); } });
+    });
+  }
+
+  /* ---------- 面板基础 ---------- */
+  function bind(id, fn) {
+    var e = $(id);
+    if (!e || !e.addEventListener) return;
+    e.addEventListener("click", function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); fn(ev); });
+  }
+  function openSheetHTML(html) {
+    var stage = $("sbStage");
+    if (!stage) return;
+    if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
+    stage.innerHTML = '<div class="sb-modal sb-sheet">' + html + "</div>";
+    if (stage.classList) stage.classList.add("show");
+    pausedUI = true;
+    resetStick();
+    keys = {};
+  }
+  function closeSheet() {
+    var stage = $("sbStage");
+    if (stage) { stage.innerHTML = ""; if (stage.classList) stage.classList.remove("show"); }
+    if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
+    pausedUI = false;
+    currentTargetKey = "";
+    updateTarget();
+    refreshActionBtn();
+    updateHud();
+    if (buildMode) updateGhost();
+  }
+  function notify(text) {
+    if (App && App.toast) { try { App.toast(text); } catch (e) {} }
+    msg(text);
+  }
+  function updateHud() {
+    if (!state) return;
+    var el = $("sbInv");
+    if (el) {
+      var ids = ["wood", "stone", "fiber", "berry", "plank"];
+      var html = ids.map(function (id) {
+        var it = itemDef(id);
+        return '<span class="sb3d-chip">' + it.icon + " " + esc(it.name) + " <b>" + countOf(id) + "</b></span>";
+      }).join("");
+      el.innerHTML = html;
+    }
+    var st = $("sbStats");
+    if (st) {
+      var bs = buildingsList();
+      var walls = 0, roofs = 0, floors = 0, nests = 0, farms = 0;
+      bs.forEach(function (b) {
+        var pid = b.pieceId || b.type;
+        if (pid === "wall_wood") walls++;
+        else if (pid === "roof_wood") roofs++;
+        else if (pid === "floor_wood") floors++;
+        else if (pid === "nest") nests++;
+        else if (pid === "farm") farms++;
+      });
+      var done = state.seen && state.seen.houseDone;
+      var parts = [];
+      parts.push(done ? "🏠 小屋已落成 ✓" : ("🏠 小屋 墙" + Math.min(walls, 4) + "/4 顶" + Math.min(roofs, 1) + "/1 地" + Math.min(floors, 1) + "/1"));
+      parts.push("🦕 已驯养 " + tamedList().length);
+      parts.push("🥚 窝里的蛋 " + eggsList().length);
+      if (nests) parts.push("🪺 恐龙窝 " + nests);
+      if (farms) parts.push("🌱 农田 " + farms);
+      st.innerHTML = parts.map(function (p) { return "<span>" + esc(p) + "</span>"; }).join("");
+    }
+  }
+  function openPack(tab) {
+    sheetTab = tab || sheetTab || "items";
+    var tabs = [["items", "🎒 物品"], ["craft", "🛠️ 工坊"], ["ranch", "🥚 牧场"]].map(function (t) {
+      return '<button class="sb-tab' + (sheetTab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>";
+    }).join("");
+    var body = sheetTab === "craft" ? craftHTML() : (sheetTab === "ranch" ? ranchHTML() : itemsHTML());
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🎒 背包</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-tabs" id="sbTabs">' + tabs + "</div>" +
+      '<div id="sbTabBody">' + body + "</div>"
+    );
+    bind("sbSheetClose", closeSheet);
+    Array.prototype.forEach.call(document.querySelectorAll("#sbTabs .sb-tab"), function (b) {
+      b.addEventListener("click", function () { openPack(b.getAttribute("data-tab")); });
+    });
+    if (sheetTab === "craft") bindCraftEvents();
+    else if (sheetTab === "ranch") bindRanchEvents();
+    updateHud();
+  }
+  function itemsHTML() {
+    var known = ["wood", "stone", "fiber", "berry", "plank"];
+    var extra = [];
+    Object.keys(inv()).forEach(function (k) { if (known.indexOf(k) === -1 && !isOwnedRecipe(k)) extra.push(k); });
+    var invRows = known.concat(extra).map(function (id) {
+      var it = itemDef(id);
+      return '<div class="sb-row"><span class="ico">' + it.icon + '</span><div class="info"><b>' + esc(it.name) + " ×" + countOf(id) + "</b><small>" + esc(it.desc) + "</small></div></div>";
+    }).join("");
+    var gearRows = [];
+    ["axe", "spear", "hat", "vest", "boots"].forEach(function (id) {
+      if (!owned(id)) return;
+      var it = itemDef(id);
+      gearRows.push('<div class="sb-row"><span class="ico">' + it.icon + '</span><div class="info"><b>' + esc(it.name) + '<span class="tag">已拥有</span></b><small>' + esc(it.desc) + "</small></div></div>");
+    });
+    return '<div class="sb3d-stats sb-stats-sheet" id="sbStats"></div>' +
+      '<div class="sb-list">' + invRows + "</div>" +
+      '<div class="sb-sheet-head" style="margin-top:10px"><h3 style="font-size:15px">🛠️ 已拥有的工具与装备</h3></div>' +
+      (gearRows.length ? '<div class="sb-list">' + gearRows.join("") + "</div>" : '<div class="sb-empty">还没有工具和装备～去「工坊」做一把石斧吧。</div>');
+  }
+  function craftHTML() {
+    var rs = recipes();
+    var rows = rs.map(function (r) {
+      var id = r.id, cost = recipeCost(r);
+      var name = recipeName(r), icon = recipeIcon(r), desc = recipeDesc(r);
+      var own = isOwnedRecipe(id) && owned(id);
+      var afford = canAfford(cost);
+      var seen = !!(state.seen && state.seen.crafted && state.seen.crafted[id]);
+      var miss = missingCost(cost);
+      var btn;
+      if (own) btn = '<button disabled>已拥有</button>';
+      else if (!afford) btn = '<button disabled>材料不足</button>';
+      else if (!seen) btn = '<button data-craft="' + esc(id) + '" data-first="1">答题制作</button>';
+      else btn = '<button data-craft="' + esc(id) + '" data-first="0">制作</button>';
+      return '<div class="sb-row"><span class="ico">' + icon + '</span><div class="info"><b>' + esc(name) + (seen ? '<span class="tag">已学会</span>' : "") + "</b>" +
+        "<small>" + esc(desc) + '</small><small class="cost">需要：' + costText(cost) + "（现有 " + haveCost(cost) + "）</small>" +
+        (miss.length && !afford ? '<div class="sb-reason">还差：' + esc(miss.join("，")) + "</div>" : "") +
+        (own ? "" : "") +
+        "</div>" + btn + "</div>";
+    }).join("");
+    return '<div class="sb-list">' + (rows || '<div class="sb-empty">工坊暂时没有配方</div>') + "</div>" +
+      '<div class="sb3d-tip" style="margin-top:8px">第一次做每个新配方要做一道算术题；学会以后再做不用答题，直接做好。</div>';
+  }
+  function bindCraftEvents() {
+    Array.prototype.forEach.call(document.querySelectorAll("#sbTabBody [data-craft]"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (window.SFX) SFX.click();
+        var id = btn.getAttribute("data-craft");
+        var first = btn.getAttribute("data-first") === "1";
+        if (first) openCraftQuestion(id);
+        else doCraftNow(id);
+      });
+    });
+  }
+  function canCraftNow(id, rec) {
+    var C = CORE();
+    if (C && C.canCraft) { try { var r = C.canCraft(state, id); if (typeof r === "boolean") return r; if (r && r.ok != null) return !!r.ok; } catch (e) {} }
+    return canAfford(recipeCost(rec || recipeById(id)));
+  }
+  function doCraftNow(id) {
+    var C = CORE(), rec = recipeById(id);
+    if (!rec) return;
+    if (!canCraftNow(id, rec)) { notify("材料不够，先去采集吧～"); return; }
+    var res = null;
+    try { res = C.applyCraft(state, id); } catch (e) { res = null; }
+    if (!resOk(res)) {
+      notify(resText(res, "材料不够，做不了"));
+      return;
+    }
+    if (res.firstTime) S.addStars(1, "sandbox-craft");
+    save();
+    syncEntities();
+    updateHud();
+    var nm = recipeName(rec);
+    notify("做好了 " + recipeIcon(rec) + " " + nm + "！" + (res.firstTime ? "（+1⭐）" : ""));
+    if (pausedUI && sheetTab === "craft") openPack("craft");
+    else updateTarget();
+  }
+  function openMathCard(cfg) {
+    var q = cfg.q;
+    var answered = false;
+    var opts = (q.opts || []).map(function (o, i) {
+      return '<button class="sb-opt" data-oi="' + i + '">' + esc(o.text) + "</button>";
+    }).join("");
+    var oneCol = (q.opts || []).some(function (o) { return String(o.text || "").length > 7; });
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>' + esc(cfg.title || "算一算") + '</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="q-prompt">' + esc(q.prompt || "") + "</div>" +
+      '<button class="btn blue sm" id="sbQRead">🔊 读题</button>' +
+      '<div class="sb-opts' + (oneCol ? " one" : "") + '" style="margin-top:8px;' + (oneCol ? "grid-template-columns:1fr" : "") + '">' + opts + "</div>" +
+      '<div class="sb-fb" id="sbFb"></div>' +
+      '<div class="sb-sheet-foot"><button id="sbQCancel">' + esc(cfg.cancelLabel || "先不做") + "</button></div>"
+    );
+    bind("sbSheetClose", function () { if (cfg.onCancel) cfg.onCancel(); else closeSheet(); });
+    bind("sbQCancel", function () { if (cfg.onCancel) cfg.onCancel(); else closeSheet(); });
+    bind("sbQRead", function () {
+      if (!window.Speak) return;
+      var text = (cfg.title ? cfg.title + "。" : "") + (q.prompt || "") + "。选项：" + (q.opts || []).map(function (o) { return o.text; }).join("，") + "。";
+      window.Speak.speak(text, { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包"); } });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (answered) return;
+        var o = q.opts[parseInt(btn.getAttribute("data-oi"), 10)];
+        var fb = $("sbFb");
+        if (o && o.ok) {
+          answered = true;
+          Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (b) { b.disabled = true; });
+          if (S && S.recordAnswer) S.recordAnswer("math", true, true);
+          if (fb) { fb.className = "sb-fb"; fb.textContent = "答对啦！"; }
+          if (window.SFX) SFX.correct();
+          if (cfg.onCorrect) cfg.onCorrect();
+        } else {
+          btn.disabled = true;
+          if (S && S.recordAnswer) S.recordAnswer("math", false);
+          if (fb) { fb.className = "sb-fb no"; fb.textContent = "再想想～ " + (q.explain || "不扣材料，可以再选一次，或先不做。"); }
+          if (window.SFX) SFX.wrong();
+        }
+      });
+    });
+  }
+  function openCraftQuestion(id) {
+    var C = CORE(), rec = recipeById(id);
+    if (!rec) return;
+    if (!canCraftNow(id, rec)) { notify("材料不够，先去采集吧～"); return; }
+    var q = null;
+    try { q = C.makeCraftQuestion ? C.makeCraftQuestion(state, id, grade()) : null; } catch (e) { q = null; }
+    if (!q || !q.opts || !q.opts.length) { doCraftNow(id); return; }
+    openMathCard({
+      title: "🛠️ 制作" + recipeIcon(rec) + " " + recipeName(rec),
+      q: q, cancelLabel: "先不做",
+      onCorrect: function () {
+        doCraftNow(id);
+        closeSheet();
+      },
+      onCancel: function () { closeSheet(); openPack("craft"); }
+    });
+  }
+  function openHouseQuestion() {
+    var C = CORE();
+    var q = null;
+    try { q = C.makeHouseQuestion ? C.makeHouseQuestion(state, grade()) : null; } catch (e) { q = null; }
+    if (!q || !q.opts || !q.opts.length) {
+      S.grantStars(2, "sandbox-house"); save();
+      notify("🏠 小屋落成啦！+2⭐");
+      return;
+    }
+    openMathCard({
+      title: "🏠 小屋落成庆祝卡",
+      q: q, cancelLabel: "先收下小屋",
+      onCorrect: function () {
+        S.grantStars(2, "sandbox-house");
+        save();
+        closeSheet();
+        notify("🏠 小屋落成！答对啦 +2⭐");
+      },
+      onCancel: function () {
+        closeSheet();
+        notify("小屋收下啦！下次再一起算周长～");
+      }
+    });
+  }
+  function openBuildPanel() {
+    var ps = pieces();
+    var rows = ps.map(function (p) {
+      var id = p.id, cost = pieceCost(p);
+      var name = pieceName(p), icon = pieceIcon(p), desc = pieceDesc(p);
+      var afford = canAfford(cost);
+      var miss = missingCost(cost);
+      return '<div class="sb-row"><span class="ico">' + icon + '</span><div class="info"><b>' + esc(name) + "</b><small>" + esc(desc) + '</small><small class="cost">需要：' + costText(cost) + "（现有 " + haveCost(cost) + "）</small>" +
+        (miss.length && !afford ? '<div class="sb-reason">还差：' + esc(miss.join("，")) + "</div>" : "") +
+        "</div>" + (afford ? '<button data-piece="' + esc(id) + '">选这个</button>' : '<button disabled>材料不足</button>') + "</div>";
+    }).join("");
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🏗️ 建造</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-list">' + (rows || '<div class="sb-empty">还没有可建造的部件</div>') + "</div>" +
+      '<div class="sb-sheet-foot"><button id="sbBRemove">🧹 拆除最近</button><button class="blue" id="sbBClose">好了</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbBClose", closeSheet);
+    bind("sbBRemove", function () { removeNearestBuilding(); });
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage [data-piece]"), function (b) {
+      b.addEventListener("click", function () {
+        if (window.SFX) SFX.click();
+        selectBuild(b.getAttribute("data-piece"));
+      });
+    });
+  }
+  function selectBuild(pieceId) {
+    buildPiece = pieceId;
+    buildMode = true;
+    closeSheet();
+    updateModeUI();
+    updateGhost();
+    msg("建造模式：点右下「🔨 放置」把" + pieceName(pieceById(pieceId)) + "放在面前；上面可以「拆除最近」或「退出」");
+  }
+  function exitBuildMode() {
+    buildMode = false; buildPiece = null;
+    updateModeUI();
+    if (ghost) ghost.visible = false;
+    msg("回到走路模式，继续探索吧～");
+  }
+  function toggleBuild() {
+    if (window.SFX && SFX.click) SFX.click();
+    if (buildMode) exitBuildMode();
+    else openBuildPanel();
+  }
+  function updateModeUI() {
+    var ico = $("sbModeIco"), txt = $("sbModeTxt"), bar = $("sbBuildBar"), bn = $("sbBuildName");
+    if (ico) ico.textContent = buildMode ? "🏗️" : "🚶";
+    if (txt) txt.textContent = buildMode ? "建造" : "走路";
+    var mb = $("sbMode");
+    if (mb && mb.setAttribute) mb.setAttribute("aria-label", buildMode ? "退出建造模式，回到走路" : "打开建造面板，选择建筑部件");
+    if (bar) bar.hidden = !buildMode;
+    if (bn) bn.textContent = buildMode && buildPiece ? pieceIcon(pieceById(buildPiece)) + " " + pieceName(pieceById(buildPiece)) : "";
+    refreshActionBtn();
+    updateGhost();
+  }
+
+  /* ---------- 牧场 / 繁殖 ---------- */
+  function fallbackBreedEntries() {
+    var counts = {}, names = {};
+    tamedList().forEach(function (t) {
+      if (!t || t.baby) return;
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[t.speciesId]) || {};
+      counts[t.speciesId] = (counts[t.speciesId] || 0) + 1;
+      names[t.speciesId] = sp.name || t.name || t.speciesId;
+    });
+    var nests = buildingsList().filter(nestBuilding).length;
+    var cd = Number(state.breedCooldownUntil) || 0;
+    var now = nowMs();
+    var out = [];
+    Object.keys(counts).forEach(function (sid) {
+      var count = counts[sid], hasNest = nests > 0, hasBerry = countOf("berry") >= 2, ready = count >= 2 && hasNest && hasBerry && now >= cd;
+      var reason = "";
+      if (count < 2) reason = "需要同种 2 只（现在 " + count + " 只）";
+      else if (!hasNest) reason = "需要先建造一个 🪺 恐龙窝";
+      else if (!hasBerry) reason = "需要 2 颗 🫐 莓果（现在 " + countOf("berry") + " 颗）";
+      else if (now < cd) reason = "刚孵过一轮，约 " + Math.ceil((cd - now) / 1000) + " 秒后再来";
+      out.push({ speciesId: sid, name: names[sid] || sid, count: count, ready: ready, reason: reason });
+    });
+    return out;
+  }
+  function breedEntries() {
+    var C = CORE(), raw = null;
+    try { raw = (C && C.breedStatus) ? C.breedStatus(state) : null; } catch (e) { raw = null; }
+    var out = [];
+    function pushEntry(o, fallbackId) {
+      if (!o) return;
+      if (typeof o === "string") { o = { speciesId: o }; }
+      var sid = o.speciesId || o.species || o.id || o.key || fallbackId;
+      if (!sid) return;
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[sid]) || {};
+      var ready = o.ready != null ? !!o.ready : (o.canBreed != null ? !!o.canBreed : (o.ok != null ? !!o.ok && (o.reason == null || o.reason === "") : false));
+      var count = o.count != null ? o.count : (o.have != null ? o.have : (o.n != null ? o.n : undefined));
+      var reason = o.reason || o.why || o.msg || "";
+      if (reason && REASON_TEXT[reason]) reason = REASON_TEXT[reason];
+      else if (reason === "need_pair" && count != null) reason = "需要同种 2 只（现在 " + count + " 只）";
+      else if (reason === "no_berry") reason = "需要 2 颗 🫐 莓果（现在 " + countOf("berry") + " 颗）";
+      else if (reason === "cooldown" && state.breedCooldownUntil > nowMs()) reason = "刚孵过一轮，约 " + Math.ceil((state.breedCooldownUntil - nowMs()) / 1000) + " 秒后再来";
+      if (ready === false && !reason) {
+        var fb = fallbackBreedEntries().filter(function (x) { return x.speciesId === sid; })[0];
+        if (fb) { reason = fb.reason; if (count == null) count = fb.count; }
+      }
+      out.push({ speciesId: sid, name: o.name || sp.name || sid, count: count, ready: ready, reason: reason });
+    }
+    if (Array.isArray(raw)) raw.forEach(function (o) { pushEntry(o); });
+    else if (raw && Array.isArray(raw.list)) raw.list.forEach(function (o) { pushEntry(o); });
+    else if (raw && Array.isArray(raw.species)) raw.species.forEach(function (o) { pushEntry(o); });
+    else if (raw && raw.groups) {
+      if (Array.isArray(raw.groups)) raw.groups.forEach(function (o) { pushEntry(o); });
+      else Object.keys(raw.groups).forEach(function (k) { pushEntry(raw.groups[k], k); });
+    } else if (raw && typeof raw === "object") {
+      Object.keys(raw).forEach(function (k) {
+        var v = raw[k];
+        if (v && typeof v === "object" && (v.speciesId || v.canBreed != null || v.ready != null || v.have != null || v.count != null || v.ok != null)) pushEntry(v, k);
+      });
+    }
+    if (!out.length) out = fallbackBreedEntries();
+    return out;
+  }
+  function ranchHTML() {
+    var tamed = tamedList();
+    var trows = tamed.map(function (t) {
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[t.speciesId]) || {};
+      var nm = t.name || sp.name || t.speciesId || "恐龙";
+      return '<div class="sb-row"><span class="ico">' + (t.baby ? "🐣" : "🦕") + '</span><div class="info"><b>' + esc(nm) + (t.baby ? '<span class="tag">宝宝</span>' : '<span class="tag">伙伴</span>') + "</b><small>" + (t.baby ? "刚孵化的小宝宝" : "已经认识你啦") + "</small></div></div>";
+    }).join("");
+    var eggs = eggsList();
+    var erows = eggs.map(function (e) {
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[e.speciesId]) || {};
+      var due = nowMs() >= (Number(e.hatchAt) || 0);
+      var left = Math.max(0, (Number(e.hatchAt) || 0) - nowMs());
+      return '<div class="sb-row"><span class="ico">🥚</span><div class="info"><b>' + esc(sp.name || "恐龙") + ' 的蛋</b><small class="sb-egg-left" data-egg="' + esc(e.id) + '">' + (due ? "可以孵化了！去窝边点它" : "约 " + Math.ceil(left / 1000) + " 秒后孵化（去窝边互动）") + "</small></div></div>";
+    }).join("");
+    var bs = breedEntries();
+    var brows = bs.map(function (e) {
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[e.speciesId]) || {};
+      var status = e.ready ? "可以配对啦！" : (e.reason || "还差一点条件");
+      return '<div class="sb-row"><span class="ico">' + (sp.emoji || "🦕") + '</span><div class="info"><b>' + esc(e.name || sp.name || e.speciesId) + " ×" + (e.count != null ? e.count : 0) + "</b><small>" + esc(status) + '</small><small class="cost">配对消耗 2 颗 🫐 莓果，蛋 15 秒后可以孵化</small></div>' +
+        (e.ready ? '<button data-breed="' + esc(e.speciesId) + '">配对繁殖</button>' : '<button class="ghost" disabled>还没准备好</button>') + "</div>";
+    }).join("");
+    return '<div class="sb-sheet-head" style="margin:2px 0"><h3 style="font-size:15px">🦕 已驯养的恐龙（' + tamed.length + "）</h3></div>" +
+      (trows ? '<div class="sb-list">' + trows + "</div>" : '<div class="sb-empty">还没有伙伴～去 3D 小岛靠近野生恐龙，点「认识恐龙」吧。</div>') +
+      '<div class="sb-sheet-head" style="margin:10px 0 2px"><h3 style="font-size:15px">🥚 窝里的蛋（' + eggs.length + "）</h3></div>" +
+      (erows ? '<div class="sb-list">' + erows + "</div>" : '<div class="sb-empty">还没有蛋：同种 2 只 + 🪺 恐龙窝 + 2 颗莓果就能配对繁殖。</div>') +
+      '<div class="sb-sheet-head" style="margin:10px 0 2px"><h3 style="font-size:15px">💞 配对繁殖</h3></div>' +
+      (brows ? '<div class="sb-list">' + brows + "</div>" : '<div class="sb-empty">驯养同种恐龙 2 只后，这里会出现配对按钮。</div>');
+  }
+  function bindRanchEvents() {
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage [data-breed]"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (window.SFX) SFX.click();
+        breedSpecies(btn.getAttribute("data-breed"));
+      });
+    });
+    if (ranchTimer) clearInterval(ranchTimer);
+    ranchTimer = setInterval(function () {
+      if (!pausedUI || sheetTab !== "ranch" || !$("sbStage") || !$("sbStage").classList.contains("show")) return;
+      var now = nowMs();
+      Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-egg-left"), function (el) {
+        var id = el.getAttribute("data-egg");
+        var egg = eggsList().filter(function (e) { return String(e.id) === String(id); })[0];
+        if (!egg) return;
+        var left = Math.max(0, (Number(egg.hatchAt) || 0) - now);
+        el.textContent = left > 0 ? ("约 " + Math.ceil(left / 1000) + " 秒后孵化（去窝边互动）") : "可以孵化了！去窝边点它";
+      });
+    }, 1000);
+  }
+  function breedSpecies(speciesId) {
+    var C = CORE();
+    var res = null;
+    try { res = C.breedEgg(state, speciesId, nowMs()); } catch (e) { res = null; }
+    if (!resOk(res)) {
+      notify(resText(res, "现在还不能配对繁殖（需要同种 2 只、恐龙窝、2 颗莓果）"));
+      return;
+    }
+    save();
+    syncEntities();
+    updateHud();
+    notify("💞 配对成功！窝里多了一颗蛋，15 秒后到窝边点它孵化～");
+    openPack("ranch");
+  }
+
+  /* ---------- 驯服 ---------- */
+  function tameInfoOf(wild) {
+    var C = CORE();
+    try {
+      var r = C.tameNeed ? C.tameNeed(state, wild.id) : null;
+      if (typeof r === "number") return { need: r, got: Number(wild.tameGot) || 0 };
+      if (r && typeof r === "object" && r.need != null) return { need: r.need, got: r.got != null ? r.got : (Number(wild.tameGot) || 0) };
+    } catch (e) {}
+    var tier = Math.max(1, Math.min(4, wild.tier || 1));
+    var base = [2, 3, 3, 4][tier - 1] || 2;
+    return { need: Math.max(2, base - (owned("spear") ? 1 : 0)), got: Number(wild.tameGot) || 0 };
+  }
+  function openTamePanel(wild) {
+    if (!wild) return;
+    var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[wild.speciesId]) || {};
+    var ti = tameInfoOf(wild);
+    var need = ti.need, got = ti.got;
+    function drawQuestion() {
+      var q = (window.Quiz && window.Quiz.any) ? window.Quiz.any(grade(), advance()) : null;
+      if (!q || !q.opts || !q.opts.length) {
+        openSheetHTML('<div class="sb-sheet-head"><h3>👋 认识恐龙</h3><button id="sbSheetClose">关闭</button></div><div class="sb-empty">题目暂时出不来，等一会儿再来找它吧。</div>');
+        bind("sbSheetClose", function () { save(); closeSheet(); });
+        return;
+      }
+      var optsHtml = q.opts.map(function (o, i) { return '<button class="sb-opt" data-ti="' + i + '">' + esc(o.text) + "</button>"; }).join("");
+      var oneCol = q.opts.some(function (o) { return String(o.text || "").length > 6; }) || !!q.passage;
+      var passage = q.passage ? '<div class="passage tame-passage"><div class="pt">📖 ' + esc(q.title || "阅读短文") + "</div>" + esc(q.passage) + "</div>" : "";
+      var show = (!q.passage && q.show) ? '<div class="sb-eq"><b>' + esc(q.show) + "</b></div>" : "";
+      openSheetHTML(
+        '<div class="sb-sheet-head"><h3>👋 认识 ' + esc(wild.name || sp.name || "恐龙") + '</h3><span class="tame-progress-inline">亲近度 ' + got + " / " + need + '</span><button id="sbSheetClose">先不打扰</button></div>' +
+        '<div class="sub">答对就多亲近一点；答错也没关系，不扣亲近度。' + (owned("spear") ? "（石矛让这次少答 1 题）" : "") + "</div>" +
+        passage + show +
+        '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
+        '<button class="btn blue sm" id="sbTameRead">🔊 读题（不认识字可以听）</button>' +
+        '<div class="sb-opts" style="margin-top:8px;' + (oneCol ? "grid-template-columns:1fr" : "") + '">' + optsHtml + "</div>" +
+        '<div class="sb-fb" id="sbTameFb"></div>' +
+        '<div class="sb-sheet-foot"><button id="sbTameLater">先不打扰（进度会保存）</button></div>'
+      );
+      bind("sbSheetClose", function () { save(); closeSheet(); msg("下次再来找它，亲近度会接着算～"); });
+      bind("sbTameLater", function () { save(); closeSheet(); msg("下次再来找它，亲近度会接着算～"); });
+      bind("sbTameRead", function () {
+        if (!window.Speak) return;
+        var failOpt = { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+        if (window.Quiz && window.Quiz.readParts && window.Speak.speakParts) {
+          var parts = window.Quiz.readParts(q);
+          var fbTxt = window.Quiz.readText ? window.Quiz.readText(q) : (q.prompt || "");
+          window.Speak.speakParts(parts, fbTxt, failOpt);
+        } else {
+          var txt = (q.passage ? (q.title ? q.title + "。" : "") + q.passage + "。" : "") + (q.prompt || "") + "。" + q.opts.map(function (o) { return o.text; }).join("，");
+          window.Speak.speak(txt, failOpt);
+        }
+      });
+      var locked = false;
+      Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (btn) {
+        btn.addEventListener("click", function () {
+          if (locked) return;
+          var o = q.opts[parseInt(btn.getAttribute("data-ti"), 10)];
+          var fb = $("sbTameFb");
+          if (o && o.ok) {
+            locked = true;
+            Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (b) { b.disabled = true; });
+            if (window.SFX) SFX.correct();
+            var res = null;
+            var C = CORE();
+            try { res = C.tameCorrect(state, wild.id); } catch (e) { res = null; }
+            save();
+            if (res && res.got != null) got = res.got;
+            else { got = Math.min(need, got + 1); wild.tameGot = got; }
+            if (res && res.need != null) need = res.need;
+            var done = (res && res.done) || got >= need;
+            if (done) finishTameFlow(wild, sp);
+            else { if (fb) fb.textContent = "答对啦！亲近度 +1"; drawQuestion(); }
+          } else {
+            btn.disabled = true;
+            if (fb) { fb.className = "sb-fb no"; fb.textContent = "再想想～ " + (q.explain || "") + "（不扣亲近度）"; }
+            if (window.SFX) SFX.wrong();
+          }
+        });
+      });
+    }
+    drawQuestion();
+  }
+  function finishTameFlow(wild, sp) {
+    var C = CORE();
+    var speciesId = wild.speciesId, nm = wild.name || (sp && sp.name) || "恐龙";
+    var res = null;
+    try { res = C.finishTame(state, wild.id); } catch (e) { res = null; }
+    save();
+    syncEntities();
+    updateHud();
+    var first = false;
+    try {
+      if (S && S.catchSpecies && !(S.isCaught && S.isCaught(speciesId))) first = !!S.catchSpecies(speciesId, wild.habitat || "sandbox", "sandbox");
+    } catch (e2) {}
+    var tamedCount = tamedList().length;
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🎉 认识成功！</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-eq"><span>👋 ' + esc(nm) + ' 愿意跟你做朋友了</span></div>' +
+      '<div class="sb-text">它已经住进你的牧场啦（现在有 ' + tamedCount + " 只伙伴）。同种 2 只 + 恐龙窝 + 2 颗莓果，就能在牧场配对孵宝宝。</div>" +
+      (first ? '<div class="sb-fb">🦕 已收录进恐龙图鉴！</div>' : "") +
+      '<div class="sb-sheet-foot"><button class="blue" id="sbTameOk">收下新伙伴</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbTameOk", function () { closeSheet(); notify("🎉 " + nm + " 成了你的伙伴！"); });
+  }
+
+  /* ---------- 引导 ---------- */
+  var GUIDE_STEPS = [
+    ["🕹️", "在 3D 小岛走一走", "左下摇杆走路，按住画面拖动转视角；靠近树/石/莓果/恐龙/农田时，右下会出现互动按钮，地上有金圈。"],
+    ["🪓", "采集资源", "空手也能采；有了石斧/草帽每次拿更多。化石丘会讲古生物小故事，首次发现还送 ⭐2。"],
+    ["🛠️", "工坊做工具", "点右上角 🎒 → 工坊：第一次做新配方会做一道算术题，答对就做好；学会以后再做不用答题。"],
+    ["🏠", "建造与农田", "点右上角 🏗️ 挑选部件，在面前半透明预览处点「放置」：4 面木墙 + 屋顶 + 地板就是小屋（落成算周长）；农田种莓果 20 秒成熟。"],
+    ["👋", "认识恐龙与孵宝宝", "靠近野生恐龙点「认识恐龙」，答对亲近 +1，石矛可少答 1 题；同种 2 只 + 恐龙窝 + 2 颗莓果可在牧场配对孵蛋。"],
+    ["🌈", "慢慢玩", "没有时间限制，也不会失败；答错可以再试一次，不扣材料、不扣亲近度。"]
+  ];
+  function showGuide() {
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🏝️ 怎么玩沙盒岛</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-guide-list">' + GUIDE_STEPS.map(function (g) {
+        return '<div class="sb-guide-row"><span class="sb-guide-ico">' + g[0] + "</span><div><b>" + esc(g[1]) + "</b><small>" + esc(g[2]) + "</small></div></div>";
+      }).join("") + "</div>" +
+      '<div class="sb-sheet-foot"><button class="blue" id="sbGuideOk">开始探索 ▶</button></div>'
+    );
+    bind("sbGuideOk", function () { markGuideSeen(); closeSheet(); });
+    bind("sbSheetClose", function () { markGuideSeen(); closeSheet(); });
+  }
+
+  /* ---------- 生命周期 ---------- */
+  function finishBoot(seq) {
+    if (seq !== bootSeq || !state || !$("sbViewport")) return;
+    var ok = false;
+    try { ok = init3D(); } catch (e) { ok = false; }
+    var load = $("sbLoading");
+    if (!ok) {
+      no3D = true;
+      var vp = $("sbViewport");
+      if (vp && vp.classList) vp.classList.add("no3d");
+      if (load) { load.style.display = "flex"; load.textContent = "当前设备不支持 3D 画面：仍可点右上角 🎒 做物品/工坊/牧场，点 🏗️ 建造面板可以拆除；更完整的 3D 小岛需要支持 WebGL 的浏览器。"; }
+      var hint = $("sbHint");
+      if (hint) hint.textContent = "3D 画面不可用（降级模式）";
+    } else {
+      if (load) load.style.display = "none";
+      try { syncEntities(); } catch (e2) {}
+      startLoop();
+    }
+    bindKeys();
+    bindResize();
+    updateHud();
+    updateModeUI();
+    updateTarget();
+    if (!guideSeen()) showGuide();
+  }
+  function render() {
+    stopAll();
+    var view = $("view");
+    if (!view) return;
+    var C = CORE();
+    if (!C) {
+      view.innerHTML = '<div class="view sb3d-wrap"><div class="card sb-modal" style="margin:12px auto">🏝️ 沙盒岛核心还没准备好，请稍后再进来～</div></div>';
+      return;
+    }
+    state = ensureState();
+    if (!state) {
+      view.innerHTML = '<div class="view sb3d-wrap"><div class="card sb-modal" style="margin:12px auto">沙盒岛存档读取失败，请刷新一下再试。</div></div>';
+      return;
+    }
+    bootSeq++;
+    var seq = bootSeq;
+    no3D = false;
+    buildMode = false; buildPiece = null; pausedUI = false; currentTarget = null; currentTargetKey = ""; sheetTab = "items";
+    if (!isFinite(state.px)) state.px = 0;
+    if (!isFinite(state.pz)) state.pz = 0;
+    worldR = computeRadius();
+    view.innerHTML =
+      '<div class="view sb3d-wrap">' +
+        '<div class="card sb-head sb3d-head">' +
+          '<div class="sb3d-titlerow">' +
+            '<button class="btn ghost sm" id="sbBack">← 返回</button>' +
+            '<div class="sb-title"><h2>🏝️ 沙盒岛</h2><span class="sub">3D 生存建造</span></div>' +
+            '<button class="btn ghost sm" id="sbHow">❓玩法</button>' +
+          "</div>" +
+          '<div class="sb3d-inv" id="sbInv"></div>' +
+        "</div>" +
+        '<div class="sb3d-viewport" id="sbViewport">' +
+          '<canvas id="sb3dCanvas"></canvas>' +
+          '<div class="sb3d-no3d" id="sbLoading">🏝️ 小岛正在醒来…</div>' +
+          '<div class="sb3d-side">' +
+            '<button id="sbPack" aria-label="打开背包、工坊与牧场"><i>🎒</i><span>背包</span></button>' +
+            '<button id="sbMode" aria-label="切换走路或建造模式"><i id="sbModeIco">🚶</i><span id="sbModeTxt">走路</span></button>' +
+          "</div>" +
+          '<div class="sb3d-buildbar" id="sbBuildBar" hidden><b id="sbBuildName"></b><button id="sbRemoveNear" class="danger">🧹拆除最近</button><button id="sbExitBuild">退出建造</button></div>' +
+          '<div class="sb3d-stick" id="sbStick"><div class="sb3d-stick-ring"></div><div class="sb3d-knob" id="sbKnob"></div><div class="sb3d-stick-hint">拖动</div></div>' +
+          '<button class="sb3d-act" id="sbAct" hidden><span class="ico" id="sbActIco">🎁</span><span class="txt" id="sbActTxt">互动</span></button>' +
+          '<div class="sb3d-pop" id="sbPop"></div>' +
+          '<div class="sb3d-hint" id="sbHint">摇杆走路 · 拖屏转视角 · 靠近目标有金圈</div>' +
+        "</div>" +
+        '<div class="sb3d-msg" id="sbMsg"></div>' +
+        '<div class="sb3d-tip">🌳 树→木头 · 🪨 石头 · 🫐 莓果丛（还带纤维）· 🦴 化石丘讲故事 · 🦖 靠近野龙可以认识它。没有计时、不会失败，慢慢玩～</div>' +
+        '<div class="sb-stage" id="sbStage"></div>' +
+      "</div>";
+    bind("sbBack", function () { if (window.SFX) SFX.click(); stopAll(); if (App) App.go("home"); });
+    bind("sbHow", showGuide);
+    bind("sbPack", function () { if (!pausedUI) openPack(sheetTab || "items"); });
+    bind("sbMode", toggleBuild);
+    bind("sbAct", function () { if (window.SFX) SFX.click(); doInteract(); });
+    bind("sbRemoveNear", removeNearestBuilding);
+    bind("sbExitBuild", exitBuildMode);
+    bindStick($("sbStick"));
+    updateHud();
+    updateModeUI();
+    var G3D = window.G3D;
+    var canPre = !!(G3D && G3D.preloadModels && G3D.modelStats && G3D.modelStats().available);
+    if (!canPre) { finishBoot(seq); return; }
+    var tm = setTimeout(function () {
+      if (seq !== bootSeq) return;
+      var l = $("sbLoading");
+      if (l) l.textContent = "🏝️ 小岛正在醒来…（加载恐龙模型）";
+    }, 160);
+    G3D.preloadModels(null, 2200).then(function () {
+      clearTimeout(tm);
+      if (seq !== bootSeq) return;
+      finishBoot(seq);
+    });
+  }
+  function stopAll() {
+    if (state && S && S.save) { try { S.save(); } catch (e0) {} }
+    bootSeq++;
+    stopLoop();
+    if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
+    removeEvs();
+    resetStick();
+    keys = {};
+    camPointers = {}; camDrag = null; camPinch = null;
+    var stage = $("sbStage");
+    if (stage) { stage.innerHTML = ""; if (stage.classList) stage.classList.remove("show"); }
+    pausedUI = false;
+    dispose3D();
+    state = null;
+    view3d = null;
+    no3D = false;
+    buildMode = false; buildPiece = null;
+    currentTarget = null; currentTargetKey = "";
+    sheetTab = "items";
+  }
+  function stop() { stopAll(); }
+  function setApp(a) { App = a; S = (a && a.Store) || window.Store; }
   window.Sandbox = {
-    render: render, stop: stop, setApp: setApp, _rec: rec, _goTo: goTo, _act: act, _bfs: bfs, _craft: craft,
-    _feed: feed, _W: W, _H: H
+    render: render,
+    stop: stop,
+    setApp: setApp,
+    _rec: function () { return state || ensureState(); },
+    _three: function () { return !!(view3d && view3d.view); },
+    _core: function () { return CORE(); },
+    _guide: GUIDE_STEPS
   };
 })();
 
@@ -25581,7 +27797,7 @@
     /* v150：三组入口（3D 探险常驻，学本领/一起玩折叠；家长隐藏全部入口时整组不渲染） */
     var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
       T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
-      T("btnSandbox", "🏝️", "沙盒岛", "点格子采集 · 放墙 · 合成木板", "green");
+      T("btnSandbox", "🏝️", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
     var gLearn = T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
       T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
       T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
