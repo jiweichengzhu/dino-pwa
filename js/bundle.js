@@ -2515,6 +2515,131 @@
     hatch:  function () { tone(200, 0.3, "triangle", 0.2, 0, 400); noise(0.2, 0.2, 0.3, 1500); tone(880, 0.2, "sine", 0.16, 0.4); }
   };
 
+  /* ---------- v154：离线语音包（阿里云 TTS 生成的 assets/voice/*.m4a） ----------
+   * 优先用 HTMLAudioElement 播精确匹配的离线音频；查不到/播放被拒/加载失败/无网络
+   * 自动回退到原系统 speechSynthesis。不改变 Speak.speak / stop / ok 的对外用法。 */
+  var packMap = null, packRef = null;
+  var audioEl = null, audioTok = 0, audioWatch = null;
+  function normText(t) {
+    return String(t == null ? "" : t).replace(/[\u3000\uFEFF]/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function packObj() {
+    return (typeof window !== "undefined" && window.VOICE_PACK && window.VOICE_PACK.files) ? window.VOICE_PACK : null;
+  }
+  function packCount() {
+    var p = packObj();
+    if (!p) return 0;
+    if (typeof p.count === "number" && p.count > 0) return p.count;
+    var n = 0, fs = p.files || {};
+    for (var k in fs) if (Object.prototype.hasOwnProperty.call(fs, k)) n++;
+    return n;
+  }
+  function packMapGet() {
+    var p = packObj();
+    if (!p) return null;
+    if (packRef !== p || !packMap) {
+      packMap = {};
+      var fs = p.files || {};
+      for (var k in fs) {
+        if (!Object.prototype.hasOwnProperty.call(fs, k)) continue;
+        var nk = normText(k);
+        if (nk && !Object.prototype.hasOwnProperty.call(packMap, nk)) packMap[nk] = fs[k];
+      }
+      packRef = p;
+    }
+    return packMap;
+  }
+  function packLookup(text) {
+    var p = packObj();
+    if (!p) return null;
+    var raw = String(text == null ? "" : text);
+    if (Object.prototype.hasOwnProperty.call(p.files, raw)) return p.files[raw];
+    var map = packMapGet();
+    var key = normText(raw);
+    if (map && Object.prototype.hasOwnProperty.call(map, key)) return map[key];
+    return null;
+  }
+  function packUrl(file) {
+    file = String(file || "");
+    if (!file) return "";
+    if (/^(?:https?:)?\/\//.test(file) || file.indexOf("assets/") === 0 || file.charAt(0) === "/") return file;
+    return "assets/voice/" + file;
+  }
+  function audioCtor() {
+    if (typeof window === "undefined" || !window.document) return null;
+    if (typeof window.Audio === "function") return window.Audio;
+    if (typeof Audio === "function") return Audio;
+    return null;
+  }
+  function clearAudioWatch() {
+    if (audioWatch != null) { try { clearTimeout(audioWatch); } catch (e) {} audioWatch = null; }
+  }
+  function stopAudio() {
+    clearAudioWatch();
+    if (!audioEl) return;
+    var a = audioEl;
+    audioEl = null;
+    try {
+      a.onended = null; a.onerror = null; a.onplaying = null; a.onloadedmetadata = null;
+      a.pause();
+      try { if (a.removeAttribute) a.removeAttribute("src"); } catch (e0) {}
+      try { if (a.load) a.load(); } catch (e1) {}
+    } catch (e2) {}
+  }
+  function cancelSystemSpeech() {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    try {
+      var s = window.speechSynthesis;
+      if (s.speaking || s.pending) s.cancel();
+    } catch (e) {}
+  }
+  function speakPack(file, text, opts, ACtor) {
+    stopAudio();
+    cancelSystemSpeech();
+    var tok = ++audioTok;
+    var settled = false, fellBack = false;
+    var src = packUrl(file);
+    var a;
+    try { a = new ACtor(src); } catch (e0) { return speakSystem(text, opts); }
+    audioEl = a;
+    var rate = (opts && typeof opts.rate === "number" && isFinite(opts.rate) && opts.rate > 0 && opts.rate <= 4) ? opts.rate : 1;
+    try {
+      a.preload = "auto";
+      a.volume = 1;
+      a.playbackRate = rate;
+      if ("defaultPlaybackRate" in a) a.defaultPlaybackRate = rate;
+    } catch (e1) {}
+    function stopWatchdog() { clearAudioWatch(); }
+    function fallback() {
+      if (tok !== audioTok || fellBack) return;
+      fellBack = true; settled = true;
+      stopWatchdog();
+      if (audioEl === a) stopAudio();
+      speakSystem(text, opts);
+    }
+    audioWatch = setTimeout(function () {
+      audioWatch = null;
+      if (tok === audioTok && !settled) fallback();
+    }, 4500);
+    a.onplaying = function () { if (tok !== audioTok) return; settled = true; stopWatchdog(); };
+    a.onended = function () {
+      if (tok !== audioTok) return;
+      settled = true; stopWatchdog();
+      if (audioEl === a) audioEl = null;
+    };
+    a.onerror = function () { fallback(); };
+    a.onloadedmetadata = function () { try { a.playbackRate = rate; } catch (e) {} };
+    /* iOS 手势兼容：必须在同一次点击调用栈里立即 play()，不能先 await */
+    var pr = null;
+    try { pr = a.play(); } catch (e2) { fallback(); return true; }
+    if (pr && typeof pr.then === "function") {
+      pr.then(function () {
+        if (tok === audioTok && !fellBack) { try { a.playbackRate = rate; } catch (e3) {} }
+      }, function () { fallback(); });
+    }
+    return true;
+  }
+
   /* ---------- 系统语音朗读（TTS · iOS/安卓兼容增强） ----------
    * iOS Safari 的坑：
    * 1) 必须先由用户手势"预热"一次，否则静默；
@@ -2547,7 +2672,7 @@
       PRIMED = true;
     } catch (e) {}
   }
-  function speak(text, opts) {
+  function speakSystem(text, opts) {
     opts = opts || {};
     if (typeof window === "undefined" || !window.speechSynthesis) {
       if (opts.onFail) opts.onFail();
@@ -2584,7 +2709,21 @@
       return false;
     }
   }
+  function speak(text, opts) {
+    opts = opts || {};
+    /* 新播报开始：先停掉上一个离线音频（token 递增让旧回调/看门狗失效），系统语音在各自分支里处理 */
+    audioTok++;
+    stopAudio();
+    var file = packLookup(text);
+    var ACtor = file ? audioCtor() : null;
+    if (file && ACtor) {
+      try { return speakPack(file, text, opts, ACtor); } catch (e) { /* 任何异常都回退系统语音 */ }
+    }
+    return speakSystem(text, opts);
+  }
   function stopSpeak() {
+    audioTok++;
+    stopAudio();
     if (typeof window !== "undefined" && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
@@ -2592,10 +2731,21 @@
   function ttsOk() {
     return typeof window !== "undefined" && !!window.speechSynthesis;
   }
+  function packInfo() {
+    var p = packObj();
+    return {
+      available: !!p,
+      count: packCount(),
+      voice: (p && p.voice) || "",
+      model: (p && p.model) || "",
+      systemVoice: ttsOk(),
+      audio: !!audioCtor()
+    };
+  }
 
   if (typeof window !== "undefined") {
     window.SFX = SFX;
-    window.Speak = { speak: speak, stop: stopSpeak, ok: ttsOk, prime: primeTTS, lastFailed: function () { return ttsFailed; } };
+    window.Speak = { speak: speak, stop: stopSpeak, ok: function () { return ttsOk() || packCount() > 0; }, prime: primeTTS, lastFailed: function () { return ttsFailed; }, packInfo: packInfo };
     // 首次触摸同时解锁 WebAudio 与语音合成（iOS 必需）
     document.addEventListener("pointerdown", function () { ac(); primeTTS(); }, { once: true, passive: true });
     document.addEventListener("touchstart", function () { ac(); primeTTS(); }, { once: true, passive: true });
@@ -2607,7 +2757,7 @@
       }
     } catch (e) {}
   }
-  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak }; }
+  if (typeof module !== "undefined" && module.exports) { module.exports = { SFX: SFX, speak: speak, stop: stopSpeak, packInfo: packInfo }; }
 })(this);
 
 ;

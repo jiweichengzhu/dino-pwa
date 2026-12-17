@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v153";
+var CACHE = "dino-pinyin-v154";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -7,13 +7,15 @@ var ASSETS = [
   "./css/battlefx.css",
   "./css/island.css",
   "./css/cute.css",
-  /* v153：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
+  /* v154：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
      sprite-data-a/b/c(约7MB) 仍懒加载+运行时缓存，不进预缓存 */
   "./js/three.min.js",
   "./js/vendor/GLTFLoader.js",
   "./js/vendor/SkeletonUtils.js",
   "./js/bundle.js",
   "./js/sprite-keys.js",
+  /* v154：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
+  "./js/voice-manifest.js",
   "./sw.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
@@ -36,7 +38,7 @@ self.addEventListener("install", function (ev) {
 
 self.addEventListener("activate", function (ev) {
   ev.waitUntil(
-    /* v153：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
+    /* v154：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
        旧的好缓存也被清掉，孩子就彻底打不开。保留旧缓存作离线兜底。 */
     caches.open(CACHE).then(function (c) { return c.match("./index.html"); }).then(function (hasShell) {
       return caches.keys().then(function (keys) {
@@ -48,7 +50,7 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* v153：跨所有缓存找资源（含旧版），网络失败时兜底 */
+/* v154：跨所有缓存找资源（含旧版），网络失败时兜底 */
 function matchAnyCache(req) {
   return caches.keys().then(function (ks) {
     return Promise.all(ks.map(function (k) {
@@ -65,11 +67,19 @@ self.addEventListener("fetch", function (ev) {
   ev.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
-      return fetch(req).then(function (res) {
-        if (res && res.ok) {
+      /* v154：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
+         改为请求完整文件（去掉 Range）拿到 200 再按完整性校验缓存。 */
+      var fetchReq = req;
+      try {
+        if (/\/assets\/voice\/[^/]+\.m4a$/i.test(url.pathname) && req.headers && req.headers.get("range")) {
+          fetchReq = new Request(req.url, { method: "GET", credentials: "same-origin" });
+        }
+      } catch (eRange) {}
+      return fetch(fetchReq).then(function (res) {
+        if (res && res.ok && res.status === 200) {
           var copy = res.clone();
           var len = parseInt(res.headers.get("Content-Length") || "0", 10);
-          /* v153：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
+          /* v154：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
              会永远serve残缺 JPEG（装扮页身体碎块事故）。字节数不符就不缓存。 */
           copy.arrayBuffer().then(function (buf) {
             if (!buf.byteLength) return;
@@ -84,7 +94,7 @@ self.addEventListener("fetch", function (ev) {
         }
         return res;
       }).catch(function () {
-        /* v153：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
+        /* v154：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
         return matchAnyCache(req).then(function (old) {
           if (old) return old;
           if (req.mode === "navigate") {
