@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v151";
+var CACHE = "dino-pinyin-v153";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -7,7 +7,7 @@ var ASSETS = [
   "./css/battlefx.css",
   "./css/island.css",
   "./css/cute.css",
-  /* v151：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
+  /* v153：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
      sprite-data-a/b/c(约7MB) 仍懒加载+运行时缓存，不进预缓存 */
   "./js/three.min.js",
   "./js/vendor/GLTFLoader.js",
@@ -36,7 +36,7 @@ self.addEventListener("install", function (ev) {
 
 self.addEventListener("activate", function (ev) {
   ev.waitUntil(
-    /* v151：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
+    /* v153：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
        旧的好缓存也被清掉，孩子就彻底打不开。保留旧缓存作离线兜底。 */
     caches.open(CACHE).then(function (c) { return c.match("./index.html"); }).then(function (hasShell) {
       return caches.keys().then(function (keys) {
@@ -48,7 +48,7 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* v151：跨所有缓存找资源（含旧版），网络失败时兜底 */
+/* v153：跨所有缓存找资源（含旧版），网络失败时兜底 */
 function matchAnyCache(req) {
   return caches.keys().then(function (ks) {
     return Promise.all(ks.map(function (k) {
@@ -69,7 +69,7 @@ self.addEventListener("fetch", function (ev) {
         if (res && res.ok) {
           var copy = res.clone();
           var len = parseInt(res.headers.get("Content-Length") || "0", 10);
-          /* v151：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
+          /* v153：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
              会永远serve残缺 JPEG（装扮页身体碎块事故）。字节数不符就不缓存。 */
           copy.arrayBuffer().then(function (buf) {
             if (!buf.byteLength) return;
@@ -84,7 +84,7 @@ self.addEventListener("fetch", function (ev) {
         }
         return res;
       }).catch(function () {
-        /* v151：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
+        /* v153：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
         return matchAnyCache(req).then(function (old) {
           if (old) return old;
           if (req.mode === "navigate") {

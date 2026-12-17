@@ -19,10 +19,15 @@
   }
   function rand01(seed) { var x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  /* v152：恐龙子树关闭视锥剔除——SkinnedMesh 包围球不随骨骼走，旋转镜头时不能整只消失 */
+  function markNoCull(obj) {
+    if (obj && obj.traverse) obj.traverse(function (o) { if (o && (o.isMesh || o.isSkinnedMesh)) o.frustumCulled = false; });
+    return obj;
+  }
 
   /* ---------- 材质 ---------- */
   var vcMat = new T.MeshLambertMaterial({ vertexColors: true });
-  var blobMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
+  var blobMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   G3D.vcMat = vcMat;
   var basicCache = {};
   function basicMat(hex) {
@@ -806,6 +811,7 @@
     if (u._gearSlots) buildRigGear(rootObj, rig);
     updateRigGear(rootObj);
     buildRigDecor(rootObj, rig, plan, opts, pal);
+    markNoCull(rootObj);
     return rig;
   }
   function buildRigGear(rootObj, rig) {
@@ -903,7 +909,7 @@
       if (!parts || !parts.length) return;
       var m = new T.Mesh(merge(parts), vcMat);
       grp.add(m);
-      dec.pins.push({ mesh: m, t: t, yOff: yOff || 0 });
+      dec.pins.push({ mesh: m, t: t, yOff: (yOff || 0) + dims.h * 0.018 });
     }
     function addBound(bone, restPos, parts) {
       if (!bone || !parts || !parts.length) return;
@@ -1107,6 +1113,26 @@
   };
   G3D.modelStats = function () {
     return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF) };
+  };
+  G3D.modelReady = function (plan) { return !!modelTpl[plan]; };
+  /* v152：进岛前预加载 8 个 GLB，带超时；加载期间/超时后都不让 G3D.dino 在游玩中异步换模 */
+  G3D.preloadModels = function (plans, timeoutMs) {
+    var snap = function (extra) {
+      var out = { loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken) };
+      if (extra) for (var k in extra) out[k] = extra[k];
+      return out;
+    };
+    if (!canUseModels()) return Promise.resolve(snap({ available: false }));
+    var list = (plans && plans.length) ? plans.slice() : Object.keys(MODEL_DEF);
+    var ps = list.map(function (p) { return loadDinoModel(p).then(function () { return p; }, function () { return null; }); });
+    var all = Promise.all(ps).then(function () { return snap({ available: true }); });
+    var ms = timeoutMs == null ? 2200 : timeoutMs;
+    if (!(ms > 0)) return all;
+    return new Promise(function (resolve) {
+      var done = false;
+      var tm = setTimeout(function () { if (done) return; done = true; resolve(snap({ available: true, timeout: true })); }, ms);
+      all.then(function (r) { if (done) return; done = true; clearTimeout(tm); resolve(r); });
+    });
   };
   G3D.modelForPlan = function (plan) { return MODEL_DEF[plan] ? MODEL_DIR + MODEL_DEF[plan].file : null; };
   /* v150：只读包围尺寸（已含 root.scale 和阶段体型），供小岛/大吃小算标签高度、遭遇半径用；
@@ -2043,10 +2069,10 @@
     inner.add(halo);
     /* 胸前发光晶核 */
     var core = new T.Mesh(prim.oct(0.17, 0), glowBasic(glowSp));
-    core.position.set(0, 1.02, 0.9);
+    core.position.set(0, 1.02, 0.93);
     inner.add(core);
     var coreRing = new T.Mesh(prim.torus(0.21, 0.026, 6, 16), glowBasic(cryA));
-    coreRing.position.set(0, 1.02, 0.87);
+    coreRing.position.set(0, 1.02, 0.9);
     inner.add(coreRing);
 
     var pack = gearPartsFromOpts(opts);
@@ -2075,10 +2101,10 @@
     var s = opts.scale || 1;
     var stage = Math.max(0, Math.min(4, opts.stage == null ? 2 : (opts.stage | 0)));
     var sp = speciesInfo(opts.seed);
-    if (stage === 0) return buildEgg(plan, opts, pal, s, sp);
-    if (stage === 1) return buildJuvenile(plan, opts, pal, s, sp);
-    if (stage === 3) return buildMecha(plan, opts, pal, s, sp);
-    if (stage === 4) return buildUltimate(plan, opts, pal, s, sp);
+    if (stage === 0) return markNoCull(buildEgg(plan, opts, pal, s, sp));
+    if (stage === 1) return markNoCull(buildJuvenile(plan, opts, pal, s, sp));
+    if (stage === 3) return markNoCull(buildMecha(plan, opts, pal, s, sp));
+    if (stage === 4) return markNoCull(buildUltimate(plan, opts, pal, s, sp));
     var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
     var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
     var isSaur = plan === "saur";
@@ -2444,6 +2470,7 @@
       rigged: { dims: procDims0 }
     };
     if (stage !== 0 && opts.model !== false && canUseModels()) queueModelUpgrade(root, plan, opts, pal);
+    markNoCull(root);
     return root;
   };
 

@@ -18435,10 +18435,15 @@
   }
   function rand01(seed) { var x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  /* v152：恐龙子树关闭视锥剔除——SkinnedMesh 包围球不随骨骼走，旋转镜头时不能整只消失 */
+  function markNoCull(obj) {
+    if (obj && obj.traverse) obj.traverse(function (o) { if (o && (o.isMesh || o.isSkinnedMesh)) o.frustumCulled = false; });
+    return obj;
+  }
 
   /* ---------- 材质 ---------- */
   var vcMat = new T.MeshLambertMaterial({ vertexColors: true });
-  var blobMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
+  var blobMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   G3D.vcMat = vcMat;
   var basicCache = {};
   function basicMat(hex) {
@@ -19222,6 +19227,7 @@
     if (u._gearSlots) buildRigGear(rootObj, rig);
     updateRigGear(rootObj);
     buildRigDecor(rootObj, rig, plan, opts, pal);
+    markNoCull(rootObj);
     return rig;
   }
   function buildRigGear(rootObj, rig) {
@@ -19319,7 +19325,7 @@
       if (!parts || !parts.length) return;
       var m = new T.Mesh(merge(parts), vcMat);
       grp.add(m);
-      dec.pins.push({ mesh: m, t: t, yOff: yOff || 0 });
+      dec.pins.push({ mesh: m, t: t, yOff: (yOff || 0) + dims.h * 0.018 });
     }
     function addBound(bone, restPos, parts) {
       if (!bone || !parts || !parts.length) return;
@@ -19523,6 +19529,26 @@
   };
   G3D.modelStats = function () {
     return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF) };
+  };
+  G3D.modelReady = function (plan) { return !!modelTpl[plan]; };
+  /* v152：进岛前预加载 8 个 GLB，带超时；加载期间/超时后都不让 G3D.dino 在游玩中异步换模 */
+  G3D.preloadModels = function (plans, timeoutMs) {
+    var snap = function (extra) {
+      var out = { loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken) };
+      if (extra) for (var k in extra) out[k] = extra[k];
+      return out;
+    };
+    if (!canUseModels()) return Promise.resolve(snap({ available: false }));
+    var list = (plans && plans.length) ? plans.slice() : Object.keys(MODEL_DEF);
+    var ps = list.map(function (p) { return loadDinoModel(p).then(function () { return p; }, function () { return null; }); });
+    var all = Promise.all(ps).then(function () { return snap({ available: true }); });
+    var ms = timeoutMs == null ? 2200 : timeoutMs;
+    if (!(ms > 0)) return all;
+    return new Promise(function (resolve) {
+      var done = false;
+      var tm = setTimeout(function () { if (done) return; done = true; resolve(snap({ available: true, timeout: true })); }, ms);
+      all.then(function (r) { if (done) return; done = true; clearTimeout(tm); resolve(r); });
+    });
   };
   G3D.modelForPlan = function (plan) { return MODEL_DEF[plan] ? MODEL_DIR + MODEL_DEF[plan].file : null; };
   /* v150：只读包围尺寸（已含 root.scale 和阶段体型），供小岛/大吃小算标签高度、遭遇半径用；
@@ -20459,10 +20485,10 @@
     inner.add(halo);
     /* 胸前发光晶核 */
     var core = new T.Mesh(prim.oct(0.17, 0), glowBasic(glowSp));
-    core.position.set(0, 1.02, 0.9);
+    core.position.set(0, 1.02, 0.93);
     inner.add(core);
     var coreRing = new T.Mesh(prim.torus(0.21, 0.026, 6, 16), glowBasic(cryA));
-    coreRing.position.set(0, 1.02, 0.87);
+    coreRing.position.set(0, 1.02, 0.9);
     inner.add(coreRing);
 
     var pack = gearPartsFromOpts(opts);
@@ -20491,10 +20517,10 @@
     var s = opts.scale || 1;
     var stage = Math.max(0, Math.min(4, opts.stage == null ? 2 : (opts.stage | 0)));
     var sp = speciesInfo(opts.seed);
-    if (stage === 0) return buildEgg(plan, opts, pal, s, sp);
-    if (stage === 1) return buildJuvenile(plan, opts, pal, s, sp);
-    if (stage === 3) return buildMecha(plan, opts, pal, s, sp);
-    if (stage === 4) return buildUltimate(plan, opts, pal, s, sp);
+    if (stage === 0) return markNoCull(buildEgg(plan, opts, pal, s, sp));
+    if (stage === 1) return markNoCull(buildJuvenile(plan, opts, pal, s, sp));
+    if (stage === 3) return markNoCull(buildMecha(plan, opts, pal, s, sp));
+    if (stage === 4) return markNoCull(buildUltimate(plan, opts, pal, s, sp));
     var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
     var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
     var isSaur = plan === "saur";
@@ -20860,6 +20886,7 @@
       rigged: { dims: procDims0 }
     };
     if (stage !== 0 && opts.model !== false && canUseModels()) queueModelUpgrade(root, plan, opts, pal);
+    markNoCull(root);
     return root;
   };
 
@@ -21170,10 +21197,50 @@
   var jump = { y: 0, vy: 0 };
   var keysBound = false;
   var resizeBound = false;
+  /* v152：奔跑/吼叫/嗅探 + 进岛 GLB 预加载序号 + 按钮冷却定时器 */
+  var runHeld = false, runKey = false, runWinBound = false, runPointerId = null;
+  var coolTimers = [];
+  var startSeq = 0;
   function toX(px) { return (px - HALF) / SCALE; }
   function toZ(py) { return (py - HALF) / SCALE; }
   function fromX(x) { return x * SCALE + HALF; }
   function fromZ(z) { return z * SCALE + HALF; }
+  function clearCoolTimers() { while (coolTimers.length) { var id = coolTimers.pop(); try { clearTimeout(id); } catch (e) {} } }
+  function laterCool(fn, ms) { var id = setTimeout(function () { var k = coolTimers.indexOf(id); if (k >= 0) coolTimers.splice(k, 1); fn(); }, ms); coolTimers.push(id); return id; }
+  function releaseRun(ev) {
+    /* v152b：只响应按住奔跑按钮那根手指；另一只手划屏转视角后抬起不能把奔跑打断 */
+    if (ev && runPointerId != null && ev.pointerId !== undefined && ev.pointerId !== runPointerId) return;
+    runHeld = false;
+    runPointerId = null;
+    if (runWinBound && window.removeEventListener) {
+      window.removeEventListener("pointerup", releaseRun);
+      window.removeEventListener("pointercancel", releaseRun);
+      runWinBound = false;
+    }
+    var b = document.getElementById("islRun");
+    if (b && b.classList) b.classList.remove("is-on");
+  }
+  function syncRunKey() {
+    var b = document.getElementById("islRun");
+    if (b && b.classList) b.classList.toggle("is-on", !!(runHeld || runKey));
+  }
+  function sprintMul() { return (runHeld || runKey) ? 1.5 : 1; }
+  function dinoModelReady(plan) {
+    var G3D = window.G3D;
+    return !!(G3D && G3D.modelReady && G3D.modelReady(plan));
+  }
+  function removeDynObj(o) {
+    if (!o) return;
+    if (view3d && view3d.view) { try { view3d.view.scene.remove(o); } catch (e) {} }
+    if (window.G3D && window.G3D.disposeObj) { try { G3D.disposeObj(o); } catch (e2) {} }
+    if (view3d && view3d.dyn) { var i = view3d.dyn.indexOf(o); if (i >= 0) view3d.dyn.splice(i, 1); }
+  }
+  function addDynObj(o) {
+    if (!view3d || !view3d.view || !o) return o;
+    view3d.view.scene.add(o);
+    if (view3d.dyn) view3d.dyn.push(o);
+    return o;
+  }
 
   /* ---------- v33：操控升级 ----------
    * 摇杆（力度决定快慢）+ 点地行走（自动走过去）+ 靠近才亮的互动按钮 + 阶段速度差
@@ -21202,6 +21269,18 @@
       if (w && w.hx == null) { w.hx = w.x; w.hy = w.y; }
       if (w) w._moving = false;
     }
+    /* v152：被吼叫吓到的野龙短暂朝远离玩家方向退开，之后停顿回神 */
+    var scared = {};
+    for (i = 0; i < G.wilds.length; i++) {
+      w = G.wilds[i];
+      if (!w || w.tired || !w.scareUntil) continue;
+      if (now >= w.scareUntil) { w.scareUntil = 0; w._wt = now + 1400 + Math.random() * 1600; continue; }
+      scared[w.id] = true;
+      if (eco.hunter === w || eco.prey === w) { eco.hunter = null; eco.prey = null; }
+      var qx = w.x - G.px, qy = w.y - G.py, qd = Math.sqrt(qx * qx + qy * qy) || 1;
+      if (stepWild(w, qx / qd, qy / qd, 62 * dt, false)) w._moving = true;
+      w._tx = null;
+    }
     /* 进行中的捕猎：强龙追、弱龙逃，不真的吃掉（保留可玩生态） */
     if (eco.hunter && eco.prey) {
       var h = eco.hunter, p = eco.prey;
@@ -21225,12 +21304,12 @@
       var pairs = [];
       for (i = 0; i < G.wilds.length; i++) {
         w = G.wilds[i];
-        if (!w || w.tired) continue;
+        if (!w || w.tired || scared[w.id]) continue;
         if (!(w.plan === "ther" || w.plan === "rapt" || w.plan === "spin")) continue;
         if (Math.hypot(w.x - G.px, w.y - G.py) < 360) continue;
         for (var j = 0; j < G.wilds.length; j++) {
           var p2 = G.wilds[j];
-          if (!p2 || p2 === w || p2.tired) continue;
+          if (!p2 || p2 === w || p2.tired || scared[p2.id]) continue;
           if (p2.plan === "ther" || p2.plan === "rapt" || p2.plan === "spin") continue;
           if (Math.hypot(p2.x - G.px, p2.y - G.py) < 300) continue;
           var dd = Math.hypot(p2.x - w.x, p2.y - w.y);
@@ -21246,7 +21325,7 @@
     /* 其余野龙在窝附近慢慢闲逛；孩子走近就停下，避免莫名撞进战斗 */
     for (i = 0; i < G.wilds.length; i++) {
       w = G.wilds[i];
-      if (!w || w.tired || w === G.activeWild || w === eco.hunter || w === eco.prey) continue;
+      if (!w || w.tired || w === G.activeWild || w === eco.hunter || w === eco.prey || scared[w.id]) continue;
       if (Math.hypot(w.x - G.px, w.y - G.py) < 230) continue;
       if (!w._wt) w._wt = now + 1500 + Math.random() * 3500;
       if (now > w._wt) {
@@ -21521,7 +21600,13 @@
     marker.rotation.x = -Math.PI / 2;
     marker.visible = false;
     scene.add(marker);
-    view3d = { view: view, canvas: canvas, rig: rig, water: water, clouds: clouds, marker: marker, t: 0, dyn: [], lastFacing: null, lost: false, followPrev: [], wildPrev: {} };
+    /* v152：嗅探金色圈 */
+    var sniff = new T.Mesh(G3D.merge([{ g: G3D.prim.torus(0.85, 0.06, 6, 22), c: 0xffd166 }]),
+      new T.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.88, depthWrite: false }));
+    sniff.rotation.x = -Math.PI / 2;
+    sniff.visible = false;
+    scene.add(sniff);
+    view3d = { view: view, canvas: canvas, rig: rig, water: water, clouds: clouds, marker: marker, sniff: sniff, t: 0, dyn: [], lastFacing: null, lost: false, followPrev: [], wildPrev: {} };
     var onLost = function (ev) {
       if (ev && ev.preventDefault) ev.preventDefault();
       if (no3D) return;
@@ -21622,6 +21707,66 @@
     if (!G || G.paused) return;
     if (jump.y <= 0.001) jump.vy = 5.6;
   }
+  /* v152：📣 吼叫——播放攻击/吼叫动画 + FX.roar，420px 内未累倒野龙受惊短暂退开，2.5s 冷却；无奖励无惩罚 */
+  function doRoar() {
+    if (!G || G.paused) return;
+    var now = Date.now();
+    if (G.roarUntil && now < G.roarUntil) { if (App) App.toast("📣 吼叫还在蓄力，稍等一下～"); return; }
+    G.roarUntil = now + 2500;
+    var btn = document.getElementById("islRoar");
+    if (btn) { btn.disabled = true; if (btn.classList) btn.classList.add("cool"); }
+    laterCool(function () {
+      var b = document.getElementById("islRoar");
+      if (b) { b.disabled = false; if (b.classList) b.classList.remove("cool"); }
+    }, 2500);
+    if (view3d && view3d.player && window.G3D && window.G3D.playAnim) {
+      try { window.G3D.playAnim(view3d.player, "attack", { once: true }); } catch (e0) {}
+    }
+    if (window.FX && window.FX.roar) { try { window.FX.roar("big"); } catch (e1) {} }
+    var cnt = 0, until = now + 1700;
+    (G.wilds || []).forEach(function (w) {
+      if (!w || w.tired) return;
+      var dx = w.x - G.px, dy = w.y - G.py;
+      if (Math.sqrt(dx * dx + dy * dy) > 420) return;
+      w.scareUntil = until;
+      w._tx = null;
+      w._wt = until + 1400 + Math.random() * 1600;
+      cnt++;
+    });
+    if (App) App.toast(cnt ? "📣 吼叫！附近 " + cnt + " 只恐龙被吓了一跳，往后退开了" : "📣 吼叫！附近没有恐龙回应");
+    syncRunKey();
+  }
+  /* v152：👃 嗅探——提示最近宝箱/物品/化石/建筑/未累倒野龙的方向与步数，并在地上亮金圈，4s 冷却 */
+  function doSniff() {
+    if (!G || G.paused) return;
+    var now = Date.now();
+    if (G.sniffUntil && now < G.sniffUntil) { if (App) App.toast("👃 鼻子还在休息，稍等一会儿再闻～"); return; }
+    G.sniffUntil = now + 4000;
+    var btn = document.getElementById("islSniff");
+    if (btn) { btn.disabled = true; if (btn.classList) btn.classList.add("cool"); }
+    laterCool(function () {
+      var b = document.getElementById("islSniff");
+      if (b) { b.disabled = false; if (b.classList) b.classList.remove("cool"); }
+    }, 4000);
+    var best = null, bd = 1e9;
+    function consider(x, y, label, icon) {
+      var d = Math.sqrt((x - G.px) * (x - G.px) + (y - G.py) * (y - G.py));
+      if (d < bd) { bd = d; best = { x: x, y: y, label: label, icon: icon }; }
+    }
+    (G.chests || []).forEach(function (c) { consider(c.x, c.y, "宝箱", "🎁"); });
+    (G.items || []).forEach(function (it) { consider(it.x, it.y, it.rare ? "稀有经验星" : "经验星", "✨"); });
+    (G.fossils || []).forEach(function (f) { consider(f.x, f.y, "化石丘", "🦴"); });
+    (G.buildings || []).forEach(function (b) { consider(b.x, b.y, b.name, b.icon); });
+    (G.wilds || []).forEach(function (w) { if (!w.tired) consider(w.x, w.y, w.name, "🦖"); });
+    if (!best) { G.sniffTarget = null; if (App) App.toast("👃 周围静悄悄的，什么也没闻到…"); return; }
+    var dx = best.x - G.px, dy = best.y - G.py;
+    var dirs = ["东", "东南", "南", "西南", "西", "西北", "北", "东北"];
+    var idx = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
+    idx = ((idx % 8) + 8) % 8;
+    var steps = Math.max(1, Math.round(bd / SCALE));
+    G.sniffTarget = { x: best.x, y: best.y, until: now + 4000, label: best.label };
+    if (App) App.toast("👃 闻到「" + best.icon + " " + best.label + "」：在" + dirs[idx] + "方向，约 " + steps + " 步");
+  }
 
   function refreshHud() {
     if (!G) return;
@@ -21691,6 +21836,7 @@
     }
   }
 
+  /* v152：增量同步——只增删变化了的实体，不再每次销毁重建玩家/伙伴/已有野龙（消除闪模与动画重置） */
   function syncWorld() {
     if (!G) return;
     syncFollow();
@@ -21722,40 +21868,112 @@
     }
     if (!view3d || !view3d.view) { updateVisuals(0); return; }
     var G3D = window.G3D;
-    var scene = view3d.view.scene;
-    (view3d.dyn || []).forEach(function (o) {
-      scene.remove(o);
-      if (G3D.disposeObj) G3D.disposeObj(o);
-    });
-    view3d.dyn = [];
-    function add(o) { scene.add(o); view3d.dyn.push(o); return o; }
+    if (!view3d.wilds) view3d.wilds = {};
+    if (!view3d.items) view3d.items = {};
+    if (!view3d.chests) view3d.chests = {};
+    if (!view3d.fossils) view3d.fossils = {};
+    if (!view3d.followers) view3d.followers = [];
     var active = S.getActive();
     var activeSp = (active && D.SPECIES && D.SPECIES[active.id]) || {};
     var stages = [0.82, 0.9, 1.0, 1.08, 1.16];
     var stageIdx = S.shownStage ? S.shownStage(active) : 2;
-    view3d.player = add(G3D.dino(activePlan(), { scale: stages[stageIdx] || 1, stage: stageIdx, seed: (active && active.id) || "p", hue: activeSp.hue, p: activeSp.p, flags: activeSp.flags, equip: (active && active.equip) || null }));
+    var aplan = activePlan();
+    var equipKey = "";
+    try { equipKey = JSON.stringify((active && active.equip) || {}); } catch (e0) {}
+    var psig = ((active && active.id) || "p") + "|" + aplan + "|" + stageIdx + "|" + equipKey;
+    if (!view3d.player || view3d.playerSig !== psig) {
+      if (view3d.player) removeDynObj(view3d.player);
+      view3d.player = addDynObj(G3D.dino(aplan, {
+        scale: stages[stageIdx] || 1, stage: stageIdx,
+        seed: (active && active.id) || "p", hue: activeSp.hue, p: activeSp.p, flags: activeSp.flags,
+        equip: (active && active.equip) || null, model: dinoModelReady(aplan)
+      }));
+      view3d.playerSig = psig;
+    }
+    /* 伙伴：只有队伍组成/阶段/装备变化时才重建伙伴模型（通常只有新驯服时才变） */
     var partyIds = S.partyList();
-    view3d.followers = (G.follow || []).map(function (f, i) {
-      var sid = partyIds[i];
-      var sp = (sid && D.SPECIES[sid]) || {};
+    var fsig = partyIds.map(function (sid) {
+      var sp = (D.SPECIES && D.SPECIES[sid]) || {};
       var fd = (sid && S.getDino) ? S.getDino(sid) : null;
       var fst = fd && S.shownStage ? S.shownStage(fd) : 2;
-      var fsc = [0.82, 0.9, 1.0, 1.08, 1.16][fst] || 1;
-      return add(G3D.dino(sp.plan || "ther", { scale: fsc * 0.86, stage: fst, seed: sid || ("f" + i), hue: sp.hue, p: sp.p, flags: sp.flags, equip: (fd && fd.equip) || null }));
-    });
-    view3d.followPrev = [];
-    view3d.wilds = {};
+      var ek = ""; try { ek = JSON.stringify((fd && fd.equip) || {}); } catch (e1) {}
+      return sid + "|" + (sp.plan || "ther") + "|" + fst + "|" + ek;
+    }).join(";");
+    if (view3d.partySig !== fsig) {
+      (view3d.followers || []).forEach(function (o) { removeDynObj(o); });
+      view3d.followers = (G.follow || []).map(function (f, i) {
+        var sid = partyIds[i];
+        var sp = (sid && D.SPECIES[sid]) || {};
+        var fd = (sid && S.getDino) ? S.getDino(sid) : null;
+        var fst = fd && S.shownStage ? S.shownStage(fd) : 2;
+        var fsc = [0.82, 0.9, 1.0, 1.08, 1.16][fst] || 1;
+        var fplan = sp.plan || "ther";
+        return addDynObj(G3D.dino(fplan, {
+          scale: fsc * 0.86, stage: fst, seed: sid || ("f" + i),
+          hue: sp.hue, p: sp.p, flags: sp.flags, equip: (fd && fd.equip) || null, model: dinoModelReady(fplan)
+        }));
+      });
+      view3d.followPrev = [];
+      view3d.partySig = fsig;
+    }
+    /* 野龙：已存在的保留实例（不重置行走/动画），只补新刷的、删已走的 */
+    var seenWild = {};
     G.wilds.forEach(function (w) {
-      var wsp = (w.speciesId && D.SPECIES[w.speciesId]) || {};
-      var wtier = Math.max(1, Math.min(4, wsp.tier || 1));
-      view3d.wilds[w.id] = add(G3D.dino(w.plan, { scale: 0.85 + (wtier - 1) * 0.15, stage: 2, seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, p: wsp.p, flags: wsp.flags, tired: w.tired }));
+      seenWild[w.id] = true;
+      var d = view3d.wilds[w.id];
+      if (!d) {
+        var wsp = (w.speciesId && D.SPECIES[w.speciesId]) || {};
+        var wtier = Math.max(1, Math.min(4, wsp.tier || 1));
+        d = addDynObj(G3D.dino(w.plan, {
+          scale: 0.85 + (wtier - 1) * 0.15, stage: 2,
+          seed: w.speciesId || (w.plan + w.id), hue: wsp.hue, p: wsp.p, flags: wsp.flags,
+          tired: w.tired, model: dinoModelReady(w.plan)
+        }));
+        view3d.wilds[w.id] = d;
+      } else if (d.userData) {
+        d.userData.tired = !!w.tired;
+      }
     });
-    view3d.items = {};
-    G.items.forEach(function (it) { view3d.items[it.id] = add(G3D.star(it.rare)); });
-    view3d.chests = {};
-    G.chests.forEach(function (c, i) { view3d.chests[i] = add(G3D.chest()); });
-    view3d.fossils = {};
-    G.fossils.forEach(function (f) { view3d.fossils[f.id] = add(G3D.fossil()); });
+    Object.keys(view3d.wilds).forEach(function (id) {
+      if (seenWild[id]) return;
+      removeDynObj(view3d.wilds[id]);
+      delete view3d.wilds[id];
+      if (view3d.wildPrev) delete view3d.wildPrev[id];
+    });
+    /* 物品 */
+    var seenItem = {};
+    G.items.forEach(function (it) {
+      seenItem[it.id] = true;
+      if (!view3d.items[it.id]) view3d.items[it.id] = addDynObj(G3D.star(it.rare));
+    });
+    Object.keys(view3d.items).forEach(function (id) {
+      if (seenItem[id]) return;
+      removeDynObj(view3d.items[id]);
+      delete view3d.items[id];
+    });
+    /* 宝箱：按 id 对应（不再用会因删除而移位的下标） */
+    var seenChest = {};
+    G.chests.forEach(function (c) {
+      if (c.id == null) c.id = "ch" + (uid++);
+      seenChest[c.id] = true;
+      if (!view3d.chests[c.id]) view3d.chests[c.id] = addDynObj(G3D.chest());
+    });
+    Object.keys(view3d.chests).forEach(function (id) {
+      if (seenChest[id]) return;
+      removeDynObj(view3d.chests[id]);
+      delete view3d.chests[id];
+    });
+    /* 化石 */
+    var seenFossil = {};
+    G.fossils.forEach(function (f) {
+      seenFossil[f.id] = true;
+      if (!view3d.fossils[f.id]) view3d.fossils[f.id] = addDynObj(G3D.fossil());
+    });
+    Object.keys(view3d.fossils).forEach(function (id) {
+      if (seenFossil[id]) return;
+      removeDynObj(view3d.fossils[id]);
+      delete view3d.fossils[id];
+    });
     updateVisuals(0);
   }
 
@@ -21811,7 +22029,7 @@
           view3d.lastFacing += diff * Math.min(1, dt * 12);
         }
         pl.rotation.y = view3d.lastFacing || 0;
-        G3D.animateDino(pl, t, !!G.moving, G.moving ? 1 : 0.5);
+        G3D.animateDino(pl, t, !!G.moving, G.moving ? (G.sprinting ? 1.35 : 1) : 0.5);
       }
       (G.follow || []).forEach(function (f, i) {
         var d = view3d.followers && view3d.followers[i];
@@ -21846,8 +22064,9 @@
         d.position.set(toX(it.x), groundY(it.x, it.y) + 0.9 + Math.sin(t * 2.2 + i) * 0.14, toZ(it.y));
         d.rotation.y = t * 1.8 + i;
       });
-      G.chests.forEach(function (c, i) {
-        var d = view3d.chests && view3d.chests[i];
+      G.chests.forEach(function (c) {
+        if (c.id == null) c.id = "ch" + (uid++);
+        var d = view3d.chests && view3d.chests[c.id];
         if (!d) return;
         d.position.set(toX(c.x), groundY(c.x, c.y) + 0.02, toZ(c.y));
       });
@@ -21865,6 +22084,15 @@
           var ms = 0.85 + Math.sin(t * 5) * 0.15;
           view3d.marker.scale.set(ms, ms, ms);
         } else view3d.marker.visible = false;
+      }
+      if (view3d.sniff) {
+        var stg = G.sniffTarget;
+        if (stg && Date.now() < stg.until) {
+          view3d.sniff.visible = true;
+          view3d.sniff.position.set(toX(stg.x), groundY(stg.x, stg.y) + 0.14, toZ(stg.y));
+          var sns = 0.92 + Math.sin(t * 4.2) * 0.12;
+          view3d.sniff.scale.set(sns, sns, sns);
+        } else view3d.sniff.visible = false;
       }
       if (view3d.rig) {
         view3d.rig.setTarget(toX(G.px), gy + 1.35 + jump.y * 0.5, toZ(G.py));
@@ -21943,6 +22171,11 @@
             '<div class="isl-stick-hint">拖动</div>' +
           "</div>" +
           '<button class="isl-jump" id="islJump" aria-label="跳一跳">🦘</button>' +
+          '<div class="isl-acts" id="islActs">' +
+            '<button class="isl-mini" id="islRun" aria-label="按住奔跑，跑得更快">🏃</button>' +
+            '<button class="isl-mini" id="islRoar" aria-label="吼叫，吓开附近的恐龙">📣</button>' +
+            '<button class="isl-mini" id="islSniff" aria-label="嗅探最近的宝箱、化石或恐龙">👃</button>' +
+          "</div>" +
           '<button class="isl-act" id="islAction" hidden>' +
             '<span class="isl-act-ico" id="islActIco">🎁</span>' +
             '<span class="isl-act-txt" id="islActTxt">开宝箱</span>' +
@@ -21950,7 +22183,7 @@
         "</div>" +
       "</div>" +
       "</div>" +
-      '<div class="isl-tip isl-tip-3d">左手摇杆走路；<b>在画面上拖动转视角</b>、双指缩放；点地面自动走过去；🦘 跳一跳。靠近 🎁 / 建筑会出现互动按钮，走近野生恐龙就开战。</div>' +
+      '<div class="isl-tip isl-tip-3d">左手摇杆走 · <b>拖动转视角</b> · 点地面自动走 · 右下 🦘跳 / 🏃按住跑 / 📣吼叫 / 👃找宝箱；靠近宝箱、建筑、野龙会出现互动。</div>' +
       "</div>";
 
     view.querySelector("#islBack").addEventListener("click", function () {
@@ -21961,6 +22194,30 @@
     bindStick(document.getElementById("islStick"));
     var jb = document.getElementById("islJump");
     if (jb) jb.addEventListener("click", function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); tryJump(); });
+    var runBtn = document.getElementById("islRun");
+    if (runBtn) {
+      runBtn.addEventListener("pointerdown", function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        if (!G || G.paused) return;
+        runHeld = true;
+        runPointerId = (ev && ev.pointerId != null) ? ev.pointerId : null;
+        if (runBtn.setPointerCapture && ev && ev.pointerId != null) { try { runBtn.setPointerCapture(ev.pointerId); } catch (e0) {} }
+        if (!runWinBound && window.addEventListener) {
+          window.addEventListener("pointerup", releaseRun);
+          window.addEventListener("pointercancel", releaseRun);
+          runWinBound = true;
+        }
+        syncRunKey();
+      });
+      runBtn.addEventListener("pointerup", releaseRun);
+      runBtn.addEventListener("pointercancel", releaseRun);
+      runBtn.addEventListener("lostpointercapture", releaseRun);
+    }
+    var roarBtn = document.getElementById("islRoar");
+    if (roarBtn) roarBtn.addEventListener("click", function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); doRoar(); });
+    var sniffBtn = document.getElementById("islSniff");
+    if (sniffBtn) sniffBtn.addEventListener("click", function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); doSniff(); });
     var actBtn = document.getElementById("islAction");
     if (actBtn) {
       actBtn.addEventListener("click", function (ev) {
@@ -21993,12 +22250,14 @@
 
   function onKeyDown(e) {
     if (!G || G.paused) return;
+    if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") { runKey = true; syncRunKey(); return; }
     if (e.key === " " || e.code === "Space") { tryJump(); try { e.preventDefault(); } catch (er2) {} return; }
     var m = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
     var k = m[e.key];
     if (k) { keys[k] = true; clearMoveTarget(); try { e.preventDefault(); } catch (er) {} }
   }
   function onKeyUp(e) {
+    if (e.key === "Shift" || e.code === "ShiftLeft" || e.code === "ShiftRight") { runKey = false; syncRunKey(); return; }
     var m = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
     var k = m[e.key];
     if (k) keys[k] = false;
@@ -22172,7 +22431,7 @@
       var d = Math.sqrt(dx * dx + dy * dy);
       var stop = 44;
       if (d > stop) {
-        var sp = Math.min(d - stop, 420 * (dt || 0.05));
+        var sp = Math.min(d - stop, (G.sprinting ? 760 : 420) * (dt || 0.05));
         f.x += dx / d * sp;
         f.y += dy / d * sp;
       }
@@ -22429,7 +22688,7 @@
       if (G.chests.length < 3 && Math.random() < 0.22) {
         var cx = 0, cy = 0, ct = 0;
         do { cx = rnd(300, MAP_W - 300); cy = rnd(300, MAP_H - 300); } while (inWater(cx, cy) && ++ct < 40);
-        G.chests.push({ x: cx, y: cy });
+        G.chests.push({ id: "ch" + (uid++), x: cx, y: cy });
         renderMinimap();
         var cc = document.getElementById("islChestCount");
         if (cc) cc.textContent = G.chests.length;
@@ -22480,7 +22739,8 @@
           clearMoveTarget();
           G.moving = false;
         } else {
-          var step = BASE_SPEED * stageSpeed() * 0.88 * dt;
+          G.sprinting = sprintMul() > 1;
+          var step = BASE_SPEED * stageSpeed() * 0.88 * dt * sprintMul();
           if (step > td) step = td;
           G.dirX = tx / td; G.dirY = ty / td;
           if (!tryStep(G.dirX * step, G.dirY * step)) { clearMoveTarget(); G.moving = false; return; }
@@ -22496,7 +22756,8 @@
       return;
     }
 
-    var speed = BASE_SPEED * stageSpeed() * (0.42 + 0.58 * Math.min(1, mag)) * dt;
+    G.sprinting = sprintMul() > 1;
+    var speed = BASE_SPEED * stageSpeed() * (0.42 + 0.58 * Math.min(1, mag)) * dt * sprintMul();
     var dx = ax / amag, dy = ay / amag;
     G.dirX = dx; G.dirY = dy;
     G.moving = tryStep(dx * speed, dy * speed);
@@ -22659,8 +22920,14 @@
     clearMoveTarget();
     var ov = document.getElementById("overlayRoot");
     if (!ov) { G.paused = false; return; }
-    var got = 0, q = null, forgiveLeft = cfg.forgive || 0;
+    var got = cfg.initial || 0, q = null, forgiveLeft = cfg.forgive || 0;
     var speakT = 0, nextT = 0; // v127b：换题/关闭时清掉，消竞态
+    var lastKind = null;
+    function progressLabel() { return (cfg.hard ? "亲近度 " : "进度 ") + got + " / " + cfg.need; }
+    function syncProgress() {
+      var el = ov.querySelector(".tame-progress-inline");
+      if (el) el.textContent = progressLabel();
+    }
 
     function close(msg) {
       clearTimeout(speakT); clearTimeout(nextT);
@@ -22674,6 +22941,16 @@
       clearTimeout(speakT); clearTimeout(nextT);
       if (got >= cfg.need) { close(); if (cfg.onDone) cfg.onDone(); return; }
       q = window.Quiz ? window.Quiz.any(S.state.gradeLevel || 1, !!S.state.allowAdvance) : null;
+      /* v152：驯服题尽量轮换不同题型（连续同 kind 重抽，最多 4 次；化石/其它 quiz 不传 rotateKinds 保持原样） */
+      if (cfg.rotateKinds && q) {
+        var rtries = 0;
+        while (lastKind && q && q.kind === lastKind && rtries < 4) {
+          var q2 = window.Quiz ? window.Quiz.any(S.state.gradeLevel || 1, !!S.state.allowAdvance) : null;
+          if (!q2) break;
+          q = q2; rtries++;
+        }
+        if (q.kind) lastKind = q.kind;
+      }
       if (!q || !q.opts || !q.opts.length) { close(); if (cfg.onDone) cfg.onDone(); return; }
       var opts = q.opts.map(function (o, i) {
         return '<button class="btn ghost tame-opt" data-i="' + i + '"' + (o.ok ? ' data-ok="1"' : "") + '>' + esc(o.text) + "</button>";
@@ -22681,7 +22958,7 @@
       /* v127：阅读题必须把短文全文摆出来+可朗读——之前只渲染 q.show(📖) 孩子看不到故事没法做 */
       var readTxt = (q.passage ? (q.title ? q.title + "。" : "") + q.passage + "。" : "") + (q.prompt || "") + "。" + q.opts.map(function (o) { return o.text; }).join("，");
       ov.innerHTML = '<div class="overlay"><div class="sheet tame-sheet">' +
-        '<div class="tame-head">' + cfg.title + '<span class="tame-progress-inline">进度 ' + got + " / " + cfg.need + "</span></div>" +
+        '<div class="tame-head">' + cfg.title + '<span class="tame-progress-inline">' + progressLabel() + "</span></div>" +
         (cfg.sub ? '<div class="tame-sub">' + esc(cfg.sub) + "</div>" : "") +
         (q.passage ? '<div class="passage tame-passage"><div class="pt">📖 ' + esc(q.title || "阅读短文") + ' <span class="pt-hint">· 点一下听</span></div>' + esc(q.passage) + "</div>" : "") +
         '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
@@ -22705,18 +22982,28 @@
         el.addEventListener("click", function () { tameSpeak(el.textContent); });
       });
       if (S.state.tts) speakT = setTimeout(function () { tameSpeak(q.speak ? q.speak + "。" + q.speak : readTxt); }, 350);
+      var answered = false;
       ov.querySelectorAll(".tame-opt").forEach(function (b) {
         b.addEventListener("click", function () {
+          if (answered) return;
           var o = q.opts[parseInt(b.getAttribute("data-i"), 10)];
           var fb = document.getElementById("tameFb");
           if (o && o.ok) {
+            answered = true;
+            var allOpts = ov.querySelectorAll(".tame-opt");
+            for (var oi = 0; oi < allOpts.length; oi++) { allOpts[oi].disabled = true; allOpts[oi].classList.add("is-locked"); }
             got++;
-            if (fb) fb.textContent = "答对啦！它还想要更多～";
+            if (cfg.onChange) cfg.onChange(got);
+            syncProgress();
+            if (fb) fb.textContent = cfg.hard ? "答对啦！亲近度 +1（" + got + " / " + cfg.need + "）～" : "答对啦！它还想要更多～";
             if (window.FX) FX.play("pickup");
             nextT = setTimeout(nextQuestion, 220);
           } else if (forgiveLeft > 0 && fb) {
             forgiveLeft--;
             fb.textContent = "没关系，伙伴帮你稳住了它～再选一次（还能错 " + forgiveLeft + " 次）";
+          } else if (cfg.hard && fb) {
+            syncProgress();
+            fb.textContent = "它有点紧张，这道题再试一次就好（亲近度不扣，现在是 " + got + " / " + cfg.need + "）。" + (q.explain ? " " + q.explain : "");
           } else if (fb) {
             fb.textContent = "再想想～ " + (q.explain || "");
           }
@@ -22754,11 +23041,24 @@
   function tameWild(w) {
     if (!w) return;
     if (S.isCaught(w.speciesId)) { if (App) App.toast("🦕 「" + w.name + "」已经在图鉴里了"); return; }
+    /* v152b：按稀有度加难——tier 1/2/3/4 分别要答对 3/4/4/5 题；答错只重答当前题、不扣亲近度；中途离开进度保存在野龙身上，下次接着来 */
+    var sp = (w.speciesId && D.SPECIES && D.SPECIES[w.speciesId]) || {};
+    var tier = Math.max(1, Math.min(4, sp.tier || 1));
+    var needMap = [3, 4, 4, 5];
+    var need = needMap[tier - 1];
+    var startGot = Math.max(0, Math.min(need - 1, w.tameGot || 0));
+    var soothe = !!(S.expertiseSet && S.expertiseSet().soothe);
     openQuizCapture({
       title: "💤 " + esc(w.name) + " 累了，想认识你",
-      sub: S.expertiseSet().soothe ? "答对 2 题就能安抚它（队里有安抚专家：可以错一次）" : "答对 2 题就能安抚它，答错不扣东西",
-      need: 2,
-      forgive: S.expertiseSet().soothe ? 1 : 0,
+      sub: (startGot > 0 ? "上次已经亲近到 " + startGot + " / " + need + " 了，接着来～ " : "") +
+        "答对 " + need + " 题就能安抚它：答错只要再试一次，不扣亲近度也不扣东西" +
+        (soothe ? "；队里有安抚专家，可以帮你挡 1 次" : ""),
+      need: need,
+      initial: startGot,
+      onChange: function (g) { w.tameGot = g; },
+      forgive: soothe ? 1 : 0,
+      hard: true,
+      rotateKinds: true,
       onDone: function () {
         var stBefore = S.stationCount ? S.stationCount() : 0;
         var okc = S.catchSpecies(w.speciesId, w.habitat, "island");
@@ -22811,6 +23111,7 @@
     G.paused = true;
     G.activeWild = w;
     keys = {};
+    runHeld = false; runKey = false; releaseRun(); syncRunKey();
     clearMoveTarget();
     if (window.FX) FX.roar("small");
     if (!window.Dungeon) return;
@@ -22847,6 +23148,7 @@
     } finally {
       /* v150：不管前面发生什么，回岛必须把输入/暂停/目标全部复位，绝不能让小岛停在 frozen 状态 */
       keys = {};
+      runHeld = false; runKey = false; releaseRun(); syncRunKey();
       resetStick();
       if (G) {
         G.moveTarget = null;
@@ -22923,12 +23225,16 @@
     for (var i = 0; i < n; i++) {
       var x = 0, y = 0, t = 0;
       do { x = rnd(300, MAP_W - 300); y = rnd(300, MAP_H - 300); } while (inWater(x, y) && ++t < 40);
-      G.chests.push({ x: x, y: y });
+      G.chests.push({ id: "ch" + (uid++), x: x, y: y });
     }
   }
 
   function cleanup() {
+    startSeq++;
     stopLoop();
+    clearCoolTimers();
+    releaseRun();
+    runKey = false;
     if (chestTimer) { clearInterval(chestTimer); chestTimer = null; }
     if (wildTimer) { clearInterval(wildTimer); wildTimer = null; }
     if (keysBound && window.removeEventListener) {
@@ -23024,8 +23330,26 @@
     spawnFossils(4);
     spawnBuildings(8);
     G.quest = newQuest();
-    render();
-    if (App) App.toast("🏝️ 欢迎来到小岛！拖摇杆或点地面走动，靠近宝箱会有互动按钮～");
+    var mySeq = ++startSeq;
+    var welcome = function () { if (App) App.toast("🏝️ 欢迎来到小岛！拖摇杆或点地面走动，靠近宝箱会有互动按钮～"); };
+    var G3D = window.G3D;
+    var canPre = !!(G3D && G3D.preloadModels && G3D.modelStats && G3D.modelStats().available);
+    if (!canPre) { render(); welcome(); return; }
+    /* v152：进岛先把 8 个 GLB 预加载完（最多等 2.2s，超时/失败就用程序化），避免游玩中突然换模 */
+    var loadT = setTimeout(function () {
+      if (mySeq !== startSeq || !G) return;
+      if (document.getElementById("isl3dCanvas")) return;
+      var v = document.getElementById("view");
+      if (v) v.innerHTML = '<div class="view isl-view"><div class="card" style="text-align:center;padding:24px 16px">' +
+        '<div style="font-size:44px">🏝️</div><div style="font-weight:800;margin-top:8px">小岛正在醒来…</div>' +
+        '<div class="sub" style="margin-top:4px">恐龙们马上就到</div></div></div>';
+    }, 400);
+    G3D.preloadModels(null, 2200).then(function () {
+      clearTimeout(loadT);
+      if (mySeq !== startSeq || !G) return;
+      render();
+      welcome();
+    });
   }
 
   window.Island = {
@@ -24764,7 +25088,12 @@
       setTimeout(function () { if (flash.parentNode) flash.parentNode.removeChild(flash); }, 700);
       App.confetti();
       try { SFX.win(); } catch (e) {}
-      var close = function () { document.getElementById("overlayRoot").innerHTML = ""; if (curTab === "home") renderHome(); };
+      var close = function () {
+        document.getElementById("overlayRoot").innerHTML = "";
+        /* v153：只有当前真的停在首页才重画首页；在小岛/大吃小/沙盒等子页面时关掉进化卡不能把人踢回首页 */
+        var hv = document.querySelector ? document.querySelector("#view .home-v144") : null;
+        if (curTab === "home" && hv) renderHome();
+      };
       var b = document.getElementById("evoOk");
       if (b) b.addEventListener("click", close);
       /* v113：6 秒兜底只关「自己这张卡」。原来只查 #evoOk 是否存在——

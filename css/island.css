@@ -283,3 +283,18 @@
   .isl-tip-3d{font-size:12px;line-height:1.45}
   .isl-3d .isl-stick-3d .isl-stick-hint{font-size:12px}
 }
+
+/* ===== v152：动作按钮组（🏃 奔跑 / 📣 吼叫 / 👃 嗅探） ===== */
+.isl-3d .isl-acts{position:absolute;right:12px;bottom:76px;z-index:10;display:flex;flex-direction:column;gap:8px;align-items:center}
+.isl-3d .isl-mini{width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(30,44,76,.72);color:#fff;font-size:21px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3);cursor:pointer;padding:0;touch-action:none;-webkit-user-select:none;user-select:none}
+.isl-3d .isl-mini:active{transform:scale(.94)}
+.isl-3d .isl-mini.is-on{background:linear-gradient(135deg,#2c6fc9,#1f5aa8);border-color:#9fe0ff;box-shadow:0 0 0 2px rgba(127,224,255,.45),0 4px 12px rgba(0,0,0,.3)}
+.isl-3d .isl-mini:disabled,.isl-3d .isl-mini.cool{opacity:.5;filter:grayscale(.4)}
+@media (max-height:700px){
+  .isl-3d .isl-acts{right:10px;bottom:66px;gap:6px}
+  .isl-3d .isl-mini{width:44px;height:44px;font-size:19px}
+}
+@media (max-width:370px){
+  .isl-3d .isl-acts{right:8px;bottom:62px;gap:5px}
+  .isl-3d .isl-mini{width:44px;height:44px;font-size:19px}
+}

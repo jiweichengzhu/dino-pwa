@@ -128,7 +128,12 @@
       setTimeout(function () { if (flash.parentNode) flash.parentNode.removeChild(flash); }, 700);
       App.confetti();
       try { SFX.win(); } catch (e) {}
-      var close = function () { document.getElementById("overlayRoot").innerHTML = ""; if (curTab === "home") renderHome(); };
+      var close = function () {
+        document.getElementById("overlayRoot").innerHTML = "";
+        /* v153：只有当前真的停在首页才重画首页；在小岛/大吃小/沙盒等子页面时关掉进化卡不能把人踢回首页 */
+        var hv = document.querySelector ? document.querySelector("#view .home-v144") : null;
+        if (curTab === "home" && hv) renderHome();
+      };
       var b = document.getElementById("evoOk");
       if (b) b.addEventListener("click", close);
       /* v113：6 秒兜底只关「自己这张卡」。原来只查 #evoOk 是否存在——
