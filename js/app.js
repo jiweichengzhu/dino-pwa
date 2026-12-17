@@ -16,14 +16,60 @@
   /* 进化庆祝是全局覆盖层：任何其它弹窗（宝箱/盲盒/家长面板）正开着时不能直接写，
      否则会把那个弹窗冲掉、按钮消失、游戏卡在弹窗状态。先排队，等弹窗关掉再补播。 */
   var pendingEvo = null;
+  /* v159：恐龙大世界（世界融合）状态 */
+  var worldMode = false, worldAtWorld = false, worldLaunching = false, worldOverlay = false;
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function stageInfo(stage) { return D.STAGES[stage] || D.STAGES[0]; }
   function pct(a, b) { return b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0; }
 
+  function ensureWorldHomeBtn() {
+    var b = document.getElementById("worldHomeBtn");
+    if (b) return b;
+    if (!document.body || !document.createElement) return null;
+    b = document.createElement("button");
+    b.id = "worldHomeBtn";
+    b.type = "button";
+    b.className = "world-home-btn";
+    b.hidden = true;
+    b.setAttribute("aria-label", "回家：回到恐龙大世界");
+    b.textContent = "🏕️ 回家";
+    b.addEventListener("click", function () {
+      try { if (window.SFX) SFX.click(); } catch (e) {}
+      if (worldMode) App.returnToWorld();
+    });
+    document.body.appendChild(b);
+    return b;
+  }
+  function worldSyncChrome() {
+    var bar = document.getElementById("tabbar");
+    if (bar) bar.style.display = worldMode ? "none" : "";
+    var btn = ensureWorldHomeBtn();
+    var showHome = !!(worldMode && !worldAtWorld && !worldOverlay && !worldLaunching);
+    if (btn) btn.hidden = !showHome;
+    var body = document.body;
+    if (body && body.classList) {
+      body.classList.toggle("world-mode", !!worldMode);
+      body.classList.toggle("world-subgame", !!showHome);
+    }
+  }
+  function worldCleanupSubgames() {
+    var w = window;
+    try { if (Battle && typeof Battle.cleanup === "function") Battle.cleanup(); } catch (e) {}
+    try { if (w.Command && w.Command.cleanup) w.Command.cleanup(); } catch (e1) {}
+    try { if (w.CodeMaze && w.CodeMaze.stop) w.CodeMaze.stop(); } catch (e2) {}
+    try { if (w.Monopoly && w.Monopoly.stop) w.Monopoly.stop(); } catch (e3) {}
+    try { if (w.Gomoku && w.Gomoku.stop) w.Gomoku.stop(); } catch (e4) {}
+    try { if (w.Dungeon && w.Dungeon.exit) w.Dungeon.exit(); } catch (e5) {}
+    try { if (w.Island && w.Island.exit) w.Island.exit(); } catch (e6) {}
+    try { if (w.EatGame && w.EatGame.exit) w.EatGame.exit(); } catch (e7) {}
+    try { if (w.Dino && w.Dino.stopAll) w.Dino.stopAll(); } catch (e8) {}
+  }
+
   var App = {
     go: function (tab) {
       if (TABS.indexOf(tab) === -1) return;
+      if (worldMode && !worldLaunching) { App.returnToWorld(); return; }
       curTab = tab;
       Battle.cleanup();
       if (window.Command && window.Command.cleanup) window.Command.cleanup();
@@ -45,8 +91,87 @@
         gacha: Gacha.render, library: Library.render, parent: Parent.render
       }[tab];
       fn();
+      worldSyncChrome();
       window.scrollTo(0, 0);
     },
+
+    /* ---------- v159：恐龙大世界（唯一世界入口） ---------- */
+    openWorld: function () {
+      if (!window.Sandbox || typeof window.Sandbox.render !== "function") { App.toast("大世界暂时打不开，请刷新再试"); return; }
+      worldMode = true; worldAtWorld = true; worldLaunching = false; worldOverlay = false;
+      curTab = "home";
+      worldSyncChrome();
+      try {
+        window.Sandbox.render();
+      } catch (e) {
+        worldMode = false; worldAtWorld = false; worldSyncChrome();
+        throw e;
+      }
+      try { window.scrollTo(0, 0); } catch (e2) {}
+    },
+    closeWorld: function () {
+      if (window.Sandbox && window.Sandbox.stop) { try { window.Sandbox.stop(); } catch (e) {} }
+      worldCleanupSubgames();
+      worldMode = false; worldAtWorld = false; worldLaunching = false; worldOverlay = false;
+      worldSyncChrome();
+      App.go("home");
+    },
+    launchWorldGame: function (fn) {
+      if (typeof fn !== "function") return;
+      /* 启动前确保世界状态已保存、世界 3D/计时器已停 */
+      if (window.Sandbox && window.Sandbox.stop) { try { window.Sandbox.stop(); } catch (e0) {} }
+      worldCleanupSubgames();
+      worldMode = true; worldAtWorld = false; worldOverlay = false; worldLaunching = true;
+      worldSyncChrome();
+      var thrown = null;
+      try { fn(); } catch (e) { thrown = e; }
+      worldLaunching = false;
+      if (thrown) {
+        if (window.console && console.warn) console.warn("world launch:", thrown && thrown.message);
+        App.returnToWorld();
+        return;
+      }
+      var ov = document.getElementById("overlayRoot");
+      var view = document.getElementById("view");
+      var hasOverlay = !!(ov && String(ov.innerHTML || "").trim());
+      var stillWorld = !!(view && view.querySelector && view.querySelector(".sb3d-wrap"));
+      if (stillWorld && hasOverlay) {
+        worldOverlay = true;
+        worldSyncChrome();
+      } else if (stillWorld) {
+        worldOverlay = false;
+        App.returnToWorld();
+        return;
+      } else {
+        worldOverlay = false;
+        worldSyncChrome();
+      }
+      try { window.scrollTo(0, 0); } catch (e2) {}
+    },
+    returnToWorld: function () {
+      /* 清理：Battle.cleanup / Command.cleanup / CodeMaze.stop / Monopoly.stop / Gomoku.stop / Dungeon.exit / Island.exit / EatGame.exit / Dino.stopAll */
+      worldCleanupSubgames();
+      if (worldOverlay) {
+        var ov = document.getElementById("overlayRoot");
+        if (ov) { try { ov.innerHTML = ""; } catch (e) {} }
+      }
+      worldOverlay = false; worldLaunching = false;
+      worldMode = true; worldAtWorld = true;
+      curTab = "home";
+      worldSyncChrome();
+      if (window.Sandbox && typeof window.Sandbox.render === "function") {
+        try {
+          window.Sandbox.render();
+        } catch (e1) {
+          worldMode = false; worldAtWorld = false; worldSyncChrome();
+          try { App.go("home"); } catch (e2) {}
+          return;
+        }
+      }
+      try { window.scrollTo(0, 0); } catch (e3) {}
+    },
+
+    _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
 
     toast: function (msg) {
       var t = document.getElementById("toast");
@@ -282,6 +407,16 @@
         renderTag() +
         '</div>' +
 
+      /* v159：唯一世界主入口，放在英雄卡下方最靠前；旧入口全部保留为经典模式 */
+      '<div class="card world-cta-card">' +
+        '<button class="world-cta-btn" id="btnWorld" type="button" aria-label="🌍 进入大世界：一个世界，探索、建造和所有玩法">' +
+          '<span class="wc-ico">🌍</span>' +
+          '<span class="wc-txt"><b>进入大世界</b><small>一个世界 · 探索 / 建造 / 所有玩法</small></span>' +
+          '<span class="wc-arrow">→</span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="world-legacy-title">经典模式 · 备用入口</div>' +
+
       // v93：讲台放在恐龙卡下面第一眼 —— 它是「输入 → 提炼 → 发现漏洞 → 再输入」这一圈的出口，
       // 藏在第二组里就等于没有（常用功能要首页直达）
       T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " +
@@ -311,6 +446,8 @@
       '<div class="growth-feed">' + feedHTML() + "</div>" +
       "</div>";
 
+    var worldBtn = view.querySelector("#btnWorld");
+    if (worldBtn) worldBtn.addEventListener("click", function () { SFX.click(); App.openWorld(); });
     var islBtn = view.querySelector("#btnIsland");
     if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
     var fwBtn2 = view.querySelector("#btnFoodWeb");
@@ -513,6 +650,20 @@
     if (window.Express && window.Express.setApp) window.Express.setApp(App);
     if (window.SpeciesUI) window.SpeciesUI.setApp(App);
 
+    ensureWorldHomeBtn();
+    worldSyncChrome();
+    /* 从大世界用弹层方式打开的玩法（如装扮）：弹层一关就回大世界原地 */
+    document.addEventListener("click", function () {
+      if (!worldOverlay || !worldMode) return;
+      setTimeout(function () {
+        if (!worldOverlay || !worldMode) return;
+        var ov = document.getElementById("overlayRoot");
+        if (!ov || !String(ov.innerHTML || "").trim()) {
+          worldOverlay = false;
+          App.returnToWorld();
+        }
+      }, 30);
+    }, true);
     document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
       b.addEventListener("click", function () {
         SFX.click();

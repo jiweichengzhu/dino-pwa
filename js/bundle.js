@@ -25056,6 +25056,58 @@
   LANDMARKS.forEach(function (lm) { LANDMARKS[lm.id] = lm; });
   var LANDMARK_IDS = LANDMARKS.map(function (lm) { return lm.id; });
 
+  /* ---------- v159：大世界 5 个玩法建筑 ---------- */
+  var WORLD_BUILDINGS = [
+    { id: "academy", name: "学院屋", icon: "🏫", x: -7.5, z: -2.0, r: 3.4, desc: "拼音·识字·数学·阅读" },
+    { id: "training", name: "训练场", icon: "⚔️", x: 7.5, z: -2.0, r: 3.4, desc: "战斗·闯关·首领·地下城" },
+    { id: "hatchery", name: "孵化园", icon: "🥚", x: -7.5, z: 4.5, r: 3.4, desc: "孵化·图鉴·装扮" },
+    { id: "theater", name: "故事剧场", icon: "🎭", x: 7.5, z: 4.5, r: 3.4, desc: "讲给我听·故事算术" },
+    { id: "plaza", name: "玩法广场", icon: "🎪", x: 0, z: -9.0, r: 3.6, desc: "十种玩法都在这里" }
+  ];
+  WORLD_BUILDINGS.forEach(function (b) { WORLD_BUILDINGS[b.id] = b; });
+  var WORLD_BUILDING_IDS = WORLD_BUILDINGS.map(function (b) { return b.id; });
+
+  /* ---------- v159：6 个地标主题秘境（按 landmarkId 索引） ---------- */
+  var SECRET_REALMS = [
+    { id: "giant_tree", landmarkId: "giant_tree", name: "巨树生态秘境", icon: "🌳", mode: "foodweb",
+      modeName: "食物链沙盘", stamp: "生态秘境章", xp: 2, items: { berry: 2 },
+      desc: "千年巨树下，小草、小虫和小恐龙在等你排好食物链，看看谁吃谁、谁又帮谁。" },
+    { id: "stone_circle", landmarkId: "stone_circle", name: "石阵迷宫秘境", icon: "🗿", mode: "codemaze",
+      modeName: "迷宫编程", stamp: "迷宫秘境章", xp: 2, items: { stone: 2 },
+      desc: "远古石阵像一座大迷宫，给小恐龙排好指令，一步一步走出石阵。" },
+    { id: "fossil_valley", landmarkId: "fossil_valley", name: "龙骨化石秘境", icon: "🦴", mode: "fossil",
+      modeName: "化石骨骼拼图", stamp: "化石秘境章", xp: 2, items: { plank: 1 },
+      desc: "峡谷里躺着散落的骨头，把骨架拼回去，听听千万年前的故事。" },
+    { id: "star_lake", landmarkId: "star_lake", name: "星光诗湖秘境", icon: "✨", mode: "library",
+      modeName: "图书馆·古诗", stamp: "诗湖秘境章", xp: 2, items: { berry: 2 },
+      desc: "星光湖的倒影里藏着古诗，读一读、听一听，把诗湖的秘密记下来。" },
+    { id: "cloud_peak", landmarkId: "cloud_peak", name: "云顶推理秘境", icon: "⛰️", mode: "detective",
+      modeName: "谁在说谎", stamp: "推理秘境章", xp: 2, items: { fiber: 2 },
+      desc: "云顶峰的风把线索吹乱了，读读句子找出对不上的那一句。" },
+    { id: "firefly_grove", landmarkId: "firefly_grove", name: "萤火表达秘境", icon: "🌿", mode: "express",
+      modeName: "讲给我听", stamp: "表达秘境章", xp: 2, items: { wood: 2 },
+      desc: "萤火虫围着你想听故事，用自己的话把一个知识点讲清楚吧。" }
+  ];
+  SECRET_REALMS.forEach(function (r) { SECRET_REALMS[r.landmarkId] = r; });
+
+  /* ---------- v159：6 种可忽略的随机事件（只给经验与材料，不发星） ---------- */
+  var WORLD_EVENTS = [
+    { id: "meteor_chest", name: "流星宝箱", icon: "☄️", domain: "math", xp: 2, items: { plank: 1 },
+      desc: "一颗流星落在岛上，留下发光的宝箱。算对题目就能打开它。" },
+    { id: "lost_baby", name: "迷路的小恐龙", icon: "🦕", domain: "reading", xp: 2, items: { berry: 2 },
+      desc: "一只小恐龙迷路了，读一读线索，帮它找到回家的方向。" },
+    { id: "poem_stele", name: "古诗石碑", icon: "📜", domain: "reading", xp: 2, items: { fiber: 2 },
+      desc: "古老的诗碑亮了起来，读诗猜诗，碑上的字会给你提示。" },
+    { id: "harvest_blessing", name: "丰收精灵", icon: "🌾", domain: "math", xp: 2, items: { berry: 3 },
+      desc: "丰收精灵在田边转圈，算一算果子，它会把丰收的礼物留下。" },
+    { id: "traveling_merchant", name: "神秘商人", icon: "🧳", domain: "reading", xp: 2, items: { wood: 2, stone: 1 },
+      desc: "背着大包的神秘商人路过，读对他的谜语，他会用材料和你交换。" },
+    { id: "star_forge", name: "星火铁匠", icon: "⚒️", domain: "math", xp: 2, items: { plank: 1, stone: 2 },
+      desc: "星火铁匠的炉火正旺，算对火候和材料，他会送你打好的材料。" }
+  ];
+  WORLD_EVENTS.forEach(function (e) { WORLD_EVENTS[e.id] = e; });
+  var WORLD_EVENT_IDS = WORLD_EVENTS.map(function (e) { return e.id; });
+
   /* ---------- 小工具 ---------- */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function num(v, def) { var n = Number(v); return isFinite(n) ? n : (def || 0); }
@@ -25283,8 +25335,9 @@
       v: 2, seed: seed, px: 0, pz: 0,
       inv: {}, tools: {}, gear: {},
       worldV: 2,
-      seen: { crafted: {}, houseDone: false, guide: false, landmarks: {}, landmarkQuiz: {} },
+      seen: { crafted: {}, houseDone: false, guide: false, landmarks: {}, landmarkQuiz: {}, realms: {} },
       nodes: {}, wilds: [], tamed: [], buildings: [], plots: {}, eggs: [],
+      events: [], nextEventAt: 0, eventSeq: 0,
       stats: {}, breedCooldownUntil: 0,
       drops: [], crisis: { invulnUntil: 0 },
       discovered: [], placed: 0, collected: 0, fed: 0, digs: 0, seenGuide: false, craftWrong: false
@@ -25337,6 +25390,11 @@
     });
     if (!state.seen.landmarkQuiz || typeof state.seen.landmarkQuiz !== "object" || Array.isArray(state.seen.landmarkQuiz)) state.seen.landmarkQuiz = {};
     Object.keys(state.seen.landmarkQuiz).forEach(function (k) { if (!LANDMARKS[k]) delete state.seen.landmarkQuiz[k]; });
+    if (!state.seen.realms || typeof state.seen.realms !== "object" || Array.isArray(state.seen.realms)) state.seen.realms = {};
+    Object.keys(state.seen.realms).forEach(function (k) {
+      if (!SECRET_REALMS[k] || !state.seen.realms[k]) delete state.seen.realms[k];
+      else state.seen.realms[k] = true;
+    });
     state.seen.houseDone = !!state.seen.houseDone;
     if (state.seen.guide) state.seenGuide = true;
     state.seenGuide = !!state.seenGuide;
@@ -25444,6 +25502,19 @@
     STAT_KEYS.forEach(function (k) { state.stats[k] = int(state.stats[k], 0, 0); });
     state.breedCooldownUntil = fin(state.breedCooldownUntil) ? state.breedCooldownUntil : 0;
 
+    if (!Array.isArray(state.events)) state.events = [];
+    var keptEvents = [];
+    state.events.forEach(function (ev) {
+      if (!ev || typeof ev !== "object" || !WORLD_EVENTS[ev.defId]) return;
+      if (!fin(ev.x) || !fin(ev.z) || !fin(ev.spawnedAt) || !fin(ev.expireAt)) return;
+      if (typeof ev.id !== "string" || !ev.id) ev.id = "evt_" + (keptEvents.length + 1);
+      keptEvents.push(ev);
+    });
+    state.events.length = 0;
+    for (var ke = 0; ke < keptEvents.length; ke++) state.events.push(keptEvents[ke]);
+    state.nextEventAt = fin(state.nextEventAt) ? state.nextEventAt : 0;
+    state.eventSeq = int(state.eventSeq, 0, 0);
+
     if (!Array.isArray(state.drops)) state.drops = [];
     state.drops = state.drops.filter(function (d) {
       return d && typeof d === "object" && fin(d.x) && fin(d.z) && fin(d.until);
@@ -25487,6 +25558,7 @@
       if (old.seen.crafted && typeof old.seen.crafted === "object") st.seen.crafted = Object.assign({}, old.seen.crafted);
       if (old.seen.landmarks && typeof old.seen.landmarks === "object") st.seen.landmarks = Object.assign({}, old.seen.landmarks);
       if (old.seen.landmarkQuiz && typeof old.seen.landmarkQuiz === "object") st.seen.landmarkQuiz = Object.assign({}, old.seen.landmarkQuiz);
+      if (old.seen.realms && typeof old.seen.realms === "object") st.seen.realms = Object.assign({}, old.seen.realms);
       st.seen.houseDone = !!old.seen.houseDone;
       if (old.seen.guide) st.seen.guide = true;
     }
@@ -25502,6 +25574,9 @@
     if (old.stats && typeof old.stats === "object") st.stats = Object.assign({}, old.stats);
     if (fin(old.breedCooldownUntil)) st.breedCooldownUntil = old.breedCooldownUntil;
     if (Array.isArray(old.drops)) st.drops = old.drops;
+    if (Array.isArray(old.events)) st.events = old.events;
+    if (fin(old.nextEventAt)) st.nextEventAt = old.nextEventAt;
+    if (fin(old.eventSeq)) st.eventSeq = old.eventSeq;
     if (old.crisis && typeof old.crisis === "object") st.crisis = { invulnUntil: fin(old.crisis.invulnUntil) ? old.crisis.invulnUntil : 0 };
     if (!oldWorldOk || !Array.isArray(old.wilds)) st.wilds = genWilds(sd);
     st.worldV = 2;
@@ -26254,9 +26329,146 @@
     return best;
   }
 
+
+  /* ---------- v159：世界建筑 / 秘境 / 随机事件 ---------- */
+  function round2(v) { return Math.round(v * 100) / 100; }
+  function ensureWorldEventState(state) {
+    if (!state || typeof state !== "object") return state;
+    if (!state.seen || typeof state.seen !== "object") state.seen = {};
+    if (!state.seen.landmarks || typeof state.seen.landmarks !== "object" || Array.isArray(state.seen.landmarks)) state.seen.landmarks = {};
+    if (!state.seen.realms || typeof state.seen.realms !== "object" || Array.isArray(state.seen.realms)) state.seen.realms = {};
+    if (!state.inv || typeof state.inv !== "object") state.inv = {};
+    if (!Array.isArray(state.events)) state.events = [];
+    if (!fin(state.nextEventAt)) state.nextEventAt = 0;
+    if (!fin(state.eventSeq)) state.eventSeq = 0;
+    if (!fin(state.px)) state.px = 0;
+    if (!fin(state.pz)) state.pz = 0;
+    return state;
+  }
+  function eventRng(seed, seq) {
+    var h = ((seed >>> 0) ^ Math.imul((seq >>> 0) + 1, 0x9e3779b1)) >>> 0;
+    return mulberry32(h || 1);
+  }
+  function eventSpotOk(state, x, z, zones) {
+    var r = Math.sqrt(x * x + z * z);
+    if (r < 10 || r > 62) return false;
+    for (var i = 0; i < zones.length; i++) {
+      if (Math.hypot(x - zones[i].x, z - zones[i].z) < zones[i].r + 2.5) return false;
+    }
+    for (var j = 0; j < WORLD_BUILDINGS.length; j++) {
+      var b = WORLD_BUILDINGS[j];
+      if (Math.hypot(x - b.x, z - b.z) < b.r + 2) return false;
+    }
+    for (var k = 0; k < LANDMARKS.length; k++) {
+      var lm = LANDMARKS[k];
+      if (Math.hypot(x - lm.x, z - lm.z) < 6) return false;
+    }
+    if (Math.hypot(x - state.px, z - state.pz) < 8) return false;
+    return true;
+  }
+  function pickEventPos(state, seq) {
+    var zones = safeZones(state);
+    var rnd = eventRng(state.seed, seq);
+    for (var t = 0; t < 160; t++) {
+      var ang = rnd() * Math.PI * 2;
+      var rad = 10 + rnd() * 52;
+      var x = round2(Math.cos(ang) * rad), z = round2(Math.sin(ang) * rad);
+      if (eventSpotOk(state, x, z, zones)) return { x: x, z: z };
+    }
+    for (var ring = 0; ring < 46; ring++) {
+      var rad2 = 25 + ((ring * 3 + seq) % 21);
+      for (var a = 0; a < 48; a++) {
+        var ang2 = (a / 48) * Math.PI * 2 + seq * 0.37;
+        var fx = round2(Math.cos(ang2) * rad2), fz = round2(Math.sin(ang2) * rad2);
+        if (eventSpotOk(state, fx, fz, zones)) return { x: fx, z: fz };
+      }
+    }
+    var lastA = seq * 1.7;
+    return { x: round2(Math.cos(lastA) * 35), z: round2(Math.sin(lastA) * 35) };
+  }
+
+  function tickEvents(state, now) {
+    var out = { spawned: [], expired: [], events: [] };
+    if (!state || typeof state !== "object") return out;
+    ensureWorldEventState(state);
+    now = fin(now) ? now : Date.now();
+    var evs = state.events;
+    for (var i = 0; i < evs.length; ) {
+      var ev = evs[i];
+      if (!ev || typeof ev !== "object") { evs.splice(i, 1); continue; }
+      if (!fin(ev.expireAt) || now >= ev.expireAt) { out.expired.push(ev); evs.splice(i, 1); }
+      else i++;
+    }
+    if (now >= state.nextEventAt) {
+      if (evs.length >= 2) {
+        state.nextEventAt = now + 15000;
+      } else {
+        var seq = int(state.eventSeq, 0, 0) + 1;
+        state.eventSeq = seq;
+        var def = WORLD_EVENTS[(seq - 1) % WORLD_EVENTS.length];
+        var pos = pickEventPos(state, seq);
+        var evNew = {
+          id: "evt_" + seq, defId: def.id, x: pos.x, z: pos.z,
+          spawnedAt: now, expireAt: now + 180000
+        };
+        evs.push(evNew);
+        out.spawned.push(evNew);
+        var interval = 60000 + Math.floor(eventRng(state.seed, seq + 5000)() * 30001);
+        interval = Math.max(60000, Math.min(90000, interval));
+        state.nextEventAt = now + interval;
+      }
+    }
+    out.events = state.events;
+    return out;
+  }
+
+  function resolveEvent(state, eventId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    ensureWorldEventState(state);
+    var idx = -1;
+    for (var i = 0; i < state.events.length; i++) if (state.events[i] && state.events[i].id === eventId) { idx = i; break; }
+    if (idx < 0) return { ok: false, reason: "not_found", eventId: eventId };
+    var ev = state.events[idx];
+    var def = WORLD_EVENTS[ev.defId];
+    if (!def) return { ok: false, reason: "bad_def", eventId: eventId };
+    state.events.splice(idx, 1);
+    var items = {};
+    Object.keys(def.items || {}).forEach(function (k) {
+      if (INV_KEYS.indexOf(k) === -1) return;
+      var n = int(def.items[k], 0, 0);
+      if (n <= 0) return;
+      state.inv[k] = int(state.inv[k], 0, 0) + n;
+      items[k] = n;
+    });
+    return { ok: true, event: ev, def: def, reward: { xp: def.xp || 0, items: items } };
+  }
+
+  function enterRealm(state, landmarkId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    ensureWorldEventState(state);
+    if (!state.seen.landmarks[landmarkId]) return { ok: false, reason: "locked", landmarkId: landmarkId };
+    var realm = SECRET_REALMS[landmarkId];
+    if (!realm) return { ok: false, reason: "no_realm", landmarkId: landmarkId };
+    if (state.seen.realms[landmarkId]) {
+      return { ok: true, realm: realm, firstTime: false, reward: { xp: 0, items: {} } };
+    }
+    state.seen.realms[landmarkId] = true;
+    var items = {};
+    Object.keys(realm.items || {}).forEach(function (k) {
+      if (INV_KEYS.indexOf(k) === -1) return;
+      var n = int(realm.items[k], 0, 0);
+      if (n <= 0) return;
+      state.inv[k] = int(state.inv[k], 0, 0) + n;
+      items[k] = n;
+    });
+    return { ok: true, realm: realm, firstTime: true, reward: { xp: realm.xp || 0, items: items } };
+  }
+
   var API = {
     ITEMS: ITEMS, RECIPES: RECIPES, PIECES: PIECES, NODE_DEFS: NODE_DEFS, STORIES: STORIES,
     LANDMARKS: LANDMARKS, LANDMARK_IDS: LANDMARK_IDS,
+    WORLD_BUILDINGS: WORLD_BUILDINGS, WORLD_BUILDING_IDS: WORLD_BUILDING_IDS,
+    SECRET_REALMS: SECRET_REALMS, WORLD_EVENTS: WORLD_EVENTS, WORLD_EVENT_IDS: WORLD_EVENT_IDS,
     WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT,
     CRISIS: CRISIS,
 
@@ -26275,7 +26487,8 @@
     makeCraftQuestion: makeCraftQuestion, makeHouseQuestion: makeHouseQuestion,
     isDangerousWild: isDangerousWild, safeZones: safeZones, inSafeZone: inSafeZone,
     tickCrisis: tickCrisis, scareWilds: scareWilds,
-    discoverNearby: discoverNearby, exploredCount: exploredCount, nearestUndiscovered: nearestUndiscovered
+    discoverNearby: discoverNearby, exploredCount: exploredCount, nearestUndiscovered: nearestUndiscovered,
+    tickEvents: tickEvents, resolveEvent: resolveEvent, enterRealm: enterRealm
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -26309,7 +26522,8 @@
   var tamedAnim = [], wildAnim = [], eggAnim = [];
   var buildBarEl = null, actBtnEl = null;
   var worldR = 80;
-  var worldDecor = null, landmarkGroup = null, miniAcc = 0;
+  var worldDecor = null, landmarkGroup = null, worldBuildingGroup = null, miniAcc = 0, evtAcc = 0;
+  var eventMeshes = {}, eventLabelKey = "";
   var nodesCache = null, nodesCacheSeed = null;
   var moveSaveAcc = 0;
   var STAGE_SCALE = [0.82, 0.9, 1.0, 1.08, 1.16];
@@ -26384,12 +26598,16 @@
       story: "千年巨树高得要把脖子仰酸才看得到顶，粗粗的树干要好几个小朋友手拉手才抱得住。树根旁还冒出了几朵小蘑菇呢。",
       fact: "树的年轮通常一年长一圈，树越老、年轮越多；巨树的树冠还能给很多小鸟和小动物当作家。" }
   ];
-  var LM_LABEL_H = { giant_tree: 19.2, stone_circle: 6.4, fossil_valley: 5.6, star_lake: 3.2, cloud_peak: 13.4, firefly_grove: 4.4 };
+  var LM_LABEL_H = { giant_tree: 5.6, stone_circle: 3.4, fossil_valley: 3.2, star_lake: 2.3, cloud_peak: 4.8, firefly_grove: 3.0 };
   function ensureExploreState(st) {
     if (!st) return st;
     st.seen = (st.seen && typeof st.seen === "object") ? st.seen : {};
     st.seen.landmarks = (st.seen.landmarks && typeof st.seen.landmarks === "object") ? st.seen.landmarks : {};
     st.seen.landmarkQuiz = (st.seen.landmarkQuiz && typeof st.seen.landmarkQuiz === "object") ? st.seen.landmarkQuiz : {};
+    st.seen.realms = (st.seen.realms && typeof st.seen.realms === "object" && !Array.isArray(st.seen.realms)) ? st.seen.realms : {};
+    st.events = Array.isArray(st.events) ? st.events : [];
+    if (!isFinite(st.nextEventAt)) st.nextEventAt = 0;
+    if (!isFinite(st.eventSeq)) st.eventSeq = 0;
     return st;
   }
   function lmText(v) {
@@ -26423,6 +26641,77 @@
     for (var i = 0; i < ls.length; i++) if (ls[i].id === id) return ls[i];
     return null;
   }
+  function arrayFromTable(src, key) {
+    if (!src) return [];
+    if (Array.isArray(src)) return src.filter(function (x) { return x && typeof x === "object"; });
+    if (typeof src === "object") {
+      return Object.keys(src).map(function (k) {
+        var o = src[k];
+        if (!o || typeof o !== "object") return null;
+        if (o[key] == null) { o = Object.assign({}, o); o[key] = k; }
+        return o;
+      }).filter(Boolean);
+    }
+    return [];
+  }
+  function worldBuildingsList() {
+    var C = CORE();
+    return arrayFromTable(C && C.WORLD_BUILDINGS, "id");
+  }
+  function worldBuildingById(id) {
+    var C = CORE();
+    if (C && C.WORLD_BUILDINGS && C.WORLD_BUILDINGS[id] && C.WORLD_BUILDINGS[id].id) return C.WORLD_BUILDINGS[id];
+    var ls = worldBuildingsList();
+    for (var i = 0; i < ls.length; i++) if (ls[i].id === id) return ls[i];
+    return null;
+  }
+  function secretRealmsList() {
+    var C = CORE();
+    return arrayFromTable(C && C.SECRET_REALMS, "landmarkId");
+  }
+  function realmForLandmark(landmarkId) {
+    var C = CORE();
+    if (C && C.SECRET_REALMS && C.SECRET_REALMS[landmarkId] && C.SECRET_REALMS[landmarkId].mode) return C.SECRET_REALMS[landmarkId];
+    var ls = secretRealmsList();
+    for (var i = 0; i < ls.length; i++) if (ls[i].landmarkId === landmarkId || ls[i].id === landmarkId) return ls[i];
+    return null;
+  }
+  function enteredRealmsCount() {
+    var r = (state && state.seen && state.seen.realms) || {}, n = 0;
+    secretRealmsList().forEach(function (x) { if (r[x.landmarkId]) n++; });
+    return n;
+  }
+  function worldEventsList() {
+    var C = CORE();
+    return arrayFromTable(C && C.WORLD_EVENTS, "id");
+  }
+  function eventDef(defId) {
+    if (defId == null) return null;
+    var C = CORE();
+    if (C && C.WORLD_EVENTS && C.WORLD_EVENTS[defId] && C.WORLD_EVENTS[defId].domain) return C.WORLD_EVENTS[defId];
+    var ls = worldEventsList();
+    for (var i = 0; i < ls.length; i++) if (ls[i].id === defId) return ls[i];
+    return null;
+  }
+  function activeEventsList() {
+    return (state && Array.isArray(state.events)) ? state.events.filter(function (e) { return e && typeof e === "object"; }) : [];
+  }
+  function eventById(id) {
+    var ls = activeEventsList();
+    for (var i = 0; i < ls.length; i++) if (ls[i].id === id) return ls[i];
+    return null;
+  }
+  function itemsRewardText(items) {
+    var out = [];
+    Object.keys(items || {}).forEach(function (k) {
+      var n = Number(items[k]) || 0;
+      if (n > 0) { var it = itemDef(k); out.push(it.icon + it.name + "×" + n); }
+    });
+    return out.join("、") || "小礼物";
+  }
+  var BLD_LABEL_H = { academy: 3.3, training: 2.8, hatchery: 2.8, theater: 3.0, plaza: 3.4 };
+  var EVT_LABEL_H = 2.9;
+  var BLD_COLOR = { academy: "#4f8fcf", training: "#d96b5a", hatchery: "#e8a25a", theater: "#8f6fc7", plaza: "#d9a441" };
   function worldLimit() {
     var C = CORE();
     if (C && isFinite(C.WORLD_LIMIT)) return Number(C.WORLD_LIMIT) || 76;
@@ -27205,6 +27494,135 @@
     });
     return grp;
   }
+  /* ---------- v159：营地 5 个玩法建筑（G3D 原语，暖色村落） ---------- */
+  function makeWorldBuilding(b) {
+    var G3D = window.G3D, T = window.THREE;
+    if (!G3D || !T || !b) return null;
+    var group = new T.Group();
+    var m = G3D.batch(), glow = G3D.batch();
+    var id = b.id;
+    if (id === "academy") {
+      m.add(G3D.prim.box(4.2, 2.6, 3.4), 0xf6e7c9, [0, 1.3, 0]);
+      m.add(G3D.prim.box(4.5, 0.35, 3.7), 0xd9b26f, [0, 2.72, 0]);
+      m.add(G3D.prim.cone(3.3, 1.8, 4), 0x4f8fcf, [0, 3.78, 0], [0, Math.PI / 4, 0]);
+      m.add(G3D.prim.box(1.15, 1.3, 1.15), 0xf6e7c9, [0, 4.75, -0.7]);
+      m.add(G3D.prim.cone(0.95, 0.95, 4), 0x4f8fcf, [0, 5.87, -0.7], [0, Math.PI / 4, 0]);
+      m.add(G3D.prim.cyl(0.07, 0.07, 0.8, 6), 0x8f6b45, [0, 6.7, -0.7]);
+      m.add(G3D.prim.box(0.55, 0.32, 0.05), 0xf2b544, [0.29, 7.0, -0.7]);
+      m.add(G3D.prim.box(0.96, 1.72, 0.14), 0x8a5a2b, [0, 0.86, 1.74]);
+      m.add(G3D.prim.box(1.1, 0.18, 0.6), 0xd9b26f, [0, 0.09, 2.0]);
+      m.add(G3D.prim.box(0.9, 0.5, 0.08), 0xfff6df, [0, 2.25, 1.76]);
+      glow.add(G3D.prim.box(0.72, 0.72, 0.08), 0xffe38a, [-1.25, 1.65, 1.72]);
+      glow.add(G3D.prim.box(0.72, 0.72, 0.08), 0xffe38a, [1.25, 1.65, 1.72]);
+    } else if (id === "training") {
+      m.add(G3D.prim.cyl(2.9, 3.1, 0.14, 14), 0xd9b778, [0, 0.07, 0]);
+      for (var pi = 0; pi < 11; pi++) {
+        var pa = pi * Math.PI * 2 / 11 + 0.2;
+        if (Math.abs(Math.atan2(Math.sin(pa - Math.PI / 2), Math.cos(pa - Math.PI / 2))) < 0.42) continue;
+        m.add(G3D.prim.cyl(0.11, 0.13, 1.15, 6), 0x9a6b42, [Math.cos(pa) * 2.85, 0.6, Math.sin(pa) * 2.85]);
+        m.add(G3D.prim.cone(0.16, 0.28, 5), 0x7a5230, [Math.cos(pa) * 2.85, 1.3, Math.sin(pa) * 2.85]);
+      }
+      for (var tx = -1; tx <= 1; tx += 2) {
+        m.add(G3D.prim.box(0.95, 2.3, 0.95), 0x9a6b42, [tx * 2.45, 1.2, -0.35]);
+        m.add(G3D.prim.cone(0.9, 0.85, 4), 0xc0503f, [tx * 2.45, 2.78, -0.35], [0, Math.PI / 4, 0]);
+        m.add(G3D.prim.cyl(0.045, 0.045, 0.9, 5), 0x7a5230, [tx * 2.45, 3.55, -0.35]);
+        m.add(G3D.prim.box(0.5, 0.28, 0.04), 0xf2a544, [tx * 2.45 + 0.26, 3.78, -0.35]);
+        glow.add(G3D.prim.box(0.32, 0.36, 0.08), 0xffe38a, [tx * 2.45, 1.45, 0.13]);
+      }
+      /* 训练木桩 */
+      m.add(G3D.prim.cyl(0.14, 0.18, 1.5, 7), 0x8f6b45, [0, 0.75, 0.5]);
+      m.add(G3D.prim.sph(0.38, 8, 6), 0xe6d2a8, [0, 1.85, 0.5]);
+      m.add(G3D.prim.box(1.5, 0.16, 0.16), 0x8f6b45, [0, 1.55, 0.5]);
+      m.add(G3D.prim.sph(0.2, 6, 5), 0xd94b4b, [0, 2.24, 0.5], null, [1, 0.6, 1]);
+      /* 武器架与箭靶 */
+      m.add(G3D.prim.cyl(0.06, 0.06, 2.0, 6), 0x9aa3a8, [-1.35, 1.1, 0.75], [0.25, 0, 0]);
+      m.add(G3D.prim.cone(0.13, 0.4, 5), 0xcfd6da, [-1.35, 2.26, 1.0], [0.25, 0, 0]);
+      m.add(G3D.prim.cyl(0.06, 0.06, 2.0, 6), 0x9aa3a8, [-1.6, 1.1, 0.72], [-0.25, 0, 0.1]);
+      m.add(G3D.prim.cone(0.13, 0.4, 5), 0xcfd6da, [-1.6, 2.26, 0.47], [-0.25, 0, 0.1]);
+      m.add(G3D.prim.cyl(0.09, 0.1, 1.3, 6), 0x8f6b45, [1.55, 0.65, 0.35]);
+      m.add(G3D.prim.sph(0.55, 9, 6), 0xd94b4b, [1.55, 1.65, 0.38], null, [1, 1, 0.3]);
+      m.add(G3D.prim.sph(0.34, 8, 5), 0xfff4dc, [1.55, 1.65, 0.45], null, [1, 1, 0.25]);
+      m.add(G3D.prim.sph(0.16, 7, 5), 0xd94b4b, [1.55, 1.65, 0.52], null, [1, 1, 0.25]);
+    } else if (id === "hatchery") {
+      m.add(G3D.prim.cyl(2.15, 2.35, 1.5, 12), 0xf7ead0, [0, 0.75, 0]);
+      m.add(G3D.prim.cone(2.45, 1.5, 12), 0xe8a25a, [0, 2.25, 0]);
+      m.add(G3D.prim.cyl(0.7, 0.75, 0.12, 10), 0xd9b26f, [0, 3.02, 0]);
+      m.add(G3D.prim.cyl(0.08, 0.08, 0.55, 6), 0x8f6b45, [0, 3.35, 0]);
+      glow.add(G3D.prim.sph(0.19, 7, 5), 0xffd86a, [0, 3.7, 0]);
+      m.add(G3D.prim.box(0.95, 1.45, 0.16), 0x8a5a2b, [0, 0.75, 2.26]);
+      glow.add(G3D.prim.box(0.5, 0.6, 0.08), 0xffe38a, [-1.28, 1.1, 2.08]);
+      glow.add(G3D.prim.box(0.5, 0.6, 0.08), 0xffe38a, [1.28, 1.1, 2.08]);
+      /* 大鸟巢和蛋 */
+      m.add(G3D.prim.torus(1.15, 0.3, 6, 16), 0xc9a55a, [1.35, 0.25, 2.45], [Math.PI / 2, 0, 0]);
+      m.add(G3D.prim.sph(1, 10, 7), 0xe0c27e, [1.35, 0.22, 2.45], null, [1.0, 0.18, 1.0]);
+      m.add(G3D.prim.sph(0.42, 9, 7), 0xfffaf0, [1.0, 0.64, 2.35], null, [0.85, 1.15, 0.85]);
+      m.add(G3D.prim.sph(0.38, 9, 7), 0xfff4dc, [1.5, 0.63, 2.3], null, [0.85, 1.15, 0.85]);
+      m.add(G3D.prim.sph(0.36, 9, 7), 0xfffaf0, [1.3, 0.6, 2.78], null, [0.85, 1.15, 0.85]);
+      m.add(G3D.prim.sph(0.08, 5, 4), 0xd9b26f, [1.06, 0.72, 2.7]);
+      m.add(G3D.prim.sph(0.07, 5, 4), 0xd9b26f, [1.56, 0.7, 2.64]);
+    } else if (id === "theater") {
+      m.add(G3D.prim.box(4.6, 0.5, 3.2), 0xb07845, [0, 0.25, 0]);
+      m.add(G3D.prim.box(4.6, 2.8, 0.3), 0x7a5aa6, [0, 1.9, -1.35]);
+      m.add(G3D.prim.box(0.4, 3.5, 0.4), 0xf3e3c0, [-2.2, 1.95, 1.25]);
+      m.add(G3D.prim.box(0.4, 3.5, 0.4), 0xf3e3c0, [2.2, 1.95, 1.25]);
+      m.add(G3D.prim.box(5.0, 0.45, 0.5), 0xe0ae55, [0, 3.85, 1.25]);
+      m.add(G3D.prim.box(4.8, 0.35, 0.4), 0xf3e3c0, [0, 4.25, 1.25]);
+      m.add(G3D.prim.box(0.62, 2.45, 0.18), 0xd94b4b, [-1.78, 1.95, 1.32]);
+      m.add(G3D.prim.box(0.62, 2.45, 0.18), 0xd94b4b, [1.78, 1.95, 1.32]);
+      m.add(G3D.prim.box(3.0, 0.5, 0.2), 0xc23f3f, [0, 3.2, 1.34]);
+      m.add(G3D.prim.sph(0.42, 9, 7), 0xffe08a, [-0.45, 4.32, 1.3], null, [1, 1, 0.3]);
+      m.add(G3D.prim.sph(0.42, 9, 7), 0x8fd3ff, [0.45, 4.32, 1.3], null, [1, 1, 0.3]);
+      for (var li = -1; li <= 1; li++) {
+        glow.add(G3D.prim.sph(0.13, 6, 4), 0xffe38a, [li * 1.45, 0.65, 1.45]);
+        glow.add(G3D.prim.sph(0.11, 6, 4), 0xfff2b8, [li * 1.6, 2.2, -1.16]);
+      }
+    } else if (id === "plaza") {
+      m.add(G3D.prim.cyl(2.65, 2.9, 2.1, 12), 0xfbf0dc, [0, 1.05, 0]);
+      m.add(G3D.prim.cone(3.15, 2.5, 12), 0xe06a4f, [0, 3.35, 0]);
+      m.add(G3D.prim.cyl(2.73, 2.8, 0.22, 12), 0xe0ae55, [0, 2.18, 0]);
+      m.add(G3D.prim.box(1.25, 1.85, 0.16), 0x7a5230, [0, 0.95, 2.72]);
+      m.add(G3D.prim.box(1.45, 0.25, 0.3), 0xe0ae55, [0, 1.95, 2.7]);
+      m.add(G3D.prim.cyl(0.06, 0.06, 1.0, 6), 0x8f6b45, [0, 5.05, 0]);
+      glow.add(G3D.prim.cone(0.35, 0.6, 5), 0xffd86a, [0, 5.65, 0]);
+      var flagCols = [0x4f8fcf, 0xf2a544, 0x5fbf7a];
+      for (var fi = 0; fi < 3; fi++) {
+        var fx = (fi - 1) * 2.05;
+        m.add(G3D.prim.cyl(0.05, 0.05, 1.6, 5), 0x8f6b45, [fx, 2.9, 1.7]);
+        m.add(G3D.prim.box(0.62, 0.36, 0.04), flagCols[fi], [fx + 0.32, 3.45, 1.7]);
+      }
+      /* 两个小游戏摊：棋盘和套圈 */
+      m.add(G3D.prim.box(0.95, 0.95, 0.95), 0xc9710f, [-2.05, 0.48, 1.35]);
+      m.add(G3D.prim.box(1.0, 0.14, 1.0), 0xfff4dc, [-2.05, 1.02, 1.35]);
+      m.add(G3D.prim.box(0.95, 0.95, 0.95), 0x4f8fcf, [2.05, 0.48, 1.35]);
+      m.add(G3D.prim.box(1.0, 0.14, 1.0), 0xfff4dc, [2.05, 1.02, 1.35]);
+      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0xd94b4b, [-1.85, 1.11, 1.15]);
+      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0x4f8fcf, [-2.25, 1.11, 1.55]);
+      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0xffd86a, [1.85, 1.11, 1.15]);
+      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0x5fbf7a, [2.25, 1.11, 1.55]);
+    } else {
+      m.add(G3D.prim.box(3.2, 2.2, 2.8), 0xf3e3c0, [0, 1.1, 0]);
+      m.add(G3D.prim.cone(2.4, 1.4, 4), 0xc9710f, [0, 2.9, 0], [0, Math.PI / 4, 0]);
+    }
+    group.add(new T.Mesh(m.geometry(), G3D.vcMat));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
+  }
+  function buildWorldBuildings() {
+    var T = window.THREE;
+    if (!T) return null;
+    var grp = new T.Group();
+    worldBuildingsList().forEach(function (b) {
+      var g = makeWorldBuilding(b);
+      if (!g) return;
+      var bx = Number(b.x) || 0, bz = Number(b.z) || 0;
+      g.position.set(bx, groundY(bx, bz), bz);
+      g.rotation.y = Math.atan2(-bx, -bz);
+      g.userData.buildingId = b.id;
+      grp.add(g);
+    });
+    return grp;
+  }
+
   function buildDecorations(batch) {
     var G3D = window.G3D;
     if (!G3D) return;
@@ -27215,6 +27633,11 @@
       var big = (l.id === "giant_tree" || l.id === "star_lake") ? 12 : (l.id === "fossil_valley" ? 10 : 8.5);
       return { x: Number(l.x) || 0, z: Number(l.z) || 0, r: big };
     });
+    var bls = worldBuildingsList().map(function (b) { return { x: Number(b.x) || 0, z: Number(b.z) || 0, r: (Number(b.r) || 3.4) + 0.9 }; });
+    function farFromBuildings(x, z) {
+      for (var i = 0; i < bls.length; i++) { var dx = x - bls[i].x, dz = z - bls[i].z; if (dx * dx + dz * dz < bls[i].r * bls[i].r) return false; }
+      return true;
+    }
     function farFromNodes(x, z, d) {
       for (var i = 0; i < nodes.length; i++) { var dx = x - nodes[i].x, dz = z - nodes[i].z; if (dx * dx + dz * dz < d * d) return false; }
       return true;
@@ -27227,6 +27650,7 @@
       if (Math.hypot(x, z) < 5.2) return false;
       if (!farFromNodes(x, z, rad + 2.2)) return false;
       if (!farFromLandmarks(x, z)) return false;
+      if (!farFromBuildings(x, z)) return false;
       for (var i = 0; i < placed.length; i++) {
         var dx = x - placed[i].x, dz = z - placed[i].z;
         var need = (rad + placed[i].r) * 0.9;
@@ -27240,7 +27664,7 @@
       tries0++;
       var a0 = rnd() * Math.PI * 2, r0 = 5.8 + rnd() * 6.2;
       var x0 = Math.cos(a0) * r0, z0 = Math.sin(a0) * r0;
-      if (!farFromNodes(x0, z0, 3.0) || !farFromLandmarks(x0, z0)) continue;
+      if (!farFromNodes(x0, z0, 3.0) || !farFromLandmarks(x0, z0) || !farFromBuildings(x0, z0)) continue;
       var dxm = x0 - CAMP_MARK.x, dzm = z0 - CAMP_MARK.z;
       if (dxm * dxm + dzm * dzm < 3.6 * 3.6) continue;
       if (Math.hypot(x0, z0) < 4.8) continue;
@@ -27316,6 +27740,24 @@
       box.appendChild(lel);
       safeLabelEls.push({ el: lel, kind: "landmark", landmark: lm });
     });
+    worldBuildingsList().forEach(function (b) {
+      var bel = document.createElement("span");
+      bel.className = "sb3d-safelabel building";
+      bel.textContent = (b.icon || "🏠") + " " + (b.name || b.id);
+      bel.style.display = "none";
+      box.appendChild(bel);
+      safeLabelEls.push({ el: bel, kind: "building", building: b });
+    });
+    activeEventsList().forEach(function (ev) {
+      var def = eventDef(ev.defId);
+      if (!def) return;
+      var eel = document.createElement("span");
+      eel.className = "sb3d-safelabel event";
+      eel.textContent = (def.icon || "✨") + " " + (def.name || "");
+      eel.style.display = "none";
+      box.appendChild(eel);
+      safeLabelEls.push({ el: eel, kind: "event", eventId: ev.id });
+    });
   }
   function clearSafeLabels() {
     safeLabelEls = [];
@@ -27355,6 +27797,21 @@
     var cw = box.clientWidth || view.width || 360, ch = box.clientHeight || view.height || 300;
     var sx = cw / (view.width || cw), sy = ch / (view.height || ch);
     var cam = view.camera || null;
+    var px0 = Number(state && state.px) || 0, pz0 = Number(state && state.pz) || 0;
+    /* v159b：建筑标签不全部铺开：只显示最近 1–2 栋（≤24 格）或进入互动范围（≤8 格），营地标签保留 */
+    var bldNear = [];
+    for (var bi = 0; bi < safeLabelEls.length; bi++) {
+      if (safeLabelEls[bi].kind !== "building") continue;
+      var bb = safeLabelEls[bi].building;
+      var bd = Math.hypot((Number(bb.x) || 0) - px0, (Number(bb.z) || 0) - pz0);
+      bldNear.push({ el: safeLabelEls[bi].el, d: bd });
+    }
+    bldNear.sort(function (a, b) { return a.d - b.d; });
+    var bldShow = {};
+    for (var bn = 0; bn < bldNear.length; bn++) {
+      if (bldNear[bn].d <= 8 || (bn < 2 && bldNear[bn].d <= 24)) bldShow[bn] = true;
+    }
+    var bldSeen = 0;
     for (var i = 0; i < safeLabelEls.length; i++) {
       var item = safeLabelEls[i], el = item.el;
       var wx, wz, h, show = true;
@@ -27362,17 +27819,37 @@
         var lm = item.landmark;
         wx = Number(lm.x) || 0; wz = Number(lm.z) || 0; h = LM_LABEL_H[lm.id] || 5;
         var foundLm = !!(state && state.seen && state.seen.landmarks && state.seen.landmarks[lm.id]);
-        var pdLm = Math.hypot(wx - (Number(state && state.px) || 0), wz - (Number(state && state.pz) || 0));
+        var realmDone = !!(state && state.seen && state.seen.realms && state.seen.realms[lm.id]);
+        var wantTxt = (lm.icon || "✨") + " " + (lm.name || lm.id) + (foundLm && realmDone ? " 🖋️" : "");
+        if (el.textContent !== wantTxt) el.textContent = wantTxt;
+        var pdLm = Math.hypot(wx - px0, wz - pz0);
         if (!foundLm && pdLm > 28) show = false;
+      } else if (item.kind === "building") {
+        var bld = item.building;
+        wx = Number(bld.x) || 0; wz = Number(bld.z) || 0; h = BLD_LABEL_H[bld.id] || 4.2;
+        var pbx = wx - px0, pbz = wz - pz0;
+        var bIdx = -1;
+        for (var q = 0; q < bldNear.length; q++) if (bldNear[q].el === el) { bIdx = q; break; }
+        if (bIdx >= 0) show = !!bldShow[bIdx]; else show = (pbx * pbx + pbz * pbz <= 8 * 8);
+        bldSeen++;
+      } else if (item.kind === "event") {
+        var evNow = eventById(item.eventId);
+        if (!evNow) show = false;
+        else {
+          wx = Number(evNow.x) || 0; wz = Number(evNow.z) || 0; h = EVT_LABEL_H;
+          var pex = wx - px0, pez = wz - pz0;
+          if (pex * pex + pez * pez > 34 * 34) show = false;
+        }
       } else {
         var z = item.zone;
         if (z.kind === "camp") { wx = CAMP_MARK.x; wz = CAMP_MARK.z; h = 3.0; }
         else if (z.kind === "house") { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 2.85; }
         else { wx = Number(z.x) || 0; wz = Number(z.z) || 0; h = 1.85; }
       }
+      if (!show) { if (el.style.display !== "none") el.style.display = "none"; continue; }
       var wy = groundY(wx, wz) + h;
-      var pr = show ? view.project({ x: wx, y: wy, z: wz }) : null;
-      show = show && !!pr && pr.in !== false && !pr.behind;
+      var pr = view.project({ x: wx, y: wy, z: wz });
+      show = !!pr && pr.in !== false && !pr.behind;
       if (show) {
         var px = pr.x * sx, py = pr.y * sy;
         var lw = el.offsetWidth || 82, lh = el.offsetHeight || 22;
@@ -27531,7 +28008,8 @@
       disposeObj(threatSprite); threatSprite = null;
     }
     clearMap(dropMeshes);
-    if (worldDecor) { disposeObj(worldDecor); worldDecor = null; landmarkGroup = null; }
+    if (worldDecor) { disposeObj(worldDecor); worldDecor = null; landmarkGroup = null; worldBuildingGroup = null; }
+    clearAllEventMeshes();
     tamedAnim = []; wildAnim = []; eggAnim = [];
     if (ghost) { disposeObj(ghost); ghost = null; }
     if (highlight) { disposeObj(highlight); highlight = null; }
@@ -27563,11 +28041,14 @@
     worldDecor.add(new T.Mesh(batch.geometry(), G3D.vcMat));
     landmarkGroup = buildLandmarks();
     if (landmarkGroup) worldDecor.add(landmarkGroup);
+    worldBuildingGroup = buildWorldBuildings();
+    if (worldBuildingGroup) worldDecor.add(worldBuildingGroup);
     var clouds = G3D.clouds({ n: 12, radius: Math.max(140, worldR * 2.6), y: 34 });
     scene.add(clouds);
     scene.add(G3D.sunDisc([80, 110, 40]));
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
-    var rig = G3D.rig(v.camera, { yaw: 0, pitch: 0.5, dist: 12, minDist: 6, maxDist: 24 });
+    /* v159b：出生镜头拉远一点，首屏能看到完整 5 栋营地建筑与村落全貌 */
+    var rig = G3D.rig(v.camera, { yaw: 0, pitch: 0.52, dist: 16, minDist: 7, maxDist: 28 });
     rig.setTarget(px, groundY(px, pz) + 1.2, pz);
     rig.snap();
     rig.update(0.016);
@@ -27732,6 +28213,22 @@
         consider("nest", b, b.x, b.z, 2.8, "🥚", "看看蛋");
       }
     });
+    /* v159：营地 5 个玩法建筑 */
+    worldBuildingsList().forEach(function (b) {
+      consider("worldBuilding", b, b.x, b.z, (Number(b.r) || 3.4) + 1.0, b.icon || "🏠", "进入" + (b.name || b.id));
+    });
+    /* v159：随机事件（可做可不做） */
+    activeEventsList().forEach(function (ev) {
+      var def = eventDef(ev.defId);
+      if (!def) return;
+      consider("event", ev, ev.x, ev.z, 3.2, def.icon || "✨", "看看" + (def.name || ""));
+    });
+    /* v159：已发现地标 → 主题秘境 */
+    landmarksList().forEach(function (lm) {
+      if (!(state && state.seen && state.seen.landmarks && state.seen.landmarks[lm.id])) return;
+      if (!realmForLandmark(lm.id)) return;
+      consider("realm", lm, lm.x, lm.z, 5.5, "🌀", "进入秘境");
+    });
     return best;
   }
   function refreshActionBtn() {
@@ -27765,7 +28262,15 @@
     if (highlight && view3d && view3d.view) {
       if (currentTarget && !buildMode && !crisisThreat) {
         highlight.visible = true;
-        highlight.position.set(currentTarget.x, groundY(currentTarget.x, currentTarget.z) + 0.12, currentTarget.z);
+        var hx = currentTarget.x, hz = currentTarget.z, hbase = 1;
+        if (currentTarget.kind === "worldBuilding" || currentTarget.kind === "realm") {
+          var hdx = (Number(state.px) || 0) - hx, hdz = (Number(state.pz) || 0) - hz, hdd = Math.hypot(hdx, hdz) || 1;
+          var hoff = currentTarget.kind === "worldBuilding" ? (Number(currentTarget.obj.r) || 3.4) * 0.82 : 4.2;
+          hoff = Math.min(hoff, Math.max(0, hdd - 0.6));
+          hx += hdx / hdd * hoff; hz += hdz / hdd * hoff; hbase = 1.35;
+        } else if (currentTarget.kind === "event") hbase = 1.25;
+        highlight.userData.base = hbase;
+        highlight.position.set(hx, groundY(hx, hz) + 0.12, hz);
       } else highlight.visible = false;
     }
   }
@@ -27828,6 +28333,8 @@
       if (view3d) view3d.moving = moving;
       if (moving) { moveSaveAcc += dt; if (moveSaveAcc >= 1.6) { moveSaveAcc = 0; save(); } }
       updateGhost();
+      evtAcc += dt;
+      if (evtAcc >= 0.5) { evtAcc = 0; stepWorldEvents(); }
       exploreDiscovery();
       if (!pausedUI) stepCrisis(dt);
     }
@@ -27901,7 +28408,8 @@
     }
     if (highlight && highlight.visible) {
       var hs = 0.92 + Math.sin(t * 4.2) * 0.1;
-      highlight.scale.set(hs, hs, hs);
+      var hb = (highlight.userData && highlight.userData.base) ? highlight.userData.base : 1;
+      highlight.scale.set(hs * hb, hs * hb, hs * hb);
     }
     if (view3d.rig) {
       view3d.rig.setTarget(px, groundY(px, pz) + 1.25, pz);
@@ -27970,6 +28478,9 @@
     if (crisisThreat) { openCourageQuestion(); return; }
     var t = currentTarget;
     if (!t) return;
+    if (t.kind === "worldBuilding") { openWorldBuildingPanel(t.obj); return; }
+    if (t.kind === "event") { openEventPanel(t.obj); return; }
+    if (t.kind === "realm") { openRealmPanel(t.obj); return; }
     if (t.kind === "node") {
       var node = t.obj, type = node.type || node.kind || "tree";
       var res = null;
@@ -28885,6 +29396,12 @@
       '<div class="sb-explore-ico">' + esc(lm.icon || "✨") + "</div>" +
       '<div class="sb-text">' + esc(lm.story || "") + "</div>" +
       (lm.fact ? '<div class="sb-fact"><b>💡 小知识</b>' + esc(lm.fact) + "</div>" : "") +
+      (function () {
+        var rl = realmForLandmark(lm.id);
+        if (!rl) return "";
+        var rd = !!(state && state.seen && state.seen.realms && state.seen.realms[lm.id]);
+        return '<div class="sb-realm-hint">' + (rd ? "🖋️ 已获得「" + esc(rl.stamp || "秘境印章") + "」" : "🌀 走近这里，点「进入秘境」可挑战「" + esc(rl.name || "主题秘境") + "」（首次 +" + (Number(rl.xp) || 2) + " 经验与材料）") + "</div>";
+      })() +
       '<div class="sb-sheet-foot">' +
         '<button id="sbExploreRead">🔊 听故事</button>' +
         (qDone ? '<button disabled>✅ 小问已完成</button>' : '<button id="sbExploreQuiz">🎯 探索小问（+2 经验，不发星）</button>') +
@@ -28962,6 +29479,316 @@
     });
   }
 
+  /* ---------- v159：营地建筑入口 / 地标秘境 / 随机事件 ---------- */
+  function launchFromWorld(fn) {
+    if (window.App && typeof window.App.launchWorldGame === "function") {
+      window.App.launchWorldGame(fn);
+    } else {
+      try { stopAll(); } catch (e) {}
+      try { fn(); } catch (e2) {}
+    }
+  }
+  var WORLD_LAUNCH = {
+    academy: function () { if (window.App && App.go) App.go("academy"); },
+    academy_library: function () { if (window.Library && Library.render) Library.render(); },
+    training: function () { if (window.App && App.go) App.go("battle"); },
+    hatchery: function () { if (window.App && App.go) App.go("gacha"); },
+    wardrobe: function () { if (window.Gacha && Gacha.openWardrobe) Gacha.openWardrobe(); },
+    express: function () { if (window.Express && Express.render) Express.render(); },
+    storymath: function () { if (window.StoryMath && StoryMath.render) StoryMath.render(); },
+    place: function () { if (window.Place && Place.render) Place.render(); },
+    numline: function () { if (window.NumLine && NumLine.render) NumLine.render(); },
+    command: function () { if (window.Command && Command.render) Command.render(); },
+    detective: function () { if (window.Detective && Detective.render) Detective.render(); },
+    codemaze: function () { if (window.CodeMaze && CodeMaze.render) CodeMaze.render(); },
+    foodweb: function () { if (window.FoodWeb && FoodWeb.render) FoodWeb.render(); },
+    fossil: function () { if (window.Fossil && Fossil.render) Fossil.render(); },
+    olympic: function () { if (window.Olympic && Olympic.render) Olympic.render(); },
+    monopoly: function () { if (window.Monopoly && Monopoly.render) Monopoly.render(); },
+    gomoku: function () { if (window.Gomoku && Gomoku.render) Gomoku.render(); }
+  };
+  function runWorldLaunch(key) {
+    var fn = WORLD_LAUNCH[key];
+    if (!fn) return;
+    launchFromWorld(function () { fn(); });
+  }
+  function openWorldBuildingPanel(b) {
+    if (!b || !state) return;
+    var id = b.id, entries = [];
+    if (id === "academy") entries = [["academy", "🏫", "进入学院", "拼音 · 识字 · 数学 · 阅读"], ["academy_library", "📚", "图书馆（古诗·阅读）", "古诗 · 短文理解 · 可朗读"]];
+    else if (id === "training") entries = [["training", "⚔️", "进入训练场", "战斗 · 闯关 · 首领 · 地下城"]];
+    else if (id === "hatchery") entries = [["hatchery", "🥚", "孵化与图鉴", "孵化 · 图鉴"], ["wardrobe", "🧰", "装扮", "给恐龙换形象和装备"]];
+    else if (id === "theater") entries = [["express", "🎤", "讲给我听", "讲清楚才算懂"], ["storymath", "📖", "故事算术", "把一句话听成算式"]];
+    else if (id === "plaza") entries = [
+      ["place", "📦", "打包成十", "十个一装成一笼"], ["numline", "📏", "数轴跳跃", "加往前 · 减往回"],
+      ["command", "🧭", "指挥官", "读懂才走得动"], ["detective", "🔍", "谁在说谎", "找出对不上的那句"],
+      ["codemaze", "🧩", "迷宫编程", "给恐龙排指令"], ["foodweb", "🔗", "食物链沙盘", "谁吃谁 · 谁帮谁"],
+      ["fossil", "🦴", "化石骨骼拼图", "把骨头拼回去"], ["olympic", "🏆", "恐龙运动会", "先猜谁会赢"],
+      ["monopoly", "🎲", "恐龙大富翁", "买地算租"], ["gomoku", "⚫", "恐龙五子棋", "五连获胜"]
+    ];
+    else entries = [["academy", "🏫", "进入", b.desc || ""]];
+    var grid = id === "plaza";
+    var btnHtml = entries.map(function (e) {
+      return '<button class="sb-world-entry' + (grid ? " half" : "") + '" data-wlaunch="' + e[0] + '" type="button">' +
+        '<span class="swe-ico">' + e[1] + '</span><span class="swe-txt"><b>' + esc(e[2]) + "</b><small>" + esc(e[3]) + "</small></span></button>";
+    }).join("");
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>' + esc((b.icon || "🏠") + " " + (b.name || id)) + '</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-world-hero"><span class="swh-ico">' + esc(b.icon || "🏠") + '</span><div><b>' + esc(b.name || id) + '</b><small>' + esc(b.desc || "") + '</small></div></div>' +
+      (id === "plaza" ? '<div class="sub">十种玩法都在这里，想玩哪个点哪个；退出都会回到大世界原地。</div>' : "") +
+      '<div class="sb-world-entries' + (grid ? " grid" : "") + '">' + btnHtml + "</div>" +
+      '<div class="sb-sheet-foot"><button class="blue" id="sbWorldClose">继续探索</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbWorldClose", closeSheet);
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage [data-wlaunch]"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (window.SFX) { try { SFX.click(); } catch (e) {} }
+        runWorldLaunch(btn.getAttribute("data-wlaunch"));
+      });
+    });
+  }
+
+  function runRealmMode(mode) {
+    if (mode === "foodweb" && window.FoodWeb) { window.FoodWeb.render(); return; }
+    if (mode === "codemaze" && window.CodeMaze) { window.CodeMaze.render(); return; }
+    if (mode === "fossil" && window.Fossil) { window.Fossil.render(); return; }
+    if (mode === "library" && window.Library) { window.Library.render(); return; }
+    if (mode === "detective" && window.Detective) { window.Detective.render(); return; }
+    if (mode === "express" && window.Express) { window.Express.render(); return; }
+  }
+  function openRealmPanel(lm) {
+    if (!lm || !state) return;
+    var realm = realmForLandmark(lm.id);
+    if (!realm) { msg("这里暂时没有秘境"); return; }
+    ensureExploreState(state);
+    var done = !!(state.seen.realms && state.seen.realms[lm.id]);
+    var stamp = realm.stamp || "秘境印章";
+    var xp = Number(realm.xp) || 2;
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🌀 ' + esc(realm.name || lm.name || "秘境") + '</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-world-hero"><span class="swh-ico">' + esc(realm.icon || lm.icon || "🌀") + '</span><div><b>' + esc(realm.modeName || realm.mode || "") + '</b><small>秘境挑战 · 图鉴印章：' + esc(stamp) + (done ? " ✅ 已获得" : "") + '</small></div></div>' +
+      '<div class="sb-text">' + esc(realm.desc || "") + '</div>' +
+      '<div class="sb-fact"><b>' + (done ? "🖋️ 已获得「" + esc(stamp) + "」" : "🎁 首次进入奖励") + '</b>' +
+        (done ? "首次奖励已领取；再次进入只复习玩法，不再发经验和材料。" : ("+" + xp + " 经验 · " + itemsRewardText(realm.items) + "（不发星）")) + '</div>' +
+      '<div class="sb-sheet-foot"><button id="sbRealmClose">先不进去</button><button class="blue" id="sbRealmEnter">🌀 进入秘境</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbRealmClose", closeSheet);
+    bind("sbRealmEnter", function () {
+      if (window.SFX) { try { SFX.click(); } catch (e) {} }
+      var C = CORE(), res = null;
+      try { res = (C && typeof C.enterRealm === "function") ? C.enterRealm(state, lm.id) : null; } catch (e1) { res = null; }
+      if (!res || !res.ok) {
+        notify(res && res.reason === "locked" ? "这个秘境还没解锁，先走近地标发现它吧～" : "现在还不能进入秘境");
+        return;
+      }
+      var rd = res.realm || realm;
+      if (res.firstTime) {
+        try { if (S && S.addXP) S.addXP(rd.xp || xp); } catch (e2) {}
+        save();
+        updateHud();
+        if (window.App && App.toast) { try { App.toast("🖋️ 获得「" + (rd.stamp || stamp) + "」！首次奖励 +" + (rd.xp || xp) + " 经验与材料（不发星）"); } catch (e3) {} }
+      } else {
+        save();
+      }
+      var mode = rd.mode || realm.mode;
+      launchFromWorld(function () { runRealmMode(mode); });
+    });
+  }
+
+  function makeEventMathQ() {
+    var D = window.DATA || {};
+    var prob = (typeof D.makeMath === "function") ? D.makeMath(grade(), false) : null;
+    if (!prob) return null;
+    var ans = Number(prob.ans);
+    var opts = [String(ans)], guard = 0;
+    while (opts.length < 4 && guard++ < 60) {
+      var delta = 1 + Math.floor(Math.random() * 7);
+      var v = Math.random() < 0.5 ? ans + delta : ans - delta;
+      if (v < 0) v = ans + delta + opts.length;
+      var txt = String(v);
+      if (opts.indexOf(txt) === -1) opts.push(txt);
+    }
+    var k = 1;
+    while (opts.length < 4) { var t2 = String(ans + k * 9); if (opts.indexOf(t2) === -1) opts.push(t2); k++; }
+    for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp; }
+    var optObjs = opts.map(function (t) { return { text: t, ok: t === String(ans) }; });
+    return { prompt: "算一算：" + prob.q, opts: optObjs, explain: "正确答案是 " + ans + "。", domain: "math", readText: "算一算。" + prob.q + "选项：" + opts.join("，") + "。" };
+  }
+  function openEventPanel(ev) {
+    if (!ev || !state) return;
+    var def = eventDef(ev.defId);
+    if (!def) return;
+    var domain = def.domain === "math" ? "math" : "reading";
+    var isMath = domain === "math";
+    var q = isMath ? makeEventMathQ() : ((window.Quiz && window.Quiz.any) ? window.Quiz.any(grade(), advance()) : null);
+    if (!q || !q.opts || !q.opts.length) { notify("这个事件暂时做不了，先去别处看看吧～"); return; }
+    var locked = false;
+    var optsHtml = q.opts.map(function (o, i) { return '<button class="sb-opt" data-evi="' + i + '">' + esc(o.text) + "</button>"; }).join("");
+    var oneCol = q.opts.some(function (o) { return String(o.text || "").length > 6; }) || !!q.passage;
+    var passage = q.passage ? '<div class="passage tame-passage"><div class="pt">📖 ' + esc(q.title || "阅读短文") + "</div>" + esc(q.passage) + "</div>" : "";
+    var show = (!q.passage && q.show) ? '<div class="sb-eq"><b>' + esc(q.show) + "</b></div>" : "";
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>' + esc((def.icon || "✨") + " " + (def.name || "随机事件")) + '</h3><button id="sbSheetClose">先不管它</button></div>' +
+      '<div class="sub">随机事件可做可不做：答对得经验和材料，不发星；答错不扣东西，2–3 分钟后它会自己离开。</div>' +
+      '<div class="sb-world-hero"><span class="swh-ico">' + esc(def.icon || "✨") + '</span><div><b>' + esc(def.name || "") + '</b><small>' + esc(def.desc || "") + '</small></div></div>' +
+      passage + show +
+      '<div class="q-prompt">' + esc(q.prompt || "选一选") + "</div>" +
+      '<button class="btn blue sm" id="sbEventRead">🔊 读题（不认识字可以听）</button>' +
+      '<div class="sb-opts" style="margin-top:8px;' + (oneCol ? "grid-template-columns:1fr" : "") + '">' + optsHtml + "</div>" +
+      '<div class="sb-fb" id="sbEventFb"></div>' +
+      '<div class="sb-sheet-foot"><button id="sbEventClose">先不管它（事件还在）</button></div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bind("sbEventClose", closeSheet);
+    bind("sbEventRead", function () {
+      if (!window.Speak) return;
+      var failOpt = { version: 1, onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } };
+      if (isMath) {
+        var txt = q.readText || ((q.prompt || "") + " 选项：" + q.opts.map(function (o) { return o.text; }).join("，"));
+        window.Speak.speak(txt, failOpt);
+      } else if (window.Quiz && window.Quiz.readParts && window.Speak.speakParts) {
+        var parts = window.Quiz.readParts(q);
+        var fbTxt = window.Quiz.readText ? window.Quiz.readText(q) : (q.prompt || "");
+        window.Speak.speakParts(parts, fbTxt, failOpt);
+      } else {
+        var txt2 = (q.passage ? (q.title ? q.title + "。" : "") + q.passage + "。" : "") + (q.prompt || "") + "。" + q.opts.map(function (o) { return o.text; }).join("，");
+        window.Speak.speak(txt2, failOpt);
+      }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (locked) return;
+        var o = q.opts[parseInt(btn.getAttribute("data-evi"), 10)];
+        var fb = $("sbEventFb");
+        if (o && o.ok) {
+          locked = true;
+          Array.prototype.forEach.call(document.querySelectorAll("#sbStage .sb-opt"), function (b) { b.disabled = true; });
+          var C = CORE(), res = null;
+          try { res = (C && typeof C.resolveEvent === "function") ? C.resolveEvent(state, ev.id) : null; } catch (e1) { res = null; }
+          if (!res || !res.ok) {
+            if (fb) { fb.className = "sb-fb no"; fb.textContent = "这个事件已经悄悄离开了～ 不扣东西，继续探索吧。"; }
+            try { syncEventMeshes(); } catch (e2) {}
+            return;
+          }
+          var rw = res.reward || {};
+          var xp = Number(rw.xp != null ? rw.xp : def.xp) || 2;
+          try { if (S && S.recordAnswer) S.recordAnswer(domain, true, true); } catch (e3) {}
+          try { if (S && S.addXP) S.addXP(xp); } catch (e4) {}
+          save();
+          updateHud();
+          drawMiniMap();
+          var itemTxt = itemsRewardText(rw.items || def.items || {});
+          if (window.SFX) { try { SFX.correct(); } catch (e5) {} }
+          closeSheet();
+          try { syncEventMeshes(); } catch (e6) {}
+          notify((def.icon || "✨") + " " + (def.name || "事件") + "完成啦！+" + xp + " 经验，获得 " + itemTxt + "（不发星）");
+        } else {
+          btn.disabled = true;
+          if (window.SFX) { try { SFX.wrong(); } catch (e7) {} }
+          if (fb) { fb.className = "sb-fb no"; fb.textContent = "再想想～ " + (q.explain || "不扣东西，可以再选一次，也可以先关掉。"); }
+        }
+      });
+    });
+  }
+
+  /* 事件 3D 地标（光柱 + 图标 Sprite） */
+  function makeEventIconSprite(icon, colorCss) {
+    var T = window.THREE;
+    if (typeof document === "undefined" || !document.createElement || !T || !T.Sprite || !T.SpriteMaterial || !T.CanvasTexture) return null;
+    try {
+      var cv = document.createElement("canvas");
+      cv.width = 128; cv.height = 128;
+      var ctx = cv.getContext && cv.getContext("2d");
+      if (!ctx) return null;
+      ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,250,236,0.96)"; ctx.fill();
+      ctx.lineWidth = 9; ctx.strokeStyle = colorCss || "#e0ae55"; ctx.stroke();
+      ctx.font = "66px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(icon || "✨", 64, 68);
+      var tex = new T.CanvasTexture(cv);
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+      sp.scale.set(1.9, 1.9, 1); sp.renderOrder = 6;
+      return sp;
+    } catch (e) { return null; }
+  }
+  function makeEventMesh(ev) {
+    var G3D = window.G3D, T = window.THREE;
+    if (!G3D || !T) return null;
+    var def = eventDef(ev.defId) || { icon: "✨", domain: "math" };
+    var isMath = def.domain === "math";
+    var color = isMath ? 0xffc94d : 0x7fd8ff;
+    var cssColor = isMath ? "#e0ae55" : "#62b8e8";
+    var g = new T.Group();
+    var b = G3D.batch();
+    b.add(G3D.prim.cyl(1.0, 1.25, 0.26, 10), 0xe8d6a8, [0, 0.13, 0]);
+    b.add(G3D.prim.cyl(0.55, 0.72, 0.22, 10), color, [0, 0.35, 0]);
+    b.add(G3D.prim.cone(0.32, 1.0, 6), color, [0, 0.9, 0]);
+    g.add(new T.Mesh(b.geometry(), G3D.vcMat));
+    addBeam(g, 0, 1.25, 0, color, 16, 0.75);
+    var sp = makeEventIconSprite(def.icon || "✨", cssColor);
+    if (sp) { sp.position.set(0, 3.25, 0); g.add(sp); g.userData.sprite = sp; }
+    return g;
+  }
+  function disposeEventMesh(g) {
+    if (!g) return;
+    try {
+      g.traverse(function (o) {
+        if (o && o.material) {
+          var ms = Array.isArray(o.material) ? o.material : [o.material];
+          ms.forEach(function (m) { if (m && m.map && m.map.dispose) { try { m.map.dispose(); } catch (e) {} } });
+        }
+      });
+    } catch (e1) {}
+    disposeObj(g);
+  }
+  function clearAllEventMeshes() {
+    Object.keys(eventMeshes).forEach(function (k) { disposeEventMesh(eventMeshes[k]); delete eventMeshes[k]; });
+    eventLabelKey = "";
+  }
+  function rebuildEventLabelsIfNeeded() {
+    var evs = activeEventsList();
+    var key = evs.map(function (e) { return String(e.id) + ":" + String(e.defId); }).join("|");
+    if (key === eventLabelKey) return;
+    eventLabelKey = key;
+    try { rebuildSafeLabels(safeZonesList()); } catch (e) {}
+  }
+  function syncEventMeshes() {
+    if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
+    var seen = {};
+    activeEventsList().forEach(function (ev) {
+      if (!eventDef(ev.defId)) return;
+      seen[ev.id] = true;
+      var g = eventMeshes[ev.id];
+      if (!g) {
+        g = makeEventMesh(ev);
+        if (!g) return;
+        eventMeshes[ev.id] = g;
+        view3d.scene.add(g);
+      }
+      var x = Number(ev.x) || 0, z = Number(ev.z) || 0;
+      g.position.set(x, groundY(x, z), z);
+    });
+    Object.keys(eventMeshes).forEach(function (id) {
+      if (seen[id]) return;
+      disposeEventMesh(eventMeshes[id]);
+      delete eventMeshes[id];
+    });
+    rebuildEventLabelsIfNeeded();
+  }
+  function stepWorldEvents() {
+    if (!state) return;
+    var C = CORE();
+    if (!C || typeof C.tickEvents !== "function") return;
+    var res = null;
+    try { res = C.tickEvents(state, nowMs()); } catch (e) { return; }
+    if (!res) return;
+    var changed = (res.spawned && res.spawned.length) || (res.expired && res.expired.length);
+    syncEventMeshes();
+    if (changed) { save(); drawMiniMap(); updateTarget(); }
+  }
+
   /* 小地图 / 探索地图（只读 canvas） */
   function mapPoint(x, z, cx, cy, R) {
     var sc = R / (worldR || 80);
@@ -28988,6 +29815,14 @@
     ctx.fillStyle = "#ffe066"; ctx.fill();
     ctx.lineWidth = mini ? 2 : 3; ctx.strokeStyle = "rgba(60,45,10,.85)"; ctx.stroke();
     ctx.restore();
+  }
+  function mapBuildingPoint(b, cx, cy, R, mini) {
+    var sc = (R * 0.94) / (worldR || 80);
+    var tx = cx + (Number(b.x) || 0) * sc, ty = cy + (Number(b.z) || 0) * sc;
+    var dx = tx - cx, dy = ty - cy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ring = mini ? R * 0.36 : R * 0.29;
+    var nd = Math.max(d, ring);
+    return [cx + dx / d * nd, cy + dy / d * nd];
   }
   function drawMapIsland(ctx, cx, cy, R) {
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fillStyle = "#3f95c9"; ctx.fill();
@@ -29027,6 +29862,27 @@
       ctx.beginPath(); ctx.arc(p[0], p[1], W * 0.062, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
       ctx.font = Math.round(W * 0.086) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(lm.icon || "✨", p[0], p[1] + 1);
+      if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
+        ctx.beginPath(); ctx.arc(p[0] + W * 0.052, p[1] - W * 0.052, W * 0.034, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "bold " + Math.round(W * 0.046) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("✓", p[0] + W * 0.052, p[1] - W * 0.052 + 1);
+      }
+    });
+    worldBuildingsList().forEach(function (b) {
+      var bp = mapBuildingPoint(b, cx, cy, R, true);
+      ctx.beginPath(); ctx.arc(bp[0], bp[1], W * 0.046, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.93)"; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = BLD_COLOR[b.id] || "#e0ae55"; ctx.stroke();
+      ctx.font = Math.round(W * 0.054) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(b.icon || "🏠", bp[0], bp[1] + 1);
+    });
+    activeEventsList().forEach(function (ev) {
+      var edef = eventDef(ev.defId); if (!edef) return;
+      var ep = mapPoint(ev.x, ev.z, cx, cy, R * 0.94);
+      ctx.beginPath(); ctx.arc(ep[0], ep[1], W * 0.056, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,236,.96)"; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = edef.domain === "math" ? "#e0ae55" : "#62b8e8"; ctx.stroke();
+      ctx.font = Math.round(W * 0.068) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(edef.icon || "✨", ep[0], ep[1] + 1);
     });
     var near = nearestUndiscoveredFn();
     if (near) {
@@ -29064,6 +29920,23 @@
       ctx.fillStyle = "rgba(255,255,255,.62)";
       ctx.fillText(rl[0], cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
     });
+    worldBuildingsList().forEach(function (b) {
+      var bp = mapBuildingPoint(b, cx, cy, R, false);
+      ctx.beginPath(); ctx.arc(bp[0], bp[1], 20, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = BLD_COLOR[b.id] || "#e0ae55"; ctx.stroke();
+      ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(b.icon || "🏠", bp[0], bp[1] + 1);
+    });
+    activeEventsList().forEach(function (ev) {
+      var edef = eventDef(ev.defId); if (!edef) return;
+      var ep = mapPoint(ev.x, ev.z, cx, cy, R * 0.94);
+      ctx.beginPath(); ctx.arc(ep[0], ep[1], 24, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,236,.96)"; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = edef.domain === "math" ? "#e0ae55" : "#62b8e8"; ctx.stroke();
+      ctx.font = "26px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(edef.icon || "✨", ep[0], ep[1] + 1);
+      ctx.font = "bold 16px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.strokeText(edef.name || "", ep[0], ep[1] + 42);
+      ctx.fillStyle = "#5a4120"; ctx.fillText(edef.name || "", ep[0], ep[1] + 42);
+    });
     var dm = (state && state.seen && state.seen.landmarks) || {};
     landmarksList().forEach(function (lm) {
       var p = mapPoint(lm.x, lm.z, cx, cy, R * 0.94);
@@ -29076,6 +29949,11 @@
         ctx.font = "bold 22px sans-serif";
         ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.strokeText(lm.name || lm.id, p[0], p[1] + 52);
         ctx.fillStyle = "#3a3022"; ctx.fillText(lm.name || lm.id, p[0], p[1] + 52);
+        if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
+          ctx.beginPath(); ctx.arc(p[0] + 28, p[1] - 26, 15, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = "#fffaf0"; ctx.stroke();
+          ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🖋️", p[0] + 28, p[1] - 25);
+        }
       } else {
         ctx.beginPath(); ctx.arc(p[0], p[1], 26, 0, Math.PI * 2); ctx.fillStyle = "rgba(40,55,50,.42)"; ctx.fill();
         ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,250,238,.72)"; ctx.stroke();
@@ -29100,31 +29978,40 @@
   function mapHTML() {
     var lms = landmarksList();
     var dm = (state && state.seen && state.seen.landmarks) || {};
+    var rlm = (state && state.seen && state.seen.realms) || {};
     var count = exploredCountFn();
+    var stamps = enteredRealmsCount();
     var rows = lms.map(function (lm) {
       var found = !!dm[lm.id];
+      var realm = realmForLandmark(lm.id);
+      var extra = "";
+      if (found) {
+        if (realm && rlm[lm.id]) extra = '<span class="tag stamp">🖋️ ' + esc(realm.stamp || "秘境章") + "</span>";
+        else if (realm) extra = '<span class="tag" style="color:#7b6250;background:#f3ece1">🌀 秘境待挑战</span>';
+      }
       return '<div class="sb-map-row' + (found ? "" : " off") + '"><span class="ico">' + (found ? esc(lm.icon || "✨") : "❓") + "</span><b>" + esc(found ? (lm.name || lm.id) : "神秘地标") + "</b>" +
-        (found ? '<span class="tag">已发现</span>' : '<span class="tag" style="color:#7b6250;background:#f3ece1">待探索</span>') + "</div>";
+        (found ? '<span class="tag">已发现</span>' + extra : '<span class="tag" style="color:#7b6250;background:#f3ece1">待探索</span>') + "</div>";
     }).join("");
-    return '<div class="sb-map-head"><b>🗺️ 探索地图</b><span class="sb-map-count">已发现 ' + count + "/" + (lms.length || 6) + "</span></div>" +
-      '<canvas id="sbBigMap" class="sb-bigmap" width="640" height="640" aria-label="沙盒岛探索地图"></canvas>' +
+    return '<div class="sb-map-head"><b>🗺️ 探索地图</b><span class="sb-map-count">已发现 ' + count + "/" + (lms.length || 6) + " · 🖋️ " + stamps + "/" + (lms.length || 6) + "</span></div>" +
+      '<canvas id="sbBigMap" class="sb-bigmap" width="640" height="640" aria-label="恐龙大世界探索地图"></canvas>' +
       '<div class="sb-map-regions">🌲森林 · ⛰️云顶 · 🗿高地 · 🦴化石谷 · ✨星光湖 · 🌿萤火秘境</div>' +
+      '<div class="sb-map-regions">🏫 学院屋 · ⚔️ 训练场 · 🥚 孵化园 · 🎭 故事剧场 · 🎪 玩法广场（营地周围）</div>' +
       '<div class="sb-list sb-map-list">' + rows + "</div>" +
-      '<div class="sb3d-tip" style="margin-top:8px">走近小地图上的「?」就能发现神秘地标；首次发现得 1⭐ 并盖章，可选小问只加经验、不发星。</div>';
+      '<div class="sb3d-tip" style="margin-top:8px">走近小地图上的「?」发现神秘地标（首次 +1⭐）；已发现地标可进「🌀 秘境」得印章；随机事件可做可不做，都不发星。</div>';
   }
 
   /* ---------- 引导 ---------- */
   var GUIDE_STEPS = [
-    ["🕹️", "大岛探索：找到 6 个地标", "左下摇杆走路，拖屏转视角。岛很大、有 6 个神秘地标：看左上小地图的「?」，或点右上 🎒 → 🗺️ 地图找方向。走近地标会听故事、得 1⭐ 并盖章；卡片里的探索小问选做，答对只加 2 经验、不发星。"],
-    ["🪓", "采集资源", "空手也能采；有了石斧/草帽每次拿更多。化石丘会讲古生物小故事，首次发现还送 ⭐2。"],
-    ["🛠️", "工坊做工具", "点右上角 🎒 → 工坊：第一次做新配方会做一道算术题，答对就做好；学会以后再做不用答题。"],
-    ["🏠", "建造与农田", "点右上角 🏗️ 挑选部件，在面前半透明预览处点「放置」：4 面木墙 + 屋顶 + 地板就是小屋（落成算周长）；农田种莓果 20 秒成熟。"],
-    ["👋", "认识恐龙与孵宝宝", "靠近野生恐龙点「认识恐龙」，答对亲近 +1，石矛可少答 1 题；同种 2 只 + 恐龙窝 + 2 颗莓果可在牧场配对孵蛋。"],
-    ["🌈", "慢慢玩，有危险也不怕", "岛上只有 2 只凶猛恐龙会巡逻：看到顶部「❓」预警就跑回淡金安心圈；被撞只会掉 1 颗莓果或 1 根木头，8 秒内捡回；点右下「🛡️ 勇气题」答对能吓退它（石矛多一次重试，不发星）。没有倒计时、不会失败。"]
+    ["🌍", "恐龙大世界：营地 5 个建筑", "营地周围有学院屋、训练场、孵化园、故事剧场、玩法广场——所有玩法都从这里进！退出会回到大世界原地；顶部「🏕️ 回家」随时回来。看左上小地图或 🎒 → 🗺️ 地图找方向。"],
+    ["🌀", "6 个地标秘境", "岛上有 6 个神秘地标：走近会听故事、得 1⭐ 并盖章；卡片里的探索小问选做，只加经验。再靠近已发现地标，点「🌀 进入秘境」挑战主题玩法，首次通关得经验和材料（不发星）。"],
+    ["✨", "偶遇随机事件", "岛上偶尔出现的随机事件——流星宝箱、迷路小恐龙等：可做可不做，答对得经验和材料，不发星；2–3 分钟后会自己离开，不追人、不催你。"],
+    ["🪓", "采集与建造", "空手也能砍树/采石/采莓/挖化石；工坊第一次做新配方做一道算术题，学会再做不用答题。建造 4 面墙 + 屋顶 + 地板就是小屋（落成算周长），农田种莓果 20 秒成熟。"],
+    ["🦕", "认识恐龙与牧场", "靠近野龙点「认识恐龙」，答对亲近 +1，石矛少答 1 题；同种 2 只 + 恐龙窝 + 2 颗莓果可在牧场配对孵蛋。"],
+    ["🌈", "安心圈与勇气题", "只有 2 只凶猛恐龙会巡逻：看到「❓」预警就跑回淡金安心圈；被撞只掉 1 颗莓果或木头，8 秒内捡回；点「🛡️ 勇气题」答对能吓退它（石矛多一次重试）。没有倒计时、不会失败。"]
   ];
   function showGuide() {
     openSheetHTML(
-      '<div class="sb-sheet-head"><h3>🏝️ 怎么玩沙盒岛</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-sheet-head"><h3>🌍 怎么玩恐龙大世界</h3><button id="sbSheetClose">关闭</button></div>' +
       '<div class="sb-guide-list">' + GUIDE_STEPS.map(function (g) {
         return '<div class="sb-guide-row"><span class="sb-guide-ico">' + g[0] + "</span><div><b>" + esc(g[1]) + "</b><small>" + esc(g[2]) + "</small></div></div>";
       }).join("") + "</div>" +
@@ -29150,6 +30037,7 @@
     } else {
       if (load) load.style.display = "none";
       try { syncEntities(); } catch (e2) {}
+      try { stepWorldEvents(); } catch (e3) {}
       startLoop();
     }
     bindKeys();
@@ -29188,7 +30076,7 @@
         '<div class="card sb-head sb3d-head">' +
           '<div class="sb3d-titlerow">' +
             '<button class="btn ghost sm" id="sbBack">← 返回</button>' +
-            '<div class="sb-title"><h2>🏝️ 沙盒岛</h2><span class="sub">3D 生存建造</span></div>' +
+            '<div class="sb-title"><h2>🌍 恐龙大世界</h2><span class="sub">探索·建造·玩法·秘境</span></div>' +
             '<button class="btn ghost sm" id="sbHow">❓玩法</button>' +
           "</div>" +
           '<div class="sb3d-inv" id="sbInv"></div>' +
@@ -29210,10 +30098,15 @@
           '<div class="sb3d-hint" id="sbHint">摇杆走路 · 拖屏转视角 · 靠近目标有金圈</div>' +
         "</div>" +
         '<div class="sb3d-msg" id="sbMsg"></div>' +
-        '<div class="sb3d-tip">🧭 岛很大：看左上小地图找 6 个神秘地标（得 ⭐ + 盖章）；凶龙来了跑回淡金安心圈，或点「🛡️ 勇气题」。没有倒计时、不会失败～</div>' +
+        '<div class="sb3d-tip">🏫 营地 5 个建筑通向所有玩法 · 🌀 6 个地标秘境 · ✨ 随机事件可做可不做 · 没有倒计时、不会失败～</div>' +
         '<div class="sb-stage" id="sbStage"></div>' +
       "</div>";
-    bind("sbBack", function () { if (window.SFX) SFX.click(); stopAll(); if (App) App.go("home"); });
+    bind("sbBack", function () {
+      if (window.SFX) { try { SFX.click(); } catch (e) {} }
+      if (window.App && typeof window.App.closeWorld === "function") { window.App.closeWorld(); return; }
+      stopAll();
+      if (App) App.go("home");
+    });
     bind("sbHow", showGuide);
     bind("sbPack", function () { if (!pausedUI) openPack(sheetTab || "items"); });
     bind("sbMode", toggleBuild);
@@ -29246,7 +30139,7 @@
     var alertEl = $("sbAlert"); if (alertEl) { alertEl.hidden = true; alertEl.textContent = ""; }
     clearSafeLabels();
     clearMiniMap();
-    miniAcc = 0;
+    miniAcc = 0; evtAcc = 0; eventLabelKey = "";
     nodesCache = null; nodesCacheSeed = null;
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
     removeEvs();
@@ -29278,7 +30171,9 @@
     _stepCrisis: function (dt) { stepCrisis(dt || 0.016); updateTarget(); },
     _safeZones: function () { return safeZonesList(); },
     _exploreCheck: function () { return exploreDiscovery(); },
-    _landmarks: function () { return landmarksList(); }
+    _landmarks: function () { return landmarksList(); },
+    _stepEvents: function () { stepWorldEvents(); },
+    _worldBuildings: function () { return worldBuildingsList(); }
   };
 })();
 
@@ -29301,14 +30196,60 @@
   /* 进化庆祝是全局覆盖层：任何其它弹窗（宝箱/盲盒/家长面板）正开着时不能直接写，
      否则会把那个弹窗冲掉、按钮消失、游戏卡在弹窗状态。先排队，等弹窗关掉再补播。 */
   var pendingEvo = null;
+  /* v159：恐龙大世界（世界融合）状态 */
+  var worldMode = false, worldAtWorld = false, worldLaunching = false, worldOverlay = false;
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function stageInfo(stage) { return D.STAGES[stage] || D.STAGES[0]; }
   function pct(a, b) { return b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0; }
 
+  function ensureWorldHomeBtn() {
+    var b = document.getElementById("worldHomeBtn");
+    if (b) return b;
+    if (!document.body || !document.createElement) return null;
+    b = document.createElement("button");
+    b.id = "worldHomeBtn";
+    b.type = "button";
+    b.className = "world-home-btn";
+    b.hidden = true;
+    b.setAttribute("aria-label", "回家：回到恐龙大世界");
+    b.textContent = "🏕️ 回家";
+    b.addEventListener("click", function () {
+      try { if (window.SFX) SFX.click(); } catch (e) {}
+      if (worldMode) App.returnToWorld();
+    });
+    document.body.appendChild(b);
+    return b;
+  }
+  function worldSyncChrome() {
+    var bar = document.getElementById("tabbar");
+    if (bar) bar.style.display = worldMode ? "none" : "";
+    var btn = ensureWorldHomeBtn();
+    var showHome = !!(worldMode && !worldAtWorld && !worldOverlay && !worldLaunching);
+    if (btn) btn.hidden = !showHome;
+    var body = document.body;
+    if (body && body.classList) {
+      body.classList.toggle("world-mode", !!worldMode);
+      body.classList.toggle("world-subgame", !!showHome);
+    }
+  }
+  function worldCleanupSubgames() {
+    var w = window;
+    try { if (Battle && typeof Battle.cleanup === "function") Battle.cleanup(); } catch (e) {}
+    try { if (w.Command && w.Command.cleanup) w.Command.cleanup(); } catch (e1) {}
+    try { if (w.CodeMaze && w.CodeMaze.stop) w.CodeMaze.stop(); } catch (e2) {}
+    try { if (w.Monopoly && w.Monopoly.stop) w.Monopoly.stop(); } catch (e3) {}
+    try { if (w.Gomoku && w.Gomoku.stop) w.Gomoku.stop(); } catch (e4) {}
+    try { if (w.Dungeon && w.Dungeon.exit) w.Dungeon.exit(); } catch (e5) {}
+    try { if (w.Island && w.Island.exit) w.Island.exit(); } catch (e6) {}
+    try { if (w.EatGame && w.EatGame.exit) w.EatGame.exit(); } catch (e7) {}
+    try { if (w.Dino && w.Dino.stopAll) w.Dino.stopAll(); } catch (e8) {}
+  }
+
   var App = {
     go: function (tab) {
       if (TABS.indexOf(tab) === -1) return;
+      if (worldMode && !worldLaunching) { App.returnToWorld(); return; }
       curTab = tab;
       Battle.cleanup();
       if (window.Command && window.Command.cleanup) window.Command.cleanup();
@@ -29330,8 +30271,87 @@
         gacha: Gacha.render, library: Library.render, parent: Parent.render
       }[tab];
       fn();
+      worldSyncChrome();
       window.scrollTo(0, 0);
     },
+
+    /* ---------- v159：恐龙大世界（唯一世界入口） ---------- */
+    openWorld: function () {
+      if (!window.Sandbox || typeof window.Sandbox.render !== "function") { App.toast("大世界暂时打不开，请刷新再试"); return; }
+      worldMode = true; worldAtWorld = true; worldLaunching = false; worldOverlay = false;
+      curTab = "home";
+      worldSyncChrome();
+      try {
+        window.Sandbox.render();
+      } catch (e) {
+        worldMode = false; worldAtWorld = false; worldSyncChrome();
+        throw e;
+      }
+      try { window.scrollTo(0, 0); } catch (e2) {}
+    },
+    closeWorld: function () {
+      if (window.Sandbox && window.Sandbox.stop) { try { window.Sandbox.stop(); } catch (e) {} }
+      worldCleanupSubgames();
+      worldMode = false; worldAtWorld = false; worldLaunching = false; worldOverlay = false;
+      worldSyncChrome();
+      App.go("home");
+    },
+    launchWorldGame: function (fn) {
+      if (typeof fn !== "function") return;
+      /* 启动前确保世界状态已保存、世界 3D/计时器已停 */
+      if (window.Sandbox && window.Sandbox.stop) { try { window.Sandbox.stop(); } catch (e0) {} }
+      worldCleanupSubgames();
+      worldMode = true; worldAtWorld = false; worldOverlay = false; worldLaunching = true;
+      worldSyncChrome();
+      var thrown = null;
+      try { fn(); } catch (e) { thrown = e; }
+      worldLaunching = false;
+      if (thrown) {
+        if (window.console && console.warn) console.warn("world launch:", thrown && thrown.message);
+        App.returnToWorld();
+        return;
+      }
+      var ov = document.getElementById("overlayRoot");
+      var view = document.getElementById("view");
+      var hasOverlay = !!(ov && String(ov.innerHTML || "").trim());
+      var stillWorld = !!(view && view.querySelector && view.querySelector(".sb3d-wrap"));
+      if (stillWorld && hasOverlay) {
+        worldOverlay = true;
+        worldSyncChrome();
+      } else if (stillWorld) {
+        worldOverlay = false;
+        App.returnToWorld();
+        return;
+      } else {
+        worldOverlay = false;
+        worldSyncChrome();
+      }
+      try { window.scrollTo(0, 0); } catch (e2) {}
+    },
+    returnToWorld: function () {
+      /* 清理：Battle.cleanup / Command.cleanup / CodeMaze.stop / Monopoly.stop / Gomoku.stop / Dungeon.exit / Island.exit / EatGame.exit / Dino.stopAll */
+      worldCleanupSubgames();
+      if (worldOverlay) {
+        var ov = document.getElementById("overlayRoot");
+        if (ov) { try { ov.innerHTML = ""; } catch (e) {} }
+      }
+      worldOverlay = false; worldLaunching = false;
+      worldMode = true; worldAtWorld = true;
+      curTab = "home";
+      worldSyncChrome();
+      if (window.Sandbox && typeof window.Sandbox.render === "function") {
+        try {
+          window.Sandbox.render();
+        } catch (e1) {
+          worldMode = false; worldAtWorld = false; worldSyncChrome();
+          try { App.go("home"); } catch (e2) {}
+          return;
+        }
+      }
+      try { window.scrollTo(0, 0); } catch (e3) {}
+    },
+
+    _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
 
     toast: function (msg) {
       var t = document.getElementById("toast");
@@ -29567,6 +30587,16 @@
         renderTag() +
         '</div>' +
 
+      /* v159：唯一世界主入口，放在英雄卡下方最靠前；旧入口全部保留为经典模式 */
+      '<div class="card world-cta-card">' +
+        '<button class="world-cta-btn" id="btnWorld" type="button" aria-label="🌍 进入大世界：一个世界，探索、建造和所有玩法">' +
+          '<span class="wc-ico">🌍</span>' +
+          '<span class="wc-txt"><b>进入大世界</b><small>一个世界 · 探索 / 建造 / 所有玩法</small></span>' +
+          '<span class="wc-arrow">→</span>' +
+        '</button>' +
+      '</div>' +
+      '<div class="world-legacy-title">经典模式 · 备用入口</div>' +
+
       // v93：讲台放在恐龙卡下面第一眼 —— 它是「输入 → 提炼 → 发现漏洞 → 再输入」这一圈的出口，
       // 藏在第二组里就等于没有（常用功能要首页直达）
       T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " +
@@ -29596,6 +30626,8 @@
       '<div class="growth-feed">' + feedHTML() + "</div>" +
       "</div>";
 
+    var worldBtn = view.querySelector("#btnWorld");
+    if (worldBtn) worldBtn.addEventListener("click", function () { SFX.click(); App.openWorld(); });
     var islBtn = view.querySelector("#btnIsland");
     if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
     var fwBtn2 = view.querySelector("#btnFoodWeb");
@@ -29798,6 +30830,20 @@
     if (window.Express && window.Express.setApp) window.Express.setApp(App);
     if (window.SpeciesUI) window.SpeciesUI.setApp(App);
 
+    ensureWorldHomeBtn();
+    worldSyncChrome();
+    /* 从大世界用弹层方式打开的玩法（如装扮）：弹层一关就回大世界原地 */
+    document.addEventListener("click", function () {
+      if (!worldOverlay || !worldMode) return;
+      setTimeout(function () {
+        if (!worldOverlay || !worldMode) return;
+        var ov = document.getElementById("overlayRoot");
+        if (!ov || !String(ov.innerHTML || "").trim()) {
+          worldOverlay = false;
+          App.returnToWorld();
+        }
+      }, 30);
+    }, true);
     document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
       b.addEventListener("click", function () {
         SFX.click();

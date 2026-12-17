@@ -2611,7 +2611,8 @@ input:focus{border-color:#e59a2c}
 .sb-empty{font-size:13px;color:#61717c;text-align:center;padding:14px 8px}
 .sb-sheet .sb-opts{gap:8px}
 .sb-sheet .sb-opt{min-height:48px}
-.sb-sheet-foot{display:flex;gap:8px;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
+.sb-sheet .btn.sm{min-height:44px}
+.sb-sheet-foot{display:flex;gap:8px;justify-content:space-between;margin-top:10px;flex-wrap:wrap;position:sticky;bottom:-2px;z-index:3;background:#fffdf8;padding:6px 0 2px}
 .sb-sheet-foot button{min-height:44px;padding:6px 12px;border-radius:11px;border:1px solid #d8d0be;background:#fff;font-size:13px;font-weight:800;color:#33434f;cursor:pointer}
 .sb-sheet-foot button.blue{background:#2c6fc9;border-color:#2c6fc9;color:#fff}
 .sb-sheet .tame-progress-inline{font-size:12px;font-weight:800;color:#9a5700}
@@ -2630,6 +2631,8 @@ input:focus{border-color:#e59a2c}
   .sb3d-side{right:8px;top:8px;gap:5px}
   .sb3d-side button{width:44px;min-height:44px;font-size:10px}
   .sb3d-side button i{font-size:17px}
+  .sb-sheet-foot{gap:6px}
+  .sb-sheet-foot button{flex:1 1 auto;padding:6px 8px;font-size:12.5px}
   .sb3d-msg{margin:4px 2px 0;min-height:18px;font-size:12px}
   .sb3d-tip{font-size:11.5px;line-height:1.42}
   .sb3d-hint{font-size:10px;bottom:4px}
@@ -2692,3 +2695,44 @@ input:focus{border-color:#e59a2c}
   .sb-tab{padding:4px 7px;font-size:12.5px}
   .sb-map-row b{font-size:12.5px}
 }
+
+/* ===== v159：恐龙大世界（双首页 / 回家按钮 / 建筑·秘境·事件面板） ===== */
+.world-cta-card{padding:10px;border-color:#c9993f;background:linear-gradient(160deg,#2a2210,#1a160c);box-shadow:0 6px 20px rgba(255,170,50,.18)}
+.world-cta-btn{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:12px 14px;border:none;border-radius:16px;background:linear-gradient(135deg,#ffc94d,#ff9d2e);color:#2a1a00;font-family:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 0 #b46a12,0 8px 18px rgba(180,95,18,.3);transition:transform .12s ease,box-shadow .12s ease}
+.world-cta-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b46a12}
+.world-cta-btn .wc-ico{font-size:34px;line-height:1;flex:0 0 auto}
+.world-cta-btn .wc-txt{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.25}
+.world-cta-btn .wc-txt b{font-size:19px;font-weight:900;letter-spacing:.4px;color:#221400}
+.world-cta-btn .wc-txt small{font-size:12px;font-weight:700;color:#4a3000;opacity:.92}
+.world-cta-btn .wc-arrow{font-size:22px;font-weight:900;flex:0 0 auto;color:#2a1a00}
+.world-legacy-title{display:flex;align-items:center;gap:8px;margin:14px 2px 8px;font-size:12px;font-weight:800;color:var(--sub);letter-spacing:.4px}
+.world-legacy-title::before,.world-legacy-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+.world-home-btn{position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:90;min-height:44px;padding:6px 16px;border-radius:999px;border:1.5px solid #eac271;background:rgba(255,250,238,.97);color:#5b4a2c;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(60,45,20,.28);white-space:nowrap}
+.world-home-btn:active{transform:translateX(-50%) scale(.96)}
+.world-home-btn[hidden]{display:none}
+body.world-subgame #view{padding-top:62px}
+body.world-mode #view{padding-bottom:24px}
+body.world-subgame .tabbar{display:none}
+@media (max-width:400px){
+  .world-home-btn{font-size:13px;padding:5px 14px}
+  body.world-subgame #view{padding-top:58px}
+}
+.sb3d-safelabel.building{border-color:rgba(210,170,110,.9);background:rgba(255,248,232,.92);color:#5b4a2c}
+.sb3d-safelabel.event{border-color:rgba(232,170,80,.95);background:rgba(255,247,225,.95);color:#7a4a0b}
+.sb-world-hero{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #ead9b8;background:#fff8e8;border-radius:12px;margin:2px 0 4px}
+.sb-world-hero .swh-ico{font-size:30px;line-height:1;flex:0 0 auto}
+.sb-world-hero b{display:block;font-size:15px;color:#22313e}
+.sb-world-hero small{display:block;font-size:12px;color:#61717c;line-height:1.45;margin-top:1px}
+.sb-world-entries{display:flex;flex-direction:column;gap:8px}
+.sb-world-entries.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sb-world-entry{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:8px 10px;border-radius:12px;border:1.5px solid #d8c9a8;background:#fffdf8;color:#22313e;font-family:inherit;text-align:left;cursor:pointer}
+.sb-world-entry:active{transform:scale(.98)}
+.sb-world-entry .swe-ico{font-size:22px;line-height:1;flex:0 0 auto}
+.sb-world-entry .swe-txt{display:flex;flex-direction:column;min-width:0;line-height:1.25;flex:1}
+.sb-world-entry .swe-txt b{font-size:14px;font-weight:800;color:#22313e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-world-entry .swe-txt small{font-size:11.5px;color:#61717c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-world-entry.half{padding:7px 8px}
+.sb-world-entry.half .swe-ico{font-size:20px}
+.sb-world-entry.half .swe-txt b{font-size:13px}
+.sb-realm-hint{margin:6px 0 2px;padding:7px 10px;border-radius:11px;background:#f3f0ff;border:1px solid #d9d0f0;font-size:12.5px;font-weight:700;color:#4b3b7a;line-height:1.45}
+.sb-map-row .tag.stamp{color:#7a4a0b;background:#fff0cf}
