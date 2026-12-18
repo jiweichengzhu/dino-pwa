@@ -230,7 +230,7 @@
 
   /* ---------- 自定义：藏玩法 / 奖励倍率 / 每日目标 ---------- */
   var TILES = [
-    ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包成十"],
+    ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包工厂"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
     ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏆 恐龙运动会"],
@@ -283,7 +283,21 @@
     var st = S.state;
     var rows = "";
     if (window.StoryMath) rows += gameRow("📖", "故事算术", st.story, 3, window.StoryMath._types.length);
-    if (window.Place) rows += gameRow("📦", "打包成十", st.place, 3, window.Place._kinds.length);
+    if (window.Place) {
+      var pf = (st.place && typeof st.place === "object") ? st.place : {};
+      var pfm = (pf.missions && typeof pf.missions === "object") ? pf.missions : {};
+      var pfDone = 0, pfBadge = 0;
+      Object.keys(pfm).forEach(function (k) {
+        var pfp = pfm[k];
+        if (pfp && pfp.done) { pfDone++; pfBadge += Math.max(0, Math.min(3, parseInt(pfp.bestBadges, 10) || 0)); }
+      });
+      var pfs = (pf.stats && typeof pf.stats === "object") ? pf.stats : {};
+      var pfLevels = Math.min(5, Math.max(pfDone, parseInt(pfs.levels, 10) || 0));
+      var pfBadges = Math.min(15, Math.max(pfBadge, parseInt(pfs.badges, 10) || 0));
+      var pfWrong = Math.max(0, parseInt(pfs.wrong, 10) || 0);
+      rows += '<div class="settings-row"><div><div class="sl">🧰 打包工厂</div><div class="sd">位值拆合 ' +
+        pfLevels + " 关 · 徽章 " + pfBadges + "/15 · 错发 " + pfWrong + " 次</div></div></div>";
+    }
     if (window.NumLine) rows += gameRow("📏", "数轴跳跃", st.numline, 3, window.NumLine._kinds.length);
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
     if (window.Detective) rows += gameRow("🔍", "谁在说谎", st.detective, 3, window.Detective._levels.length);

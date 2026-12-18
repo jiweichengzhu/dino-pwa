@@ -3082,3 +3082,190 @@ body.world-mode .fw-result-btns.fw-fail-bar{bottom:calc(10px + env(safe-area-ins
 
 /* v161c：根容器禁用入场 transform，避免 fixed 失败动作栏在入场动画期间被当成 absolute 定位 */
 .view.fw-view{animation:none;transform:none}
+
+/* ===== v162：📦 恐龙打包工厂（亲手装笼 / 拆封 / 发货） ===== */
+.pf-view{max-width:600px;margin:0 auto;animation:none;transform:none}
+.pf-head-card{background:linear-gradient(150deg,#fffdf8,#fff1d8);border:1px solid #ecd9b4;border-radius:20px;padding:12px 13px;margin-bottom:10px;box-shadow:0 4px 14px rgba(120,90,30,.08)}
+.pf-head-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pf-head-top h2{margin:0;font-size:18px;color:#22313e}
+.pf-head-badges{font-size:13px;font-weight:800;color:#9a5700;background:#fff4d8;border:1px solid #f0d28c;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.pf-head-sub{font-size:12.5px;color:#57666f;line-height:1.5;margin-top:5px}
+.pf-head-progress{font-size:12.5px;color:#33434f;font-weight:700;margin-top:4px}
+.pf-mission-list{display:flex;flex-direction:column;gap:9px}
+.pf-mission-card{display:flex;align-items:center;gap:9px;width:100%;min-height:74px;padding:9px 10px;border-radius:16px;border:1.5px solid #e2d6bf;background:#fffdf8;text-align:left;font-family:inherit;color:#22313e;cursor:pointer;box-shadow:0 2px 6px rgba(100,80,40,.06)}
+.pf-mission-card:active{transform:scale(.99)}
+.pf-mission-card.done{border-color:#a9d8bd;background:linear-gradient(150deg,#f5fcf7,#eef9f1)}
+.pf-mission-card.active{border-color:#e8a43c;background:#fff8e8}
+.pf-mission-card.locked{opacity:.62;filter:grayscale(.35);cursor:not-allowed}
+.pf-mc-ico{font-size:26px;line-height:1;flex:0 0 auto}
+.pf-mc-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pf-mc-title{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pf-mc-title b{font-size:14.5px;font-weight:900;color:#22313e}
+.pf-mc-status{font-size:12px;font-weight:800;color:#7a6a50;white-space:nowrap}
+.pf-mission-card.done .pf-mc-status{color:#1e7a48}
+.pf-mission-card.active .pf-mc-status{color:#9a5700}
+.pf-mc-sub{font-size:12px;color:#61717c;line-height:1.35}
+.pf-mc-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:1px}
+.pf-mc-rule{font-size:12px;font-weight:700;color:#6b4a12;background:#fff2d8;border:1px solid #f0d8a8;border-radius:999px;padding:1px 7px;line-height:1.45}
+.pf-mc-medals{font-size:12px;font-weight:800;color:#9a5700;white-space:nowrap}
+.pf-medal{opacity:.35;filter:grayscale(1)}
+.pf-medal.on{opacity:1;filter:none}
+.pf-mc-arrow{font-size:22px;color:#b9a37a;flex:0 0 auto}
+.pf-foot-note{font-size:12px;line-height:1.5;color:#7a6a50;text-align:center;margin:10px 4px 0}
+.pf-topline{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
+.pf-back-btn{min-height:44px;padding:5px 9px;border-radius:12px;border:1px solid #d8cfba;background:#fffdf8;color:#33434f;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.pf-back-btn:disabled,.pf-icon-btn:disabled{opacity:.42;cursor:not-allowed}
+.pf-title-mini{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.pf-title-mini b{font-size:14px;font-weight:900;color:#22313e;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pf-title-mini span{font-size:12px;font-weight:700;color:#7a6a50}
+.pf-icon-btn{width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;border:1px solid #d8cfba;background:#fffdf8;color:#33434f;font-size:18px;font-weight:900;cursor:pointer;flex:0 0 auto}
+.pf-icon-space{width:44px;flex:0 0 auto}
+.pf-goal-card{background:#fff;border:1px solid #e4dccb;border-radius:14px;padding:5px 9px;margin-bottom:5px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pf-order-big{font-size:16px;font-weight:900;color:#22313e;line-height:1.25}
+.pf-order-big b{font-size:20px;color:#9a5700}
+.pf-order-sub{font-size:12px;font-weight:700;color:#57666f}
+.pf-rulebar{font-size:12.5px;line-height:1.35;padding:4px 8px;margin-bottom:5px;background:#fffdf8;border:1px solid #e9dfcb;border-radius:12px;color:#33434f;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.pf-rulebar b{font-size:12.5px;font-weight:900;color:#22313e;white-space:nowrap}
+.pf-rule-new{font-size:12px;font-weight:800;color:#8a4d00}
+.pf-card{background:#fff;border:1px solid #e4dccb;border-radius:14px;padding:5px 8px 6px;margin-bottom:5px;box-shadow:0 2px 6px rgba(100,80,40,.05)}
+.pf-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:3px;font-size:12.5px;color:#33434f}
+.pf-card-head b{font-size:13px;font-weight:900;color:#22313e}
+.pf-stock-total{font-size:12px;color:#57666f}
+.pf-stock-total b{font-size:14px;color:#22313e}
+.pf-stock-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px}
+.pf-stock{display:inline-flex;align-items:center;gap:3px;min-height:44px;padding:3px 8px;border-radius:11px;border:1.5px solid #d8c9a8;background:#fffdf8;color:#33434f;font-family:inherit;font-size:12px;font-weight:800;line-height:1.2;cursor:pointer;white-space:nowrap}
+.pf-stock b{font-size:15px;font-weight:900;color:#22313e}
+.pf-stock:active{transform:scale(.97)}
+.pf-stock:disabled{opacity:.45;filter:grayscale(.5);cursor:not-allowed}
+.pf-stock-loose{cursor:default;border-color:#cfe0f5;background:#f0f6ff}
+.pf-stock-box{border-color:#e6cfa6;background:#fff7e8}
+.pf-stock-cage{border-color:#d5e3c4;background:#f4fbef}
+.pf-loose-row{display:flex;flex-wrap:wrap;gap:3px;min-height:31px;align-items:center}
+.pf-tok{width:30px;height:30px;min-width:30px;padding:0;border-radius:9px;border:1px solid #d8c9a8;background:#fffdf8;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;color:#22313e;touch-action:manipulation}
+.pf-tok:active{transform:scale(.92)}
+.pf-tok:disabled{opacity:.5}
+.pf-tok-more{font-size:12px;font-weight:900;background:#fff2d8;border-color:#f0d28c;color:#8a4d00;width:38px;min-width:38px}
+.pf-empty{font-size:12px;color:#7a6a50;line-height:1.35}
+.pf-ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:5px}
+.pf-op-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:48px;padding:4px 2px;border-radius:12px;border:1.5px solid #d8c9a8;background:#fffdf8;color:#22313e;font-family:inherit;cursor:pointer;line-height:1.2;min-width:0}
+.pf-op-main{font-size:12.5px;font-weight:900;display:block;white-space:nowrap}
+.pf-op-sub{font-size:12px;font-weight:700;color:#7a6a50;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pf-op-btn:active{transform:scale(.97)}
+.pf-op-btn:disabled{opacity:.48;filter:grayscale(.35);cursor:not-allowed}
+.pf-op-btn:disabled .pf-op-sub{color:#8a5a2a}
+.pf-msg{margin:0 0 5px;padding:5px 8px;border-radius:10px;font-size:12px;line-height:1.4;font-weight:700}
+.pf-msg.warn{background:#fff5e6;border:1px solid #efd09c;color:#8a4d00}
+.pf-msg.info{background:#f0f7ff;border:1px solid #cfe0f5;color:#274b6e}
+.pf-ship-count{font-size:12px;color:#57666f;white-space:nowrap}
+.pf-ship-count b{font-size:14px;color:#22313e}
+.pf-ship-items{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:26px;margin-bottom:3px}
+.pf-ship-item{min-height:44px;padding:3px 8px;border-radius:11px;border:1.5px solid #cfe0f5;background:#f4faff;color:#22313e;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.pf-ship-item:active{transform:scale(.97)}
+.pf-ship-tok{width:30px;height:30px;min-width:30px;padding:0;border-radius:9px;border:1px solid #cfe0f5;background:#f4faff;font-size:16px;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-family:inherit;touch-action:manipulation}
+.pf-ship-tok:active{transform:scale(.92)}
+.pf-eq{font-size:12.5px;line-height:1.4;font-weight:700;color:#33434f;margin-bottom:4px}
+.pf-eq b{font-size:15px;color:#22313e}
+.pf-eq.is-match{color:#1a6b42}
+.pf-eq.is-match b{color:#1a6b42}
+.pf-eq.is-over{color:#9a4a00}
+.pf-ship-foot{display:flex;align-items:center;gap:6px}
+.pf-mini-btn{min-height:44px;padding:5px 9px;border-radius:11px;border:1px solid #d8cfba;background:#fffdf8;color:#33434f;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.pf-mini-btn:disabled{opacity:.42;cursor:not-allowed}
+.pf-main-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:7px 12px;border-radius:12px;border:1px solid #e3b24c;background:#f5a623;color:#3a2400;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap}
+.pf-main-btn.green{background:#2e9e60;color:#fff;border-color:#23854d}
+.pf-main-btn.ghost{background:#fffdf8;color:#33434f;border-color:#d8cfba}
+.pf-main-btn:disabled{filter:grayscale(.5);opacity:.5;cursor:not-allowed}
+.pf-main-btn:active{transform:translateY(1px)}
+.pf-ship-foot .pf-main-btn{flex:1 1 auto}
+.pf-stamp-layer{position:fixed;inset:0;z-index:96;display:flex;align-items:center;justify-content:center;background:rgba(255,250,238,.58);backdrop-filter:blur(1px);-webkit-backdrop-filter:blur(1px)}
+.pf-stamp-card{background:#fffdf8;border:2px solid #e8b84a;border-radius:22px;padding:16px 22px;text-align:center;box-shadow:0 10px 30px rgba(120,80,20,.28);animation:pfStampIn .42s cubic-bezier(.2,1.45,.4,1);max-width:88%}
+@keyframes pfStampIn{0%{transform:scale(.55) rotate(-5deg);opacity:.2}100%{transform:scale(1) rotate(0);opacity:1}}
+.pf-stamp-ico{font-size:44px;line-height:1.1}
+.pf-stamp-title{font-size:17px;font-weight:900;color:#22313e;margin-top:3px}
+.pf-stamp-sub{font-size:12.5px;color:#57666f;line-height:1.45;margin:4px 0 9px}
+.pf-summary{text-align:center;border-color:#a9d8bd;background:linear-gradient(155deg,#f7fdf9,#eef9f1);padding:12px}
+.pf-summary-title{font-size:18px;font-weight:900;color:#1a6b42}
+.pf-summary-sub{font-size:12.5px;line-height:1.5;color:#4a5a65;margin:5px 0 7px}
+.pf-badge-row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.pf-badge{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#f1ece0;color:#8a8272;border:1px solid #e2d8c4;white-space:nowrap}
+.pf-badge.on{background:#fff2d2;border-color:#ecc46a;color:#7a4a0b}
+.pf-summary-line{font-size:12.5px;color:#33434f;line-height:1.5;font-weight:700}
+.pf-summary-line b{font-size:14px;color:#22313e}
+.pf-summary-xp{font-size:12px;font-weight:700;color:#57666f;margin:4px 0 10px}
+.pf-summary-btns{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
+.pf-summary-btns .pf-main-btn{flex:1 1 auto}
+.pf-ship-foot .pf-mini-btn{flex:0 0 auto}
+@media (max-width:400px){
+  .pf-head-card{padding:10px}
+  .pf-head-top h2{font-size:17px}
+  .pf-mission-card{padding:8px 9px;gap:8px}
+  .pf-mc-title b{font-size:14px}
+  .pf-view #pfWarehouse{padding:4px 7px 5px}
+  .pf-loose-row{gap:2px}
+  .pf-tok{width:28px;height:28px;min-width:28px;font-size:15px;border-radius:8px}
+  .pf-ship-tok{width:28px;height:28px;min-width:28px;font-size:15px;border-radius:8px}
+  .pf-op-btn{min-height:46px;padding:3px 1px}
+  .pf-op-main{font-size:12px}
+  .pf-op-sub{font-size:12px}
+  .pf-stock{padding:3px 7px}
+  .pf-main-btn{font-size:12.5px;padding:6px 10px}
+}
+.pf-tok-extra{min-height:30px;padding:2px 7px;border-radius:9px;border:1px solid #f0d28c;background:#fff2d8;color:#8a4d00;font-family:inherit;font-size:12px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap}
+@media (max-width:400px){.pf-tok-extra{min-height:28px;padding:2px 6px}}
+
+/* v162 手感：仓库传送带/工作台与发货篮的区分 */
+.pf-warehouse{background:linear-gradient(180deg,#fffdf8 0%,#f8f1e2 100%);border-color:#e6d7b8}
+.pf-loose-row{background:repeating-linear-gradient(90deg,#f5ead5 0 12px,#ead9bb 12px 24px);border:1px solid #e2d1b3;border-radius:10px;padding:2px 4px}
+.pf-ship{background:linear-gradient(180deg,#f8fcff,#eef7ff);border-color:#cfe0f5}
+.pf-ship .pf-eq{background:#fff;border-radius:8px;padding:3px 6px;border:1px dashed #cfe0f5}
+
+/* ===== v162b：散只 10 只一托 / 44px 散只按钮 / 重来二次确认 / 发货篮退回提示 ===== */
+.pf-stock-row{gap:4px}
+.pf-stock{padding:3px 6px}
+.pf-stock-hint{font-size:12px;font-weight:700;color:#486275}
+.pf-stock-loose{cursor:pointer;border-color:#bcd6f2;background:#f0f7ff}
+.pf-stock-loose:active{transform:scale(.97)}
+.pf-loose-row{padding:0;border:0;background:none;border-radius:0;display:flex;flex-direction:column;gap:0;align-items:stretch;min-height:31px}
+.pf-tray{position:relative;margin-top:8px;border:1px solid #e2d1b3;border-radius:10px;background:repeating-linear-gradient(90deg,#f8efd9 0 12px,#f1e4c9 12px 24px);padding:5px 2px 2px;box-sizing:border-box}
+.pf-tray:first-child{margin-top:7px}
+.pf-tray-tag{position:absolute;top:-8px;left:6px;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fffdf8;border:1px solid #e6d7b8;border-radius:999px;padding:0 5px;font-size:12px;line-height:15px;font-weight:800;color:#7a6a50}
+.pf-tray.is-full{border-color:#e6b34a;background:repeating-linear-gradient(90deg,#fff5dd 0 12px,#ffedc4 12px 24px);box-shadow:0 0 0 1px rgba(230,179,74,.3)}
+.pf-tray.is-full .pf-tray-tag{color:#8a4d00;border-color:#ecc46a;background:#fff4d8}
+.pf-tray-toks{display:flex;flex-wrap:wrap;gap:1px;align-items:center;min-height:31px}
+.pf-tok{position:relative;width:31px;height:31px;min-width:31px;font-size:16px;border-radius:9px}
+.pf-tok::after{content:"";position:absolute;left:-4px;right:-4px;top:-5px;bottom:-5px}
+.pf-tok-extra{min-height:31px;padding:2px 7px;margin-left:2px;font-size:12px}
+.pf-loose-row .pf-empty{padding:2px 4px}
+.pf-restart-btn{background:#fff8ec;border-color:#e3cfa4;color:#7a5a20;padding:5px 7px;flex:0 0 auto}
+.pf-restart-btn.is-armed{background:#fff0d2;border-color:#e6b34a;color:#7a3d00}
+.pf-confirm-tip{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fff5e6;border:1px solid #efd09c;border-radius:10px;padding:4px 6px;margin-bottom:4px;font-size:12px;line-height:1.35;font-weight:700;color:#8a4d00}
+.pf-confirm-tip .pf-mini-btn{flex:0 0 auto;min-height:44px;padding:4px 9px;font-size:12px}
+.pf-ship-tip{font-size:12px;line-height:1.35;font-weight:700;color:#3f6180;background:#eaf5ff;border:1px dashed #c4dcf3;border-radius:8px;padding:2px 6px;margin-bottom:3px}
+@media (max-width:400px){
+  .pf-stock{padding:3px 6px}
+  .pf-tok{width:31px;height:31px;min-width:31px;font-size:16px}
+  .pf-tok-extra{min-height:31px}
+  .pf-tray{padding:5px 2px 2px}
+  .pf-ship-tip{font-size:12px}
+}
+
+/* v162b 首屏压缩：只在有货时显示篮内物品行、紧凑托与提示（仍保持字号≥12、主按钮≥44） */
+.pf-warehouse .pf-card-head{margin-bottom:1px;line-height:1.15;font-size:12px;min-height:16px}
+.pf-warehouse .pf-card-head b{font-size:12.5px}
+.pf-tray{margin-top:6px;padding:2px 2px 1px}
+.pf-tray-tag{top:-8px}
+.pf-ship{padding:4px 8px}
+.pf-ship-tip{padding:1px 5px;line-height:1.3;margin-bottom:2px}
+.pf-ship-items.is-empty{display:none}
+.pf-ship-items{min-height:26px;margin-bottom:2px}
+.pf-eq{padding:2px 6px;margin-bottom:3px;line-height:1.3}
+.pf-goal-card{padding:4px 8px}
+.pf-rulebar{padding:3px 8px}
+@media (max-width:400px){
+  .pf-main-btn{min-height:44px}
+  .pf-op-btn{min-height:44px}
+  .pf-ship-foot .pf-main-btn{min-height:44px}
+}
+.pf-ship{padding:3px 8px}
+.pf-ship .pf-eq{padding:1px 6px;margin-bottom:2px;line-height:1.3}
+.pf-ship-tip{line-height:1.25}

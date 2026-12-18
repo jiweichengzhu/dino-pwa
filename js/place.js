@@ -1,671 +1,835 @@
-/* ===== 打包成十：十个一装成一笼（v82）=====
- * 教的是一年级下学期到二年级最抽象的那件事：位值。
- *
- * v82 扩充题库（对照教材的变式）：
- *   两位数：① 给数量问"几笼几只"（分）② 给"几个十 + 几个一"问总数（合）
- *           ③ 缺一填一"4 个十和 ? 个一"  ④ 再添几只满一笼
- *   三位数：⑤ 给"几个百 几个十 几个几"问总数 ⑥ 给数量问"几百几十几"
- *           ⑦ 十位是 0 的数（406 ≠ 46，也不是 460）  ⑧ "23 个十是多少"（满十进一）
- *           ⑨ 缺一填一（几个十）  ⑩ 再添几只满一百
- * 每轮题型不重复；同类"第一次就答对 3 次"才打勾；答错的题进错题本，下一轮开头原样重问。
+/* ===== 恐龙打包工厂（v162：亲手打包 / 拆封 / 发货）=====
+ * 原「打包成十」四选一刷题重做为 5 关工厂任务：
+ *   1 笼 = 10 只，1 箱 = 10 笼 = 100 只；仓库里封笼/封箱/拆笼/拆箱，亲手把货放进发货篮，
+ *   发货篮必须规范（loose ≤ 9、cages ≤ 9），按客户订单准确发货。
+ * 纯状态机/关卡/徽章在 window.PlaceData（js/place-data.js），这里只做界面、存档与流程。
+ * 奖励：完成 1 枚 + 零失误 + 最优操作（最多 3 枚/关，共 15）；首次通关仅发 XP，不发星。
  */
 (function (root) {
   "use strict";
   var S = (typeof window !== "undefined" && window.Store) ? window.Store : {};
   var App = null;
   function setApp(a) { App = a; }
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
-  function ri(rnd, lo, hi) { var DD = typeof window !== "undefined" && window.DATA; if (DD && DD.ri) return DD.ri(rnd, lo, hi); if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d == null ? 0 : d); }
+  function int(v, d) { return Math.round(num(v, d)); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function deepClone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
+  function sfx(name) { try { if (typeof window !== "undefined" && window.SFX && window.SFX[name]) window.SFX[name](); } catch (e) {} }
+  function save() { try { if (S && S.save) S.save(); } catch (e) {} }
+  function PD() { return (typeof window !== "undefined" && window.PlaceData) || (root && root.PlaceData) || null; }
 
-  function mulberry32(a) {
-    a = a >>> 0;
-    return function () {
-      a = (a + 0x6D2B79F5) >>> 0;
-      var t = a;
-      t = Math.imul(t ^ (t >>> 15), 1 | t);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  function rndOf(x) {
-    if (typeof x === "function") return x;
-    var n = Number(x);
-    if (!isFinite(n) || n <= 0) n = 1;
-    return mulberry32(Math.floor(n) % 4294967296);
-  }
-  function newSeed() { return Math.floor(Math.random() * 2000000000) + 1; }
-  function shuffle(a, rnd) {
-    var x = a.slice(), r = rnd || Math.random;
-    for (var i = x.length - 1; i > 0; i--) {
-      var j = Math.floor(r() * (i + 1));
-      var t = x[i]; x[i] = x[j]; x[j] = t;
-    }
-    return x;
-  }
-
-  var LEVELS = [
-    { id: 1, name: "两位数", sub: "47 只，能装成几笼几只？", count: 8, lo: 10, hi: 99 },
-    { id: 2, name: "三位数", sub: "几个百、几个十、几个一，一共多少？", count: 7, lo: 100, hi: 999 }
+  var STAMP_MS = 650;                 /* 发货盖章短动画 ≤0.8s，可点画面/跳过 */
+  var BASE_RULE = "10 只 = 1 笼 · 10 笼 = 1 箱";
+  var PF_MAX_BADGES = 15;
+  var BADGE_LABELS = ["达标", "零失误", "最优操作"];
+  var BADGE_ICONS = { "达标": "🏅", "零失误": "🛡️", "最优操作": "🧠" };
+  var OPS = [
+    { name: "break_cage", main: "拆 1 笼", effect: "得 10 只散只", why: "无笼可拆" },
+    { name: "seal_cage", main: "封 1 笼", effect: "10只→1笼", why: "散只不足10" },
+    { name: "break_box", main: "拆 1 箱", effect: "得 10 笼", why: "无箱可拆" },
+    { name: "seal_box", main: "封 1 箱", effect: "10笼→1箱", why: "笼不足10" }
   ];
-  var TEN = 10, HUNDRED = 100;
+  var REASON_TEXT = {
+    ship_limit: "发货篮最多放 9 笼、9 只散只；先在仓库封成笼或箱吧",
+    insufficient: "这一步的货不够，再看看仓库数量",
+    done: "这一关已经发货完成啦",
+    unknown_action: "这一步现在做不了，换一步试试",
+    bad_run: "工厂状态出了点小问题，重来本关就好",
+    invalid: "这一步现在做不了，换一步试试"
+  };
+  function reasonText(res, name) {
+    var r = res && res.reason ? String(res.reason) : "invalid";
+    if (r === "ship_limit") {
+      if (name === "move_loose") return "发货篮最多放 9 只散只；满 10 只散装要回仓库封成 1 笼哦";
+      if (name === "move_cage") return "发货篮最多放 9 笼；满 10 笼要回仓库封成 1 箱哦";
+      return REASON_TEXT.ship_limit;
+    }
+    if (r === "insufficient") {
+      if (name === "seal_cage") return "散只不够 10 只，先凑够 10 只再封笼";
+      if (name === "seal_box") return "笼子不够 10 笼，凑够 10 笼才能封箱";
+      if (name === "break_cage") return "仓库里没有笼子可以拆";
+      if (name === "break_box") return "仓库里没有箱子可以拆";
+      if (name === "move_cage") return "仓库里没有笼子了";
+      if (name === "move_box") return "仓库里没有箱子了";
+      if (name === "move_loose") return "仓库里没有散只了";
+      if (name === "return_cage") return "发货篮里没有笼子";
+      if (name === "return_box") return "发货篮里没有箱子";
+      if (name === "return_loose") return "发货篮里没有散只";
+      return "这一步的货不够，再看看仓库数量";
+    }
+    return REASON_TEXT[r] || "这一步现在做不了，换一步试试";
+  }
 
-  /* ---------- 涨水 ----------
-   * 包装游戏里最有效的那层："危险在靠近，答对能把它挡回去"。
-   *   - 每 15 秒水位涨一格；答对退一格并重新计时；答错直接涨一格
-   *   - 看答案/看讲解的时候水不动（不能一边学一边被淹）
-   *   - 涨到顶这一轮结束，已经答对的星星照样留着
-   * 不用倒计时逼孩子抢答：位值要慢慢看，这里的水是"拖久了会淹"，不是"算慢了就死"。
-   */
-  var WATER_MAX = 6;
-  var WATER_RISE_MS = 15000;
-  var waterTimer = null;
-
+  /* ---------- 数据适配（PlaceData） ---------- */
+  function levels() {
+    var D = PD(); if (!D) return [];
+    var out = [], seen = {};
+    function push(L) { if (L && typeof L === "object" && L.id != null) { var id = String(L.id); if (!seen[id]) { seen[id] = 1; out.push(L); } } }
+    if (Array.isArray(D.LEVEL_IDS)) D.LEVEL_IDS.forEach(function (id) { var L = (typeof D.getLevel === "function") ? D.getLevel(id) : null; push(L); });
+    if (!out.length && Array.isArray(D.LEVELS)) D.LEVELS.forEach(push);
+    return out;
+  }
   function levelOf(id) {
-    for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return LEVELS[i];
-    return LEVELS[0];
-  }
-
-  /* ---------- 拆数：整个玩法的核心 ---------- */
-  function split(n) {
-    n = Math.max(0, Math.floor(n));
-    return { h: Math.floor(n / HUNDRED), t: Math.floor((n % HUNDRED) / TEN), o: n % TEN };
-  }
-  function join(h, t, o) { return h * HUNDRED + t * TEN + o; }
-
-  /* ---------- 选项工具 ---------- */
-  function shuffleIn(a, rnd) { return shuffle(a, rnd); }
-
-  /* 数字型选项：答案 + 题目自带的典型错法 + 兜底近邻，永远四个、永远不重复 */
-  function numberOpts(n, extras, rnd) {
-    var out = [{ label: String(n), val: String(n), right: true }];
-    var seen = {}; seen[String(n)] = 1;
-    var cand = (extras || []).concat([n + 1, n - 1, n + TEN, n - TEN, n + HUNDRED, n - HUNDRED, n * TEN]);
-    for (var i = 0; i < cand.length && out.length < 4; i++) {
-      var v = Math.round(cand[i]);
-      if (!isFinite(v) || v <= 0 || v > 99999) continue;
-      var k = String(v);
-      if (seen[k]) continue;
-      seen[k] = 1;
-      out.push({ label: k, val: k, right: false });
-    }
-    var g = 1;
-    while (out.length < 4) {
-      var v2 = n + g * 2 + 1;
-      if (!seen[String(v2)]) { seen[String(v2)] = 1; out.push({ label: String(v2), val: String(v2), right: false }); }
-      g += 1;
-    }
-    return shuffleIn(out, rnd);
-  }
-
-  /* "X 笼 Y 只"选项 */
-  function packOpts(t, o, rnd) {
-    var cand = [
-      [t, o], [t - 1, o], [t + 1, o],
-      [t, o - 1], [t, o + 1]
-    ];
-    var seen = {}, out = [];
-    cand.forEach(function (c) {
-      if (c[0] < 0 || c[1] < 0 || c[1] > 9) return;
-      var k = c[0] + "|" + c[1];
-      if (seen[k]) return;
-      seen[k] = 1;
-      out.push(c);
-    });
-    var extra = 1;
-    while (out.length < 4) {
-      var c2 = [t + extra, (o + extra) % 10];
-      var k2 = c2[0] + "|" + c2[1];
-      if (!seen[k2]) { seen[k2] = 1; out.push(c2); }
-      extra += 1;
-      if (extra > 40) break;
-    }
-    var list = shuffleIn(out.slice(0, 4), rnd).map(function (c) {
-      return {
-        label: c[0] + " 笼 " + c[1] + " 只",
-        val: c[0] + "|" + c[1],
-        right: (c[0] === t && c[1] === o)
-      };
-    });
-    return list;
-  }
-
-  /* "h 个百 t 个十 o 个一"选项（三位数题用） */
-  function placeOpts(h, t, o, rnd) {
-    var cand = [
-      [h, t, o], [h, o, t], [t, h, o], [h, t, 0], [h, t + 1, o], [h, Math.max(0, t - 1), o], [h + 1, t, o]
-    ];
-    var seen = {}, out = [];
-    cand.forEach(function (c) {
-      if (c[0] < 0 || c[1] < 0 || c[2] < 0 || c[1] > 9 || c[2] > 9) return;
-      var k = c.join("|");
-      if (seen[k]) return;
-      seen[k] = 1;
-      out.push(c);
-    });
-    var ex = 1;
-    while (out.length < 4) {
-      var c2 = [h, (t + ex) % 10, ex % 10];
-      var k2 = c2.join("|");
-      if (!seen[k2]) { seen[k2] = 1; out.push(c2); }
-      ex += 1;
-      if (ex > 40) break;
-    }
-    return shuffleIn(out.slice(0, 4), rnd).map(function (c) {
-      return {
-        label: c[0] + " 个百 " + c[1] + " 个十 " + c[2] + " 个一",
-        val: c.join("|"),
-        right: (c[0] === h && c[1] === t && c[2] === o)
-      };
-    });
-  }
-
-  /* ---------- 题型 ---------- */
-  var KINDS = [
-    /* ① 两位数：给数量 → 几笼几只（分） */
-    {
-      id: "pack", lv: 1, name: "几笼几只", eg: "47 → 4 笼 7 只",
-      gen: function (L, rnd) {
-        var n = ri(rnd, 10, 99), s = split(n);
-        return {
-          kind: "pack", n: n,
-          ask: "有 " + n + " 只散养的小恐龙，十个一笼，能装满几笼、还剩几只？",
-          ok: "其实 " + n + " = " + s.t + " 个十 + " + s.o + " 个一",
-          opts: packOpts(s.t, s.o, rnd)
-        };
-      }
-    },
-    /* ② 两位数：给"几个十几个一" → 总数（合） */
-    {
-      id: "read", lv: 1, name: "几个十几", eg: "4 个十 + 7 个一 = 47",
-      gen: function (L, rnd) {
-        var t = ri(rnd, 1, 9), o = ri(rnd, 1, 9), n = join(0, t, o);
-        return {
-          kind: "read", n: n,
-          ask: "这里有 " + t + " 笼（每笼 10 只），还有 " + o + " 只散着的 —— 一共多少只？",
-          ok: t + " 个十 + " + o + " 个一 = " + n,
-          opts: numberOpts(n, [join(0, o, t), n + TEN, n - TEN], rnd)
-        };
-      }
-    },
-    /* ③ 两位数：缺一填一（问"几个一"） */
-    {
-      id: "fill", lv: 1, name: "缺一填一", eg: "47 里有几个一",
-      gen: function (L, rnd) {
-        var t = ri(rnd, 1, 9), o = ri(rnd, 2, 9), n = join(0, t, o);
-        var cand = [
-          [o, "个一"], [t, "个一"], [o - 1, "个一"], [o, "个十"], [o + 1, "个一"]
-        ];
-        var seen = {}, opts = [];
-        cand.forEach(function (c) {
-          if (c[0] < 1) return;
-          var label = c[0] + " " + c[1];
-          if (seen[label]) return;
-          seen[label] = 1;
-          opts.push({ label: label, val: label, right: (c[0] === o && c[1] === "个一") });
-        });
-        return {
-          kind: "fill", n: n,
-          ask: n + " 里面有 " + t + " 个十，还有几个一？",
-          ok: n + " = " + t + " 个十 + " + o + " 个一",
-          opts: shuffleIn(opts.slice(0, 4), rnd)
-        };
-      }
-    },
-    /* ④ 两位数：再添几只满一笼 */
-    {
-      id: "need", lv: 1, name: "再添几只", eg: "47 → 再添 3 只满 5 笼",
-      gen: function (L, rnd) {
-        var t = ri(rnd, 1, 8), o = ri(rnd, 1, 9), n = join(0, t, o);
-        var need = TEN - o;
-        return {
-          kind: "need", n: n,
-          ask: "有 " + n + " 只散着的小恐龙，想再装满一个笼子，还要再来几只？",
-          ok: n + " 再添 " + need + " 只就是 " + (n + need) + " = " + (t + 1) + " 个十",
-          opts: numberOpts(need, [o, need + 1, need - 1, TEN], rnd)
-        };
-      }
-    },
-    /* ⑤ 三位数：几个百几个十几个一 → 总数 */
-    {
-      id: "read3", lv: 2, name: "几百几十几", eg: "2 个百 6 个十 8 个一 = 268",
-      gen: function (L, rnd) {
-        var h = ri(rnd, 1, 6), t = ri(rnd, 1, 9), o = ri(rnd, 0, 9), n = join(h, t, o);
-        return {
-          kind: "read3", n: n,
-          ask: "这边有 " + h + " 个百箱、" + t + " 个十笼、" + o + " 只散的 —— 一共多少只？",
-          ok: h + " 个百 + " + t + " 个十 + " + o + " 个一 = " + n,
-          opts: numberOpts(n, [join(h, o, t), join(t, h, o), n + HUNDRED, n - HUNDRED], rnd)
-        };
-      }
-    },
-    /* ⑥ 三位数：给数量 → 几个百几十几（分） */
-    {
-      id: "unpack3", lv: 2, name: "拆成百十个", eg: "268 → 2 个百 6 个十 8 个一",
-      gen: function (L, rnd) {
-        var h = ri(rnd, 1, 6), t = ri(rnd, 1, 9), o = ri(rnd, 1, 9), n = join(h, t, o);
-        return {
-          kind: "unpack3", n: n,
-          ask: n + " 只小恐龙，能装成几个百箱、几个十笼、几只散的？",
-          ok: n + " = " + h + " 个百 + " + t + " 个十 + " + o + " 个一",
-          opts: placeOpts(h, t, o, rnd)
-        };
-      }
-    },
-    /* ⑦ 三位数：十位是 0（406 不是 46，也不是 460） */
-    {
-      id: "zero", lv: 2, name: "中间的 0", eg: "406 → 4 个百 0 个十 6 个一",
-      gen: function (L, rnd) {
-        var h = ri(rnd, 1, 6), o = ri(rnd, 1, 9), n = join(h, 0, o);
-        return {
-          kind: "zero", n: n,
-          ask: n + " 只小恐龙，能装成几个百箱、几个十笼、几只散的？",
-          ok: n + " = " + h + " 个百 + 0 个十 + " + o + " 个一（十位是 0，不能漏掉）",
-          opts: placeOpts(h, 0, o, rnd)
-        };
-      }
-    },
-    /* ⑧ 三位数：几个十是多少（满十进一） */
-    {
-      id: "carry10", lv: 2, name: "几十个十", eg: "23 个十 = 230",
-      gen: function (L, rnd) {
-        var k = ri(rnd, 11, 99), n = k * TEN;
-        return {
-          kind: "carry10", n: n,
-          ask: k + " 个十合起来是多少？",
-          ok: k + " 个十 = " + n + "（" + Math.floor(k / 10) + " 个百 + " + (k % 10) + " 个十）",
-          opts: numberOpts(n, [k, join(0, Math.floor(k / 10), k % 10), n + HUNDRED], rnd)
-        };
-      }
-    },
-    /* ⑨ 三位数：缺一填一（问"几个十"） */
-    {
-      id: "fill3", lv: 2, name: "缺一填一（十）", eg: "268 里有几个十",
-      gen: function (L, rnd) {
-        var h = ri(rnd, 1, 6), t = ri(rnd, 2, 9), o = ri(rnd, 0, 9), n = join(h, t, o);
-        var cand = [[t, "个十"], [t - 1, "个十"], [t + 1, "个十"], [t, "个百"], [h, "个十"]];
-        var seen = {}, opts = [];
-        cand.forEach(function (c) {
-          if (c[0] < 1) return;
-          var label = c[0] + " " + c[1];
-          if (seen[label]) return;
-          seen[label] = 1;
-          opts.push({ label: label, val: label, right: (c[0] === t && c[1] === "个十") });
-        });
-        return {
-          kind: "fill3", n: n,
-          ask: n + " 里面有 " + h + " 个百、几个十？",
-          ok: n + " = " + h + " 个百 + " + t + " 个十 + " + o + " 个一",
-          opts: shuffleIn(opts.slice(0, 4), rnd)
-        };
-      }
-    },
-    /* ⑩ 三位数：再添几只满一百 */
-    {
-      id: "need3", lv: 2, name: "再添几只满百", eg: "268 → 再添 32 只满 3 个百",
-      gen: function (L, rnd) {
-        var h = ri(rnd, 1, 6), t = ri(rnd, 0, 9), o = ri(rnd, 0, 9);
-        if (t === 0 && o === 0) o = 1;
-        var n = join(h, t, o);
-        var rest = n % HUNDRED;
-        var need = HUNDRED - rest;
-        return {
-          kind: "need3", n: n,
-          ask: "有 " + n + " 只，想再装满一个百箱，还要再来几只？",
-          ok: n + " 再添 " + need + " 只就是 " + (n + need) + " = " + (h + 1) + " 个百",
-          opts: numberOpts(need, [rest, need + TEN, need - TEN, TEN], rnd)
-        };
-      }
-    }
-  ];
-  function kindsFor(levelId) { return KINDS.filter(function (k) { return k.lv === levelId; }); }
-  function kindById(id) {
-    for (var i = 0; i < KINDS.length; i++) if (KINDS[i].id === id) return KINDS[i];
+    var D = PD(); if (!D) return null;
+    if (typeof D.getLevel === "function") { try { var L = D.getLevel(id); if (L) return L; } catch (e) {} }
+    var list = levels();
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
     return null;
   }
-
-  /* ---------- 存档 ---------- */
-  var OK_NEED = 3, WB_MAX = 8;
-  function rec() {
-    var s = S.state || (S.state = {});
-    if (!s.place || typeof s.place !== "object") s.place = {};
-    var r = s.place;
-    if (typeof r.right !== "number") r.right = 0;
-    if (typeof r.wrong !== "number") r.wrong = 0;
-    if (!r.done || typeof r.done !== "object") r.done = {};
-    if (!r.ok || typeof r.ok !== "object") r.ok = {};
-    if (!Array.isArray(r.wb)) r.wb = [];
-    return r;
+  function ordersOf(L) { return ((L && L.orders) || []).map(function (x) { return Math.max(0, int(x, 0)); }); }
+  function ruleBase() { return BASE_RULE; }
+  function levelRuleTitle(L) { return String((L && (L.ruleTitle || L.ruleName)) || ""); }
+  function levelRuleShort(L) {
+    var t = levelRuleTitle(L);
+    if (t) return t;
+    var rt = String((L && L.ruleText) || "");
+    var first = rt.split(/[。；;]/)[0];
+    return first.length > 18 ? first.slice(0, 18) + "…" : first;
   }
-  function save() { if (S.save) S.save(); }
-  function okCount(kindId) { return rec().ok[kindId] || 0; }
-  function masteredCount(levelId) {
-    var r = rec(), n = 0;
-    kindsFor(levelId).forEach(function (k) { if ((r.ok[k.id] || 0) >= OK_NEED) n += 1; });
+
+  /* ---------- 存档 state.place v2（旧字段保留进 legacy） ---------- */
+  function freshRec() {
+    return { v: 2, missions: {}, stats: { badges: 0, moves: 0, wrong: 0, levels: 0 }, legacy: null, active: null };
+  }
+  function doneCount(r) {
+    var n = 0, list = levels();
+    list.forEach(function (L) { var p = r && r.missions && r.missions[L.id]; if (p && p.done) n++; });
     return n;
   }
-  function noteOk(kindId) {
-    var r = rec();
-    var before = r.ok[kindId] || 0;
-    if (before >= OK_NEED) return false;
-    r.ok[kindId] = before + 1;
-    save();
-    return r.ok[kindId] >= OK_NEED;
+  function totalBadges(r) {
+    var n = 0, list = levels();
+    list.forEach(function (L) { var p = r && r.missions && r.missions[L.id]; if (p && p.done) n += clamp(int(p.bestBadges, 0), 0, 3); });
+    return n;
   }
-  function noteMiss(q) {
-    var r = rec();
-    r.wb = r.wb.filter(function (w) { return !(w.lv === q.level && w.seed === q.seed && w.k === q.kind); });
-    r.wb.unshift({ lv: q.level, seed: q.seed, k: q.kind });
-    if (r.wb.length > WB_MAX) r.wb.length = WB_MAX;
-    save();
-  }
-  function clearMiss(q) {
-    var r = rec();
-    var before = r.wb.length;
-    r.wb = r.wb.filter(function (w) { return !(w.lv === q.level && w.seed === q.seed && w.k === q.kind); });
-    save();
-    return r.wb.length < before;
-  }
-
-  /* ---------- 出题 ---------- */
-  function makeQ(level, seed, kindId) {
-    var L = levelOf(level);
-    var rnd = rndOf(seed);
-    var pool = kindsFor(L.id);
-    var k = kindById(kindId);
-    if (!k || k.lv !== L.id) k = pool[Math.floor(rnd() * pool.length) % pool.length];
-    var body = k.gen(L, rnd);
-    var rights = body.opts.filter(function (o) { return o.right; });
-    return {
-      kind: k.id, kname: k.name, level: L.id, seed: seed,
-      n: body.n, ask: body.ask, ok: body.ok, opts: body.opts,
-      truth: rights.length ? rights[0].val : "",
-      review: false
-    };
-  }
-
-  /* ---------- 一局 ---------- */
-  var live = null;
-
-  function buildRound(levelId) {
-    var L = levelOf(levelId), r = rec(), qs = [];
-    var rev = r.wb.filter(function (w) { return w.lv === L.id; }).slice(0, 2);
-    rev.forEach(function (w) {
-      var q = makeQ(L.id, w.seed, w.k);
-      q.review = true;
-      qs.push(q);
+  function rec() {
+    var s = S.state || (S.state = {});
+    var old = s.place;
+    if (!old || typeof old !== "object") { s.place = freshRec(); return s.place; }
+    var isNew = old.v === 2 && old.missions && typeof old.missions === "object" && old.stats && typeof old.stats === "object";
+    if (!isNew) {
+      var legacy = {};
+      Object.keys(old).forEach(function (k) { if (["v", "missions", "stats", "legacy", "active"].indexOf(k) === -1) legacy[k] = old[k]; });
+      if (old.legacy && typeof old.legacy === "object") legacy._old = old.legacy;
+      var nw = freshRec(); nw.legacy = legacy;
+      s.place = nw; return nw;
+    }
+    var r = old;
+    if (!r.missions || typeof r.missions !== "object") r.missions = {};
+    Object.keys(r.missions).forEach(function (id) {
+      var p = r.missions[id];
+      if (!p || typeof p !== "object") { delete r.missions[id]; return; }
+      p.done = !!p.done; p.bestBadges = clamp(int(p.bestBadges, 0), 0, 3); p.clears = Math.max(0, int(p.clears, 0));
     });
-    var pool = kindsFor(L.id);
-    var first = L.id === 1 ? "pack" : "read3";
-    var order = shuffle(pool.map(function (k) { return k.id; }).filter(function (id) { return id !== first; }), Math.random);
-    order.unshift(first);
-    for (var i = qs.length; i < L.count; i++) {
-      qs.push(makeQ(L.id, newSeed(), order[(i - rev.length) % order.length]));
+    if (!r.stats || typeof r.stats !== "object") r.stats = { badges: 0, moves: 0, wrong: 0, levels: 0 };
+    r.stats.moves = Math.max(0, int(r.stats.moves, 0));
+    r.stats.wrong = Math.max(0, int(r.stats.wrong, 0));
+    r.stats.badges = totalBadges(r);
+    r.stats.levels = doneCount(r);
+    if (r.active === undefined) r.active = null;
+    if (r.legacy === undefined) r.legacy = null;
+    return r;
+  }
+  function levelUnlocked(r, id) {
+    var list = levels(), idx = -1;
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) { idx = i; break; }
+    if (idx <= 0) return idx === 0;
+    var prev = list[idx - 1], pp = r && r.missions && r.missions[prev.id];
+    return !!(pp && pp.done);
+  }
+  function nextLevelId(id) {
+    var list = levels();
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i + 1] ? String(list[i + 1].id) : null;
+    return null;
+  }
+  function activeValid(a, id) {
+    return !!(a && typeof a === "object" && String(a.levelId) === String(id) && a.run && typeof a.run === "object" && !a.run.done);
+  }
+  function saveActive() {
+    var r = rec();
+    if (run && !run.done && phase === "level" && (int(run.moves, 0) > 0 || int(run.wrongAttempts, 0) > 0 || int(run.orderIndex, 0) > 0 || undoStack.length > 0)) {
+      r.active = { levelId: level ? level.id : run.levelId, run: deepClone(run), undoStack: deepClone(undoStack) };
+    } else if (!run || run.done || phase === "summary") {
+      if (!r.active || (level && String(r.active.levelId) === String(level.id))) r.active = null;
     }
-    return qs;
   }
 
-  function start(levelId, qs) {
-    var L = levelOf(levelId);
-    live = {
-      level: L.id, qs: qs && qs.length ? qs : buildRound(L.id),
-      i: 0, right: 0, wrong: 0, phase: "ask", q: null, picked: null, pickedOk: null,
-      water: 0, flooded: false
+  /* ---------- 运行态 ---------- */
+  var run = null, level = null, undoStack = [], phase = "list", summary = null, lastSummary = null;
+  var msg = "", msgKind = "", animating = false, stampInfo = null, stampTimer = null, stampToken = 0, stampLive = null, startingStamp = false;
+  var uiToken = 0, uiRootEl = null;
+  var restartArmed = false, restartArmTimer = null;
+
+  function disarmRestart() {
+    restartArmed = false;
+    if (restartArmTimer) { clearTimeout(restartArmTimer); restartArmTimer = null; }
+  }
+  function armRestart() {
+    /* 二次确认：不自动超时取消；点「取消」、点其他操作或返回列表都会解除 */
+    restartArmed = true;
+    if (restartArmTimer) { clearTimeout(restartArmTimer); restartArmTimer = null; }
+    if (!animating) renderIfLive();
+  }
+  function cancelRestart() {
+    disarmRestart();
+    if (!animating) renderIfLive();
+  }
+  function onRestartClick() {
+    if (animating) return;
+    if (!restartArmed) { sfx("click"); armRestart(); return; }
+    disarmRestart(); sfx("click"); restartLevel();
+  }
+
+  function stateView() {
+    if (!run || !level) return null;
+    var D = PD(); var st = (D && D.getState) ? D.getState(run) : null;
+    if (!st) return null;
+    var target = st.done ? 0 : st.currentTarget;
+    return {
+      levelId: level.id, orderIndex: st.orderIndex, totalOrders: st.totalOrders,
+      target: target, orders: st.orders.slice(), completedOrders: st.completedOrders.slice(),
+      warehouse: { boxes: int(st.warehouse.boxes, 0), cages: int(st.warehouse.cages, 0), loose: int(st.warehouse.loose, 0) },
+      ship: { boxes: int(st.ship.boxes, 0), cages: int(st.ship.cages, 0), loose: int(st.ship.loose, 0) },
+      shipValue: int(st.shipValue, 0), warehouseValue: int(st.warehouseValue, 0),
+      moves: int(run.moves, 0), wrongAttempts: int(run.wrongAttempts, 0), done: !!st.done,
+      canUndo: undoStack.length > 0, undoDepth: undoStack.length,
+      animating: !!animating, page: phase, msg: msg, msgKind: msgKind,
+      optimalMoves: int(level.optimalMoves, 0), parMoves: int(level.parMoves != null ? level.parMoves : level.optimalMoves, 0)
     };
-    startWater();
-    ask();
+  }
+  function runView() { return stateView(); }
+
+  function stopStampTimer() {
+    if (stampTimer) { clearTimeout(stampTimer); stampTimer = null; }
+  }
+  function stopStamp() {
+    stopStampTimer();
+    animating = false; stampInfo = null; stampLive = null; stampToken++;
+  }
+  function renderIfLive(force) {
+    if (!$("view")) return;
+    if (force || isLive(uiToken)) render();
+  }
+  function isLive(token) {
+    return token === uiToken && !!$("pfRoot") && uiRootEl === $("pfRoot");
+  }
+  /* 让 stub 里的 disabled 属性与 HTML 属性一致（真浏览器同效；测试可用 b.disabled 判断） */
+  function syncDisabled(root) {
+    if (!root || !root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll("button"), function (b) {
+      b.disabled = !!(b.hasAttribute && b.hasAttribute("disabled"));
+    });
   }
 
-  function stopWater() {
-    if (waterTimer) { clearInterval(waterTimer); waterTimer = null; }
-  }
-  var waterLast = 0;
-  function startWater() {
-    stopWater();
-    waterLast = Date.now();
-    /* 每秒看一眼钟，真的过了 WATER_RISE_MS 才涨一格。
-     * 不直接靠 interval 的间隔：切到后台、被系统节流、测试里被压缩，都会让它跑偏。 */
-    waterTimer = setInterval(function () {
-      if (!live || live.flooded) return;
-      if (!$("pkWater")) { stopWater(); return; }   // 已经离开这一局了
-      if (live.phase !== "ask") { waterLast = Date.now(); return; }  // 看讲解时不计时
-      if (Date.now() - waterLast < WATER_RISE_MS) return;
-      waterLast = Date.now();
-      riseWater(1);
-    }, 1000);
-  }
-  function riseWater(n) {
-    if (!live || live.flooded) return;
-    live.water = Math.min(WATER_MAX, live.water + n);
-    refreshWater();
-    if (live.water >= WATER_MAX) flood();
-  }
-  function lowerWater() {
-    if (!live) return;
-    waterLast = Date.now();               // 答对之后重新给一段宽限时间
-    live.water = Math.max(0, live.water - 1);
-    refreshWater();
-  }
-  function refreshWater() {
-    var box = $("pkWater");
-    if (box && live) box.innerHTML = waterHTML(live.water);
-  }
-  function waterHTML(w) {
-    var seg = "";
-    for (var i = 0; i < WATER_MAX; i++) {
-      seg += '<i class="' + (i < w ? "on" : "") + '"></i>';
+  /* ---------- 动作 / 撤回 / 发货 ---------- */
+  function act(name) {
+    if (!run || phase !== "level" || animating) return { ok: false, reason: "busy" };
+    disarmRestart();
+    var D = PD(); if (!D) return { ok: false, reason: "bad_run" };
+    var before = deepClone(run);
+    var res = null;
+    try { res = D.applyAction(run, name); } catch (e) { res = { ok: false, reason: "invalid" }; }
+    if (!res || !res.ok) {
+      msg = reasonText(res, name); msgKind = "warn";
+      try { if (App && App.toast) App.toast(msg); } catch (e2) {}
+      renderIfLive();
+      return { ok: false, reason: (res && res.reason) || "invalid" };
     }
-    return '<div class="pk-water' + (w >= WATER_MAX - 1 ? " is-high" : "") + '">' +
-      '<span class="pk-water-t">🌊 水位</span>' + seg + '<b>' + w + "/" + WATER_MAX + "</b></div>";
+    undoStack.push(before);
+    if (undoStack.length > 80) undoStack.shift();
+    msg = ""; msgKind = "";
+    saveActive(); save();
+    sfx("click");
+    renderIfLive();
+    return { ok: true, reason: "" };
   }
-  /* 水涨到顶：这一轮结束（不算白玩，答对的星星留着） */
-  function flood() {
-    if (!live || live.flooded) return;
-    live.flooded = true;
-    stopWater();
-    if (window.SFX) SFX.wrong();
-    finish(true);
+  function move(type) {
+    var n = String(type || "");
+    if (n === "box" || n === "boxes") n = "move_box";
+    else if (n === "cage" || n === "cages") n = "move_cage";
+    else if (n === "loose" || n === "dino" || n === "dinos") n = "move_loose";
+    else if (n === "back" || n === "return") n = "return_loose";
+    else if (n === "move_box" || n === "move_cage" || n === "move_loose" || n === "return_box" || n === "return_cage" || n === "return_loose" || n === "seal_cage" || n === "seal_box" || n === "break_cage" || n === "break_box") { /* keep */ }
+    else return { ok: false, reason: "unknown_action" };
+    return act(n);
+  }
+  function undoAction() {
+    if (!run || phase !== "level" || animating || !undoStack.length) return false;
+    disarmRestart();
+    /* v162b P1：撤回只回退数量/步数/撤销栈；错发次数是累计事实，绝不回退 */
+    var keepWrong = Math.max(0, int(run.wrongAttempts, 0));
+    var prev = undoStack.pop();
+    if (prev && typeof prev === "object") {
+      run = prev;
+      run.wrongAttempts = keepWrong;
+    }
+    msg = ""; msgKind = "";
+    saveActive(); save();
+    sfx("click");
+    renderIfLive();
+    return true;
+  }
+  function restartLevel() {
+    if (!level || !PD()) return false;
+    disarmRestart();
+    stopStamp();
+    var r = rec();
+    if (r.active && String(r.active.levelId) === String(level.id)) r.active = null;
+    run = PD().createRun(level.id);
+    if (!run) return false;
+    undoStack = []; phase = "level"; summary = null; lastSummary = null; msg = ""; msgKind = "";
+    save(); renderIfLive(true);
+    return true;
+  }
+  function shouldBlockShip(st) {
+    return !st || st.done;
+  }
+  function verify() {
+    if (!run || phase !== "level" || animating) return { ok: false, reason: "busy", diff: 0 };
+    disarmRestart();
+    var D = PD(); if (!D) return { ok: false, reason: "bad_run", diff: 0 };
+    var st = D.getState(run);
+    if (!st || st.done) return { ok: false, reason: "done", diff: 0 };
+    if (int(st.shipValue, 0) <= 0) {
+      msg = "发货篮还是空的，先把货物装进去吧～"; msgKind = "info";
+      renderIfLive();
+      return { ok: false, reason: "empty", diff: int(st.currentTarget, 0), target: int(st.currentTarget, 0), shipValue: 0 };
+    }
+    var res = null;
+    try { res = D.verifyShip(run); } catch (e) { res = { ok: false, reason: "invalid", diff: 0 }; }
+    if (!res || !res.ok) {
+      var diff = res && typeof res.diff === "number" ? res.diff : (int(st.currentTarget, 0) - int(st.shipValue, 0));
+      run.wrongAttempts = Math.max(0, int(run.wrongAttempts, 0)) + 1;
+      var r0 = rec();
+      r0.stats.wrong = Math.max(0, int(r0.stats.wrong, 0)) + 1;
+      msg = diff > 0 ? ("还差 " + diff + " 只，再调整一下发货篮吧～") : ("多了 " + Math.abs(diff) + " 只，拿走一些吧～");
+      msgKind = "warn";
+      try { if (App && App.toast) App.toast(msg); } catch (e2) {}
+      saveActive(); save();
+      sfx("wrong");
+      renderIfLive();
+      return { ok: false, reason: "mismatch", diff: diff, target: int(st.currentTarget, 0), shipValue: int(st.shipValue, 0) };
+    }
+    /* 发货成功：仓库保持剩余，发货篮清空，后端已切到下一单/完成 */
+    undoStack = [];
+    var done = !!res.done;
+    var out = {
+      ok: true, diff: 0, done: done, completedOrder: int(res.completedOrder != null ? res.completedOrder : st.currentTarget, 0),
+      orderIndex: int(res.orderIndex, st.orderIndex + 1), nextTarget: int(res.nextTarget, 0), animating: true
+    };
+    msg = ""; msgKind = "";
+    if (done) finalizeLevel();
+    else { saveActive(); save(); }
+    startStamp({ done: done, completedOrder: out.completedOrder, nextTarget: out.nextTarget });
+    return out;
+  }
+  function normalizeBadges(res, L, meta) {
+    var raw = (res && Array.isArray(res.badges)) ? res.badges : [];
+    var labels = BADGE_LABELS;
+    var earned = [false, false, false];
+    var extraLabels = [];
+    if (raw.length) {
+      raw.forEach(function (x) {
+        var label = "", on = true;
+        if (typeof x === "string") { label = x; on = true; }
+        else if (x && typeof x === "object") { label = String(x.label || x.name || x.title || ""); on = x.earned !== false && x.ok !== false && x.on !== false; }
+        if (!label || !on) return;
+        var idx = labels.indexOf(label);
+        if (idx >= 0) earned[idx] = true;
+        else if (extraLabels.indexOf(label) === -1) extraLabels.push(label);
+      });
+    }
+    if (!raw.length || !earned.some(Boolean)) {
+      /* 兜底：完成=达标；零失误；步数≤parMoves=最优操作 */
+      earned[0] = true;
+      if (meta.wrongAttempts === 0) earned[1] = true;
+      var par = (L && L.parMoves != null) ? L.parMoves : (L && L.optimalMoves != null ? L.optimalMoves : null);
+      if (par != null && meta.moves <= par) earned[2] = true;
+    }
+    if (raw.length && !earned[0] && raw.length) {
+      /* 后端若只返回「零失误」「最优操作」之类的列表，也补齐达标（完成本关=1） */
+      earned[0] = true;
+    }
+    var count = earned.filter(Boolean).length;
+    if (extraLabels.length) count = Math.min(3, count + extraLabels.length);
+    var xp = (res && res.xp != null) ? Math.max(0, int(res.xp, 0)) : Math.max(0, int(L && L.xp != null ? L.xp : 3, 3));
+    var items = labels.map(function (lab, i) { return { label: lab, icon: BADGE_ICONS[lab], earned: !!earned[i] }; });
+    extraLabels.forEach(function (lab) { items.push({ label: lab, icon: "🏅", earned: true }); });
+    return { count: clamp(count, 1, 3), xp: xp, items: items.filter(function (it, i) { return i < 3 || it.earned; }).slice(0, 3) };
+  }
+  function finalizeLevel() {
+    var D = PD(); var r = rec();
+    var L = level;
+    var prev = r.missions[L.id] || { done: false, bestBadges: 0, clears: 0 };
+    var first = !prev.done;
+    var meta = { wrongAttempts: Math.max(0, int(run.wrongAttempts, 0)), moves: Math.max(0, int(run.moves, 0)) };
+    var res = null;
+    try { if (D && typeof D.computeBadges === "function") res = D.computeBadges(L, run, meta); } catch (e) { res = null; }
+    var b = normalizeBadges(res, L, meta);
+    var xpAwarded = 0;
+    if (first) {
+      xpAwarded = Math.max(0, int(b.xp, 0));
+      if (xpAwarded > 0 && S && S.addXP) { try { S.addXP(xpAwarded); } catch (e) {} }
+    }
+    r.missions[L.id] = {
+      done: true,
+      bestBadges: Math.max(clamp(int(prev.bestBadges, 0), 0, 3), b.count),
+      clears: Math.max(0, int(prev.clears, 0)) + 1
+    };
+    r.stats.moves = Math.max(0, int(r.stats.moves, 0)) + meta.moves;
+    r.stats.badges = totalBadges(r);
+    r.stats.levels = doneCount(r);
+    r.active = null;
+    save();
+    lastSummary = {
+      levelId: L.id, levelName: L.name || L.id, icon: L.icon || "📦",
+      count: b.count, badges: b.items.slice(), xp: b.xp, xpAwarded: xpAwarded,
+      firstClear: first, moves: meta.moves, wrongAttempts: meta.wrongAttempts,
+      optimalMoves: int(L.optimalMoves, 0), parMoves: int(L.parMoves != null ? L.parMoves : L.optimalMoves, 0),
+      orders: ordersOf(L)
+    };
+    summary = lastSummary;
+    return lastSummary;
+  }
+  function stampSub(info) {
+    if (!info) return "";
+    if (info.done) return "订单全部发完啦！点一下看结算";
+    return "这一单发完啦！下一单：还要 " + info.nextTarget + " 只";
+  }
+  function startStamp(info) {
+    stopStampTimer();
+    animating = true; stampInfo = info || { done: false };
+    animTokenIncrement();
+    var token = stampToken;
+    startingStamp = true;
+    try { renderIfLive(true); } finally { startingStamp = false; }
+    var liveTok = uiToken, root = $("pfRoot");
+    stampLive = { token: token, uiTok: liveTok, root: root };
+    stampTimer = setTimeout(function () { finishStamp(token); }, STAMP_MS);
+  }
+  function animTokenIncrement() { stampToken++; }
+  function finishStamp(token) {
+    if (!animating) return;
+    if (token != null && token !== stampToken) return;
+    stopStampTimer();
+    var info = stampInfo;
+    animating = false; stampInfo = null;
+    var live = stampLive && stampLive.token === token && $("pfRoot") && $("pfRoot") === stampLive.root && uiToken === stampLive.uiTok;
+    stampLive = null; stampToken++;
+    if (info && info.done) {
+      phase = "summary"; summary = lastSummary;
+      if (live) render();
+    } else {
+      if (live) render();
+    }
+  }
+  function skipAnim() {
+    if (!animating) return;
+    finishStamp(stampToken);
   }
 
-  function ask() {
-    if (!live) start(1);
-    waterLast = Date.now();
-    live.phase = "ask";
-    live.picked = null;
-    live.pickedOk = null;
-    live.q = live.qs[live.i];
-    renderQuestion();
+  /* ---------- 开始 / 返回 ---------- */
+  function startLevel(id) {
+    id = String(id);
+    disarmRestart();
+    var D = PD(); if (!D) return false;
+    var L = levelOf(id); if (!L) return false;
+    var r = rec();
+    if (!levelUnlocked(r, L.id)) return false;
+    stopStamp();
+    var actv = r.active;
+    if (activeValid(actv, L.id)) {
+      run = deepClone(actv.run);
+      undoStack = Array.isArray(actv.undoStack) ? deepClone(actv.undoStack) : [];
+      level = L; phase = "level"; summary = null; lastSummary = null; msg = ""; msgKind = "";
+      renderIfLive(true);
+      return true;
+    }
+    var created = null;
+    try { created = D.createRun(L.id); } catch (e) { created = null; }
+    if (!created) return false;
+    run = created; level = L; undoStack = []; phase = "level"; summary = null; lastSummary = null; msg = ""; msgKind = "";
+    r.active = null;
+    save(); renderIfLive(true);
+    return true;
+  }
+  function backToList() {
+    disarmRestart();
+    stopStamp();
+    var view = $("view");
+    // 在关卡页/结算页回列表：保留 active（关卡中已每次动作保存）
+    if (run && !run.done) saveActive();
+    run = null; level = null; undoStack = []; phase = "list"; summary = null; msg = ""; msgKind = "";
+    uiToken++;
+    if (view) render();
+  }
+  function replayLevel() {
+    if (!level) return false;
+    return restartLevel();
+  }
+  function goNextLevel() {
+    if (!summary) return false;
+    var nid = nextLevelId(summary.levelId);
+    if (!nid) return false;
+    return startLevel(nid);
   }
 
   /* ---------- 界面 ---------- */
-  function kindChips(levelId) {
-    return '<div class="st-kinds">' + kindsFor(levelId).map(function (k) {
-      var n = Math.min(OK_NEED, okCount(k.id));
-      var cls = n >= OK_NEED ? "st-kind is-done" : (n > 0 ? "st-kind is-part" : "st-kind");
-      return '<span class="' + cls + '">' + esc(k.name) + (n >= OK_NEED ? " ✓" : " " + n + "/" + OK_NEED) + "</span>";
-    }).join("") + "</div>";
+  function badgesSlotsHTML(items) {
+    var map = {};
+    (items || []).forEach(function (it) { if (it && it.label) map[it.label] = !!it.earned; });
+    return BADGE_LABELS.map(function (lab) {
+      var on = !!map[lab];
+      return '<span class="pf-badge' + (on ? " on" : "") + '">' + (on ? (BADGE_ICONS[lab] || "🏅") : "○") + " " + esc(lab) + "</span>";
+    }).join("");
   }
-
+  function badgeMedals(best) {
+    var s = "";
+    for (var i = 0; i < 3; i++) s += '<span class="pf-medal' + (i < best ? " on" : "") + '" aria-hidden="true">' + (i < best ? "🏅" : "○") + "</span>";
+    return s;
+  }
   function render() {
-    stopWater();
+    var view = $("view"); if (!view) return;
+    if (animating && !startingStamp) {
+      stopStampTimer(); animating = false; stampInfo = null; stampLive = null; stampToken++;
+      if (phase === "level" && run && run.done) { phase = "summary"; summary = lastSummary; }
+    }
+    uiToken++; uiRootEl = null;
+    var D = PD();
+    if (!D || !levels().length) {
+      view.innerHTML = '<div class="view pf-view" id="pfRoot"><div class="card"><h2>📦 恐龙打包工厂</h2>' +
+        '<div class="sub">工厂数据还没准备好，请稍后再进来看看～</div></div></div>';
+      uiRootEl = $("pfRoot");
+      return;
+    }
+    if (phase === "summary" && summary) paintSummary(view);
+    else if (phase === "level" && run && level) paintLevel(view);
+    else { phase = "list"; paintList(view); }
+    uiRootEl = $("pfRoot");
+  }
+  function paintList(view) {
     var r = rec();
-    var view = $("view");
-    if (!view) return;
-    var cards = LEVELS.map(function (L) {
-      var done = r.done[L.id] ? "✅ 练过 " + r.done[L.id] + " 轮" : "没练过";
-      return '<button class="pk-level" data-lv="' + L.id + '">' +
-        '<i>' + (L.id === 1 ? "🔟" : "💯") + "</i>" +
-        '<div><b>' + esc(L.name) + "</b><span>" + esc(L.sub) + "</span></div>" +
-        "<u>" + done + "</u></button>";
+    var list = levels();
+    var total = totalBadges(r), done = doneCount(r);
+    var cards = list.map(function (L) {
+      var p = r.missions[L.id] || {};
+      var unlocked = levelUnlocked(r, L.id);
+      var actv = activeValid(r.active, L.id);
+      var best = clamp(int(p.bestBadges, 0), 0, 3);
+      var status = p.done ? "✅ 已通过" : (actv ? "▶ 继续 · 第 " + (clamp(int(r.active.run.orderIndex, 0), 0, Math.max(0, ordersOf(L).length - 1)) + 1) + " 单" : (unlocked ? "可挑战" : "🔒 先过上一关"));
+      var cls = "pf-mission-card" + (p.done ? " done" : "") + (unlocked ? "" : " locked") + (actv ? " active" : "");
+      return '<button type="button" class="' + cls + '" data-level="' + esc(L.id) + '"' + (unlocked ? "" : " disabled") + ' aria-label="' + esc((unlocked ? "进入 " : "未解锁 ") + (L.name || L.id)) + '">' +
+        '<span class="pf-mc-ico">' + (L.icon || "📦") + "</span>" +
+        '<span class="pf-mc-body">' +
+          '<span class="pf-mc-title"><b>' + esc(L.name || L.id) + '</b><span class="pf-mc-status">' + status + "</span></span>" +
+          '<span class="pf-mc-sub">' + esc(L.subtitle || "") + "</span>" +
+          '<span class="pf-mc-meta"><span class="pf-mc-rule">' + esc(levelRuleShort(L) || "位值打包") + '</span><span class="pf-mc-medals" aria-label="最佳徽章 ' + best + ' / 3">' + badgeMedals(best) + " " + best + "/3</span></span>" +
+        "</span>" +
+        '<span class="pf-mc-arrow">›</span>' +
+      "</button>";
     }).join("");
     view.innerHTML =
-      '<div class="view">' +
-        '<div class="card" style="text-align:center">' +
-          "<h2>📦 打包成十</h2>" +
-          '<div class="sub">十个一装成一笼 · 十个十装成一箱</div>' +
-          '<div class="sub" style="font-size:11px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · 答错 " + r.wrong + " 题" +
-            (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
+      '<div class="view pf-view" id="pfRoot">' +
+        '<div class="pf-head-card">' +
+          '<div class="pf-head-top"><h2>📦 恐龙打包工厂</h2><div class="pf-head-badges">🏅 <b>' + total + "</b> / " + PF_MAX_BADGES + "</div></div>" +
+          '<div class="pf-head-sub">亲手把 10 只装成一笼、10 笼装成一箱，按客户订单拆封发货！</div>' +
+          '<div class="pf-head-progress">已通过 <b>' + done + " / " + list.length + "</b> 关 · 每关 3 枚操作徽章（达标 / 零失误 / 最优操作）</div>" +
         "</div>" +
-        '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">两位数里会了 ' + masteredCount(1) + "/" + kindsFor(1).length + " 类" +
-          " · 三位数 " + masteredCount(2) + "/" + kindsFor(2).length + " 类</div>" +
-          '<div class="sub" style="font-size:11px;margin:2px 0 6px">两位数</div>' + kindChips(1) +
-          '<div class="sub" style="font-size:11px;margin:8px 0 6px">三位数</div>' + kindChips(2) + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">先猜"几笼几只"，再看着它们十个十个飞进笼子</div>' +
+        '<div class="pf-mission-list" id="pfMissionList">' + cards + "</div>" +
+        '<div class="pf-foot-note">发货篮最多放 9 只散只、9 笼；发错了不扣，可以继续调整或撤回上一步。首次通关给 XP，不发星。</div>' +
       "</div>";
-    Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
-      el.addEventListener("click", function () {
-        if (window.SFX) SFX.click();
-        start(parseInt(el.getAttribute("data-lv"), 10));
+    var root = $("pfRoot"); uiRootEl = root;
+    Array.prototype.forEach.call(view.querySelectorAll(".pf-mission-card"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        sfx("click");
+        startLevel(b.getAttribute("data-level"));
       });
     });
+    syncDisabled(view);
   }
-
-  function renderQuestion() {
-    var view = $("view");
-    if (!view || !live || !live.q) return;
-    var q = live.q;
-    var L = levelOf(live.level);
-    var r = rec();
-    var head =
-      '<div class="card pk-head">' +
-        '<div class="pk-progress">第 <b>' + (live.i + 1) + "</b> / " + live.qs.length + " 题 · " + esc(L.name) + "</div>" +
-        '<div class="pk-ask">' + (q.review ? "📚 上次这题错了 · " : "") + esc(q.ask) + "</div>" +
-        '<div id="pkWater" style="margin-top:8px">' + waterHTML(live.water || 0) + "</div>" +
-      "</div>";
-
-    var body;
-    if (live.phase === "ask") {
-      body = '<div class="card"><div class="pk-opts">' +
-        q.opts.map(function (o, idx) {
-          return '<button class="pk-opt" data-idx="' + idx + '">' + esc(o.label) + "</button>";
-        }).join("") +
-      "</div></div>";
-    } else {
-      body = '<div class="card' + (live.pickedOk ? " pk-good" : " pk-bad") + '">' +
-        '<div class="pk-vis">' + visHTML(q) + "</div>" +
-        '<div class="pk-eq">' + esc(q.ok) + "</div>" +
-        (live.pickedOk ? '<div class="pk-msg good">🎉 答对了！' + (q.review ? "这道错题也补上了 ✅" : "") + "</div>"
-                       : '<div class="pk-msg bad">差一点 —— 正确答案是「' + esc(rightLabel(q)) + "」</div>") +
-        '<button class="btn green block" id="pkNext">' + (live.i + 1 < live.qs.length ? "下一题 ▶" : "看看结果 ▶") + "</button>" +
-      "</div>";
+  function looseTokensHTML(wh, interactive) {
+    var n = Math.max(0, int(wh.loose, 0));
+    if (n <= 0) return '<span class="pf-empty">散只都装进笼/箱里啦</span>';
+    /* v162b：可见 token 仍最多 17 个 + 超出用 +N 按钮；按 10 只一托分组 */
+    var shown = Math.min(n, 17);
+    var chunks = [];
+    var first = Math.min(10, shown);
+    chunks.push(first);
+    if (shown > first) chunks.push(shown - first);
+    var out = "", idx = 0;
+    for (var ci = 0; ci < chunks.length; ci++) {
+      var cnt = chunks[ci];
+      var full = (ci === 0 && n >= 10);
+      var tag = full
+        ? "10 只一托 · 满 10 只啦，可以封 1 笼"
+        : ("10 只一托" + (chunks.length > 1 ? " · 第 " + (ci + 1) + " 托" : ""));
+      var toks = "";
+      for (var k = 0; k < cnt; k++, idx++) {
+        toks += interactive
+          ? '<button type="button" class="pf-tok" data-move="move_loose" aria-label="🦕 散只 · 点一下放进发货篮（第 ' + (idx + 1) + ' 只）" title="点一下把 1 只散只放进发货篮">🦕</button>'
+          : '<span class="pf-tok">🦕</span>';
+      }
+      if (ci === chunks.length - 1 && n > shown) {
+        var more = n - shown;
+        toks += interactive
+          ? '<button type="button" class="pf-tok-extra" data-move="move_loose" aria-label="还有 ' + more + ' 只散只 · 点一下拿 1 只放进发货篮" title="还有 ' + more + ' 只 · 点一下拿 1 只放进发货篮">🦕 +' + more + "</button>"
+          : '<span class="pf-tok-extra">🦕 +' + more + "</span>";
+      }
+      out += '<div class="pf-tray' + (full ? " is-full" : "") + '" data-tray="' + (ci + 1) + '"' + (full ? ' data-full="1"' : "") + '>' +
+        '<span class="pf-tray-tag">' + esc(tag) + '</span>' +
+        '<div class="pf-tray-toks">' + toks + "</div></div>";
     }
-
-    view.innerHTML = '<div class="view">' + head + body +
-      '<div class="sub" style="font-size:10px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
-
-    Array.prototype.forEach.call(view.querySelectorAll(".pk-opt"), function (el) {
-      el.addEventListener("click", function () {
-        if (live.phase !== "ask") return;
-        answer(parseInt(el.getAttribute("data-idx"), 10));
-      });
-    });
-    var next = view.querySelector("#pkNext");
-    if (next) next.addEventListener("click", function () {
-      if (window.SFX) SFX.click();
-      if (live.i + 1 < live.qs.length) { live.i += 1; ask(); }
-      else finish();
-    });
-  }
-
-  function rightLabel(q) {
-    var o = q.opts.filter(function (x) { return x.right; })[0];
-    return o ? o.label : "";
-  }
-
-  /* 打包的实际画面：一笼一笼地摊开，散的单独放（每道题答完都能看见） */
-  function visHTML(q) {
-    var s = split(q.n);
-    var out = "";
-    if (s.h > 0) {
-      out += '<div class="pk-row"><i class="pk-tag">百箱 ×' + s.h + "</i>" +
-        repeat('<span class="pk-box big">💯</span>', Math.min(s.h, 6)) + "</div>";
-    }
-    if (s.t > 0) {
-      out += '<div class="pk-row"><i class="pk-tag">十笼 ×' + s.t + "</i>" +
-        repeat('<span class="pk-box">📦</span>', Math.min(s.t, 9)) + "</div>";
-    }
-    out += '<div class="pk-row"><i class="pk-tag">散着的 ×' + s.o + "</i>" +
-      (s.o ? repeat('<span class="pk-lo">🦕</span>', s.o) : '<span class="pk-none">一只都不剩</span>') + "</div>";
     return out;
   }
-  function repeat(s, n) { var o = ""; for (var i = 0; i < n; i++) o += s; return o; }
-
-  function answer(idx) {
-    if (!live || live.phase !== "ask") return;
-    var q = live.q;
-    var picked = q.opts[idx];
-    if (!picked) return;
-    var ok = !!picked.right;
-    live.phase = "done";
-    live.pickedOk = ok;
-    var r = rec();
-    if (ok) {
-      r.right += 1; live.right += 1;
-      if (S.recordAnswer) S.recordAnswer("math", true, true);
-      if (S.addXP) S.addXP(1);
-      if (window.SFX) SFX.win();
-      lowerWater();                       // 答对把水挡回去一格
-      if (q.review) clearMiss(q);
-      var just = noteOk(q.kind);
-      if (just && App && App.toast) App.toast("✨ 「" + q.kname + "」会了！");
-    } else {
-      r.wrong += 1; live.wrong += 1;
-      if (S.recordAnswer) S.recordAnswer("math", false);
-      if (window.SFX) SFX.click();
-      noteMiss(q);
-      riseWater(1);                       // 答错水涨一格
+  function opsHTML(wh) {
+    return OPS.map(function (op) {
+      var why = "";
+      if (op.name === "break_cage") why = wh.cages >= 1 ? "" : op.why;
+      else if (op.name === "seal_cage") why = wh.loose >= 10 ? "" : op.why;
+      else if (op.name === "break_box") why = wh.boxes >= 1 ? "" : op.why;
+      else if (op.name === "seal_box") why = wh.cages >= 10 ? "" : op.why;
+      var disabled = !!why || animating;
+      return '<button type="button" class="pf-op-btn" data-act="' + op.name + '"' + (disabled ? " disabled" : "") +
+        ' title="' + esc(why || (op.main + "：" + op.effect)) + '">' +
+        '<span class="pf-op-main">' + esc(op.main) + '</span><span class="pf-op-sub">' + esc(why || op.effect) + "</span></button>";
+    }).join("");
+  }
+  function breakdownText(sh) {
+    var parts = [];
+    if (sh.boxes > 0) parts.push(sh.boxes + " 箱");
+    if (sh.cages > 0) parts.push(sh.cages + " 笼");
+    if (sh.loose > 0 || !parts.length) parts.push(sh.loose + " 只");
+    return parts.join(" ");
+  }
+  function shipItemsHTML(sh) {
+    var any = sh.boxes > 0 || sh.cages > 0 || sh.loose > 0;
+    if (!any) return "";
+    var out = "";
+    if (sh.boxes > 0) out += '<button type="button" class="pf-ship-item" data-return="return_box" aria-label="📦 ' + sh.boxes + ' 箱 · 点一下退回仓库" title="点一下退回 1 箱到仓库">📦 ' + sh.boxes + " 箱</button>";
+    if (sh.cages > 0) out += '<button type="button" class="pf-ship-item" data-return="return_cage" aria-label="🧺 ' + sh.cages + ' 笼 · 点一下退回仓库" title="点一下退回 1 笼到仓库">🧺 ' + sh.cages + " 笼</button>";
+    for (var i = 0; i < Math.min(sh.loose, 9); i++) {
+      out += '<button type="button" class="pf-ship-tok" data-return="return_loose" aria-label="🦕 散只 · 点一下退回仓库" title="点一下退回 1 只散只到仓库">🦕</button>';
     }
-    save();
-    if (live.flooded) return;            // riseWater 已经收尾了，别再把题面盖上去
-    renderQuestion();
+    return out;
+  }
+  function stampHTML() {
+    if (!animating || !stampInfo) return "";
+    var info = stampInfo;
+    return '<div class="pf-stamp-layer" id="pfStampLayer" data-skip="1">' +
+      '<div class="pf-stamp-card">' +
+        '<div class="pf-stamp-ico">' + (info.done ? "🎉" : "📦") + "</div>" +
+        '<div class="pf-stamp-title">' + (info.done ? "全部订单发完啦！" : "这一单发货成功！") + "</div>" +
+        '<div class="pf-stamp-sub">' + esc(stampSub(info)) + "</div>" +
+        '<button type="button" class="pf-mini-btn" id="pfSkipAnim">跳过 ▶</button>' +
+      "</div>" +
+    "</div>";
+  }
+  function paintLevel(view) {
+    var D = PD();
+    var st = D.getState(run);
+    if (!st) { backToList(); return; }
+    var wh = st.warehouse, sh = st.ship;
+    var orders = st.orders || [], total = orders.length;
+    var orderNo = Math.min(Math.max(1, total), st.orderIndex + 1);
+    var target = st.done ? 0 : st.currentTarget;
+    var sv = st.shipValue, wv = st.warehouseValue;
+    var match = sv === target && target > 0;
+    var ruleTitle = levelRuleTitle(level) || "位值打包";
+    var looseHtml = looseTokensHTML(wh, true);
+    var shipItems = shipItemsHTML(sh);
+    var eqCls = "pf-eq" + (match ? " is-match" : (sv > target ? " is-over" : ""));
+    view.innerHTML =
+      '<div class="view pf-view" id="pfRoot">' +
+        '<div class="pf-topline">' +
+          '<button type="button" class="pf-back-btn" id="pfBackList"' + (animating ? " disabled" : "") + ">← 任务列表</button>" +
+          '<div class="pf-title-mini"><b>' + (level.icon || "📦") + " " + esc(level.name || level.id) + '</b><span id="pfOrderChip">订单 ' + orderNo + " / " + total + "</span></div>" +
+          '<button type="button" class="pf-back-btn pf-restart-btn' + (restartArmed ? " is-armed" : "") + '" id="pfRestart" aria-label="' + (restartArmed ? "再点一次确认重来本关" : "重来本关") + '" title="' + (restartArmed ? "再点一次清空本关进度，徽章记录保留" : "重来本关") + '"' + (animating ? " disabled" : "") + ">" + (restartArmed ? "确认重来？再点一次" : "↺ 重来本关") + "</button>" +
+        "</div>" +
+        (restartArmed ? '<div class="pf-confirm-tip" id="pfRestartTip"><span>再点一次「确认重来」会清空本关进度（徽章记录保留）</span><button type="button" class="pf-mini-btn" id="pfRestartCancel">取消</button></div>' : "") +
+        '<div class="pf-goal-card" id="pfGoal">' +
+          '<div class="pf-order-big">🧾 客户订单：<b>' + target + "</b> 只</div>" +
+          '<div class="pf-order-sub">订单 ' + orderNo + " / " + total + " · 目标 " + target + " 只</div>" +
+        "</div>" +
+        '<div class="pf-rulebar" id="pfRules" title="' + esc((level.ruleText || "") + " · " + BASE_RULE) + '">' +
+          '<b>10 只 = 1 笼 · 10 笼 = 1 箱</b><span class="pf-rule-new">' + esc(ruleTitle) + "</span>" +
+        "</div>" +
+        '<div class="pf-card pf-warehouse" id="pfWarehouse">' +
+          '<div class="pf-card-head"><b>🏭 仓库</b><span class="pf-stock-total">共 <b>' + wv + "</b> 只</span></div>" +
+          '<div class="pf-stock-row">' +
+            '<button type="button" class="pf-stock pf-stock-box" data-move="move_box"' + (wh.boxes < 1 || animating ? " disabled" : "") + ' title="点一下把 1 箱放进发货篮">📦 箱 <b>×' + wh.boxes + "</b></button>" +
+            '<button type="button" class="pf-stock pf-stock-cage" data-move="move_cage"' + (wh.cages < 1 || animating ? " disabled" : "") + ' title="点一下把 1 笼放进发货篮">🧺 笼 <b>×' + wh.cages + "</b></button>" +
+            '<button type="button" class="pf-stock pf-stock-loose" id="pfLooseBtn" data-move="move_loose"' + (wh.loose < 1 || animating ? " disabled" : "") + ' aria-label="🦕 散只 ×' + wh.loose + ' · 点一下装 1 只" title="点一下把 1 只散只放进发货篮">🦕 散只 <b>×' + wh.loose + '</b><span class="pf-stock-hint"> · 点一下装 1 只</span></button>' +
+          "</div>" +
+          '<div class="pf-loose-row" id="pfLoose">' + looseHtml + "</div>" +
+        "</div>" +
+        '<div class="pf-ops" id="pfOps">' + opsHTML(wh) + "</div>" +
+        (msg ? '<div class="pf-msg ' + (msgKind === "warn" ? "warn" : "info") + '" id="pfMsg" role="status">' + esc(msg) + "</div>" : "") +
+        '<div class="pf-card pf-ship" id="pfShip">' +
+          '<div class="pf-card-head"><b>🚚 发货篮</b><span class="pf-ship-count">已装 <b>' + sv + "</b> / 目标 <b>" + target + "</b> 只</span></div>" +
+          '<div class="pf-ship-tip" id="pfShipTip">点篮里的箱/笼/散只，可以退回仓库</div>' +
+          '<div class="pf-ship-items' + (shipItems ? "" : " is-empty") + '" id="pfShipItems">' + shipItems + "</div>" +
+          '<div class="' + eqCls + '" id="pfEq">已装：' + esc(breakdownText(sh)) + " = <b>" + sv + "</b> 只 / 目标 <b>" + target + "</b> 只</div>" +
+          '<div class="pf-ship-foot">' +
+            '<button type="button" class="pf-mini-btn" id="pfUndo"' + (!undoStack.length || animating ? " disabled" : "") + ' title="撤回上一步（数量和步数回到上一步，错发记录保留）">↩ 撤回上一步</button>' +
+            '<button type="button" class="pf-main-btn green" id="pfShipBtn"' + (sv <= 0 || animating ? " disabled" : "") + ">🚚 发货</button>" +
+          "</div>" +
+        "</div>" +
+        stampHTML() +
+      "</div>";
+    var root = $("pfRoot"); uiRootEl = root;
+    bindLevel(view);
+    syncDisabled(view);
+  }
+  function bindLevel(view) {
+    var back = view.querySelector("#pfBackList");
+    if (back) back.addEventListener("click", function () { if (animating) return; sfx("click"); backToList(); });
+    var rst = view.querySelector("#pfRestart");
+    if (rst) rst.addEventListener("click", function () { if (animating) return; onRestartClick(); });
+    var rcancel = view.querySelector("#pfRestartCancel");
+    if (rcancel) rcancel.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); if (animating) return; sfx("click"); cancelRestart(); });
+    Array.prototype.forEach.call(view.querySelectorAll("[data-move]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled || animating) return; act(b.getAttribute("data-move")); });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll("[data-return]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled || animating) return; act(b.getAttribute("data-return")); });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll("[data-act]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled || animating) return; act(b.getAttribute("data-act")); });
+    });
+    var undoBtn = view.querySelector("#pfUndo");
+    if (undoBtn) undoBtn.addEventListener("click", function () { if (undoBtn.disabled || animating) return; undoAction(); });
+    var shipBtn = view.querySelector("#pfShipBtn");
+    if (shipBtn) shipBtn.addEventListener("click", function () { if (shipBtn.disabled || animating) return; verify(); });
+    var skip = view.querySelector("#pfSkipAnim");
+    if (skip) skip.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); sfx("click"); skipAnim(); });
+    var layer = view.querySelector("#pfStampLayer");
+    if (layer) layer.addEventListener("click", function () { sfx("click"); skipAnim(); });
+  }
+  function paintSummary(view) {
+    var s = summary; if (!s) { phase = "list"; paintList(view); return; }
+    var nid = nextLevelId(s.levelId);
+    var r = rec();
+    var nextL = nid ? levelOf(nid) : null;
+    var nextOk = !!(nextL && levelUnlocked(r, nextL.id));
+    var xpLine = s.firstClear ? (s.xpAwarded > 0 ? "首次通关 +" + s.xpAwarded + " XP（已记入伙伴成长）" : "首次通关（XP 已记入伙伴成长）") : "再次通关 · 不重复发 XP；可以挑战更少步数刷新徽章";
+    view.innerHTML =
+      '<div class="view pf-view" id="pfRoot">' +
+        '<div class="pf-topline">' +
+          '<button type="button" class="pf-back-btn" id="pfSummaryTopBack">← 任务列表</button>' +
+          '<div class="pf-title-mini"><b>' + (s.icon || "📦") + " " + esc(s.levelName) + '</b><span>全部订单发完</span></div>' +
+          '<span class="pf-icon-space"></span>' +
+        "</div>" +
+        '<div class="pf-card pf-summary" id="pfSummary">' +
+          '<div class="pf-summary-title">🎉 订单全部发完啦！</div>' +
+          '<div class="pf-summary-sub">' + (s.icon || "📦") + " " + esc(s.levelName) + " · 订单 " + esc((s.orders || []).join(" / ")) + " 只都准确发出</div>" +
+          '<div class="pf-badge-row" id="pfBadges">' + badgesSlotsHTML(s.badges) + "</div>" +
+          '<div class="pf-summary-line">用了 <b>' + s.moves + "</b> 步（最优 " + s.optimalMoves + " 步）· 错发 <b>" + s.wrongAttempts + "</b> 次</div>" +
+          '<div class="pf-summary-xp">' + esc(xpLine) + "</div>" +
+          (window.Express && typeof window.Express.linkHTML === "function" ? window.Express.linkHTML("place") : "") +
+          '<div class="pf-summary-btns">' +
+            (nextOk ? '<button type="button" class="pf-main-btn green" id="pfNextLevel">下一关 ▶</button>' : "") +
+            '<button type="button" class="pf-main-btn" id="pfReplay">🔁 重玩本关</button>' +
+            '<button type="button" class="pf-main-btn ghost" id="pfSummaryBack">← 任务列表</button>' +
+          "</div>" +
+        "</div>" +
+      "</div>";
+    var root = $("pfRoot"); uiRootEl = root;
+    var nextBtn = view.querySelector("#pfNextLevel");
+    if (nextBtn) nextBtn.addEventListener("click", function () { sfx("click"); goNextLevel(); });
+    var rep = view.querySelector("#pfReplay");
+    if (rep) rep.addEventListener("click", function () { sfx("click"); restartLevel(); });
+    ["#pfSummaryBack", "#pfSummaryTopBack"].forEach(function (sel) {
+      var b = view.querySelector(sel);
+      if (b) b.addEventListener("click", function () { sfx("click"); backToList(); });
+    });
+    syncDisabled(view);
   }
 
-  function finish(flooded) {
-    stopWater();
+  /* ---------- 调试钩子 ---------- */
+  function missionsInfo() {
     var r = rec();
-    var L = levelOf(live.level);
-    var first = !r.done[L.id];
-    if (!flooded) r.done[L.id] = (r.done[L.id] || 0) + 1;   // 被淹不算练过一轮
-    var award = flooded ? (live.right > 0 ? 1 : 0) : (first ? 3 : 1);
-    S.grantStars(award);
-    if (S.addXP) S.addXP(award * 2);
-    save();
-    var view = $("view");
-    if (!view) return;
-    var all = live.right === live.qs.length;
-    view.innerHTML =
-      '<div class="view"><div class="card pk-win">' +
-        '<div class="pk-win-t">' + (flooded ? "🌊 水涨上来了" : (all ? "🎉 全对！" : "🏁 这一轮做完了")) + "</div>" +
-        '<div class="pk-win-s">答对 ' + live.right + " / " + live.qs.length + " 题" +
-          (all ? "<br>你这轮把「" + esc(L.name) + "」全算对了" : "") +
-          "<br>会了 " + masteredCount(L.id) + " / " + kindsFor(L.id).length + " 类" +
-          (r.wb.length ? " · 错题本还有 " + r.wb.length + " 道" : " · 错题本清空了 🎉") + "</div>" +
-        (flooded ? '<div class="sub" style="font-size:11px">答对一题就能把水挡回去一格 —— 慢慢看，看准了再点</div>' : "") +
-        '<div class="pk-award">+' + award + " ⭐</div>" +
-        '<button class="btn green block" id="pkAgain">再来一轮 ▶</button>' +
-        (window.Express ? window.Express.linkHTML("place") : "") +
-        '<button class="btn ghost block" id="pkHome" style="margin-top:8px">换一档</button>' +
-      "</div></div>";
-    var a = view.querySelector("#pkAgain");
-    if (a) a.addEventListener("click", function () { if (window.SFX) SFX.click(); start(live.level); });
-    var h = view.querySelector("#pkHome");
-    if (h) h.addEventListener("click", function () { if (window.SFX) SFX.click(); render(); });
-    if (App && App.toast) App.toast((all ? "🎉 全对 " : "做完了 ") + "+" + award + " ⭐");
+    return levels().map(function (L) {
+      var p = r.missions[L.id] || {};
+      return {
+        id: L.id, name: L.name, icon: L.icon, subtitle: L.subtitle, ruleTitle: L.ruleTitle, ruleText: L.ruleText,
+        orders: ordersOf(L), stock: L.stock || null, optimalMoves: int(L.optimalMoves, 0), parMoves: int(L.parMoves != null ? L.parMoves : L.optimalMoves, 0),
+        done: !!p.done, bestBadges: clamp(int(p.bestBadges, 0), 0, 3), clears: Math.max(0, int(p.clears, 0)),
+        unlocked: levelUnlocked(r, L.id), active: activeValid(r.active, L.id)
+      };
+    });
+  }
+  function pageState() {
+    return {
+      page: phase, levelId: level ? level.id : null,
+      run: stateView(),
+      summary: summary ? {
+        levelId: summary.levelId, count: summary.count, xp: summary.xp, xpAwarded: summary.xpAwarded, firstClear: summary.firstClear,
+        moves: summary.moves, wrongAttempts: summary.wrongAttempts, badges: summary.badges.map(function (x) { return { label: x.label, earned: x.earned }; })
+      } : null,
+      lastSummary: lastSummary ? {
+        levelId: lastSummary.levelId, count: lastSummary.count, xp: lastSummary.xp, xpAwarded: lastSummary.xpAwarded,
+        firstClear: lastSummary.firstClear, moves: lastSummary.moves, wrongAttempts: lastSummary.wrongAttempts,
+        badges: lastSummary.badges.map(function (x) { return { label: x.label, earned: x.earned }; })
+      } : null,
+      record: rec(),
+      animating: !!animating,
+      restartArmed: !!restartArmed
+    };
+  }
+  function badgesHook() {
+    if (lastSummary) {
+      return { count: lastSummary.count, xp: lastSummary.xp, xpAwarded: lastSummary.xpAwarded,
+        items: lastSummary.badges.map(function (x) { return { label: x.label, earned: x.earned }; }) };
+    }
+    var r = rec();
+    return { count: totalBadges(r), xp: 0, items: [], missions: missionsInfo() };
   }
 
   var API = {
-    render: render, setApp: setApp, start: start,
-    /* 测试出口 */
-    _levels: LEVELS, _kinds: KINDS, _kindsFor: kindsFor, _kindById: kindById,
-    _okNeed: OK_NEED, _wbMax: WB_MAX,
-    _split: split, _join: join,
-    _make: makeQ, _rec: rec, _okCount: okCount, _mastered: masteredCount, _noteOk: noteOk,
-    _miss: noteMiss, _clearMiss: clearMiss, _buildRound: buildRound,
-    _packOpts: packOpts, _placeOpts: placeOpts, _numOpts: numberOpts,
-    _live: function () { return live; },
-    _waterMax: WATER_MAX, _rise: riseWater, _lower: lowerWater, _stopWater: stopWater,
-    _answer: answer, _finish: finish, _rightLabel: rightLabel
+    render: render,
+    setApp: setApp,
+    _missions: missionsInfo,
+    _rec: rec,
+    _start: function (id) { var ok = startLevel(id); return ok ? stateView() : false; },
+    _run: runView,
+    _state: pageState,
+    _act: function (name) { var res = act(name); return res && res.ok ? stateView() : false; },
+    _move: function (type) { var res = move(type); return res && res.ok ? stateView() : false; },
+    _undo: function () { var ok = undoAction(); return ok ? stateView() : false; },
+    _verify: verify,
+    _skipAnim: function () { skipAnim(); return pageState(); },
+    _badges: badgesHook,
+    _isAnimating: function () { return !!animating; },
+    _wrongAttempts: function () {
+      return {
+        run: run ? Math.max(0, int(run.wrongAttempts, 0)) : 0,
+        stats: Math.max(0, int(rec().stats.wrong, 0)),
+        moves: run ? Math.max(0, int(run.moves, 0)) : 0,
+        undoDepth: undoStack.length
+      };
+    },
+    _stampMs: STAMP_MS,
+    _back: function () { backToList(); return pageState(); },
+    _replay: function () { var ok = replayLevel(); return ok ? stateView() : false; },
+    _next: function () { var ok = goNextLevel(); return ok ? stateView() : false; },
+    _restart: function () { var ok = restartLevel(); return ok ? stateView() : false; },
+    _debug: function () {
+      return {
+        dataReady: !!PD(),
+        undo: "deep-clone run snapshot stack before each successful action; undo restores previous run quantities and moves but PRESERVES run.wrongAttempts; stats.wrong never rolls back",
+        wrongAttemptsPreserved: true,
+        restartConfirm: "DOM #pfRestart arms with first click (确认重来？再点一次) + #pfRestartCancel / any other action / back cancels; second click resets; _restart() hook resets directly",
+        loosePrimary: "#pfLooseBtn (44px) moves 1 loose; tokens grouped 10 per .pf-tray (max 17 + +N), visual 31px with extended hit area; full tray shows 满 10 只啦，可以封 1 笼",
+        moves: "run.moves from PlaceData (verifyShip not counted)",
+        stampMs: STAMP_MS,
+        activePersisted: "state.place.active = {levelId, run, undoStack}",
+        levels: levels().map(function (L) { return { id: L.id, optimalMoves: L.optimalMoves, parMoves: L.parMoves }; })
+      };
+    }
   };
   if (typeof window !== "undefined") window.Place = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;

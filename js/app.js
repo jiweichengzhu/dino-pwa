@@ -373,7 +373,7 @@
     var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
       T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
       T("btnSandbox", "🏝️", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
-    var gLearn = T("btnPlace", "📦", "打包成十", "十个一装成一笼", "orange") +
+    var gLearn = T("btnPlace", "📦", "打包工厂", "十只一笼 · 十笼一箱 · 拆封发货", "orange") +
       T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
       T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
       T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
