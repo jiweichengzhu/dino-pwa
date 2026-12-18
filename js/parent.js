@@ -61,6 +61,23 @@
           statCell("数学正确率", S.domainAccuracy("math") + "%") +
           statCell("阅读正确率", S.domainAccuracy("reading") + "%") +
         "</div>" +
+        (function () {
+          var fw = (st.foodweb && typeof st.foodweb === "object") ? st.foodweb : null;
+          var fs = (fw && fw.stats && typeof fw.stats === "object") ? fw.stats : null;
+          var fe = (fs && fs.estimate) || { n: 0, ok: 0 };
+          var fc = (fs && fs.causal) || { n: 0, ok: 0 };
+          var fb = fs ? (parseInt(fs.badges, 10) || 0) : 0;
+          if (!fb && fw && fw.missions && typeof fw.missions === "object") {
+            Object.keys(fw.missions).forEach(function (k) {
+              var mp = fw.missions[k];
+              if (mp && mp.done) fb += Math.max(0, Math.min(3, parseInt(mp.bestBadges, 10) || 0));
+            });
+          }
+          return '<div class="fw-parent-line" id="fwParentLine">🔗 食物链挑战：估算 ' +
+            (parseInt(fe.ok, 10) || 0) + "/" + (parseInt(fe.n, 10) || 0) +
+            " · 因果推理 " + (parseInt(fc.ok, 10) || 0) + "/" + (parseInt(fc.n, 10) || 0) +
+            " · 生态徽章 " + fb + "/15</div>";
+        })() +
         '<div class="sub" style="margin-top:8px;text-align:left">建议围绕「读懂一段话 → 想清楚问题 → 自己找答案」来使用本应用；星星与装备只是奖励，真正的成长在阅读与思考。</div>' +
       "</div>" +
       '<div class="card">' +
@@ -216,7 +233,7 @@
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包成十"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
-    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
+    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏆 恐龙运动会"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
     ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];

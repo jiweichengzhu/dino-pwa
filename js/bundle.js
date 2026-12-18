@@ -14574,6 +14574,539 @@
 })(this);
 
 ;
+/* ===== 食物链「生态救援挑战」数据与题组（v161）=====
+ * 纯数据 + 纯函数，不碰 DOM / THREE / Store。
+ * 推演物理仍然完全沿用 js/foodweb.js 的 stepYearDetailed：
+ *   GRAZE_HPY = 1.15（1 只草食龙一年约吃 1.15 株草）
+ *   HUNT_CPY  = 1.10（1 只肉食龙一年约捕 1.10 只草食龙）
+ * 规则卡面向孩子按「1 株 / 1 只」估算，避免把近似规则说成 2 倍。
+ * 对外 window.FoodWebData（Node 侧 module.exports 同对象）。
+ */
+(function (root) {
+  "use strict";
+
+  /* ---------- 规则卡 ---------- */
+  var RULES = [
+    {
+      id: "grass", icon: "🌿", title: "草养草食龙",
+      text: "1 只草食龙一年大约吃 1 株草；草不够，草食龙就吃不饱、生得少。"
+    },
+    {
+      id: "hunt", icon: "🦖", title: "肉食龙吃草食龙",
+      text: "1 只肉食龙一年大约捕 1 只草食龙；草食龙太少，肉食龙也会饿肚子。"
+    },
+    {
+      id: "weather", icon: "☀️", title: "天气管草",
+      text: "植物靠阳光和雨水生长，春夏长得快、冬天几乎不长；太干或太阴，草几乎长不快。"
+    },
+    {
+      id: "balance", icon: "⚖️", title: "太多也会失衡",
+      text: "草食龙太多会把草吃光；草没了，草食龙也会跟着挨饿。"
+    }
+  ];
+  RULES.forEach(function (r) { RULES[r.id] = r; });
+
+  /* ---------- 生态行动（每点 1 生态行动点） ---------- */
+  var ACTIONS = [
+    { id: "plant", name: "补种", icon: "🌱", delta: { plants: 5 }, cost: 1, desc: "补种 5 株植物（花 1 行动点）" },
+    { id: "herb_in", name: "放归草食龙", icon: "🦕", delta: { herb: 2 }, cost: 1, desc: "放归 2 只草食龙（花 1 行动点）" },
+    { id: "herb_out", name: "迁出草食龙", icon: "🚶", delta: { herb: -2 }, cost: 1, desc: "迁出 2 只草食龙（花 1 行动点）" },
+    { id: "carn_in", name: "引入肉食龙", icon: "🦖", delta: { carn: 1 }, cost: 1, desc: "引入 1 只肉食龙（花 1 行动点）" },
+    { id: "carn_out", name: "迁出肉食龙", icon: "🧳", delta: { carn: -1 }, cost: 1, desc: "迁出 1 只肉食龙（花 1 行动点）" }
+  ];
+  ACTIONS.forEach(function (a) { ACTIONS[a.id] = a; });
+
+  function cl(rain, sun, label, sky) { return { rain: rain, sun: sun, label: label, sky: sky }; }
+  var NICE = cl(0.65, 0.68, "风调雨顺", "nice");
+  var DRY = cl(0.12, 0.86, "干旱晴朗", "sun");
+  var RAINY = cl(0.82, 0.28, "多雨阴天", "rain");
+  var WIND = cl(0.45, 0.55, "忽晴忽雨", "wind");
+
+  /* ---------- 5 个递进任务 ----------
+   * optimalActions 已用真实 _stepYearDetailed 穷举验证：
+   *   全部放在第 1 年之前使用可行；逐个年份各用 1 个也可行；
+   *   每个任务的 optimalActions.length 都是该关最少行动数。
+   * optimalPlan 给前端/测试一个「每年用了哪些行动」的最优示例。
+   */
+  var MISSIONS = [
+    {
+      id: "grass_breakfast", name: "草原早餐", icon: "🌾", subtitle: "先让小草够草食龙吃",
+      story: "营地边的草原上只有 14 株草，却住着 5 只草食龙。草会被吃掉，也会重新长出来。用 2 点生态行动点，让 3 年后的草原既有足够的草，也有足够的草食龙。",
+      ruleTitle: "新规则：草养草食龙",
+      ruleText: "1 只草食龙一年大约吃 1 株草；植物靠阳光和雨水生长，春夏长得快，冬天几乎不长。",
+      years: 3, initial: { plants: 14, herb: 5, carn: 0 }, budget: 2,
+      actions: ["plant", "herb_in"],
+      climates: [
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.65, 0.68, "风调雨顺", "nice")
+      ],
+      goal: { minPlants: 28, minHerb: 8, minCarn: 0, noExtinct: true },
+      goalText: "3 年后：草 ≥ 28 株，草食龙 ≥ 8 只（2 点行动点要省着用）",
+      optimalActions: ["plant", "plant"],
+      optimalPlan: [["plant"], ["plant"], []],
+      xp: 2
+    },
+    {
+      id: "drought_year", name: "干旱年来袭", icon: "🌵", subtitle: "提前为连续干旱做准备",
+      story: "今年风调雨顺，可是接下来两年会非常干旱：草长得慢，草食龙却还要吃草。带上 3 点行动点，帮草原撑过旱年。",
+      ruleTitle: "新规则：天气会管草",
+      ruleText: "天气干旱时草几乎长不快；多雨阴天阳光不足，草也长得慢。看天气预报，提前调整草和草食龙的数量。",
+      years: 3, initial: { plants: 18, herb: 6, carn: 0 }, budget: 3,
+      actions: ["plant", "herb_in", "herb_out"],
+      climates: [
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.12, 0.86, "干旱晴朗", "sun"),
+        cl(0.12, 0.86, "干旱晴朗", "sun")
+      ],
+      goal: { minPlants: 16, minHerb: 7, minCarn: 0, noExtinct: true },
+      goalText: "3 年后：草 ≥ 16 株，草食龙 ≥ 7 只（撑过连续干旱）",
+      optimalActions: ["herb_out", "plant"],
+      optimalPlan: [["herb_out", "plant"], [], []],
+      xp: 2
+    },
+    {
+      id: "carnivore_arrives", name: "肉食龙来了", icon: "🦖", subtitle: "把肉食龙请回来，让三者共存",
+      story: "草原上的草食龙越来越多了，生态里还缺一位捕食者——肉食龙。用 3 点行动点，让草、草食龙和肉食龙一起生活 3 年。",
+      ruleTitle: "新规则：肉食龙吃草食龙",
+      ruleText: "1 只肉食龙一年大约捕 1 只草食龙；草食龙太少，肉食龙也会饿肚子。草、草食龙、肉食龙要互相平衡。",
+      years: 3, initial: { plants: 22, herb: 8, carn: 0 }, budget: 3,
+      actions: ["plant", "herb_in", "herb_out", "carn_in", "carn_out"],
+      climates: [
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.65, 0.68, "风调雨顺", "nice")
+      ],
+      goal: { minPlants: 20, minHerb: 8, minCarn: 1, noExtinct: true },
+      goalText: "3 年后：草 ≥ 20 株，草食龙 ≥ 8 只，肉食龙 ≥ 1 只（三者共存）",
+      optimalActions: ["carn_in", "plant"],
+      optimalPlan: [["carn_in", "plant"], [], []],
+      xp: 2
+    },
+    {
+      id: "too_many_herbivores", name: "太多了怎么办", icon: "🦕", subtitle: "草食龙太多，草会被吃光",
+      story: "岛上突然来了好多草食龙：10 只草食龙只有 20 株草。它们会越生越多，把草吃光，最后一起挨饿。用 3 点行动点帮草原减减压。",
+      ruleTitle: "新规则：太多也会失衡",
+      ruleText: "草食龙太多会把草吃光；草不够，草食龙就吃不饱、生得少。有时候迁出一些草食龙，也是在保护它们。",
+      years: 3, initial: { plants: 20, herb: 10, carn: 0 }, budget: 3,
+      actions: ["plant", "herb_in", "herb_out", "carn_in", "carn_out"],
+      climates: [
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.65, 0.68, "风调雨顺", "nice"),
+        cl(0.65, 0.68, "风调雨顺", "nice")
+      ],
+      goal: { minPlants: 12, minHerb: 8, minCarn: 0, noExtinct: true },
+      goalText: "3 年后：草 ≥ 12 株，草食龙 ≥ 8 只（别让草被吃光）",
+      optimalActions: ["herb_out", "herb_out"],
+      optimalPlan: [["herb_out", "herb_out"], [], []],
+      xp: 2
+    },
+    {
+      id: "island_recovery", name: "荒岛恢复", icon: "🏝️", subtitle: "用最少的行动点救回整座岛",
+      story: "一座荒岛快要撑不住了：只剩 10 株草、3 只草食龙和 1 只肉食龙，接下来的天气还有干旱、忽晴忽雨、多雨阴天和风调雨顺。4 年里用 3 点行动点把三者恢复起来。",
+      ruleTitle: "新规则：荒岛恢复",
+      ruleText: "把前面学到的规则都用上：算清草够不够、天气会怎样、每种动物还剩多少，再决定把行动点花在哪一年。",
+      years: 4, initial: { plants: 10, herb: 3, carn: 1 }, budget: 3,
+      actions: ["plant", "herb_in", "herb_out", "carn_in", "carn_out"],
+      climates: [
+        cl(0.12, 0.86, "干旱晴朗", "sun"),
+        cl(0.45, 0.55, "忽晴忽雨", "wind"),
+        cl(0.82, 0.28, "多雨阴天", "rain"),
+        cl(0.65, 0.68, "风调雨顺", "nice")
+      ],
+      goal: { minPlants: 17, minHerb: 6, minCarn: 1, noExtinct: true },
+      goalText: "4 年后：草 ≥ 17 株，草食龙 ≥ 6 只，肉食龙 ≥ 1 只（三者都恢复）",
+      optimalActions: ["plant", "plant", "herb_in"],
+      optimalPlan: [["plant", "plant", "herb_in"], [], [], []],
+      xp: 2
+    }
+  ];
+  MISSIONS.forEach(function (m) { MISSIONS[m.id] = m; });
+  var MISSION_IDS = MISSIONS.map(function (m) { return m.id; });
+
+  /* ================= 纯函数工具 ================= */
+  function isFiniteNum(v) { return typeof v === "number" && isFinite(v); }
+  function toInt(v) { var n = Number(v); return isFinite(n) ? Math.max(0, Math.round(n)) : 0; }
+  function toCounts(x) {
+    if (!x || typeof x !== "object") return { plants: 0, herb: 0, carn: 0 };
+    var src = (x.after && typeof x.after === "object") ? x.after
+      : ((x.state && typeof x.state === "object") ? x.state : x);
+    return { plants: toInt(src.plants), herb: toInt(src.herb), carn: toInt(src.carn) };
+  }
+  function hashStr(str) {
+    var h = 2166136261, s = String(str == null ? "" : str);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function shuffleDeterministic(arr, seed) {
+    var out = arr.slice(), rnd = mulberry32(hashStr(seed || "foodweb"));
+    for (var i = out.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = out[i]; out[i] = out[j]; out[j] = t;
+    }
+    return out;
+  }
+  function requiredSpecies(goal) {
+    goal = goal || {};
+    var req = [];
+    if ((goal.minPlants || 0) > 0) req.push("plants");
+    if ((goal.minHerb || 0) > 0) req.push("herb");
+    if ((goal.minCarn || 0) > 0) req.push("carn");
+    return req;
+  }
+  var SPECIES_NAME = { plants: "植物", herb: "草食龙", carn: "肉食龙" };
+  var SPECIES_ICON = { plants: "🌿", herb: "🦕", carn: "🦖" };
+
+  /* ---------- 目标判定 ---------- */
+  function evaluateGoal(mission, state, yearIdx, history) {
+    mission = mission || {};
+    var goal = mission.goal || {};
+    var years = (mission.years != null && mission.years > 0) ? mission.years : 1;
+    var finalYear = !isFiniteNum(yearIdx) || yearIdx >= years - 1;
+    var cur = toCounts(state);
+    var hist = Array.isArray(history) ? history : [];
+    var initial = toCounts(mission.initial || {});
+    var req = requiredSpecies(goal);
+    var everPos = {}, extinctAt = {};
+    req.forEach(function (k) { everPos[k] = (initial[k] || 0) > 0; });
+    hist.forEach(function (h, idx) {
+      var c = toCounts(h);
+      req.forEach(function (k) {
+        if (c[k] > 0) everPos[k] = true;
+        else if (c[k] <= 0 && everPos[k] && extinctAt[k] == null) extinctAt[k] = idx + 1;
+      });
+    });
+    req.forEach(function (k) {
+      if (cur[k] > 0) everPos[k] = true;
+      else if (cur[k] <= 0 && everPos[k] && extinctAt[k] == null) extinctAt[k] = hist.length || years;
+    });
+
+    var reasons = [];
+    Object.keys(extinctAt).forEach(function (k) {
+      reasons.push((SPECIES_ICON[k] || "") + " " + SPECIES_NAME[k] + " 在第 " + extinctAt[k] + " 年灭绝了（不能让" + SPECIES_NAME[k] + "灭绝）");
+    });
+    var shortfalls = [];
+    if ((goal.minPlants || 0) > 0 && cur.plants < goal.minPlants) {
+      shortfalls.push("第 " + years + " 年结束时草只有 " + cur.plants + " 株，目标至少 " + goal.minPlants + " 株");
+    }
+    if ((goal.minHerb || 0) > 0 && cur.herb < goal.minHerb) {
+      shortfalls.push("第 " + years + " 年结束时草食龙只有 " + cur.herb + " 只，目标至少 " + goal.minHerb + " 只");
+    }
+    if ((goal.minCarn || 0) > 0 && cur.carn < goal.minCarn) {
+      shortfalls.push("第 " + years + " 年结束时肉食龙只有 " + cur.carn + " 只，目标至少 " + goal.minCarn + " 只");
+    }
+
+    var failed = false, met = false;
+    if (finalYear) {
+      if (shortfalls.length) reasons = reasons.concat(shortfalls);
+      failed = reasons.length > 0;
+      met = !failed && shortfalls.length === 0;
+    } else {
+      failed = Object.keys(extinctAt).length > 0;
+      met = false;
+    }
+    if (!finalYear && !failed) reasons = [];
+
+    var effYear = isFiniteNum(yearIdx) ? Math.max(0, Math.min(years - 1, Math.floor(yearIdx))) : years - 1;
+    var parts = [];
+    if ((goal.minPlants || 0) > 0) parts.push("🌿 " + cur.plants + "/" + goal.minPlants);
+    if ((goal.minHerb || 0) > 0) parts.push("🦕 " + cur.herb + "/" + goal.minHerb);
+    if ((goal.minCarn || 0) > 0) parts.push("🦖 " + cur.carn + "/" + goal.minCarn);
+    if (!parts.length) parts.push("🌿 " + cur.plants + " · 🦕 " + cur.herb + " · 🦖 " + cur.carn);
+    var progressText = "第 " + (effYear + 1) + " 年：" + parts.join(" · ");
+
+    return { met: met, failed: failed, reasons: reasons, progressText: progressText };
+  }
+
+  /* ---------- 生态徽章（达标 1 + 零灭绝/省行动点 1 + 最优干预 1；失败 0） ---------- */
+  function countActionsUsed(actionsUsed) {
+    if (Array.isArray(actionsUsed)) return actionsUsed.length;
+    if (typeof actionsUsed === "number" && isFinite(actionsUsed)) return Math.max(0, Math.floor(actionsUsed));
+    if (actionsUsed && typeof actionsUsed === "object") {
+      var n = 0;
+      Object.keys(actionsUsed).forEach(function (k) {
+        var v = actionsUsed[k];
+        if (Array.isArray(v)) n += v.length;
+        else if (typeof v === "number" && isFinite(v)) n += Math.max(0, Math.floor(v));
+      });
+      return n;
+    }
+    return 0;
+  }
+  function computeBadges(mission, run) {
+    run = run || {};
+    mission = mission || {};
+    var hist = Array.isArray(run.history) ? run.history : [];
+    var finalState = run.finalState;
+    if (!finalState) finalState = hist.length ? toCounts(hist[hist.length - 1]) : { plants: 0, herb: 0, carn: 0 };
+    var finalCounts = toCounts(finalState);
+    var years = (mission.years != null && mission.years > 0) ? mission.years : 1;
+    var goalRes = evaluateGoal(mission, finalCounts, years - 1, hist);
+    if (!goalRes.met) return { count: 0, badges: [], xp: 0 };
+
+    // 零灭绝：曾经出现过的物种（初始 >0 或中途 >0）不能在任何一年变成 0
+    var init = toCounts(mission.initial || {});
+    var keys = ["plants", "herb", "carn"];
+    var ever = {}, wentExtinct = false;
+    keys.forEach(function (k) { ever[k] = (init[k] || 0) > 0; });
+    hist.forEach(function (h) {
+      var c = toCounts(h);
+      keys.forEach(function (k) {
+        if (c[k] > 0) ever[k] = true;
+        else if (c[k] <= 0 && ever[k]) wentExtinct = true;
+      });
+    });
+    keys.forEach(function (k) {
+      if (finalCounts[k] > 0) ever[k] = true;
+      else if (finalCounts[k] <= 0 && ever[k]) wentExtinct = true;
+    });
+
+    var used = countActionsUsed(run.actionsUsed);
+    var saved = used < ((mission.budget != null) ? mission.budget : 0);
+    var badges = ["达标"];
+    if (!wentExtinct) badges.push("零灭绝");
+    else if (saved) badges.push("省行动点");
+    var optCount = Array.isArray(mission.optimalActions) ? mission.optimalActions.length
+      : Math.max(0, Number(mission.optimalActions) || 0);
+    if (optCount > 0 && used <= optCount) badges.push("最优干预");
+    if (badges.length > 3) badges = badges.slice(0, 3);
+    return { count: badges.length, badges: badges, xp: (mission.xp != null ? mission.xp : 2) };
+  }
+
+  /* ---------- 题目工具 ---------- */
+  function makeNumericOpts(correct, maxVal, spread, seed) {
+    correct = Math.max(0, Math.round(correct));
+    var vals = [correct];
+    var sp = spread || 3;
+    for (var k = 1; vals.length < 4 && k < 80; k++) {
+      var hi = correct + sp * k, lo = correct - sp * k;
+      if ((maxVal == null || hi <= maxVal) && vals.indexOf(hi) === -1) vals.push(hi);
+      if (vals.length < 4 && lo >= 0 && (maxVal == null || lo <= maxVal) && vals.indexOf(lo) === -1) vals.push(lo);
+    }
+    for (var step = 1; vals.length < 4 && step < 200; step++) {
+      var c1 = correct + step;
+      if ((maxVal == null || c1 <= maxVal) && vals.indexOf(c1) === -1) vals.push(c1);
+      if (vals.length >= 4) break;
+      var c2 = correct - step;
+      if (c2 >= 0 && (maxVal == null || c2 <= maxVal) && vals.indexOf(c2) === -1) vals.push(c2);
+    }
+    var shuffled = shuffleDeterministic(vals, seed);
+    return shuffled.map(function (v) { return { text: String(v), ok: v === correct }; });
+  }
+  function numericQuestion(prompt, correct, optsCfg, explain, kind, domain) {
+    var opts = makeNumericOpts(correct, optsCfg.maxVal, optsCfg.spread, optsCfg.seed);
+    return {
+      prompt: prompt, opts: opts, explain: explain, kind: kind,
+      domain: domain || "math", answer: Math.max(0, Math.round(correct))
+    };
+  }
+
+  /* ---------- 每年 1 道预测/估算题（1–2 年级 / 3+ 两档） ---------- */
+  /* v161c：低年级所有题至少两步，答案不直接出现在题面数字里，所有数字/结果 0–20，选项间距≥3 */
+  function makePrediction(mission, yearIdx, before, climate, after, gradeLevel) {
+    var b = toCounts(before);
+    var a = toCounts(after);
+    var grade = Math.max(1, Math.floor(Number(gradeLevel) || 1));
+    var low = grade <= 2;
+    var yi = isFiniteNum(yearIdx) ? Math.max(0, Math.floor(yearIdx)) : 0;
+    var afterObj = (after && typeof after === "object") ? after : {};
+
+    if (low) {
+      var X = b.plants, Y = b.herb, C = b.carn;
+      function plantsLeft() {
+        if (Y > 0 && X > 0 && X <= 20 && Y <= 20) {
+          var ans = X - Y;
+          if (ans >= 1 && ans <= 20 && ans !== X && ans !== Y && ans !== 2 * Y) {
+            var prompt = "草地有 " + X + " 株草，" + Y + " 只草食龙，每只一年大约吃一株草。先不算新长出来的草，大约还剩多少株草？";
+            var explain = "每只草食龙先吃掉一株，" + Y + " 只一共吃掉 " + Y + " 株；再用 " + X + " - " + Y + " = " + ans + " 株。想一想少算了哪一步：如果少算“先减去被吃掉的部分”，就会选错。";
+            return numericQuestion(prompt, ans, { maxVal: 20, spread: 3, seed: prompt + "|plants_left" }, explain, "plants_left", "math");
+          }
+        }
+        return null;
+      }
+      function twoYear() {
+        if (Y > 0 && Y <= 10) {
+          var ans = 2 * Y;
+          if (ans <= 20 && ans !== Y) {
+            var prompt = Y + " 只草食龙，每只一年大约吃一株草，两年大约要吃掉多少株草？";
+            var explain = "每只一年吃一株，两年就是每只吃两株；" + Y + " 只就是 " + Y + " × 2 = " + ans + " 株。想一想少算了哪一步：如果少算了“两年要乘 2”，就会只选 " + Y + "。";
+            return numericQuestion(prompt, ans, { maxVal: 20, spread: 3, seed: prompt + "|two_year" }, explain, "two_year", "math");
+          }
+        }
+        if (Y > 10 && Y <= 20) {
+          var m = (Y === 20) ? 9 : 10;
+          var ans2 = 2 * m;
+          if (ans2 <= 20 && ans2 !== Y && ans2 !== m) {
+            var prompt2 = "草地有 " + Y + " 只草食龙。先看其中 " + m + " 只：每只一年大约吃一株草，这 " + m + " 只两年大约要吃掉多少株草？";
+            var explain2 = "每只一年吃一株，两年就是每只吃两株；" + m + " 只就是 " + m + " × 2 = " + ans2 + " 株。想一想少算了哪一步：如果少算了“两年要乘 2”，就会选错。";
+            return numericQuestion(prompt2, ans2, { maxVal: 20, spread: 3, seed: prompt2 + "|two_year_sub" }, explain2, "two_year", "math");
+          }
+        }
+        if (Y > 20) {
+          // 极端状态的保底：先看 9 只，两年共 18 株；不把 >20 的数字放进题面
+          var prompt3 = "草地上的草食龙很多。先看其中 9 只：每只一年大约吃一株草，这 9 只两年大约要吃掉多少株草？";
+          var explain3 = "每只一年吃一株，两年就是每只吃两株；9 只就是 9 × 2 = 18 株。想一想少算了哪一步：如果少算了“两年要乘 2”，就会选错。";
+          return numericQuestion(prompt3, 18, { maxVal: 20, spread: 3, seed: prompt3 + "|two_year_fallback" }, explain3, "two_year", "math");
+        }
+        return null;
+      }
+      function carnLeft() {
+        if (C > 0 && Y > 20) {
+          // 极端状态保底：用 18 只草食龙演示 1 只肉食龙捕 1 只
+          var promptC0 = "草地上的草食龙很多。先看其中 18 只：一只肉食龙一年大约捕一只草食龙，大约还剩多少只？";
+          var explainC0 = "先减去被肉食龙捕走的一只：18 - 1 = 17 只。想一想少算了哪一步：如果少算了“减去被捕走的一只”，就会选错。";
+          return numericQuestion(promptC0, 17, { maxVal: 20, spread: 3, seed: promptC0 + "|carn_fallback" }, explainC0, "carn_left", "math");
+        }
+        if (C === 1 && Y >= 2 && Y <= 20) {
+          var ans = Y - 1;
+          if (ans >= 0 && ans <= 20 && ans !== Y) {
+            var prompt = Y + " 只草食龙，一只肉食龙一年大约捕一只草食龙，大约还剩多少只草食龙？";
+            var explain = "先看肉食龙捕走一只：用 " + Y + " - 1 = " + ans + " 只。想一想少算了哪一步：如果少算了“减去被肉食龙捕走的一只”，就会选错。";
+            return numericQuestion(prompt, ans, { maxVal: 20, spread: 3, seed: prompt + "|carn_left" }, explain, "carn_left", "math");
+          }
+        }
+        return null;
+      }
+      function enough() {
+        if (X > 0 && Y > 0 && X <= 20 && Y <= 20) {
+          var diff = X - Y, isEnough = diff >= 0, D = Math.abs(diff);
+          if (D === X || D === Y) return null;
+          var vals = [D];
+          for (var k = 1; vals.length < 4 && k <= 20; k++) {
+            var up = D + 3 * k, dn = D - 3 * k;
+            if (up <= 20 && vals.indexOf(up) === -1) vals.push(up);
+            if (vals.length < 4 && dn >= 0 && vals.indexOf(dn) === -1) vals.push(dn);
+          }
+          if (vals.length < 4) return null;
+          var prompt = "草地有 " + X + " 株草，" + Y + " 只草食龙，每只一年大约吃一株草。先不算新长出来的草，够不够？";
+          var raw = [{ v: D, text: (isEnough ? "够，还剩 " : "不够，还差 ") + D + " 株", ok: true }];
+          var idx = 0;
+          vals.forEach(function (v) {
+            if (v === D) return;
+            var label = (idx % 2 === 0) ? (isEnough ? "够，还剩 " : "不够，还差 ") : (isEnough ? "不够，还差 " : "够，还剩 ");
+            raw.push({ v: v, text: label + v + " 株", ok: false });
+            idx++;
+          });
+          var shuffled = shuffleDeterministic(raw, prompt + "|enough");
+          var explain = "先比一比草和草食龙谁多：每只吃一株就要吃掉 " + Y + " 株，再算 " + X + " 和 " + Y + " 的差是 " + D + " 株，所以" + (isEnough ? "够" : "不够") + "。想一想少算了哪一步：如果只比较不计算差数，就会选错。";
+          return { prompt: prompt, opts: shuffled.map(function (o) { return { text: o.text, ok: o.ok }; }), explain: explain, kind: "enough", domain: "math", answer: D };
+        }
+        return null;
+      }
+      var order = (yi % 2 === 0) ? ["plants_left", "two_year", "carn_left", "enough"] : ["two_year", "plants_left", "carn_left", "enough"];
+      if (C === 1 && yi % 3 === 2) order = ["carn_left", "plants_left", "two_year", "enough"];
+      var builders = { plants_left: plantsLeft, two_year: twoYear, carn_left: carnLeft, enough: enough };
+      for (var oi = 0; oi < order.length; oi++) {
+        var q = builders[order[oi]]();
+        if (q) return q;
+      }
+      // 最终保底：用当前草量做语境，两只（或三只）草食龙两年吃多少株；答案不在题面数字里
+      var visX = (X > 0 && X <= 20) ? X : 20;
+      var kHerb = (X === 4) ? 3 : 2;
+      var kWord = (kHerb === 3) ? "三" : "两";
+      var fbAns = kHerb * 2;
+      var fbPrompt = (X > 0 && X <= 20)
+        ? ("草地有 " + X + " 株草。如果有" + kWord + "只草食龙，每只一年大约吃一株草，" + kWord + "只两年大约要吃掉多少株草？")
+        : "草地上的草很多。先看其中 20 株：如果有两只草食龙，每只一年大约吃一株草，两只两年大约要吃掉多少株草？";
+      var fbExplain = "每只一年吃一株，两年就是每只吃两株；" + kHerb + " 只就是 " + kHerb + " × 2 = " + fbAns + " 株。想一想少算了哪一步：如果少算了“两年要乘 2”，就会选错。";
+      return numericQuestion(fbPrompt, fbAns, { maxVal: 20, spread: 3, seed: fbPrompt + "|faq" }, fbExplain, "two_year", "math");
+    }
+
+    // 3 年级以上：两步估算/净变化
+    var A = isFiniteNum(afterObj.grew) ? Math.round(afterObj.grew) : Math.max(0, a.plants - b.plants);
+    var B = isFiniteNum(afterObj.eatenByHerb) ? Math.round(afterObj.eatenByHerb) : Math.min(b.plants, b.herb);
+    var bornH = isFiniteNum(afterObj.bornH) ? Math.round(afterObj.bornH) : 0;
+    var lossH = (isFiniteNum(afterObj.diedH) ? Math.round(afterObj.diedH) : 0) +
+      (isFiniteNum(afterObj.eatenByCarn) ? Math.round(afterObj.eatenByCarn) : 0);
+    if (b.carn > 0 && yi % 2 === 1 && (bornH + lossH) > 0) {
+      var diffH = bornH - lossH, dirH = diffH >= 0 ? "增加" : "减少", ansH = Math.abs(diffH);
+      var promptH = "第 " + (yi + 1) + " 年：按今年的天气和数量估算，草食龙大约出生 " + bornH + " 只，死亡和被肉食龙吃掉的约 " + lossH + " 只。草食龙的数量大约" + dirH + "多少只？";
+      var explainH = "先看新生 " + bornH + " 只，再减去损失 " + lossH + " 只：" + bornH + " - " + lossH + " = " + diffH + "，所以" + dirH + " " + ansH + " 只。想一想少算了哪一步：如果少算了“减去死亡和被吃掉”，就会选错。";
+      return numericQuestion(promptH, ansH, { maxVal: null, spread: ansH >= 20 ? 5 : 3, seed: promptH + "|net_herb" }, explainH, "net_herb", "math");
+    }
+    var diff = A - B, dir = diff >= 0 ? "增加" : "减少", ans = Math.abs(diff);
+    var promptP = "第 " + (yi + 1) + " 年：按今年的天气和数量估算，草大约长出 " + A + " 株，又被草食龙吃掉约 " + B + " 株。草大约" + dir + "多少株？";
+    var explainP = "先算长出 " + A + " 株，再减去被吃掉的 " + B + " 株：" + A + " - " + B + " = " + diff + "，所以" + dir + " " + ans + " 株。想一想少算了哪一步：如果少算了“减去被吃掉的部分”，就会选错。";
+    return numericQuestion(promptP, ans, { maxVal: null, spread: ans >= 20 ? 5 : 3, seed: promptP + "|net_plants" }, explainP, "net_plants", "math");
+  }
+
+  /* ---------- 失败/点「为什么」时的 3 选 1 因果归因 ---------- */
+  var WHY_LABELS = {
+    grass_short: "草不够吃，草食龙挨饿",
+    carn_pressure: "肉食龙捕食太多，草食龙变少",
+    weather_bad: "天气太干或太阴，草长得慢",
+    balanced: "草和猎物都够，生态比较平衡"
+  };
+  function makeWhy(mission, yearIdx, before, climate, after, sim) {
+    var b = toCounts(before), a = toCounts(after);
+    var cl = (climate && typeof climate === "object") ? climate : {};
+    var s = (sim && typeof sim === "object") ? sim : ((after && typeof after === "object") ? after : {});
+    function metric(k) {
+      if (s && isFiniteNum(s[k])) return Number(s[k]);
+      if (after && isFiniteNum(after[k])) return Number(after[k]);
+      return 0;
+    }
+    var grew = metric("grew"), eatenH = metric("eatenByHerb"), eatenC = metric("eatenByCarn");
+    var diedH = metric("diedH"), bornH = metric("bornH");
+    var rain = isFiniteNum(cl.rain) ? Number(cl.rain) : 0.6;
+    var sun = isFiniteNum(cl.sun) ? Number(cl.sun) : 0.6;
+    var weatherBad = rain < 0.30 || sun < 0.35;
+    var herbDecline = a.herb < b.herb;
+    var carnPressure = b.carn > 0 && eatenC > 0 && herbDecline &&
+      eatenC >= Math.max(1, diedH) &&
+      (eatenC >= (eatenC + diedH) * 0.4 || eatenC >= Math.max(1, bornH));
+    var grassShort = b.herb > 0 && (a.plants <= 4 || grew < eatenH * 0.85 ||
+      (b.plants <= 5 && a.plants <= b.plants && a.herb <= b.herb + 1));
+    var cause = weatherBad ? "weather_bad" : (carnPressure ? "carn_pressure" : (grassShort ? "grass_short" : "balanced"));
+
+    var yearNo = (isFiniteNum(yearIdx) ? Math.max(0, Math.floor(yearIdx)) : 0) + 1;
+    var prompt = "第 " + yearNo + " 年：草 " + b.plants + " → " + a.plants + " 株，草食龙 " + b.herb + " → " + a.herb +
+      " 只，肉食龙 " + b.carn + " → " + a.carn + " 只。为什么会这样？";
+
+    var chain;
+    if (cause === "weather_bad") {
+      chain = "天气" + (cl.label || "不好") + "（雨水 " + Math.round(rain * 100) + "%、阳光 " + Math.round(sun * 100) +
+        "%）→ 草长得慢（约长 " + Math.round(grew) + " 株）→ 草食龙 " + b.herb + " → " + a.herb + " 只";
+    } else if (cause === "carn_pressure") {
+      chain = "肉食龙捕食约 " + Math.round(eatenC) + " 只草食龙 → 草食龙 " + b.herb + " → " + a.herb +
+        " 只 → 草剩下 " + a.plants + " 株";
+    } else if (cause === "grass_short") {
+      chain = "草不够吃（约长 " + Math.round(grew) + " 株、被草食龙吃掉约 " + Math.round(eatenH) +
+        " 株，只剩 " + a.plants + " 株）→ 草食龙吃不饱、生得少 → 草食龙 " + b.herb + " → " + a.herb + " 只";
+    } else {
+      chain = "草长出约 " + Math.round(grew) + " 株，草食龙吃掉约 " + Math.round(eatenH) + " 株，肉食龙捕食约 " +
+        Math.round(eatenC) + " 只 → 草 " + b.plants + "→" + a.plants + " 株、草食龙 " + b.herb + "→" + a.herb +
+        " 只、肉食龙 " + b.carn + "→" + a.carn + " 只，比较平衡";
+    }
+
+    var others = ["grass_short", "carn_pressure", "weather_bad", "balanced"].filter(function (k) { return k !== cause; }).slice(0, 2);
+    var rawOpts = [{ key: cause, text: WHY_LABELS[cause], ok: true }];
+    others.forEach(function (k) { rawOpts.push({ key: k, text: WHY_LABELS[k], ok: false }); });
+    var shuffled = shuffleDeterministic(rawOpts, prompt + "|why|" + cause);
+    var opts = shuffled.map(function (o) { return { text: o.text, ok: o.ok }; });
+    var explain = "先看数字变化最大的一环：" + chain + "。顺着“天气 → 草 → 草食龙 → 肉食龙”想一想，就能找到主要原因。";
+    return { prompt: prompt, opts: opts, chain: chain, explain: explain, kind: "why", domain: "science", answer: cause, cause: cause };
+  }
+
+  var API = {
+    RULES: RULES, ACTIONS: ACTIONS, MISSIONS: MISSIONS, MISSION_IDS: MISSION_IDS,
+    evaluateGoal: evaluateGoal, computeBadges: computeBadges,
+    makePrediction: makePrediction, makeWhy: makeWhy
+  };
+  if (typeof window !== "undefined") window.FoodWebData = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : this);
+
+;
 /* ===== 食物链沙盘（v55：四季 + 天气 + 真实生态推演）=====
  * 玩法：决定放多少植物/草食龙/肉食龙 → 点「过一年」→ 看这片土地按春夏秋冬演一遍。
  *
@@ -14592,7 +15125,7 @@
   var App = null;
   function setApp(a) { App = a; }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
   /* ---------- 环境容量与速率 ----------
@@ -14747,24 +15280,7 @@
   /* 兼容旧接口（属性测试用）：不给天气就按"平均年"算 */
   function stepYear(st) { return stepYearDetailed(st, null); }
 
-  /* ---------- 存档 ---------- */
-  function world() {
-    var s = S.state || (S.state = {});
-    if (!s.foodweb || typeof s.foodweb !== "object") {
-      s.foodweb = {
-        plants: 20, herb: 4, carn: 0, year: 0, history: [],
-        balancedYears: 0, everBalanced: false, seed: (Date.now() % 100000) | 0
-      };
-    }
-    var w = s.foodweb;
-    if (!Array.isArray(w.history)) w.history = [];
-    if (typeof w.seed !== "number") w.seed = 2333;
-    return w;
-  }
-  function save() { if (S.save) S.save(); }
-  function isBalanced(w) { return (w.plants || 0) >= 10 && (w.herb || 0) >= 2 && (w.carn || 0) >= 1; }
-
-  /* ---------- 画面上的个体 ---------- */
+  /* ---------- 画面上的个体（真实数量，不是示意图） ---------- */
   var TOK = { p: "🌿", h: "🦕", c: "🦖" };
   var CAPS = { p: PLANT_CAP, h: HERB_CAP, c: CARN_CAP };
 
@@ -14785,16 +15301,14 @@
   }
   function fieldHTML(g) {
     var html = "";
-    var nP = Math.min(CAPS.p, Math.round(g.plants || 0));
-    var nH = Math.min(CAPS.h, Math.round(g.herb || 0));
-    var nC = Math.min(CAPS.c, Math.round(g.carn || 0));
+    var nP = Math.min(CAPS.p, Math.round(Number(g && g.plants) || 0));
+    var nH = Math.min(CAPS.h, Math.round(Number(g && g.herb) || 0));
+    var nC = Math.min(CAPS.c, Math.round(Number(g && g.carn) || 0));
     for (var i = 0; i < nP; i++) html += tokEl("p", i);
     for (var j = 0; j < nH; j++) html += tokEl("h", j);
     for (var k = 0; k < nC; k++) html += tokEl("c", k);
     return html;
   }
-
-  /* ---------- 天气图层 ---------- */
   function skyHTML(sky) {
     if (sky === "rain") return '<div class="fw-sky fw-sky-rain"></div>';
     if (sky === "snow") return '<div class="fw-sky fw-sky-snow"></div>';
@@ -14804,348 +15318,1530 @@
     return '<div class="fw-sky fw-sky-sun"><i>⛅</i></div>';
   }
 
-  /* ---------- 界面 ---------- */
-  var animating = false, skipFlag = false, phaseTimer = null, liveFinish = null;
-  /* v96：先押后验 —— 只"看"推演是学不到因果的，先押一个数，材料才会打自己的脸 */
-  var guess = null, lastJudge = null;
-  var GUESSES = [
-    { k: "more", label: "草会变多" },
-    { k: "less", label: "草会变少" },
-    { k: "same", label: "差不多" }
-  ];
+  /* ================= v161：🔗 生态救援挑战 ================= */
+  var BEAT_MS = 320;              /* 四季推演每拍停留；4 拍合计 1280ms ≤ 1.5s */
+  var FW_MAX_BADGES = 15;
+  var BADGE_LABELS = ["达标", "零灭绝", "最优干预"];
+  var badgeIcons = { "达标": "🏅", "零灭绝": "🛡️", "省行动点": "💡", "最优干预": "🧠" };
 
+  function num(v, def) { var n = Number(v); return isFinite(n) ? n : (def == null ? 0 : def); }
+  function int(v, def) { return Math.round(num(v, def)); }
+  function objCopy(o) { var r = {}; if (o && typeof o === "object") Object.keys(o).forEach(function (k) { r[k] = o[k]; }); return r; }
+  function sfx(name) { try { if (typeof window !== "undefined" && window.SFX && window.SFX[name]) window.SFX[name](); } catch (e) {} }
+  function save() { try { if (S && S.save) S.save(); } catch (e) {} }
+  function FW() {
+    return (typeof window !== "undefined" && window.FoodWebData) || (root && root.FoodWebData) || null;
+  }
+  function gradeLevel() { return (S && S.state && S.state.gradeLevel) || 1; }
+
+  /* ---------- 数据适配（FoodWebData 可能把表做成数组或按 id 的对象） ---------- */
+  var ACTION_ICON = { plant: "🌱", herb_in: "🦕", herb_out: "📦", carn_in: "🦖", carn_out: "🚚" };
+  var ACTION_NAME = { plant: "补种", herb_in: "放归草食龙", herb_out: "迁出草食龙", carn_in: "引入肉食龙", carn_out: "迁出肉食龙" };
+  var ACTION_FALLBACK = [
+    { id: "plant", name: "补种", icon: "🌱", desc: "植物 +5", cost: 1, delta: { plants: 5 } },
+    { id: "herb_in", name: "放归草食龙", icon: "🦕", desc: "草食龙 +2", cost: 1, delta: { herb: 2 } },
+    { id: "herb_out", name: "迁出草食龙", icon: "📦", desc: "草食龙 -2", cost: 1, delta: { herb: -2 } },
+    { id: "carn_in", name: "引入肉食龙", icon: "🦖", desc: "肉食龙 +1", cost: 1, delta: { carn: 1 } },
+    { id: "carn_out", name: "迁出肉食龙", icon: "🚚", desc: "肉食龙 -1", cost: 1, delta: { carn: -1 } }
+  ];
+  var DELTA_KEY = {
+    plants: "plants", plant: "plants", p: "plants", "植物": "plants", "草": "plants",
+    herb: "herb", herbivore: "herb", h: "herb", "草食龙": "herb", "草食动物": "herb",
+    carn: "carn", carnivore: "carn", c: "carn", "肉食龙": "carn", "肉食动物": "carn"
+  };
+  function actionIdKind(id) {
+    var s = String(id || "");
+    if (s.indexOf("herb") === 0) return "herb";
+    if (s.indexOf("carn") === 0) return "carn";
+    if (s.indexOf("plant") === 0) return "plants";
+    return null;
+  }
+  function listFrom(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(function (x) { return x && typeof x === "object"; }).map(function (x) { return Object.assign({}, x); });
+    if (typeof raw === "object") {
+      return Object.keys(raw).map(function (k) {
+        var v = raw[k];
+        if (v && typeof v === "object") { var o = Object.assign({}, v); if (o.id == null) o.id = k; return o; }
+        return null;
+      }).filter(Boolean);
+    }
+    return [];
+  }
+  function missions() {
+    var D = FW(), raw = D && D.MISSIONS, arr = listFrom(raw);
+    return arr.filter(function (m) { return m && m.id != null; }).map(function (m) {
+      m.id = String(m.id);
+      if (!m.name) m.name = m.id;
+      return m;
+    });
+  }
+  function missionById(id) {
+    var list = missions();
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+    return null;
+  }
+  function actionsAll() {
+    var D = FW(), arr = listFrom(D && D.ACTIONS);
+    if (!arr.length) arr = ACTION_FALLBACK.map(function (x) { return Object.assign({}, x); });
+    return arr.filter(function (a) { return a && a.id != null; }).map(function (a) {
+      var o = Object.assign({}, a); o.id = String(o.id);
+      if (o.cost == null) o.cost = 1;
+      if (!o.name) o.name = ACTION_NAME[o.id] || o.id;
+      if (!o.icon) o.icon = ACTION_ICON[o.id] || "🧰";
+      return o;
+    });
+  }
+  function actionById(id) {
+    var list = actionsAll();
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+    return null;
+  }
+  function actionDelta(a) {
+    var out = { plants: 0, herb: 0, carn: 0 };
+    if (!a) return out;
+    var defKind = actionIdKind(a.id);
+    function add(d) {
+      if (d == null) return;
+      if (typeof d === "number") {
+        var k = DELTA_KEY[a.target || a.stat || a.key || a.resource] || defKind;
+        if (k) out[k] += d;
+      } else if (Array.isArray(d)) {
+        d.forEach(function (x) {
+          if (!x || typeof x !== "object") return;
+          var k2 = DELTA_KEY[x.key || x.target || x.stat || x.kind || x.resource] ||
+            (x.plants != null ? "plants" : x.herb != null ? "herb" : x.carn != null ? "carn" : null);
+          if (k2) out[k2] += num(x.amount != null ? x.amount : (x.delta != null ? x.delta : x.value), 0);
+        });
+      } else if (typeof d === "object") {
+        Object.keys(d).forEach(function (k) {
+          var m = DELTA_KEY[k];
+          if (m && typeof d[k] === "number") out[m] += d[k];
+        });
+      }
+    }
+    add(a.delta); add(a.effect); add(a.effects); add(a.changes);
+    if (!out.plants && !out.herb && !out.carn) {
+      var fb = null, all = ACTION_FALLBACK;
+      for (var i = 0; i < all.length; i++) if (all[i].id === a.id) { fb = all[i]; break; }
+      if (fb) { out.plants = fb.delta.plants || 0; out.herb = fb.delta.herb || 0; out.carn = fb.delta.carn || 0; return out; }
+      /* 从按钮文案兜底解析：「+5 植物」「草食龙 -2」 */
+      var txt = [a.name, a.desc, a.text].join(" ");
+      var re = /([+-]?\d+)\s*(?:株|只)?\s*(植物|草食龙|草食动物|肉食龙|肉食动物|草)/g, m;
+      while ((m = re.exec(txt))) {
+        var val = parseInt(m[1], 10);
+        if (!isFinite(val) || val === 0) continue;
+        var k3 = /草食/.test(m[2]) ? "herb" : (/肉食/.test(m[2]) ? "carn" : "plants");
+        out[k3] += val;
+      }
+    }
+    return out;
+  }
+  function deltaText(delta) {
+    var bits = [];
+    if (!delta) return "";
+    if (delta.plants) bits.push((delta.plants > 0 ? "+" : "") + delta.plants + " 植物");
+    if (delta.herb) bits.push((delta.herb > 0 ? "+" : "") + delta.herb + " 草食龙");
+    if (delta.carn) bits.push((delta.carn > 0 ? "+" : "") + delta.carn + " 肉食龙");
+    return bits.join("，");
+  }
+  function actionMainLabel(a) {
+    var nm = String(a.name || a.id);
+    var dt = deltaText(actionDelta(a));
+    if (dt && !/[+\-]\s*\d/.test(nm)) nm += " " + dt;
+    return (a.icon || "🧰") + " " + nm;
+  }
+  function actionCost(a) { var c = num(a && a.cost, 1); return c < 0 ? 0 : c; }
+  function missionActions(m) {
+    var raw = m && m.actions, out = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(function (x) {
+        if (typeof x === "string") { var a = actionById(x); if (a) out.push(a); }
+        else if (x && typeof x === "object") {
+          var base = x.id != null ? actionById(x.id) : null;
+          var o = Object.assign({}, base || {}, x);
+          if (o.id != null) { o.id = String(o.id); if (!o.name) o.name = ACTION_NAME[o.id] || o.id; if (!o.icon) o.icon = ACTION_ICON[o.id] || "🧰"; if (o.cost == null) o.cost = 1; out.push(o); }
+        }
+      });
+    }
+    if (!out.length) out = actionsAll();
+    return out;
+  }
+  function missionBudget(m) { return Math.max(1, int(m && m.budget, 3)); }
+  function missionYears(m) { return Math.max(1, int(m && m.years, 3)); }
+
+  function normalizeClimate(c, fallbackLabel) {
+    c = c || {};
+    var rain = num(c.rain != null ? c.rain : c.rainfall, 0.6);
+    var sun = num(c.sun != null ? c.sun : c.sunlight, 0.6);
+    if (rain > 1.001 && rain <= 100) rain /= 100;
+    if (sun > 1.001 && sun <= 100) sun /= 100;
+    rain = clamp(rain, 0, 1); sun = clamp(sun, 0, 1);
+    var label = String(c.label || c.name || fallbackLabel || "普通的一年");
+    var sky = c.sky || (/雨/.test(label) ? "rain" : (/阴/.test(label) ? "cloud" : (/旱|晴/.test(label) ? "sun" : "nice")));
+    return { rain: Math.round(rain * 100) / 100, sun: Math.round(sun * 100) / 100, label: label, sky: sky };
+  }
+  function missionClimate(m, yearIdx) {
+    var raw = m && (m.climates || m.weathers || m.weather);
+    var arr = null;
+    if (Array.isArray(raw)) arr = raw;
+    else if (raw && typeof raw === "object") arr = Object.keys(raw).sort(function (a, b) { return num(a, 0) - num(b, 0); }).map(function (k) { return raw[k]; });
+    var c = arr && arr[yearIdx];
+    if (c) {
+      if (typeof c === "string") {
+        return normalizeClimate({
+          label: c,
+          rain: /旱|干/.test(c) ? 0.18 : (/雨|阴/.test(c) ? 0.82 : 0.6),
+          sun: /阴|雨/.test(c) ? 0.36 : (/旱|干|晴/.test(c) ? 0.86 : 0.65),
+          sky: /雨/.test(c) ? "rain" : (/阴/.test(c) ? "cloud" : (/旱|晴/.test(c) ? "sun" : "nice"))
+        }, c);
+      }
+      return normalizeClimate(c, "");
+    }
+    return climateOf(2333, yearIdx + 1);
+  }
+  function rulesList() {
+    var D = FW(), r = D && D.RULES;
+    if (!r) return [];
+    function one(x) {
+      if (x == null) return "";
+      if (typeof x === "string") return x;
+      if (typeof x === "object") {
+        var t = String(x.text || x.ruleText || x.desc || x.rule || "");
+        var head = (x.icon ? x.icon + " " : "") + (x.title ? x.title + (t ? "：" : "") : "");
+        return head + t || String(x.name || "");
+      }
+      return String(x);
+    }
+    if (Array.isArray(r)) return r.map(one).filter(Boolean);
+    if (typeof r === "string") return [r];
+    if (typeof r === "object") return Object.keys(r).map(function (k) { return one(r[k]); }).filter(Boolean);
+    return [];
+  }
+  function goalLines(m) {
+    var out = [], g = m && (m.goalText != null ? m.goalText : (m.goal && (m.goal.text != null ? m.goal.text : m.goal.desc)));
+    if (Array.isArray(g)) g.forEach(function (x) { if (x != null && String(x).trim()) out.push(String(x).trim()); });
+    else if (typeof g === "string" && g.trim()) {
+      /* 允许用换行/；拆成最多 2 条目标 */
+      var parts = g.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+      out = parts.length ? parts : [g.trim()];
+    }
+    if (!out.length && m && m.goal && typeof m.goal === "object") {
+      var goal = m.goal;
+      if (goal.minPlants != null) out.push("最后一年植物至少 " + goal.minPlants + " 株");
+      if (goal.minHerb != null) out.push("最后一年草食龙至少 " + goal.minHerb + " 只");
+      if (goal.minCarn != null) out.push("最后一年肉食龙至少 " + goal.minCarn + " 只");
+    }
+    if (out.length > 2) out = [out[0], out.slice(1).join("；")];
+    return out;
+  }
+  function missionRuleTitle(m) { return String((m && (m.ruleTitle || m.ruleName)) || "本关新规则"); }
+  function missionRuleText(m) {
+    var t = m && (m.ruleText || m.rule || m.newRule);
+    if (t && typeof t === "object") t = t.text || t.desc || "";
+    return String(t || "");
+  }
+
+  /* ---------- 存档：旧 foodweb 兼容迁移 ─ ---------- */
+  function freshFoodweb(seed) {
+    return {
+      v: 2,
+      seed: (typeof seed === "number" && isFinite(seed)) ? seed : ((Date.now() % 100000) | 0),
+      missions: {},
+      currentMission: "",
+      active: null,
+      stats: { badges: 0, estimate: { n: 0, ok: 0 }, causal: { n: 0, ok: 0 } },
+      free: false,
+      freeLab: { plants: 20, herb: 4, carn: 0, year: 0, history: [] },
+      legacy: null
+    };
+  }
+  function computeTotalBadges(w) {
+    var total = 0, list = missions();
+    list.forEach(function (m) {
+      var p = w && w.missions && w.missions[m.id];
+      if (p && p.done) total += clamp(int(p.bestBadges, 0), 0, 3);
+    });
+    return total;
+  }
+  function allMissionsDone(w) {
+    var list = missions();
+    if (!list.length) return false;
+    for (var i = 0; i < list.length; i++) {
+      var p = w && w.missions && w.missions[list[i].id];
+      if (!p || !p.done) return false;
+    }
+    return true;
+  }
+  function taskListState() {
+    var s = S.state || (S.state = {});
+    var old = s.foodweb;
+    if (!old || typeof old !== "object") { s.foodweb = freshFoodweb(); return s.foodweb; }
+    var legacyKeys = ["missions", "stats", "v", "active", "currentMission", "free", "freeLab", "legacy", "seed"];
+    var hasNew = old.missions && typeof old.missions === "object" && (old.v === 2 || old.stats || old.free != null || old.active !== undefined || old.currentMission != null);
+    if (!hasNew) {
+      /* 旧 v55–v96 沙盘存档：保留原字段进 legacy，不丢旧数据；新挑战从 0 开始 */
+      var legacy = {};
+      Object.keys(old).forEach(function (k) { if (legacyKeys.indexOf(k) === -1) legacy[k] = old[k]; });
+      if (old.legacy) legacy._old = old.legacy;
+      var seedOld = (typeof old.seed === "number") ? old.seed : ((Date.now() % 100000) | 0);
+      var nw = freshFoodweb(seedOld);
+      nw.legacy = legacy;
+      s.foodweb = nw;
+      return nw;
+    }
+    var w = old;
+    if (w.v == null) w.v = 2;
+    if (typeof w.seed !== "number" || !isFinite(w.seed)) w.seed = 2333;
+    if (!w.missions || typeof w.missions !== "object") w.missions = {};
+    if (!w.stats || typeof w.stats !== "object") w.stats = {};
+    if (!w.stats.estimate || typeof w.stats.estimate !== "object") w.stats.estimate = { n: 0, ok: 0 };
+    if (!w.stats.causal || typeof w.stats.causal !== "object") w.stats.causal = { n: 0, ok: 0 };
+    w.stats.estimate.n = Math.max(0, int(w.stats.estimate.n, 0));
+    w.stats.estimate.ok = clamp(int(w.stats.estimate.ok, 0), 0, w.stats.estimate.n);
+    w.stats.causal.n = Math.max(0, int(w.stats.causal.n, 0));
+    w.stats.causal.ok = clamp(int(w.stats.causal.ok, 0), 0, w.stats.causal.n);
+    if (!w.freeLab || typeof w.freeLab !== "object") w.freeLab = { plants: 20, herb: 4, carn: 0, year: 0, history: [] };
+    if (!Array.isArray(w.freeLab.history)) w.freeLab.history = [];
+    if (w.active === undefined) w.active = null;
+    if (!w.currentMission) w.currentMission = "";
+    /* 清洗进度条目 */
+    Object.keys(w.missions).forEach(function (id) {
+      var p = w.missions[id];
+      if (!p || typeof p !== "object") { delete w.missions[id]; return; }
+      p.done = !!p.done;
+      p.bestBadges = clamp(int(p.bestBadges, 0), 0, 3);
+      p.clears = Math.max(0, int(p.clears, 0));
+    });
+    w.stats.badges = computeTotalBadges(w);
+    w.free = allMissionsDone(w);
+    return w;
+  }
+  function world() { return taskListState(); } /* 兼容旧 _world 导出 */
+  function saveW() { save(); }
+
+  function missionUnlocked(w, m) {
+    var list = missions(), idx = -1;
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(m.id)) { idx = i; break; }
+    if (idx <= 0) return true;
+    var prev = list[idx - 1], pp = w.missions[prev.id];
+    return !!(pp && pp.done);
+  }
+  function unlockedIds(w) {
+    return missions().filter(function (m) { return missionUnlocked(w, m); }).map(function (m) { return m.id; });
+  }
+
+  /* ---------- 运行态（一关一年） ---------- */
+  var run = null;
+  var animating = false, animTimer = null, animDone = null, animToken = 0;
+  var uiToken = 0, uiRootEl = null;
+
+  function plannedState() { return { plants: run.plants, herb: run.herb, carn: run.carn }; }
+  /* v161c：行动点整关共用 —— 本关已用 = 往年已花 + 本年行动；撤销只退本年 */
+  function yearActionsCost(r) { var n = 0; var st = (r && r.actionStack) || []; for (var i = 0; i < st.length; i++) n += actionCost(actionById(st[i].id) || { cost: st[i].cost }); return n; }
+  function budgetUsed(r) { return Math.max(0, int(r && r.totalActions, 0)) + yearActionsCost(r); }
+  function budgetLeft() { return run ? Math.max(0, missionBudget(run.mission) - budgetUsed(run)) : 0; }
+  function actionResult(a, base) {
+    var d = actionDelta(a), b = base || run;
+    var np = clamp(int(b.plants, 0) + d.plants, 0, PLANT_CAP);
+    var nh = clamp(int(b.herb, 0) + d.herb, 0, HERB_CAP);
+    var nc = clamp(int(b.carn, 0) + d.carn, 0, CARN_CAP);
+    return { plants: np, herb: nh, carn: nc, delta: d, changed: (np !== int(b.plants, 0) || nh !== int(b.herb, 0) || nc !== int(b.carn, 0)) };
+  }
+  function canUseAction(a) {
+    if (!run || run.phase !== "plan" || run.locked || !a) return false;
+    var cost = actionCost(a);
+    if (budgetUsed(run) + cost > missionBudget(run.mission)) return false;
+    return actionResult(a).changed;
+  }
+
+  function normalizeQuestion(q) {
+    if (!q) return null;
+    var rawOpts = q.opts || q.options || [];
+    var opts = [];
+    if (Array.isArray(rawOpts)) {
+      rawOpts.forEach(function (o) {
+        if (o == null) return;
+        if (typeof o === "string") opts.push({ text: o, ok: false, explain: "" });
+        else opts.push({
+          text: String(o.text != null ? o.text : (o.label != null ? o.label : o)),
+          ok: !!(o.ok || o.correct || o.right),
+          explain: String(o.explain || o.why || "")
+        });
+      });
+    }
+    if (opts.length && !opts.some(function (o) { return o.ok; })) {
+      var ans = q.answer != null ? q.answer : (q.correct != null ? q.correct : q.ok);
+      if (typeof ans === "number" && opts[ans]) opts[ans].ok = true;
+      else if (ans != null && typeof ans === "string") {
+        for (var i = 0; i < opts.length; i++) if (opts[i].text === ans) { opts[i].ok = true; break; }
+      } else if (q.correctIndex != null && opts[q.correctIndex]) opts[q.correctIndex].ok = true;
+    }
+    return {
+      prompt: String(q.prompt || q.q || q.text || "先想一想，接下来会发生什么？"),
+      opts: opts,
+      explain: String(q.explain || q.hint || ""),
+      kind: String(q.kind || "predict"),
+      domain: String(q.domain || "math"),
+      chain: String(q.chain || q.cause || "")
+    };
+  }
+  function fallbackPrediction(before, climate, after) {
+    var correct = after.plants, cands = [];
+    cands.push({ text: "🌿 植物会变成 " + correct + " 株", ok: true });
+    var w1 = correct + 6, w2 = Math.max(0, correct - 6), w3 = correct + 12;
+    if (w1 === correct) w1 = correct + 4;
+    [w1, w2, w3].forEach(function (v) { cands.push({ text: "🌿 植物会变成 " + v + " 株", ok: false }); });
+    return { prompt: "现在是 " + before.plants + " 株植物、" + before.herb + " 只草食龙；今年天气「" + climate.label + "」，推演一年后植物最可能变成多少株？", opts: cands, explain: "先算草长出来多少、再减去草食龙吃掉多少，不要漏掉其中一步。", kind: "predict", domain: "math" };
+  }
+  function fallbackWhy(det, after) {
+    var opts = [
+      { text: "🌿 草不够 → 🦕 草食龙挨饿 → 🦖 肉食龙也缺猎物", ok: true },
+      { text: "☀️ 今年天气很好 → 所有动物都变多", ok: false },
+      { text: "🌿 草太多 → 草食龙吃不完", ok: false }
+    ];
+    if (det && det.eatenByCarn > det.bornH && det.bornH < 1) {
+      opts[0] = { text: "🦖 肉食龙捕食太多 → 🦕 草食龙变少", ok: true };
+    }
+    return { prompt: "这一年为什么会这样变化？选出最关键的因果链。", opts: opts, chain: "植物 → 草食龙 → 肉食龙，一环变化会顺着食物链传下去。", explain: "先看哪种生物变化最大，再想想是谁让它变的。" };
+  }
+  function refreshPrediction() {
+    if (!run) return;
+    run.plan = plannedState();
+    run.climate = missionClimate(run.mission, run.yearIdx);
+    run.afterDetailed = stepYearDetailed(run.plan, run.climate);
+    run.after = { plants: run.afterDetailed.plants, herb: run.afterDetailed.herb, carn: run.afterDetailed.carn };
+    var D = FW(), q = null;
+    try { if (D && typeof D.makePrediction === "function") q = D.makePrediction(run.mission, run.yearIdx, run.plan, run.climate, run.afterDetailed, gradeLevel()); } catch (e) { q = null; }
+    if (!q || !q.opts || !q.opts.length) q = fallbackPrediction(run.plan, run.climate, run.after);
+    run.prediction = normalizeQuestion(q);
+    run.predPicked = [];
+    run.predSolved = false;
+    run.predFirstTry = null;
+    run.predFirstRecorded = false;
+    run.predMsg = null;
+    run.locked = false;
+    run.uiMsg = "";
+  }
+  function snapshotYear(yearIdx, plants, herb, carn, history, totalActions, allActions) {
+    return {
+      yearIdx: int(yearIdx, 0), plants: int(plants, 0), herb: int(herb, 0), carn: int(carn, 0),
+      history: Array.isArray(history) ? history.slice() : [],
+      totalActions: Math.max(0, int(totalActions, 0)),
+      allActions: Array.isArray(allActions) ? allActions.slice() : []
+    };
+  }
+  function activeFromSnapshot(missionId, snap, retry) {
+    return {
+      missionId: missionId, yearIdx: snap.yearIdx, plants: snap.plants, herb: snap.herb, carn: snap.carn,
+      history: snap.history.slice(), totalActions: snap.totalActions, allActions: snap.allActions.slice(),
+      yearStart: snapshotYear(snap.yearIdx, snap.plants, snap.herb, snap.carn, snap.history, snap.totalActions, snap.allActions),
+      retry: !!retry
+    };
+  }
+  function startMission(id) {
+    id = String(id);
+    var m = missionById(id);
+    if (!m) return false;
+    stopAnim();
+    var w = taskListState();
+    if (!missionUnlocked(w, m)) return false;
+    var prog = w.missions[m.id] || {};
+    if (prog.done) {
+      /* 已通关可重玩：强制从头开始，不续旧 active */
+      if (w.active && w.active.missionId === m.id) w.active = null;
+    }
+    var active = w.active;
+    var useActive = active && String(active.missionId) === m.id && !prog.done && int(active.yearIdx, 0) < missionYears(m);
+    var init = m.initial || {};
+    var plants = clamp(int(init.plants, 20), 0, PLANT_CAP);
+    var herb = clamp(int(init.herb, 4), 0, HERB_CAP);
+    var carn = clamp(int(init.carn, 0), 0, CARN_CAP);
+    var yearIdx = 0, history = [], totalActions = 0, allActions = [];
+    if (useActive) {
+      plants = clamp(int(active.plants, plants), 0, PLANT_CAP);
+      herb = clamp(int(active.herb, herb), 0, HERB_CAP);
+      carn = clamp(int(active.carn, carn), 0, CARN_CAP);
+      yearIdx = clamp(int(active.yearIdx, 0), 0, missionYears(m) - 1);
+      history = Array.isArray(active.history) ? active.history.slice() : [];
+      totalActions = Math.max(0, int(active.totalActions, 0));
+      allActions = Array.isArray(active.allActions) ? active.allActions.slice() : [];
+    }
+    var yearSnap = snapshotYear(yearIdx, plants, herb, carn, history, totalActions, allActions);
+    w.active = activeFromSnapshot(m.id, yearSnap, false);
+    run = {
+      missionId: m.id, mission: m, yearIdx: yearIdx,
+      plants: plants, herb: herb, carn: carn,
+      history: history, totalActions: totalActions, allActions: allActions,
+      yearStart: yearSnap, nextYearStart: null,
+      actionStack: [], actions: [],
+      locked: false, pageMsg: "",
+      prediction: null, plan: null, climate: null, after: null, afterDetailed: null,
+      predPicked: [], predSolved: false, predFirstTry: null, predFirstRecorded: false, predMsg: null,
+      phase: "plan", animStarted: false,
+      eval: null, result: null, why: null, whyOpen: false, whyPicked: [], whySolved: false,
+      whyFirstTry: null, whyFirstRecorded: false, whyRevealed: false, whyMsg: null,
+      badges: null, xp: 0, firstClear: false, cause: "", dataLine: "", met: false, failed: false, lastYear: false
+    };
+    w.currentMission = m.id;
+    refreshPrediction();
+    save();
+    if ($("view")) render();
+    return true;
+  }
+  function useAction(id) {
+    if (!run || run.phase !== "plan" || run.locked) return false;
+    id = String(id);
+    var defs = missionActions(run.mission), a = null;
+    for (var i = 0; i < defs.length; i++) if (String(defs[i].id) === id) { a = defs[i]; break; }
+    if (!a) return false;
+    var cost = actionCost(a);
+    if (budgetUsed(run) + cost > missionBudget(run.mission)) { run.pageMsg = "行动点不够啦，先想想哪一步最重要。"; renderIfLive(); return false; }
+    var res = actionResult(a);
+    if (!res.changed) { run.pageMsg = "这一步不会改变今年的数量，换一个试试。"; renderIfLive(); return false; }
+    var prev = { plants: run.plants, herb: run.herb, carn: run.carn, cost: cost };
+    run.actionStack.push({ id: id, prev: prev, cost: cost });
+    run.actions = run.actionStack.map(function (x) { return x.id; });
+    run.plants = res.plants; run.herb = res.herb; run.carn = res.carn;
+    run.pageMsg = "";
+    refreshPrediction();
+    save();
+    sfx("click");
+    if (run) renderIfLive(true);
+    return true;
+  }
+  function undoAction() {
+    if (!run || run.phase !== "plan" || run.locked || !run.actionStack.length) return false;
+    var last = run.actionStack.pop();
+    run.plants = last.prev.plants; run.herb = last.prev.herb; run.carn = last.prev.carn;
+    run.actions = run.actionStack.map(function (x) { return x.id; });
+    run.pageMsg = "";
+    refreshPrediction();
+    save();
+    sfx("click");
+    renderIfLive(true);
+    return true;
+  }
+  function answerPrediction(idx) {
+    if (!run || run.phase !== "plan" || !run.prediction || run.predSolved) return false;
+    idx = int(idx, -1);
+    var opts = run.prediction.opts;
+    if (idx < 0 || idx >= opts.length) return false;
+    if (run.predPicked.indexOf(idx) !== -1) return false;
+    var o = opts[idx];
+    if (!run.predFirstRecorded) {
+      run.predFirstRecorded = true;
+      run.predFirstTry = !!o.ok;
+      run.locked = true;
+      var w = taskListState();
+      w.stats.estimate.n = int(w.stats.estimate.n, 0) + 1;
+      if (o.ok) w.stats.estimate.ok = int(w.stats.estimate.ok, 0) + 1;
+      try { if (S && S.recordAnswer) S.recordAnswer("math", !!o.ok, true); } catch (e) {}
+      save();
+    }
+    run.predPicked.push(idx);
+    if (o.ok) {
+      run.predSolved = true;
+      run.predMsg = { type: "ok", text: "🎯 答对啦！" + (run.prediction.explain ? " " + run.prediction.explain : "") };
+      sfx("correct");
+    } else {
+      var hint = o.explain || run.prediction.explain || "想一想用到了哪些数字，少算了哪一步？";
+      run.predMsg = { type: "bad", text: "再想一想～ " + hint };
+      sfx("wrong");
+    }
+    renderIfLive(true);
+    return true;
+  }
+  function stopAnim() {
+    if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+    animDone = null;
+    animating = false;
+    animToken++;
+  }
+  function isLive(token) {
+    return token === uiToken && !!$("fwRoot") && uiRootEl === $("fwRoot");
+  }
+  function renderIfLive(force) {
+    var view = $("view");
+    if (!view) return;
+    if (force || isLive(uiToken)) render();
+  }
+  /* 让 stub 里的 button.disabled 与 HTML 属性一致（真机同效；也让测试可用 b.disabled 判断） */
+  function syncDisabled(root) {
+    if (!root || !root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll("button"), function (b) {
+      b.disabled = !!(b.hasAttribute && b.hasAttribute("disabled"));
+    });
+  }
+  function skipAnim() {
+    if (!animating) return;
+    var fn = animDone;
+    if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+    animating = false;
+    animDone = null;
+    if (fn) fn();
+  }
+  function updateAnimDOM(se, idx, climate) {
+    var field = $("fwField");
+    if (!field) return;
+    field.innerHTML = '<div class="fw-hills"></div><div class="fw-lake"></div>' +
+      skyHTML(se.sky || (climate && climate.sky) || "nice") + fieldHTML(se);
+    var counts = $("fwCounts");
+    if (counts) {
+      counts.innerHTML = '<span class="fw-count-item p">🌿 植物 <b>' + Math.round(se.plants || 0) + '</b></span>' +
+        '<span class="fw-count-item h">🦕 草食龙 <b>' + Math.round(se.herb || 0) + '</b></span>' +
+        '<span class="fw-count-item c">🦖 肉食龙 <b>' + Math.round(se.carn || 0) + '</b></span>';
+    }
+    var bits = [];
+    if (se.grown >= 1) bits.push("草长出 " + Math.round(se.grown) + " 株");
+    if (se.eatenByHerb >= 1) bits.push("被吃掉 " + Math.round(se.eatenByHerb) + " 株");
+    if (se.bornH >= 1) bits.push("草食龙添 " + Math.round(se.bornH) + " 只");
+    if (se.diedH >= 1) bits.push("老去 " + Math.round(se.diedH) + " 只");
+    if (se.eatenByCarn >= 1) bits.push("被捕食 " + Math.round(se.eatenByCarn) + " 只");
+    if (se.bornC >= 1) bits.push("肉食龙添 " + Math.round(se.bornC) + " 只");
+    if (se.diedC >= 1) bits.push("老去 " + Math.round(se.diedC) + " 只");
+    if (!bits.length) bits.push("变化不大");
+    var cap = $("fwCap");
+    if (cap) cap.innerHTML = '<b>' + (se.ico || "") + " " + esc(se.name || "") + "</b>：" + bits.slice(0, 3).join("，") +
+      ' <span class="fw-cap-counts">🌿' + Math.round(se.plants || 0) + " · 🦕" + Math.round(se.herb || 0) + " · 🦖" + Math.round(se.carn || 0) + "</span>";
+    var stepEl = $("fwAnimStep");
+    if (stepEl) stepEl.textContent = "第 " + (idx + 1) + " / 4 拍 · " + (se.name || "");
+  }
+  function startBeats(det, token, onDone) {
+    stopAnim();
+    animating = true;
+    animToken++;
+    var seasons = (det && det.seasons) || [];
+    var idx = 0, doneFlag = false;
+    var finish = function () {
+      if (doneFlag) return;
+      doneFlag = true;
+      if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+      animating = false; animDone = null;
+      if (onDone) onDone(token);
+    };
+    animDone = finish;
+    var step = function () {
+      if (doneFlag) return;
+      if (!isLive(token)) { finish(); return; }
+      if (idx >= seasons.length) { finish(); return; }
+      var se = seasons[idx++];
+      updateAnimDOM(se, idx - 1, det && det.climate);
+      animTimer = setTimeout(step, BEAT_MS);
+    };
+    if (!seasons.length) { finish(); return; }
+    step();
+  }
+  function runYear() {
+    if (!run || run.phase !== "plan" || !run.predSolved) return false;
+    var before = run.plan || plannedState();
+    var afterDet = stepYearDetailed(before, run.climate || missionClimate(run.mission, run.yearIdx));
+    run.afterDetailed = afterDet;
+    run.after = { plants: afterDet.plants, herb: afterDet.herb, carn: afterDet.carn };
+    run.phase = "anim";
+    run.animStarted = true;
+    stopAnim();
+    uiToken++;
+    var view = $("view");
+    if (!view) { run.phase = "plan"; return false; }
+    uiRootEl = null;
+    paintMission(view, true);
+    var myToken = uiToken;
+    sfx("click");
+    startBeats(afterDet, myToken, function (token) { finishYear(token); });
+    return true;
+  }
+  function normalizeEval(r) {
+    r = r || {};
+    var reasons = [];
+    if (Array.isArray(r.reasons)) reasons = r.reasons.map(String).filter(Boolean);
+    else if (typeof r.reasons === "string" && r.reasons) reasons = [r.reasons];
+    else if (r.reason) reasons = [String(r.reason)];
+    return {
+      met: !!r.met,
+      failed: !!r.failed,
+      reasons: reasons,
+      progressText: String(r.progressText || r.progress || r.detail || "")
+    };
+  }
+  function evalGoalFor(mission, after, yearIdx, history) {
+    var D = FW();
+    if (D && typeof D.evaluateGoal === "function") {
+      try {
+        var r = D.evaluateGoal(mission, after, yearIdx, history);
+        if (r && typeof r === "object") return normalizeEval(r);
+      } catch (e) {}
+    }
+    /* 后备判定：优先 mission.goal / 顶层 min* 字段 */
+    var goal = (mission && mission.goal && typeof mission.goal === "object") ? mission.goal : (mission || {});
+    var minP = goal.minPlants != null ? goal.minPlants : mission.minPlants;
+    var minH = goal.minHerb != null ? goal.minHerb : mission.minHerb;
+    var minC = goal.minCarn != null ? goal.minCarn : mission.minCarn;
+    var reasons = [];
+    var years = missionYears(mission);
+    var last = yearIdx >= years - 1;
+    var extinct = (minP > 0 && after.plants < 1) || (minH > 0 && after.herb < 1) || (minC > 0 && after.carn < 1);
+    if (extinct) reasons.push("有重要成员在这片土地上消失了");
+    if (last) {
+      if (minP != null && after.plants < minP) reasons.push("植物只剩 " + after.plants + " 株，没达到至少 " + minP + " 株");
+      if (minH != null && after.herb < minH) reasons.push("草食龙只剩 " + after.herb + " 只，没达到至少 " + minH + " 只");
+      if (minC != null && after.carn < minC) reasons.push("肉食龙只剩 " + after.carn + " 只，没达到至少 " + minC + " 只");
+    }
+    return { met: last && !reasons.length, failed: extinct, reasons: reasons, progressText: "🌿 " + after.plants + " · 🦕 " + after.herb + " · 🦖 " + after.carn };
+  }
+  /* v161c：结果页先只给中性数据行，不泄露 chain/explain 结论；归因作答后再展开因果链 */
+  function buildDataLine(before, after, det) {
+    if (!det || !after) return "";
+    var b = before || { plants: 0, herb: 0, carn: 0 };
+    var p0 = int(b.plants, 0), h0 = int(b.herb, 0), c0 = int(b.carn, 0);
+    var parts = [];
+    parts.push("🌿 草：" + p0 + "→" + after.plants + " 株（长出约 " + Math.round(det.grew || 0) + "，被吃掉约 " + Math.round(det.eatenByHerb || 0) + "）");
+    parts.push("🦕 草食龙：" + h0 + "→" + after.herb + " 只（出生约 " + Math.round(det.bornH || 0) + "，老去约 " + Math.round(det.diedH || 0) + (det.eatenByCarn ? "，被捕食约 " + Math.round(det.eatenByCarn) : "") + "）");
+    parts.push("🦖 肉食龙：" + c0 + "→" + after.carn + " 只（出生约 " + Math.round(det.bornC || 0) + "，老去约 " + Math.round(det.diedC || 0) + "）");
+    return parts.join("；");
+  }
+  function buildCause(det, climate) {
+    if (!det) return "";
+    var bits = [];
+    bits.push("草长出约 " + Math.round(det.grew || 0) + " 株、被吃掉约 " + Math.round(det.eatenByHerb || 0) + " 株");
+    if (det.eatenByCarn >= 1) bits.push("肉食龙捕食约 " + Math.round(det.eatenByCarn) + " 只草食龙");
+    if (det.bornH >= 1 || det.diedH >= 1) bits.push("草食龙出生约 " + Math.round(det.bornH || 0) + " 只、自然死亡约 " + Math.round(det.diedH || 0) + " 只");
+    var txt = bits.join("，") + "；";
+    if (climate) {
+      if (climate.rain < 0.3) txt += "今年偏旱，草长得慢。";
+      else if (climate.rain > 0.7 && climate.sun < 0.45) txt += "阴雨多、阳光少，草也长得慢。";
+      else if (climate.sun > 0.75 && climate.rain >= 0.4) txt += "阳光和雨水合适，草长得快。";
+      else txt += "天气 " + climate.label + "，草的生长和动物的捕食一起改变了数量。";
+    }
+    return txt;
+  }
+  function makeWhyQuestion(mission, before, climate, after, sim) {
+    var D = FW(), q = null;
+    try { if (D && typeof D.makeWhy === "function") q = D.makeWhy(mission, run.yearIdx, before, climate, after, sim); } catch (e) { q = null; }
+    if (!q || !q.opts || !q.opts.length) q = fallbackWhy(sim, after);
+    var nq = normalizeQuestion(q);
+    nq.chain = String(q.chain || q.cause || nq.chain || buildCause(sim, climate));
+    nq.explain = String(q.explain || q.hint || "看看哪种生物变化最大，再顺着「谁吃谁」找原因。");
+    return nq;
+  }
+  function normalizeBadges(res) {
+    res = res || {};
+    var raw = Array.isArray(res.badges) ? res.badges : [];
+    var items = [], labels = [];
+    if (raw.length) {
+      raw.forEach(function (x, i) {
+        if (x == null) return;
+        if (typeof x === "string") {
+          if (x) { labels.push(x); items.push({ label: x, icon: badgeIcons[x] || "🏅", earned: true }); }
+        } else if (typeof x === "object") {
+          var lb = String(x.label || x.name || x.title || BADGE_LABELS[i] || "生态徽章");
+          var on = x.earned !== false && x.ok !== false && x.on !== false;
+          if (on) { labels.push(lb); items.push({ label: lb, icon: x.icon || badgeIcons[lb] || "🏅", earned: true }); }
+          else items.push({ label: lb, icon: badgeIcons[lb] || "○", earned: false });
+        }
+      });
+      /* 后端可能返回 3 个带 earned 标记的对象；只保留已得项在 labels，但 items 保留占位 */
+      if (!items.some(function (it) { return it.earned; })) {
+        items = [{ label: "达标", icon: badgeIcons["达标"], earned: true }];
+        labels = ["达标"];
+      }
+    }
+    if (!items.length) {
+      items = [{ label: "达标", icon: badgeIcons["达标"], earned: true }];
+      labels = ["达标"];
+    }
+    /* 最多 3 项；若后端返回了 earned=false 的占位，summary 只显示已得项，不误判数量 */
+    var earnedItems = items.filter(function (it) { return it.earned; });
+    if (earnedItems.length > 3) earnedItems = earnedItems.slice(0, 3);
+    var count = clamp(int(res.count != null ? res.count : earnedItems.length, earnedItems.length), 1, 3);
+    if (count > earnedItems.length) {
+      /* 数据若只给了 count 没列全，就用标准徽章占位补足 */
+      var defaults = ["达标", "零灭绝", "最优干预"];
+      for (var di = earnedItems.length; di < count; di++) {
+        var lb2 = defaults[di];
+        earnedItems.push({ label: lb2, icon: badgeIcons[lb2] || "🏅", earned: true });
+      }
+    }
+    if (earnedItems.length < count) count = earnedItems.length;
+    return {
+      count: count,
+      xp: Math.max(0, int(res.xp != null ? res.xp : 10, 10)),
+      items: earnedItems,
+      labels: earnedItems.map(function (it) { return it.label; }),
+      raw: res
+    };
+  }
+  function fallbackBadges(mission, r) {
+    var earned = ["达标"];
+    var years = missionYears(mission);
+    var zeroExtinct = true, totalExtinct = false;
+    for (var i = 0; i < r.history.length; i++) {
+      var h = r.history[i];
+      var e = h.after || h;
+      if ((e.herb || 0) < 1 || (e.carn || 0) < 1 || (e.plants || 0) < 1) zeroExtinct = false;
+    }
+    if (zeroExtinct) earned.push("零灭绝");
+    var opt = mission && mission.optimalActions;
+    var optimalN = Array.isArray(opt) ? opt.length : (opt && typeof opt === "object" ? Object.keys(opt).length : int(opt, -1));
+    if (optimalN >= 0 && r.totalActions <= optimalN) earned.push("最优干预");
+    return { count: earned.length, badges: earned, xp: 10 };
+  }
+  function computeBadgesFor(mission, r) {
+    var D = FW(), res = null;
+    var payload = {
+      finalState: { plants: r.after.plants, herb: r.after.herb, carn: r.after.carn },
+      history: r.history,
+      actionsUsed: r.totalActions,
+      totalActions: r.totalActions,
+      actions: (r.allActions || []).slice(),
+      actionsThisYear: (r.actionStack || []).map(function (x) { return x.id; }),
+      years: missionYears(mission),
+      met: true, eval: r.eval, missionId: mission.id
+    };
+    try { if (D && typeof D.computeBadges === "function") res = D.computeBadges(mission, payload); } catch (e) { res = null; }
+    if (!res || typeof res !== "object") res = fallbackBadges(mission, r);
+    return normalizeBadges(res);
+  }
+  function finishYear(token) {
+    if (!run) return;
+    if (token != null && token !== uiToken && !animating) {
+      /* 来自旧页面的计时器：只收尾状态，不动当前 DOM */
+    }
+    if (animTimer) { clearTimeout(animTimer); animTimer = null; }
+    animating = false; animDone = null; animToken++;
+    var mission = run.mission, after = run.after, det = run.afterDetailed, cl = run.climate;
+    var yearIdx = run.yearIdx;
+    var actionsThisYear = run.actionStack.map(function (x) { return String(x.id); });
+    var usedCost = yearActionsCost(run);
+    var histBefore = run.history.slice();
+    var totalBefore = run.totalActions;
+    var allBefore = (run.allActions || []).slice();
+    run.totalActions += usedCost;
+    if (!run.allActions) run.allActions = [];
+    actionsThisYear.forEach(function (x) { run.allActions.push(x); });
+    var entry = {
+      year: yearIdx + 1, yearIdx: yearIdx,
+      before: run.plan ? { plants: run.plan.plants, herb: run.plan.herb, carn: run.plan.carn } : { plants: run.plants, herb: run.herb, carn: run.carn },
+      after: { plants: after.plants, herb: after.herb, carn: after.carn },
+      plants: after.plants, herb: after.herb, carn: after.carn,
+      climate: objCopy(cl), actionsUsed: actionsThisYear, actionsCount: actionsThisYear.length, actionsCost: usedCost,
+      grew: det.grew, eatenByHerb: det.eatenByHerb, eatenByCarn: det.eatenByCarn,
+      bornH: det.bornH, diedH: det.diedH, bornC: det.bornC, diedC: det.diedC, sim: det
+    };
+    run.history.push(entry);
+    run.plants = after.plants; run.herb = after.herb; run.carn = after.carn;
+    run.dataLine = buildDataLine(entry.before, after, det);
+    run.why = makeWhyQuestion(mission, run.plan || entry.before, cl, after, det);
+    run.cause = run.why.chain || buildCause(det, cl);
+    run.whyOpen = false; run.whyPicked = []; run.whySolved = false;
+    run.whyFirstTry = null; run.whyFirstRecorded = false; run.whyRevealed = false; run.whyMsg = null;
+    var years = missionYears(mission);
+    var lastYear = yearIdx >= years - 1;
+    var ev = evalGoalFor(mission, after, yearIdx, run.history);
+    run.eval = ev;
+    var w = taskListState();
+    if (ev.met) {
+      /* 达标结算 */
+      run.phase = "summary"; run.met = true; run.failed = false; run.lastYear = lastYear;
+      var prev = w.missions[mission.id] || { done: false, bestBadges: 0, clears: 0 };
+      var first = !prev.done;
+      var bres = computeBadgesFor(mission, run);
+      run.badges = bres; run.firstClear = first;
+      run.xp = 0;
+      if (first) {
+        run.xp = Math.max(0, int(bres.xp, 0));
+        try { if (run.xp > 0 && S && S.addXP) S.addXP(run.xp); } catch (e) {}
+      }
+      w.missions[mission.id] = {
+        done: true,
+        bestBadges: Math.max(clamp(int(prev.bestBadges, 0), 0, 3), bres.count),
+        clears: Math.max(0, int(prev.clears, 0)) + 1
+      };
+      w.stats.badges = computeTotalBadges(w);
+      w.active = null; w.currentMission = ""; run.nextYearStart = null;
+      w.free = allMissionsDone(w);
+      sfx("win");
+    } else if (ev.failed || lastYear) {
+      /* 本年失败 / 最后一年未达标：原地可重试，不扣任何东西 */
+      run.phase = "result"; run.met = false; run.failed = true; run.lastYear = lastYear;
+      if (!ev.reasons.length) {
+        if (lastYear) ev.reasons.push("最后一年的目标还没全部达成");
+        else if (ev.progressText) ev.reasons.push(ev.progressText);
+        else ev.reasons.push("有重要的生态成员消失了");
+      }
+      /* v161b：保留失败这一年的年初快照，可原地重试该年（保留之前年份进度），也支持刷新后恢复；
+         归因题自动出现但一年最多 1 道，可直接重试，不强制作答 */
+      if (!run.yearStart || typeof run.yearStart !== "object") {
+        run.yearStart = snapshotYear(yearIdx, entry.before.plants, entry.before.herb, entry.before.carn, histBefore, totalBefore, allBefore);
+      }
+      run.whyOpen = true;
+      w.active = activeFromSnapshot(mission.id, run.yearStart, true);
+      w.currentMission = mission.id;
+      sfx("wrong");
+    } else {
+      /* 普通一年：保存进度，下一年继续；同时保存下一年年初快照 */
+      run.phase = "result"; run.met = false; run.failed = false; run.lastYear = false;
+      var nextSnap = snapshotYear(yearIdx + 1, after.plants, after.herb, after.carn, run.history, run.totalActions, run.allActions);
+      run.nextYearStart = nextSnap;
+      w.active = activeFromSnapshot(mission.id, nextSnap, false);
+      w.currentMission = mission.id;
+      sfx("click");
+    }
+    saveW();
+    var live = token != null ? isLive(token) : isLive(uiToken);
+    if (live) render();
+  }
+  function advanceYear() {
+    if (!run || run.phase !== "result" || run.failed || run.met) return false;
+    var years = missionYears(run.mission);
+    if (run.yearIdx + 1 >= years) return false;
+    run.yearIdx += 1;
+    run.plants = run.after.plants; run.herb = run.after.herb; run.carn = run.after.carn;
+    run.history = run.history.slice();
+    run.yearStart = snapshotYear(run.yearIdx, run.plants, run.herb, run.carn, run.history, run.totalActions, run.allActions);
+    run.nextYearStart = null;
+    var wAdv = taskListState();
+    wAdv.active = activeFromSnapshot(run.missionId, run.yearStart, false);
+    wAdv.currentMission = run.missionId;
+    run.actionStack = []; run.actions = []; run.locked = false; run.pageMsg = "";
+    run.after = null; run.afterDetailed = null; run.plan = null;
+    run.predPicked = []; run.predSolved = false; run.predFirstTry = null; run.predFirstRecorded = false; run.predMsg = null;
+    run.why = null; run.whyOpen = false; run.whyPicked = []; run.whySolved = false; run.whyRevealed = false;
+    run.whyFirstTry = null; run.whyFirstRecorded = false; run.whyMsg = null;
+    run.eval = null; run.result = null; run.phase = "plan"; run.dataLine = ""; run.cause = "";
+    refreshPrediction();
+    save();
+    render();
+    return true;
+  }
+  function replayMission() {
+    if (!run) return false;
+    var id = run.missionId;
+    var w = taskListState();
+    if (w.active && w.active.missionId === id) w.active = null;
+    stopAnim();
+    run = null;
+    return startMission(id);
+  }
+  function retryMission() { return replayMission(); }
+  /* v161b：失败原地重试这一年 —— 回到失败发生那年的年初快照（数量/历史/行动点/actionsUsed/预测状态），保留之前年份进度 */
+  function retryYear() {
+    if (!run || !run.yearStart) return false;
+    if (run.phase !== "result" || !run.failed) return false;
+    var snap = run.yearStart;
+    stopAnim();
+    run.yearIdx = snap.yearIdx;
+    run.plants = snap.plants; run.herb = snap.herb; run.carn = snap.carn;
+    run.history = snap.history.slice();
+    run.totalActions = snap.totalActions;
+    run.allActions = snap.allActions.slice();
+    run.nextYearStart = null;
+    run.yearStart = snapshotYear(snap.yearIdx, snap.plants, snap.herb, snap.carn, snap.history, snap.totalActions, snap.allActions);
+    run.actionStack = []; run.actions = []; run.locked = false; run.pageMsg = "";
+    run.after = null; run.afterDetailed = null; run.plan = null; run.eval = null; run.result = null;
+    run.why = null; run.whyOpen = false; run.whyPicked = []; run.whySolved = false; run.whyRevealed = false;
+    run.whyFirstTry = null; run.whyFirstRecorded = false; run.whyMsg = null;
+    run.badges = null; run.xp = 0; run.firstClear = false; run.cause = ""; run.dataLine = ""; run.met = false; run.failed = false; run.lastYear = false;
+    run.phase = "plan";
+    refreshPrediction();
+    var w = taskListState();
+    w.active = activeFromSnapshot(run.missionId, run.yearStart, false);
+    w.currentMission = run.missionId;
+    save();
+    render();
+    return true;
+  }
+  function exitMission() {
+    stopAnim();
+    run = null;
+    showFree = false;
+    save();
+    if ($("view")) render();
+  }
+  function openWhy() {
+    if (!run || !run.why) return false;
+    run.whyOpen = true;
+    renderIfLive(true);
+    return true;
+  }
+  function answerWhy(idx) {
+    if (!run || !run.why || !run.whyOpen || run.whySolved) return false;
+    if (run.phase !== "result" && run.phase !== "summary") return false;
+    idx = int(idx, -1);
+    var opts = run.why.opts;
+    if (idx < 0 || idx >= opts.length) return false;
+    if (run.whyPicked.indexOf(idx) !== -1) return false;
+    var o = opts[idx];
+    if (!run.whyFirstRecorded) {
+      run.whyFirstRecorded = true;
+      run.whyFirstTry = !!o.ok;
+      var w = taskListState();
+      w.stats.causal.n = int(w.stats.causal.n, 0) + 1;
+      if (o.ok) w.stats.causal.ok = int(w.stats.causal.ok, 0) + 1;
+      save();
+    }
+    run.whyPicked.push(idx);
+    run.whyRevealed = true;
+    if (o.ok) {
+      run.whySolved = true;
+      run.whyMsg = { type: "ok", text: "🎯 归因正确！" + run.why.explain };
+      sfx("correct");
+    } else {
+      run.whyMsg = { type: "bad", text: "再想想～ " + (o.explain || run.why.explain || "先看变化最大的数字，再顺着食物链找。") };
+      sfx("wrong");
+    }
+    renderIfLive(true);
+    return true;
+  }
+  function nextMissionId() {
+    var list = missions(), cur = run ? run.missionId : null;
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(cur)) return list[i + 1] ? list[i + 1].id : null;
+    return null;
+  }
+
+  /* ---------- 自由观测台（5 关全通后解锁，无奖励） ---------- */
+  function ensureFreeLab(w) {
+    if (!w.freeLab || typeof w.freeLab !== "object") w.freeLab = { plants: 20, herb: 4, carn: 0, year: 0, history: [] };
+    var f = w.freeLab;
+    f.plants = clamp(int(f.plants, 20), 0, PLANT_CAP);
+    f.herb = clamp(int(f.herb, 4), 0, HERB_CAP);
+    f.carn = clamp(int(f.carn, 0), 0, CARN_CAP);
+    f.year = Math.max(0, int(f.year, 0));
+    if (!Array.isArray(f.history)) f.history = [];
+    return f;
+  }
+  function freeInfo() {
+    var w = taskListState(); var f = ensureFreeLab(w);
+    return {
+      unlocked: !!w.free, plants: f.plants, herb: f.herb, carn: f.carn, year: f.year,
+      history: f.history.slice(-10), nextClimate: climateOf(w.seed, f.year + 1)
+    };
+  }
+  function freeAdjust(k, d) {
+    var w = taskListState(); if (!w.free) return false;
+    var f = ensureFreeLab(w);
+    if (k === "plants") f.plants = clamp(f.plants + int(d, 0), 0, PLANT_CAP);
+    else if (k === "herb") f.herb = clamp(f.herb + int(d, 0), 0, HERB_CAP);
+    else if (k === "carn") f.carn = clamp(f.carn + int(d, 0), 0, CARN_CAP);
+    else return false;
+    save();
+    if ($("view")) render();
+    return true;
+  }
+  function freeStep() {
+    var w = taskListState(); if (!w.free) return false;
+    var f = ensureFreeLab(w);
+    var cl = climateOf(w.seed, f.year + 1);
+    var res = stepYearDetailed({ plants: f.plants, herb: f.herb, carn: f.carn }, cl);
+    f.plants = res.plants; f.herb = res.herb; f.carn = res.carn; f.year += 1;
+    f.history.push({
+      year: f.year, plants: res.plants, herb: res.herb, carn: res.carn,
+      climate: { rain: cl.rain, sun: cl.sun, label: cl.label, sky: cl.sky },
+      events: res.events || []
+    });
+    if (f.history.length > 24) f.history = f.history.slice(-24);
+    save();
+    if ($("view")) render();
+    return true;
+  }
+
+  /* ---------- 界面绘制 ---------- */
   function render() {
     var view = $("view");
     if (!view) return;
-    var w = world();
-    var cl = climateOf(w.seed, w.year + 1);
-    var rows = [
-      { k: "plants", ico: "🌿", name: "植物", max: PLANT_CAP, color: "#5ec27a" },
-      { k: "herb", ico: "🦕", name: "草食龙", max: HERB_CAP, color: "#6fb3ff" },
-      { k: "carn", ico: "🦖", name: "肉食龙", max: CARN_CAP, color: "#ff8a6b" }
-    ];
-    view.innerHTML =
-      '<div class="view">' +
-        '<div class="card" style="text-align:center">' +
-          "<h2>🔗 食物链沙盘</h2>" +
-          '<div class="sub" style="font-size:11px">第 <b style="color:var(--gold)">' + w.year + "</b> 年 · 连续平衡 <b>" + w.balancedYears + "</b> 年" +
-            (w.everBalanced ? ' · <span style="color:var(--green)">已达成平衡</span>' : "") + "</div>" +
-          '<div class="fw-forecast">明年天气：<b>' + esc(cl.label) + '</b> · ☀️ 阳光 ' + Math.round(cl.sun * 100) +
-            "% · 💧 雨水 " + Math.round(cl.rain * 100) + "%</div>" +
-        "</div>" +
-        '<div class="fw-field" id="fwField">' +
-          '<div class="fw-hills"></div><div class="fw-lake"></div>' +
-          skyHTML((w.climate && w.climate.sky) || "nice") + fieldHTML(w) +
-        "</div>" +
-        '<div class="fw-cap" id="fwCap">点「过一年」，看这里按春夏秋冬演一遍</div>' +
-        '<div class="card" style="padding:10px">' +
-          rows.map(function (r) {
-            var v = w[r.k] || 0;
-            var pct = Math.min(100, Math.round(v / r.max * 100));
-            return '<div class="fw-row">' +
-              '<div class="fw-head"><span>' + r.ico + " " + esc(r.name) + "</span><b>" + v + "</b></div>" +
-              '<div class="fw-bar"><i style="width:' + pct + "%;background:" + r.color + '"></i></div>' +
-              '<div class="fw-ctrl">' +
-                '<button class="fw-btn" data-k="' + r.k + '" data-d="-1">−</button>' +
-                '<button class="fw-btn" data-k="' + r.k + '" data-d="1">+</button>' +
-              "</div>" +
-            "</div>";
-          }).join("") +
-        "</div>" +
-        '<div class="card fw-guess-card">' +
-          '<div class="fw-guess-q">先押一个：明年草会变多，还是变少？</div>' +
-          '<div class="fw-guess-row">' +
-            GUESSES.map(function (g) {
-              return '<button class="fw-guess' + (guess === g.k ? " is-on" : "") + '" data-guess="' + g.k + '">' + g.label + "</button>";
-            }).join("") +
-          "</div>" +
-          (lastJudge ? '<div class="fw-judge">' + esc(lastJudge) + "</div>" : "") +
-        "</div>" +
-        '<div class="fw-actions">' +
-          '<button class="btn green" id="fwStep">过一年 ▶' + (guess ? "（已押）" : "") + '</button>' +
-          '<button class="btn ghost" id="fwReset">重来</button>' +
-        "</div>" +
-        '<div class="fw-chart" id="fwChart"></div>' +
-        '<div class="fw-events" id="fwEvents"></div>' +
-        '<div class="sub" style="font-size:10px;text-align:center;margin-top:8px">画面里的🌿🦕🦖 是真实个体数，不是示意图</div>' +
-      "</div>";
-
-    view.querySelectorAll(".fw-btn").forEach(function (b) {
-      b.addEventListener("click", function () {
-        if (animating) return;
-        var k = b.getAttribute("data-k"), d = parseInt(b.getAttribute("data-d"), 10);
-        var w2 = world();
-        var cap = k === "plants" ? PLANT_CAP : (k === "herb" ? HERB_CAP : CARN_CAP);
-        w2[k] = clamp((w2[k] || 0) + d, 0, cap);
-        if (window.SFX) SFX.click();
-        save();
-        render();
-      });
-    });
-    view.querySelectorAll("[data-guess]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        if (animating) return;
-        if (window.SFX) SFX.click();
-        guess = b.getAttribute("data-guess");
-        lastJudge = null;
-        render();
-      });
-    });
-    var stepBtn = view.querySelector("#fwStep");
-    if (stepBtn) stepBtn.addEventListener("click", step);
-    var resetBtn = view.querySelector("#fwReset");
-    if (resetBtn) resetBtn.addEventListener("click", function () {
-      var w3 = world();
-      S.state.foodweb = {
-        plants: 20, herb: 4, carn: 0, year: 0, history: [],
-        balancedYears: 0, everBalanced: false, seed: (w3.seed + 977) | 0
-      };
-      save();
-      render();
-    });
-    var field = view.querySelector("#fwField");
-    if (field) field.addEventListener("click", skipAnim);
-    drawChart(w);
-  }
-
-  function drawChart(w) {
-    var host = $("fwChart");
-    if (!host) return;
-    var hist = w.history.slice(-10);
-    if (!hist.length) {
-      host.innerHTML = '<div class="sub" style="text-align:center;font-size:11px">还没开始 · 点「过一年」看第一年的变化</div>';
+    stopAnim();
+    uiToken++;
+    uiRootEl = null;
+    var D = FW();
+    if (!D || !missions().length) {
+      view.innerHTML = '<div class="view fw-view" id="fwRoot"><div class="card"><h2>🔗 生态救援挑战</h2>' +
+        '<div class="sub">生态数据还没准备好，请稍后再进来看看～</div></div></div>';
+      uiRootEl = $("fwRoot");
       return;
     }
-    host.innerHTML = '<div class="sub" style="font-size:11px;margin-bottom:4px">最近 ' + hist.length + " 年（🌿 植物 · 🦕 草食 · 🦖 肉食）</div>" +
-      '<div class="fw-bars">' +
-      hist.map(function (h) {
-        return '<div class="fw-col">' +
-          '<i class="fw-p" style="height:' + Math.min(100, h.plants / PLANT_CAP * 100) + '%"></i>' +
-          '<i class="fw-h" style="height:' + Math.min(100, h.herb / HERB_CAP * 100) + '%"></i>' +
-          '<i class="fw-c" style="height:' + Math.min(100, h.carn / CARN_CAP * 100) + '%"></i>' +
-        "</div>";
-      }).join("") + "</div>";
-  }
-
-  /* ---------- 动画 ---------- */
-  var PHASE_MS = 950;       // 每拍停留时间（孩子要看得清字；点画面可跳过）
-
-  function say(text) {
-    var cap = $("fwCap");
-    if (cap) cap.innerHTML = text;
-  }
-  function setSky(sky) {
-    var f = $("fwField");
-    if (!f) return;
-    var old = f.querySelector(".fw-sky");
-    if (old) old.parentNode.removeChild(old);
-    var holder = document.createElement("div");
-    holder.innerHTML = skyHTML(sky);
-    if (holder.children && holder.children[0]) f.appendChild(holder.children[0]);
-  }
-  function addN(field, type, n) {
-    if (!field) return;
-    var existing = field.querySelectorAll(".fw-tok-" + type).length;
-    n = Math.min(n, Math.max(0, CAPS[type] - existing));
-    for (var i = 0; i < n; i++) {
-      var holder = document.createElement("div");
-      holder.innerHTML = tokEl(type, existing + i, "fw-new");
-      if (holder.children && holder.children[0]) field.appendChild(holder.children[0]);
+    if (run && run.phase === "anim") {
+      /* 页面被重新渲染打断：立即把这一年结算完，避免卡在动画阶段 */
+      finishYear(null);
+      if (run && run.phase !== "anim") { /* finishYear 已 render 或继续走下面 */ }
     }
+    if (run) paintMission(view, false);
+    else paintList(view);
+    uiRootEl = $("fwRoot");
   }
-  function dropN(field, type, n) {
-    if (!field) return;
-    var list = field.querySelectorAll(".fw-tok-" + type);
-    n = Math.min(n, list.length);
-    for (var i = 0; i < n; i++) {
-      var el = list[list.length - 1 - i];
-      if (el) el.classList.add("fw-gone");
+  function paintList(view) {
+    var w = taskListState();
+    var list = missions();
+    var total = computeTotalBadges(w);
+    var doneCount = list.filter(function (m) { var p = w.missions[m.id]; return p && p.done; }).length;
+    var cards = list.map(function (m, idx) {
+      var p = w.missions[m.id] || {};
+      var unlocked = missionUnlocked(w, m);
+      var isActive = !!(w.active && String(w.active.missionId) === m.id && !p.done);
+      var best = clamp(int(p.bestBadges, 0), 0, 3);
+      var medals = "";
+      for (var i = 0; i < 3; i++) medals += '<span class="fw-medal' + (i < best ? " on" : "") + '" aria-hidden="true">' + (i < best ? "🏅" : "○") + "</span>";
+      var status = p.done ? "✅ 已通过" : (isActive ? ((w.active.retry ? "↻ 重试" : "▶ 继续") + " · 第 " + (clamp(int(w.active.yearIdx, 0), 0, missionYears(m) - 1) + 1) + " 年") : (unlocked ? "可挑战" : "🔒 先过上一关"));
+      var cls = "fw-mission-card" + (p.done ? " done" : "") + (unlocked ? "" : " locked") + (isActive ? " active" : "");
+      return '<button type="button" class="' + cls + '" data-mission="' + esc(m.id) + '"' + (unlocked ? "" : " disabled") + ' aria-label="' + esc((unlocked ? "挑战 " : "未解锁 ") + m.name) + '">' +
+        '<span class="fw-mc-ico">' + (m.icon || "🏝️") + "</span>" +
+        '<span class="fw-mc-body">' +
+          '<span class="fw-mc-title"><b>' + esc(m.name) + '</b><span class="fw-mc-status">' + status + "</span></span>" +
+          '<span class="fw-mc-sub">' + esc(m.subtitle || "") + "</span>" +
+          '<span class="fw-mc-meta"><span class="fw-mc-rule">🆕 ' + esc(missionRuleTitle(m)) + '</span><span class="fw-mc-medals" aria-label="最佳生态徽章 ' + best + ' / 3">' + medals + " " + best + "/3</span></span>" +
+        "</span>" +
+        '<span class="fw-mc-arrow">›</span>' +
+      "</button>";
+    }).join("");
+    view.innerHTML =
+      '<div class="view fw-view" id="fwRoot">' +
+        '<div class="fw-head-card">' +
+          '<div class="fw-head-top"><h2>🔗 生态救援挑战</h2><div class="fw-head-badges">🏅 <b>' + total + '</b> / ' + FW_MAX_BADGES + "</div></div>" +
+          '<div class="fw-head-sub">先规划生态行动 → 先想一想再预测 → 看 4 拍快推演 → 说清为什么</div>' +
+          '<div class="fw-head-progress">已通过 <b>' + doneCount + " / " + list.length + "</b> 关 · 集齐生态徽章，救回小岛的食物链！</div>" +
+        "</div>" +
+        '<div class="fw-mission-list" id="fwMissionList">' + cards + "</div>" +
+        (w.free ? '<button type="button" class="fw-free-card" id="fwFreeBtn"><span class="fw-free-ico">🔬</span><span><b>自由观测台</b><small>5 关全通解锁 · 随便加减 · 不计分、不拿徽章</small></span><span class="fw-mc-arrow">›</span></button>' : "") +
+        '<div class="fw-foot-note">每关每年 1 道预测题；答错给提示可重选，不扣分。徽章只看思考与方案，不按速度。</div>' +
+      "</div>";
+    var root = $("fwRoot"); uiRootEl = root;
+    Array.prototype.forEach.call(view.querySelectorAll(".fw-mission-card"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        sfx("click");
+        if (startMission(b.getAttribute("data-mission"))) { /* startMission renders */ }
+      });
+    });
+    var fb = view.querySelector("#fwFreeBtn");
+    if (fb) fb.addEventListener("click", function () { stopAnim(); run = null; showFree = true; sfx("click"); render(); });
+    syncDisabled(view);
+  }
+  function badgeSlotsHTML(items, big) {
+    return items.map(function (it) {
+      return '<span class="fw-badge' + (it.earned ? " on" : "") + (big ? " big" : "") + '">' +
+        (it.earned ? (it.icon || "🏅") : "○") + " " + esc(it.label) + "</span>";
+    }).join("");
+  }
+  function currentFieldState() {
+    return { plants: run.plants, herb: run.herb, carn: run.carn };
+  }
+  function fieldBlockHTML(climate) {
+    var st = currentFieldState();
+    return '<div class="fw-counts" id="fwCounts">' +
+        '<span class="fw-count-item p">🌿 植物 <b>' + st.plants + "</b></span>" +
+        '<span class="fw-count-item h">🦕 草食龙 <b>' + st.herb + "</b></span>" +
+        '<span class="fw-count-item c">🦖 肉食龙 <b>' + st.carn + "</b></span>" +
+      "</div>" +
+      '<div class="fw-field fw-field-slim" id="fwField">' +
+        '<div class="fw-hills"></div><div class="fw-lake"></div>' +
+        skyHTML((climate && climate.sky) || "nice") + fieldHTML(st) +
+      "</div>";
+  }
+  /* v161b：常显规则卡压缩成 2 行图标短句（规则仍始终可见），本关新规则高亮一行 */
+  var COMPACT_RULES = [
+    { id: "grass", text: "每只 🦕 一年吃 ≈1 株 🌿" },
+    { id: "hunt", text: "每只 🦖 一年吃 ≈1 只 🦕" },
+    { id: "weather", text: "☀️🌧️ 草靠阳光+雨水" },
+    { id: "balance", text: "⚖️ 失衡会连锁崩溃" }
+  ];
+  var NEW_RULE_SHORT = {
+    grass_breakfast: "草不够，草食龙会挨饿、生得少",
+    drought_year: "干旱时草几乎长不快，要提前准备",
+    carnivore_arrives: "肉食龙约捕 1 只草食龙/年",
+    too_many_herbivores: "草食龙太多会把草吃光",
+    island_recovery: "算清草、天气与数量，再花行动点"
+  };
+  function compactRulesList() {
+    var D = FW(), raw = D && D.RULES, present = null;
+    if (Array.isArray(raw)) {
+      present = {};
+      raw.forEach(function (r) { if (r && typeof r === "object" && r.id) present[r.id] = true; });
     }
-    if (n > 0) setTimeout(function () {
-      Array.prototype.forEach.call(field.querySelectorAll(".fw-tok.fw-gone"), function (el) {
-        if (el.parentNode) el.parentNode.removeChild(el);
-      });
-    }, 420);
+    var out = [];
+    COMPACT_RULES.forEach(function (r) { if (!present || present[r.id]) out.push(r.text); });
+    if (!out.length) out = COMPACT_RULES.map(function (r) { return r.text; });
+    return out;
   }
-  function pulse(field, type) {
-    if (!field) return;
-    var list = field.querySelectorAll(".fw-tok-" + type);
-    Array.prototype.forEach.call(list, function (el) { el.classList.add("fw-pulse"); });
-    setTimeout(function () {
-      Array.prototype.forEach.call(list, function (el) { el.classList.remove("fw-pulse"); });
-    }, 520);
+  function shortNewRule(m) {
+    if (!m) return "";
+    if (NEW_RULE_SHORT[m.id]) return NEW_RULE_SHORT[m.id];
+    var t = missionRuleText(m);
+    if (!t) return "";
+    var first = String(t).split(/[。；;]/)[0];
+    return first.length > 26 ? first.slice(0, 26) + "…" : first;
   }
-
-  function skipAnim() {
-    if (!animating) return;
-    skipFlag = true;
-    if (phaseTimer) { clearTimeout(phaseTimer); phaseTimer = null; }
-    if (liveFinish) liveFinish();
+  function rulesCardHTML(m) {
+    var chips = compactRulesList().map(function (x) { return '<span class="fw-rules-chip">' + esc(x) + "</span>"; }).join("");
+    var nt = shortNewRule(m);
+    var newHtml = (missionRuleTitle(m) || nt) ? '<div class="fw-rule-new"><b>🆕 ' + esc(m.ruleTitle || "本关新规则") + "</b>" + (nt ? "<span>" + esc(nt) + "</span>" : "") + "</div>" : "";
+    return '<div class="fw-rules-card" id="fwRules" aria-label="生态规则"><div class="fw-rules-grid">' + chips + "</div>" + newHtml + "</div>";
   }
-
-  /* 把一年拆成一串"拍子"：每一拍改一次画面 + 说一句话。
-   * 每一季最多三拍（开场长草 / 吃与被吃 / 生与死），四季最多 12 拍，
-   * 每拍停 0.95 秒，孩子来得及看清字；嫌慢可以点画面跳过。 */
-  function beatsOf(next) {
-    var list = [];
-    list.push(function () {
-      say("今年天气：<b>" + esc(next.climate.label) + "</b> · ☀️ 阳光 " + Math.round(next.climate.sun * 100) +
-        "% · 💧 雨水 " + Math.round(next.climate.rain * 100) + "%");
-      setSky(next.climate.sky);
-    });
-    (next.seasons || []).forEach(function (se) {
-      var grew = Math.round(se.grown), eatP = Math.round(se.eatenByHerb);
-      var bornH = Math.round(se.bornH), diedH = Math.round(se.diedH);
-      var eatH = Math.round(se.eatenByCarn), bornC = Math.round(se.bornC), diedC = Math.round(se.diedC);
-
-      list.push(function () {
-        var why = grew > 0 ? ("草长出来 " + grew + " 株") :
-          (se.k === "winter" ? "太冷了，草几乎不长" :
-            (next.climate.rain < 0.30 ? "太干了，草几乎不长" :
-              (next.climate.sun < 0.30 ? "阳光太少，草几乎不长" : "草几乎没长")));
-        say("<b>" + se.ico + " " + se.name + "</b>：" + why);
-        setSky(se.sky);
-        if (grew > 0) addN($("fwField"), "p", grew);
-      });
-
-      if (eatP >= 1 || eatH >= 1) list.push(function () {
-        var t = "<b>" + se.ico + " " + se.name + "</b>：";
-        if (eatP >= 1) t += "草食龙低头吃草，吃掉 " + eatP + " 株";
-        if (eatH >= 1) t += (eatP >= 1 ? "；" : "") + "肉食龙扑上去，捕食 " + eatH + " 只草食龙";
-        say(t);
-        if (eatP >= 1) { dropN($("fwField"), "p", eatP); pulse($("fwField"), "h"); }
-        if (eatH >= 1) { dropN($("fwField"), "h", eatH); pulse($("fwField"), "c"); }
-      });
-
-      if (bornH >= 1 || bornC >= 1 || diedH >= 1 || diedC >= 1) list.push(function () {
-        var t = "<b>" + se.ico + " " + se.name + "</b>：";
-        var parts = [];
-        if (bornH >= 1) parts.push("草食龙添了 " + bornH + " 只");
-        if (bornC >= 1) parts.push("肉食龙添了 " + bornC + " 只");
-        if (diedH >= 1) parts.push("草食龙走了 " + diedH + " 只");
-        if (diedC >= 1) parts.push("肉食龙走了 " + diedC + " 只");
-        say(t + parts.join("，"));
-        if (bornH >= 1) addN($("fwField"), "h", bornH);
-        if (bornC >= 1) addN($("fwField"), "c", bornC);
-        if (diedH >= 1) dropN($("fwField"), "h", diedH);
-        if (diedC >= 1) dropN($("fwField"), "c", diedC);
-      });
-    });
-    if ((next.seedSprout || 0) >= 0.5) list.push(function () {
-      say("🌱 土地里还留着种子，又冒出 " + Math.round(next.seedSprout) + " 株");
-      addN($("fwField"), "p", Math.round(next.seedSprout));
-    });
-    return list;
+  function goalCardHTML(m, climate) {
+    var lines = goalLines(m);
+    var goalHtml = lines.length ? lines.map(function (l) { return "<span>" + esc(l) + "</span>"; }).join("") : "<span>让三种生物一起撑过 " + missionYears(m) + " 年</span>";
+    var skyIco = climate.sky === "rain" ? "🌧️" : climate.sky === "sun" ? "☀️" : climate.sky === "cloud" ? "☁️" : climate.sky === "wind" ? "🌬️" : "⛅";
+    return '<div class="fw-goal-card" id="fwGoal">' +
+      '<div class="fw-goal-line"><b>🎯 目标：</b>' + goalHtml + "</div>" +
+      '<div class="fw-weather-line">' + skyIco + " 今年天气：<b>" + esc(climate.label) + '</b> · ☀️ 阳光 ' + Math.round(climate.sun * 100) + "% · 💧 雨水 " + Math.round(climate.rain * 100) + "%</div>" +
+    "</div>";
   }
-
-  function playYear(next, done) {
-    var field = $("fwField");
-    if (!field) { done(); return; }
-    var list = beatsOf(next);
-    if (!list.length) list.push(function () { say("这一年很安静，什么都没变"); });
-    var i = 0, finished = false;
-    var finish = function () {
-      if (finished) return;
-      finished = true;
-      liveFinish = null;
-      done();
-    };
-    liveFinish = function () {
-      var f2 = $("fwField");
-      if (f2) {
-        f2.innerHTML = '<div class="fw-hills"></div><div class="fw-lake"></div>' +
-          skyHTML(next.climate.sky) + fieldHTML(next);
+  function planActionCardHTML(m) {
+    var defs = missionActions(m);
+    var budget = missionBudget(m), used = budgetUsed(run), left = Math.max(0, budget - used);
+    var dots = "";
+    for (var i = 0; i < budget; i++) dots += '<i class="fw-pt' + (i < left ? " on" : "") + '"></i>';
+    var btns = defs.map(function (a) {
+      var cost = actionCost(a);
+      var can = canUseAction(a);
+      var label = actionMainLabel(a);
+      var extra = [];
+      extra.push("· " + cost + " 行动点");
+      if (a.desc && /[+\-]\s*\d/.test(String(a.name || "")) && String(a.desc).indexOf(deltaText(actionDelta(a))) === -1) extra.push(a.desc);
+      return '<button type="button" class="fw-action-btn" data-action="' + esc(a.id) + '"' + (can ? "" : " disabled") + ">" +
+        '<span class="fa-main">' + esc(label) + '</span> <span class="fa-sub">' + esc(extra.join(" · ")) + "</span></button>";
+    }).join("");
+    return '<div class="fw-card fw-action-card" id="fwActionCard">' +
+      '<div class="fw-card-head"><b>🧰 本关行动</b><span class="fw-points">本关剩余行动点 ' + left + " / " + budget + " " + dots + "</span></div>" +
+      '<div class="fw-action-grid">' + btns + "</div>" +
+      '<div class="fw-action-foot"><button type="button" class="fw-mini-btn" id="fwUndo"' + (run.locked || !run.actionStack.length ? " disabled" : "") + ">↩ 撤销上一步</button></div>" +
+      (run.pageMsg ? '<div class="fw-page-msg">' + esc(run.pageMsg) + "</div>" : "") +
+    "</div>";
+  }
+  function predictionCardHTML() {
+    var q = run.prediction;
+    if (!q) return "";
+    var solved = run.predSolved;
+    var optsHtml = q.opts.map(function (o, i) {
+      var picked = run.predPicked.indexOf(i) !== -1;
+      var cls = "fw-opt";
+      if (picked && o.ok) cls += " is-correct";
+      else if (picked && !o.ok) cls += " is-wrong";
+      else if (solved && o.ok) cls += " is-correct";
+      var dis = solved || (picked && !o.ok);
+      return '<button type="button" class="' + cls + '" data-opt="' + i + '"' + (dis ? " disabled" : "") + ">" + esc(o.text) + "</button>";
+    }).join("");
+    var fb = "";
+    if (run.predMsg) fb = '<div class="fw-fb ' + (run.predMsg.type === "ok" ? "ok" : "bad") + '" id="fwFb">' + esc(run.predMsg.text) + "</div>";
+    return '<div class="fw-card fw-predict-card" id="fwPredictCard">' +
+      '<div class="fw-card-head"><b>🤔 先想一想</b><button type="button" class="fw-mini-btn" id="fwRead">🔊 读题</button></div>' +
+      '<div class="fw-prompt">' + esc(q.prompt) + "</div>" +
+      '<div class="fw-opts">' + optsHtml + "</div>" + fb +
+      '<div class="fw-predict-foot"><button type="button" class="fw-main-btn green" id="fwRunYear"' + (solved ? "" : " disabled") + ">推演这一年 ▶</button></div>" +
+    "</div>";
+  }
+  function resultCardHTML() {
+    var ev = run.eval || { met: false, failed: false, reasons: [], progressText: "" };
+    var isFail = !!run.failed;
+    var cls = "fw-card fw-result-card " + (isFail ? "fail" : "neutral");
+    var head = isFail ? (run.lastYear ? "😥 最后一年，目标还没全部达成" : "😥 这一年遇到了危机") : "📊 第 " + (run.yearIdx + 1) + " / " + missionYears(run.mission) + " 年结果";
+    var reasons = (ev.reasons || []).length ? '<div class="fw-reasons">' + ev.reasons.map(function (x) { return "<div>• " + esc(x) + "</div>"; }).join("") + "</div>" : "";
+    var data = run.dataLine || (ev.progressText || "");
+    return '<div class="' + cls + '" id="fwResultCard">' +
+      '<div class="fw-result-head">' + head + "</div>" +
+      '<div class="fw-result-counts">🌿 植物 <b>' + run.plants + "</b> 株 · 🦕 草食龙 <b>" + run.herb + "</b> 只 · 🦖 肉食龙 <b>" + run.carn + "</b> 只</div>" +
+      '<div class="fw-result-data"><b>📊 本年数据：</b>' + esc(data) + "</div>" +
+      reasons +
+    "</div>";
+  }
+  function whyCardHTML() {
+    if (!run || !run.why) return "";
+    var q = run.why;
+    var optsHtml = q.opts.map(function (o, i) {
+      var picked = run.whyPicked.indexOf(i) !== -1;
+      var cls = "fw-opt fw-why-opt";
+      if (picked && o.ok) cls += " is-correct";
+      else if (picked && !o.ok) cls += " is-wrong";
+      else if (run.whySolved && o.ok) cls += " is-correct";
+      var dis = run.whySolved || (picked && !o.ok);
+      return '<button type="button" class="' + cls + '" data-why="' + i + '"' + (dis ? " disabled" : "") + ">" + esc(o.text) + "</button>";
+    }).join("");
+    var fb = run.whyMsg ? '<div class="fw-fb ' + (run.whyMsg.type === "ok" ? "ok" : "bad") + '" id="fwWhyFb">' + esc(run.whyMsg.text) + "</div>" : "";
+    var reveal = run.whyRevealed ? '<div class="fw-chain" id="fwChain">🔗 因果链：' + esc(q.chain) + "</div>" +
+      (q.explain ? '<div class="fw-explain">' + esc(q.explain) + "</div>" : "") : "";
+    return '<div class="fw-card fw-why-card" id="fwWhyCard">' +
+      '<div class="fw-card-head"><b>🤔 为什么会这样？</b></div>' +
+      '<div class="fw-prompt">' + esc(q.prompt) + "</div>" +
+      '<div class="fw-opts">' + optsHtml + "</div>" + fb + reveal +
+    "</div>";
+  }
+  function summaryCardHTML() {
+    var b = run.badges || normalizeBadges({ count: 1, badges: ["达标"], xp: 0 });
+    var xpLine = run.firstClear ? (run.xp > 0 ? "首次通关 +" + run.xp + " XP（已记入伙伴成长）" : "首次通关（XP 已记入伙伴成长）") : "再次通关 · 不重复发 XP；可以挑战更省行动点的方案";
+    var nextId = nextMissionId();
+    var w = taskListState();
+    var nextM = nextId ? missionById(nextId) : null;
+    var nextOk = nextM && missionUnlocked(w, nextM);
+    return '<div class="fw-card fw-summary-card" id="fwSummary">' +
+      '<div class="fw-summary-title">🎉 救援成功！' + esc(run.mission.name) + "</div>" +
+      '<div class="fw-summary-sub">' + esc((run.eval && run.eval.progressText) ? ("达标：" + run.eval.progressText) : "目标全部达成！") + "</div>" +
+      (run.dataLine ? '<div class="fw-summary-data">' + esc(run.dataLine) + "</div>" : "") +
+      '<div class="fw-badge-row">' + badgeSlotsHTML(b.items, true) + "</div>" +
+      '<div class="fw-summary-xp">' + esc(xpLine) + "</div>" +
+      '<div class="fw-summary-btns">' +
+        (nextOk ? '<button type="button" class="fw-main-btn green" id="fwNextMission">下一关 ▶</button>' : "") +
+        '<button type="button" class="fw-main-btn" id="fwReplay">🔁 重玩本关</button>' +
+        '<button type="button" class="fw-main-btn ghost" id="fwSummaryBack">← 任务列表</button>' +
+      "</div>" +
+    "</div>";
+  }
+  function paintMission(view, animOnly) {
+    var m = run.mission;
+    var years = missionYears(m), yearNo = run.yearIdx + 1;
+    var climate = run.climate || missionClimate(m, run.yearIdx);
+    var failBar = !!(run.phase === "result" && run.failed);
+    var html = '<div class="view fw-view' + (failBar ? " fw-has-failbar" : "") + '" id="fwRoot">';
+    html += '<div class="fw-topline">' +
+      '<button type="button" class="fw-back-btn" id="fwBackList"' + (animOnly || run.phase === "anim" ? " disabled" : "") + ">← 任务列表</button>" +
+      '<div class="fw-title-mini"><b>' + (m.icon || "🏝️") + " " + esc(m.name) + '</b><span id="fwYearChip">第 ' + yearNo + " / " + years + " 年</span></div>" +
+      (run.phase === "plan" ? '<span class="fw-budget-pill" id="fwBudget">⚡ ' + Math.max(0, missionBudget(m) - budgetUsed(run)) + " / " + missionBudget(m) + " 点</span>" : "") +
+    "</div>";
+    if (animOnly || run.phase === "anim") {
+      html += '<div class="fw-goal-card"><div class="fw-goal-line"><b>🎯 第 ' + yearNo + " 年推演</b><span>" + esc(climate.label) + " · ☀️ " + Math.round(climate.sun * 100) + "% · 💧 " + Math.round(climate.rain * 100) + "%</span></div></div>";
+      html += '<div class="fw-card fw-anim-card">' + fieldBlockHTML(climate) +
+        '<div class="fw-cap" id="fwCap">四季推演中：春 → 夏 → 秋 → 冬…</div>' +
+        '<div class="fw-anim-bar"><span id="fwAnimStep">准备推演…</span><button type="button" class="fw-mini-btn" id="fwSkipAnim">跳过 ▶</button></div>' +
+      "</div></div>";
+      view.innerHTML = html;
+      bindMission(view, true);
+      syncDisabled(view);
+      return;
+    }
+    html += goalCardHTML(m, climate);
+    html += rulesCardHTML(m);
+    if (run.phase === "plan") {
+      html += '<div class="fw-card fw-field-card">' + fieldBlockHTML(climate) + "</div>";
+      html += planActionCardHTML(m);
+      html += predictionCardHTML();
+    } else if (run.phase === "result") {
+      html += '<div class="fw-card fw-field-card">' + fieldBlockHTML(climate) +
+        '<div class="fw-cap" id="fwCap">第 ' + yearNo + " 年结束：🌿 " + run.plants + " 株 · 🦕 " + run.herb + " 只 · 🦖 " + run.carn + " 只</div></div>";
+      if (run.failed) {
+        /* v161c：失败/未达标：把动作栏固定在视口底部（tabbar 上方），不滚动就能点「重试这一年」；
+           归因题在动作栏之后，因果链/解释解答后才展开，不提前泄露 */
+        html += '<div class="fw-result-btns fw-fail-bar" id="fwFailBar">' +
+          '<button type="button" class="fw-main-btn green" id="fwRetryYear">🔁 重试这一年</button>' +
+          '<button type="button" class="fw-main-btn ghost" id="fwReplayMission">↺ 重玩本关</button>' +
+          '<button type="button" class="fw-main-btn ghost" id="fwBackList2">← 任务列表</button></div>';
+        html += resultCardHTML() + whyCardHTML();
+      } else {
+        html += resultCardHTML();
+        html += '<div class="fw-result-btns fw-result-inline">' +
+          '<button type="button" class="fw-main-btn green" id="fwNextYear">下一年 ▶</button>' +
+          '<button type="button" class="fw-main-btn ghost" id="fwBackList2">← 任务列表</button></div>';
+        if (run.whyOpen) html += whyCardHTML();
+        else html += '<div class="fw-why-open"><button type="button" class="fw-mini-btn" id="fwWhyBtn">🤔 为什么？</button></div>';
       }
-      finish();
-    };
-    var run = function () {
-      if (skipFlag) return;
-      if (!$("fwField")) { finish(); return; }
-      if (i >= list.length) { finish(); return; }
-      list[i++]();
-      phaseTimer = setTimeout(run, PHASE_MS);
-    };
-    run();
+    } else if (run.phase === "summary") {
+      html += summaryCardHTML();
+      html += '<div class="fw-card fw-field-card">' + fieldBlockHTML(climate) +
+        '<div class="fw-cap" id="fwCap">最终结果：🌿 ' + run.plants + " 株 · 🦕 " + run.herb + " 只 · 🦖 " + run.carn + " 只</div></div>";
+    }
+    html += "</div>";
+    view.innerHTML = html;
+    bindMission(view, false);
+    syncDisabled(view);
+  }
+  function bindMission(view, animOnly) {
+    var root = $("fwRoot"); uiRootEl = root;
+    var back = view.querySelector("#fwBackList");
+    if (back) back.addEventListener("click", function () { if (animOnly) return; sfx("click"); exitMission(); });
+    var back2 = view.querySelector("#fwBackList2");
+    if (back2) back2.addEventListener("click", function () { sfx("click"); exitMission(); });
+    if (animOnly || run.phase === "anim") {
+      var skip = view.querySelector("#fwSkipAnim");
+      if (skip) skip.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); skipAnim(); });
+      var field = view.querySelector("#fwField");
+      if (field) field.addEventListener("click", function () { skipAnim(); });
+      return;
+    }
+    if (run.phase === "plan") {
+      Array.prototype.forEach.call(view.querySelectorAll("[data-action]"), function (b) {
+        b.addEventListener("click", function () { if (b.disabled) return; useAction(b.getAttribute("data-action")); });
+      });
+      var undo = view.querySelector("#fwUndo");
+      if (undo) undo.addEventListener("click", function () { undoAction(); });
+      Array.prototype.forEach.call(view.querySelectorAll("[data-opt]"), function (b) {
+        b.addEventListener("click", function () { if (b.disabled) return; answerPrediction(int(b.getAttribute("data-opt"), -1)); });
+      });
+      var read = view.querySelector("#fwRead");
+      if (read) read.addEventListener("click", function () {
+        if (!run.prediction || typeof window === "undefined" || !window.Speak || !window.Speak.speak) return;
+        var q = run.prediction;
+        var text = "先想一想。" + q.prompt + "。选项：" + q.opts.map(function (o, i) { return "第" + (i + 1) + "，" + o.text; }).join("；") + "。";
+        try { window.Speak.speak(text, { onFail: function () { if (App && App.toast) App.toast("没有声音？检查静音开关或系统中文语音包"); } }); } catch (e) {}
+      });
+      var runBtn = view.querySelector("#fwRunYear");
+      if (runBtn) runBtn.addEventListener("click", function () { if (runBtn.disabled) return; runYear(); });
+    } else if (run.phase === "result") {
+      var whyBtn = view.querySelector("#fwWhyBtn");
+      if (whyBtn) whyBtn.addEventListener("click", function () { sfx("click"); openWhy(); });
+      Array.prototype.forEach.call(view.querySelectorAll("[data-why]"), function (b) {
+        b.addEventListener("click", function () { if (b.disabled) return; answerWhy(int(b.getAttribute("data-why"), -1)); });
+      });
+      var nextBtn = view.querySelector("#fwNextYear");
+      if (nextBtn) nextBtn.addEventListener("click", function () { sfx("click"); advanceYear(); });
+      var retryYearBtn = view.querySelector("#fwRetryYear");
+      if (retryYearBtn) retryYearBtn.addEventListener("click", function () { sfx("click"); retryYear(); });
+      var replayBtn = view.querySelector("#fwReplayMission");
+      if (replayBtn) replayBtn.addEventListener("click", function () { sfx("click"); replayMission(); });
+    } else if (run.phase === "summary") {
+      var nextM = view.querySelector("#fwNextMission");
+      if (nextM) nextM.addEventListener("click", function () { var id = nextMissionId(); if (id) startMission(id); });
+      var rep = view.querySelector("#fwReplay");
+      if (rep) rep.addEventListener("click", function () { sfx("click"); replayMission(); });
+      var sback = view.querySelector("#fwSummaryBack");
+      if (sback) sback.addEventListener("click", function () { sfx("click"); exitMission(); });
+    }
+  }
+  function paintFree(view) {
+    var w = taskListState();
+    if (!w.free) {
+      view.innerHTML = '<div class="view fw-view" id="fwRoot"><div class="fw-head-card"><h2>🔬 自由观测台</h2><div class="fw-head-sub">先通过全部 5 关生态救援挑战，就能解锁自由观测台。</div></div>' +
+        '<button type="button" class="fw-main-btn" id="fwBackList">← 任务列表</button></div>';
+      var b0 = view.querySelector("#fwBackList"); if (b0) b0.addEventListener("click", function () { showFree = false; render(); });
+      uiRootEl = $("fwRoot"); syncDisabled(view); return;
+    }
+    var f = ensureFreeLab(w);
+    var cl = climateOf(w.seed, f.year + 1);
+    var last = f.history.length ? f.history[f.history.length - 1] : null;
+    var histHtml = f.history.slice(-5).reverse().map(function (h) {
+      return "<div>第 " + h.year + " 年（" + esc((h.climate && h.climate.label) || "") + "）：🌿" + h.plants + " · 🦕" + h.herb + " · 🦖" + h.carn + "</div>";
+    }).join("");
+    view.innerHTML =
+      '<div class="view fw-view" id="fwRoot">' +
+        '<div class="fw-topline"><button type="button" class="fw-back-btn" id="fwBackList">← 任务列表</button>' +
+          '<div class="fw-title-mini"><b>🔬 自由观测台</b><span>第 ' + (f.year + 1) + ' 年</span></div></div>' +
+        '<div class="fw-free-note">这里不计分、不拿徽章、不发 XP：随便加减，观察食物链怎么变化。</div>' +
+        '<div class="fw-card fw-field-card">' +
+          '<div class="fw-counts" id="fwCounts">' +
+            '<span class="fw-count-item p">🌿 植物 <b>' + f.plants + '</b></span>' +
+            '<span class="fw-count-item h">🦕 草食龙 <b>' + f.herb + "</b></span>" +
+            '<span class="fw-count-item c">🦖 肉食龙 <b>' + f.carn + "</b></span>" +
+          "</div>" +
+          '<div class="fw-free-rows">' +
+            '<div class="fw-free-row"><span>🌿 植物</span><button type="button" class="fw-mini-btn" data-fk="plants" data-fd="-5">−5</button><button type="button" class="fw-mini-btn" data-fk="plants" data-fd="5">+5</button></div>' +
+            '<div class="fw-free-row"><span>🦕 草食龙</span><button type="button" class="fw-mini-btn" data-fk="herb" data-fd="-1">−1</button><button type="button" class="fw-mini-btn" data-fk="herb" data-fd="1">+1</button></div>' +
+            '<div class="fw-free-row"><span>🦖 肉食龙</span><button type="button" class="fw-mini-btn" data-fk="carn" data-fd="-1">−1</button><button type="button" class="fw-mini-btn" data-fk="carn" data-fd="1">+1</button></div>' +
+          "</div>" +
+          '<div class="fw-field fw-field-slim" id="fwField"><div class="fw-hills"></div><div class="fw-lake"></div>' + skyHTML(cl.sky) + fieldHTML(f) + "</div>" +
+          '<div class="fw-weather-line">' + (cl.sky === "rain" ? "🌧️" : cl.sky === "sun" ? "☀️" : cl.sky === "cloud" ? "☁️" : "⛅") + " 明年天气：<b>" + esc(cl.label) + "</b> · ☀️ 阳光 " + Math.round(cl.sun * 100) + "% · 💧 雨水 " + Math.round(cl.rain * 100) + "%</div>" +
+          (last ? '<div class="fw-free-last">刚刚：第 ' + last.year + " 年结束 → 🌿 " + last.plants + " 株 · 🦕 " + last.herb + " 只 · 🦖 " + last.carn + " 只" + ((last.events && last.events.length) ? "（" + esc(last.events.slice(0, 2).join("；")) + "）" : "") + "</div>" : "") +
+          '<div class="fw-result-btns"><button type="button" class="fw-main-btn green" id="fwFreeStep">⚡ 快速推演一年 ▶</button></div>' +
+        "</div>" +
+        (histHtml ? '<div class="fw-card fw-free-hist"><b>最近观察</b>' + histHtml + "</div>" : "") +
+      "</div>";
+    uiRootEl = $("fwRoot");
+    var bk = view.querySelector("#fwBackList"); if (bk) bk.addEventListener("click", function () { showFree = false; render(); });
+    Array.prototype.forEach.call(view.querySelectorAll("[data-fk]"), function (b) {
+      b.addEventListener("click", function () { sfx("click"); freeAdjust(b.getAttribute("data-fk"), int(b.getAttribute("data-fd"), 0)); });
+    });
+    var st = view.querySelector("#fwFreeStep"); if (st) st.addEventListener("click", function () { sfx("click"); freeStep(); });
+    syncDisabled(view);
   }
 
-  function step() {
-    if (animating) return;
-    var w = world();
-    var before = { plants: w.plants, herb: w.herb, carn: w.carn };
-    var cl = climateOf(w.seed, w.year + 1);
-    var next = stepYearDetailed(before, cl);
-
-    // 存档立刻更新（刷新也看到新的一年），画面等动画播完定稿
-    w.plants = next.plants;
-    w.herb = next.herb;
-    w.carn = next.carn;
-    w.year += 1;
-    w.climate = { rain: cl.rain, sun: cl.sun, label: cl.label, sky: cl.sky };
-    w.history.push({ plants: next.plants, herb: next.herb, carn: next.carn, year: w.year });
-    if (w.history.length > 40) w.history = w.history.slice(-40);
-    var balanced = isBalanced(w);
-    if (balanced) {
-      w.balancedYears = (w.balancedYears || 0) + 1;
-      if (!w.everBalanced && w.balancedYears >= 3) {
-        w.everBalanced = true;
-        if (S.addXP) S.addXP(10);
-        S.grantStars(5);
-        if (App) App.toast("🔗 连续 3 年三者共存，生态平衡达成！+5 ⭐");
+  /* 自由观测台入口：任务列表点击后进入；run 保持 null */
+  /* 原 render 方法保留主入口；自由观测台用内部标记显示 */
+  var showFree = false;
+  var _renderBase = render;
+  render = function () {
+    if (showFree && !run) {
+      var view = $("view");
+      if (view) {
+        stopAnim(); uiToken++; uiRootEl = null;
+        var w = taskListState();
+        if (!w.free) { showFree = false; _renderBase(); return; }
+        paintFree(view); return;
       }
-    } else {
-      w.balancedYears = 0;
     }
-    save();
+    _renderBase();
+  };
 
-    var myGuess = guess;
-    if (myGuess) {
-      var rec = (S.state.foodweb.guess && typeof S.state.foodweb.guess === "object") ? S.state.foodweb.guess : { n: 0, ok: 0 };
-      var diff = next.plants - before.plants;
-      var actual = diff > 3 ? "more" : (diff < -3 ? "less" : "same");
-      var right = (actual === myGuess);
-      rec.n += 1;
-      if (right) rec.ok += 1;
-      S.state.foodweb.guess = rec;
-      var why = actual === "more" ? ("阳光 " + Math.round(cl.sun * 100) + "%、雨水 " + Math.round(cl.rain * 100) + "%，草长了 " + Math.round(next.grew) + " 株")
-        : (actual === "less" ? ("草被吃掉 " + Math.round(next.eatenByHerb) + " 株，只长出 " + Math.round(next.grew) + " 株") : "草多长了 " + Math.round(next.grew) + " 株，也被吃了不少，差不多持平");
-      var mine = myGuess === "more" ? "会变多" : (myGuess === "less" ? "会变少" : "差不多");
-      var fact = actual === "more" ? "变多了" : (actual === "less" ? "变少了" : "差不多");
-      lastJudge = (right ? "🎯 押对了！" : "🤔 没押中：") + "你押" + mine + "，结果草" + fact + (Math.abs(diff) > 0 ? "（" + (diff > 0 ? "+" : "") + Math.round(diff) + " 株）" : "") + "。" + why + "。";
-      guess = null;
-      save();
-    } else {
-      lastJudge = null;
-    }
+  /* 任务列表自由观测台按钮：改为设置 showFree 后 render */
+  /* 重新绑定 fwFreeBtn 在 paintList 中已绑定为 render()，这里通过 paintList 内闭包调整 */
 
-    animating = true;
-    skipFlag = false;
-    var btn = $("fwStep");
-    if (btn) btn.disabled = true;
-
-    playYear(next, function () {
-      animating = false;
-      skipFlag = false;
-      if (!$("fwField")) return;
-      render();
-      var w2 = world();
-      var capNow = $("fwCap");
-      if (capNow) capNow.innerHTML = "第 " + w2.year + " 年结束：🌿 " + w2.plants + " 株 · 🦕 " +
-        w2.herb + " 只 · 🦖 " + w2.carn + " 只　（点画面可以再看一次）";
-      var host = $("fwEvents");
-      if (host) {
-        host.innerHTML = next.events.map(function (t) {
-          return '<div class="fw-ev">' + t + "</div>";
-        }).join("") +
-          '<div class="fw-ev sub">这一年：草长出 ' + Math.round(next.grew) + " 株 · 被吃掉 " + Math.round(next.eatenByHerb) +
-          " 株 · 草食龙生 " + Math.round(next.bornH) + " 死 " + Math.round(next.diedH) +
-          " 被捕食 " + Math.round(next.eatenByCarn) + " · 肉食龙生 " + Math.round(next.bornC) + " 死 " + Math.round(next.diedC) + "</div>";
-      }
-      if (window.SFX) balanced ? SFX.win() : SFX.click();
+  /* ---------- 调试钩子（供测试/排查） ---------- */
+  function missionStateInfo() {
+    var w = taskListState();
+    var list = missions().map(function (m) {
+      var p = w.missions[m.id] || {};
+      return {
+        id: m.id, name: m.name, done: !!p.done, bestBadges: clamp(int(p.bestBadges, 0), 0, 3),
+        clears: Math.max(0, int(p.clears, 0)), unlocked: missionUnlocked(w, m),
+        active: !!(w.active && String(w.active.missionId) === m.id)
+      };
     });
+    return {
+      currentMission: w.currentMission || "",
+      active: w.active ? objCopy(w.active) : null,
+      free: !!w.free, allDone: allMissionsDone(w),
+      totalBadges: computeTotalBadges(w), maxBadges: FW_MAX_BADGES,
+      unlocked: unlockedIds(w),
+      stats: { badges: computeTotalBadges(w), estimate: objCopy(w.stats.estimate), causal: objCopy(w.stats.causal) },
+      missions: list
+    };
+  }
+  function runState() {
+    if (!run) return null;
+    var q = run.prediction;
+    return {
+      active: true, missionId: run.missionId, yearIdx: run.yearIdx, years: missionYears(run.mission), phase: run.phase,
+      plants: run.plants, herb: run.herb, carn: run.carn,
+      budget: missionBudget(run.mission), budgetUsed: budgetUsed(run), budgetLeft: budgetLeft(),
+      actionsThisYearCost: yearActionsCost(run), totalActions: run.totalActions,
+      actions: run.actionStack.map(function (x) { return x.id; }), actionsUsed: budgetUsed(run),
+      locked: !!run.locked,
+      predictionSolved: !!run.predSolved,
+      prediction: q ? {
+        prompt: q.prompt, opts: q.opts.map(function (o) { return { text: o.text, ok: o.ok }; }),
+        explain: q.explain, kind: q.kind, domain: q.domain,
+        solved: !!run.predSolved, picked: run.predPicked.slice(), firstTry: run.predFirstTry
+      } : null,
+      climate: run.climate ? objCopy(run.climate) : null,
+      after: run.after ? { plants: run.after.plants, herb: run.after.herb, carn: run.after.carn } : null,
+      eval: run.eval ? { met: !!run.eval.met, failed: !!run.eval.failed, reasons: run.eval.reasons.slice(), progressText: run.eval.progressText } : null,
+      whyOpen: !!run.whyOpen, whySolved: !!run.whySolved,
+      why: run.why ? {
+        prompt: run.why.prompt, opts: run.why.opts.map(function (o) { return { text: o.text, ok: o.ok }; }),
+        chain: run.why.chain, explain: run.why.explain,
+        open: !!run.whyOpen, solved: !!run.whySolved, picked: run.whyPicked.slice(), revealed: !!run.whyRevealed, firstTry: run.whyFirstTry
+      } : null,
+      badges: run.badges ? { count: run.badges.count, xp: run.badges.xp, items: run.badges.items.map(function (x) { return { label: x.label, earned: x.earned }; }) } : null,
+      xp: run.xp, firstClear: !!run.firstClear,
+      history: run.history.slice(), totalActions: run.totalActions,
+      yearStart: run.yearStart ? {
+        yearIdx: run.yearStart.yearIdx, plants: run.yearStart.plants, herb: run.yearStart.herb, carn: run.yearStart.carn,
+        historyLen: run.yearStart.history.length, totalActions: run.yearStart.totalActions
+      } : null,
+      retryAvailable: run.phase === "result" && !!run.failed,
+      met: !!run.met, failed: !!run.failed, lastYear: !!run.lastYear, cause: run.cause || "", dataLine: run.dataLine || "",
+      animating: !!animating
+    };
+  }
+  function whyInfo() {
+    if (!run || !run.why) return null;
+    if (run.phase !== "result" && run.phase !== "summary") return null;
+    return {
+      prompt: run.why.prompt, opts: run.why.opts.map(function (o) { return { text: o.text, ok: o.ok }; }),
+      chain: run.why.chain, explain: run.why.explain,
+      open: !!run.whyOpen, solved: !!run.whySolved, picked: run.whyPicked.slice(),
+      revealed: !!run.whyRevealed, firstTry: run.whyFirstTry
+    };
+  }
+  function badgesInfo() {
+    if (run && run.badges) {
+      return {
+        count: run.badges.count, xp: run.badges.xp,
+        items: run.badges.items.map(function (x) { return { label: x.label, earned: x.earned }; })
+      };
+    }
+    var st = missionStateInfo();
+    return { count: st.totalBadges, xp: 0, items: [], missions: st.missions };
   }
 
   var API = {
-    render: render, setApp: setApp, _step: step,
+    render: render,
+    setApp: setApp,
+    /* 旧导出保留（属性测试 / 兼容） */
+    _step: function () { return runYear(); },
     _stepYear: stepYear,
     _stepYearDetailed: stepYearDetailed,
     _climateOf: climateOf,
@@ -15154,7 +16850,30 @@
     _field: fieldHTML,
     _pos: posOf,
     _caps: { plant: PLANT_CAP, herb: HERB_CAP, carn: CARN_CAP },
-    _isAnimating: function () { return animating; }
+    _isAnimating: function () { return !!animating; },
+    /* v161 新调试钩子 */
+    _missions: function () { return missions().map(function (m) { return objCopy(m); }); },
+    _missionState: missionStateInfo,
+    _startMission: function (id) { showFree = false; var ok = startMission(id); return ok ? runState() : false; },
+    _useAction: function (id) { var ok = useAction(id); return ok ? runState() : false; },
+    _undoAction: function () { var ok = undoAction(); return ok ? runState() : false; },
+    _prediction: function () { if (!run || !run.prediction) return null; var q = run.prediction; return { prompt: q.prompt, opts: q.opts.map(function (o) { return { text: o.text, ok: o.ok }; }), explain: q.explain, kind: q.kind, domain: q.domain, solved: !!run.predSolved, picked: run.predPicked.slice(), locked: !!run.locked, feedback: run.predMsg }; },
+    _answerPrediction: function (i) { var ok = answerPrediction(i); return ok ? runState() : false; },
+    _runYear: function () { var ok = runYear(); return ok ? runState() : false; },
+    _skipAnim: function () { skipAnim(); return runState(); },
+    _whyQuestion: function () { return whyInfo(); },
+    _answerWhy: function (i) { var ok = answerWhy(i); return ok ? runState() : false; },
+    _runState: runState,
+    _badges: badgesInfo,
+    _freeInfo: function () { return freeInfo(); },
+    _startFree: function () { showFree = true; run = null; render(); return freeInfo(); },
+    _freeAdjust: function (k, d) { var ok = freeAdjust(k, d); return ok ? freeInfo() : false; },
+    _freeStep: function () { var ok = freeStep(); return ok ? freeInfo() : false; },
+    _nextYear: function () { var ok = advanceYear(); return ok ? runState() : false; },
+    _retryYear: function () { var ok = retryYear(); return ok ? runState() : false; },
+    _replayMission: function () { var ok = replayMission(); return ok ? runState() : false; },
+    _retry: function () { var ok = retryYear(); return ok ? runState() : false; },
+    _backList: function () { showFree = false; exitMission(); return missionStateInfo(); }
   };
   if (typeof window !== "undefined") { window.FoodWeb = API; }
   if (typeof module !== "undefined" && module.exports) { module.exports = API; }
@@ -23839,6 +25558,23 @@
           statCell("数学正确率", S.domainAccuracy("math") + "%") +
           statCell("阅读正确率", S.domainAccuracy("reading") + "%") +
         "</div>" +
+        (function () {
+          var fw = (st.foodweb && typeof st.foodweb === "object") ? st.foodweb : null;
+          var fs = (fw && fw.stats && typeof fw.stats === "object") ? fw.stats : null;
+          var fe = (fs && fs.estimate) || { n: 0, ok: 0 };
+          var fc = (fs && fs.causal) || { n: 0, ok: 0 };
+          var fb = fs ? (parseInt(fs.badges, 10) || 0) : 0;
+          if (!fb && fw && fw.missions && typeof fw.missions === "object") {
+            Object.keys(fw.missions).forEach(function (k) {
+              var mp = fw.missions[k];
+              if (mp && mp.done) fb += Math.max(0, Math.min(3, parseInt(mp.bestBadges, 10) || 0));
+            });
+          }
+          return '<div class="fw-parent-line" id="fwParentLine">🔗 食物链挑战：估算 ' +
+            (parseInt(fe.ok, 10) || 0) + "/" + (parseInt(fe.n, 10) || 0) +
+            " · 因果推理 " + (parseInt(fc.ok, 10) || 0) + "/" + (parseInt(fc.n, 10) || 0) +
+            " · 生态徽章 " + fb + "/15</div>";
+        })() +
         '<div class="sub" style="margin-top:8px;text-align:left">建议围绕「读懂一段话 → 想清楚问题 → 自己找答案」来使用本应用；星星与装备只是奖励，真正的成长在阅读与思考。</div>' +
       "</div>" +
       '<div class="card">' +
@@ -23994,7 +25730,7 @@
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包成十"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
-    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链沙盘"], ["btnOlympic", "🏆 恐龙运动会"],
+    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏆 恐龙运动会"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
     ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];
@@ -31225,7 +32961,7 @@
     else if (id === "plaza") entries = [
       ["place", "📦", "打包成十", "十个一装成一笼"], ["numline", "📏", "数轴跳跃", "加往前 · 减往回"],
       ["command", "🧭", "指挥官", "读懂才走得动"], ["detective", "🔍", "谁在说谎", "找出对不上的那句"],
-      ["codemaze", "🧩", "迷宫编程", "给恐龙排指令"], ["foodweb", "🔗", "食物链沙盘", "谁吃谁 · 谁帮谁"],
+      ["codemaze", "🧩", "迷宫编程", "给恐龙排指令"], ["foodweb", "🔗", "生态救援", "先想再推演"],
       ["fossil", "🦴", "化石骨骼拼图", "把骨头拼回去"], ["olympic", "🏆", "恐龙运动会", "先猜谁会赢"],
       ["monopoly", "🎲", "恐龙大富翁", "买地算租"], ["gomoku", "⚫", "恐龙五子棋", "五连获胜"]
     ];
@@ -32326,7 +34062,7 @@
       T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
       T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
       T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
-      T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
+      T("btnFoodWeb", "🔗", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
       T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
     var gFun = T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
       T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +

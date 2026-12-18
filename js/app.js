@@ -379,7 +379,7 @@
       T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
       T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
       T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
-      T("btnFoodWeb", "🔗", "食物链沙盘", "自己动手做实验", "ghost") +
+      T("btnFoodWeb", "🔗", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
       T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
     var gFun = T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
       T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
