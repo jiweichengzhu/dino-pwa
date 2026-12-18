@@ -27255,6 +27255,25 @@
     CHASE_SPEED: 2.475, CATCH_DIST: 1.25, CHASE_MAX_MS: 9000, CHASE_MAX_DIST: 18,
     INVULN_MS: 3000, DROP_MS: 8000, SCARE_MS: 10000, CALM_MS: 8000, PICK_R: 1.5
   };
+  /* v164：生存/受伤/回血/设施 */
+  var MAX_HP = 100;
+  var CATCH_DAMAGE = 20;
+  var ARMOR_REDUCE = 4;
+  var MIN_DAMAGE = 12;
+  var INVULN_MS = 3000;
+  var SAFE_REGEN_AMOUNT = 5;
+  var SAFE_REGEN_MS = 2000;
+  var BERRY_HEAL = 15;
+  var DOWN_MS = 3000;
+  var RESPAWN_HP = 60;
+  var KNOCKBACK = 1.5;
+  var ORE_COOLDOWN_MS = 60000;
+  var ORE_YIELD = 2;
+  var TRAP_HOLD_MS = 5000;
+  var TRAP_RANGE = 1.6;
+  var LAMP_RANGE = 3;
+  var LAMP_RADIUS = 12;
+  var FACILITY_LIMIT = 2;
   var EGG_HATCH_MS = 15000;
   var BREED_COOLDOWN_MS = 30000;
   var PLOT_GROW_MS = 20000;
@@ -27302,15 +27321,20 @@
   /* ---------- 物品 ---------- */
   var ITEMS = [
     { id: "wood", name: "木头", icon: "🪵", desc: "砍树获得，建造和合成的基础材料" },
-    { id: "stone", name: "石头", icon: "🪨", desc: "采石获得，可做石斧和石矛" },
+    { id: "stone", name: "石头", icon: "🪨", desc: "采石获得，可做石斧、石矛和工作台" },
+    { id: "ore", name: "矿石", icon: "⛏️", desc: "用石镐挖矿脉获得，可做铁盔" },
     { id: "fiber", name: "纤维", icon: "🌿", desc: "采莓果丛获得，可做草帽、皮甲和草鞋" },
     { id: "berry", name: "莓果", icon: "🫐", desc: "甜甜的果子，可以种植、喂恐龙和繁殖" },
     { id: "plank", name: "木板", icon: "🟫", desc: "2 木头合成的板材，用来建墙、地板、屋顶和农田" },
     { id: "axe", name: "石斧", icon: "🪓", desc: "砍树时额外 +1 木头", kind: "tool" },
     { id: "spear", name: "石矛", icon: "🔱", desc: "驯服恐龙少答 1 题（最少 2 题）", kind: "tool" },
     { id: "hat", name: "草帽", icon: "👒", desc: "采莓果/纤维时额外 +1 莓果", kind: "gear" },
-    { id: "vest", name: "皮甲", icon: "🦺", desc: "农田收获时额外 +1 莓果", kind: "gear" },
-    { id: "boots", name: "草鞋", icon: "🥾", desc: "走路速度 +15%", kind: "gear" }
+    { id: "vest", name: "皮甲", icon: "🦺", desc: "农田收获额外 +1 莓果；受击伤害 -4（与铁盔叠加，最低 12）", kind: "gear" },
+    { id: "boots", name: "草鞋", icon: "🥾", desc: "走路速度 +15%", kind: "gear" },
+    { id: "pickaxe", name: "石镐", icon: "⛏️", desc: "挖矿脉时每次获得 2 矿石（需工作台打造）", kind: "tool" },
+    { id: "ironhelm", name: "铁盔", icon: "🪖", desc: "受击伤害 -4（与皮甲叠加，最低 12；需工作台打造）", kind: "gear" },
+    { id: "trap_snare", name: "绊索陷阱", icon: "🪤", desc: "放在凶龙路上，踩中停 5 秒后安静 8 秒；一次性，不伤害恐龙", kind: "item" },
+    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", desc: "凶龙靠近 3 格触发，吓退 12 格内所有凶龙 10 秒；一次性", kind: "item" }
   ];
   ITEMS.forEach(function (it) { ITEMS[it.id] = it; });
 
@@ -27321,7 +27345,11 @@
     { id: "spear", name: "石矛", icon: "🔱", kind: "tool", cost: { wood: 3, stone: 1, fiber: 2 }, desc: "驯服恐龙少答 1 题（最少 2 题）" },
     { id: "hat", name: "草帽", icon: "👒", kind: "gear", cost: { fiber: 3 }, desc: "采莓果/纤维额外 +1 莓果" },
     { id: "vest", name: "皮甲", icon: "🦺", kind: "gear", cost: { fiber: 4, wood: 2 }, desc: "农田收获额外 +1 莓果" },
-    { id: "boots", name: "草鞋", icon: "🥾", kind: "gear", cost: { fiber: 3, wood: 1 }, desc: "走路速度 +15%" }
+    { id: "boots", name: "草鞋", icon: "🥾", kind: "gear", cost: { fiber: 3, wood: 1 }, desc: "走路速度 +15%" },
+    { id: "pickaxe", name: "石镐", icon: "⛏️", kind: "tool", station: "workbench", cost: { wood: 2, stone: 2 }, desc: "挖矿：每次获得 2 矿石，冷却 60 秒（需靠近工作台打造）" },
+    { id: "ironhelm", name: "铁盔", icon: "🪖", kind: "gear", station: "workbench", cost: { ore: 3, plank: 1 }, desc: "受击伤害 -4，与皮甲叠加（最低 12；需靠近工作台打造）" },
+    { id: "trap_snare", name: "绊索陷阱", icon: "🪤", kind: "item", station: "workbench", cost: { wood: 2, fiber: 3 }, desc: "产出 1 个绊索陷阱到背包，可在建造栏放置" },
+    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", kind: "item", station: "workbench", cost: { stone: 2, plank: 1, berry: 2 }, desc: "产出 1 个萤光驱龙灯到背包，可在建造栏放置" }
   ];
   RECIPES.forEach(function (r) { RECIPES[r.id] = r; });
 
@@ -27331,7 +27359,10 @@
     { id: "floor_wood", name: "木地板", icon: "🟫", kind: "floor", cost: { plank: 1 } },
     { id: "roof_wood", name: "屋顶", icon: "🏠", kind: "roof", cost: { plank: 1, fiber: 2 } },
     { id: "farm", name: "农田", icon: "🌱", kind: "farm", cost: { plank: 2, fiber: 2 } },
-    { id: "nest", name: "恐龙窝", icon: "🪹", kind: "nest", cost: { fiber: 4, plank: 1 } }
+    { id: "nest", name: "恐龙窝", icon: "🪹", kind: "nest", cost: { fiber: 4, plank: 1 } },
+    { id: "workbench", name: "工作台", icon: "🛠️", kind: "workbench", cost: { plank: 2, stone: 2 }, desc: "靠近 4 格内可打造石镐、铁盔、陷阱和驱龙灯（拆除返还一半材料：木板1+石头1）" },
+    { id: "trap_snare", name: "绊索陷阱", icon: "🪤", kind: "facility", cost: { trap_snare: 1 }, desc: "凶龙靠近 1.6 格触发：停 5 秒，随后安静 8 秒；一次性，不伤害恐龙" },
+    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", kind: "facility", cost: { repel_lamp: 1 }, desc: "凶龙靠近 3 格触发：吓退 12 格内所有凶龙 10 秒；一次性" }
   ];
   PIECES.forEach(function (p) { PIECES[p.id] = p; });
 
@@ -27340,7 +27371,8 @@
     { id: "tree", name: "树", icon: "🌳", yields: { wood: 2 }, bonusTool: "axe", bonusAdd: { wood: 1 }, cooldown: 30000, desc: "2 木头（有石斧 +1）" },
     { id: "rock", name: "石头", icon: "🪨", yields: { stone: 2 }, cooldown: 40000, desc: "2 石头" },
     { id: "berry", name: "莓果丛", icon: "🫐", yields: { berry: 2, fiber: 1 }, bonusTool: "hat", bonusAdd: { berry: 1 }, cooldown: 35000, desc: "2 莓果 + 1 纤维（有草帽多 +1 莓果）" },
-    { id: "fossil", name: "化石", icon: "🦴", oneTime: true, cooldown: 0, desc: "挖出一段古生物小故事（首次发现由前端 +2 ⭐）" }
+    { id: "fossil", name: "化石", icon: "🦴", oneTime: true, cooldown: 0, desc: "挖出一段古生物小故事（首次发现由前端 +2 ⭐）" },
+    { id: "ore", name: "矿脉", icon: "⛏️", yields: { ore: ORE_YIELD }, requiresTool: "pickaxe", cooldown: ORE_COOLDOWN_MS, desc: "用石镐挖矿：2 矿石（冷却 60 秒；没有石镐挖不动）" }
   ];
   NODE_DEFS.forEach(function (n) { NODE_DEFS[n.id] = n; });
 
@@ -27494,7 +27526,7 @@
       { id: "rock_1", type: "rock", x: -2.7, z: 2.8 },
       { id: "berry_1", type: "berry", x: 1.4, z: -3.6 }
     ];
-    var nextNo = { tree: 2, rock: 2, berry: 2, fossil: 1 };
+    var nextNo = { tree: 2, rock: 2, berry: 2, fossil: 1, ore: 1 };
     var fossilSeq = 0;
     function addNode(type, x, z) {
       var n = { id: type + "_" + (nextNo[type]++), type: type, x: round1(x), z: round1(z) };
@@ -27559,6 +27591,49 @@
         addNode(pair[0], p.x, p.z);
       }
     });
+    /* v164：3 处矿脉——东北高地 2 处、东南高地 1 处；避开营地安全区/地标/建筑，间距与其它节点一致 */
+    function oreSpotOk(x, z) {
+      if (!spotOk(x, z, 2.85)) return false;
+      if (Math.hypot(x, z) < 12) return false;
+      for (var bi = 0; bi < WORLD_BUILDINGS.length; bi++) {
+        var b = WORLD_BUILDINGS[bi];
+        if (Math.hypot(x - b.x, z - b.z) < b.r + 3) return false;
+      }
+      for (var li = 0; li < LANDMARKS.length; li++) {
+        var lm = LANDMARKS[li];
+        if (Math.hypot(x - lm.x, z - lm.z) < 6) return false;
+      }
+      return true;
+    }
+    var ORE_SECTORS = [-45 * Math.PI / 180, -45 * Math.PI / 180, 45 * Math.PI / 180];
+    for (var oi = 0; oi < ORE_SECTORS.length; oi++) {
+      var oCenter = ORE_SECTORS[oi], oPlaced = null;
+      for (var ot = 0; ot < 9000 && !oPlaced; ot++) {
+        var oAng = oCenter + (rnd() * 2 - 1) * 0.32;
+        var oRad = 30 + rnd() * 28;
+        var ox = round1(Math.cos(oAng) * oRad), oz = round1(Math.sin(oAng) * oRad);
+        var orr = Math.sqrt(ox * ox + oz * oz);
+        if (orr < 30 || orr > 58) continue;
+        if (oreSpotOk(ox, oz)) oPlaced = { x: ox, z: oz };
+      }
+      if (!oPlaced) {
+        for (var of = 0; of < 600 && !oPlaced; of++) {
+          var oang2 = oCenter + ((of % 40) / 40 * 2 - 1) * 0.4;
+          var orad2 = 32 + ((of * 0.37) % 1) * 24;
+          var ox2 = round1(Math.cos(oang2) * orad2), oz2 = round1(Math.sin(oang2) * orad2);
+          if (oreSpotOk(ox2, oz2)) oPlaced = { x: ox2, z: oz2 };
+        }
+      }
+      if (!oPlaced) {
+        for (var ofb = 0; ofb < 60 && !oPlaced; ofb++) {
+          var orad3 = 31 + ofb * 0.4;
+          var ox3 = round1(Math.cos(oCenter) * orad3), oz3 = round1(Math.sin(oCenter) * orad3);
+          if (oreSpotOk(ox3, oz3)) oPlaced = { x: ox3, z: oz3 };
+        }
+      }
+      if (!oPlaced) oPlaced = { x: round1(Math.cos(oCenter) * 34), z: round1(Math.sin(oCenter) * 34) };
+      addNode("ore", oPlaced.x, oPlaced.z);
+    }
     return nodes;
   }
 
@@ -27585,7 +27660,7 @@
     return {
       id: id, speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
       x: x, z: z, homeX: x, homeZ: z, tameGot: 0,
-      danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0
+      danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0, holdUntil: 0
     };
   }
   /* v160：14 只 = 7 种×2；2 只凶猛（raptor/dilopho 按种子）+ 4 个陆行温和种 + 翼龙/棘龙各一对（按扇区） */
@@ -27648,7 +27723,7 @@
       wilds.push({
         id: "wild_" + seq, speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
         x: x, z: z, homeX: x, homeZ: z, tameGot: 0,
-        danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0
+        danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0, holdUntil: 0
       });
     }
     if (dangerSid) {
@@ -27675,9 +27750,9 @@
   }
 
   /* ---------- 状态创建 / 自愈 ---------- */
-  var INV_KEYS = ["wood", "stone", "fiber", "berry", "plank"];
-  var TOOL_KEYS = ["axe", "spear"];
-  var GEAR_KEYS = ["hat", "vest", "boots"];
+  var INV_KEYS = ["wood", "stone", "fiber", "berry", "plank", "ore", "trap_snare", "repel_lamp"];
+  var TOOL_KEYS = ["axe", "spear", "pickaxe"];
+  var GEAR_KEYS = ["hat", "vest", "boots", "ironhelm"];
   var STAT_KEYS = ["gathered", "crafted", "built", "tamed", "harvested", "bred", "fossil", "planted"];
 
   function defaultState(seed) {
@@ -27691,7 +27766,7 @@
       nodes: {}, wilds: [], tamed: [], buildings: [], plots: {}, eggs: [],
       events: [], nextEventAt: 0, eventSeq: 0,
       stats: {}, breedCooldownUntil: 0,
-      drops: [], crisis: { invulnUntil: 0 },
+      drops: [], crisis: { hp: MAX_HP, maxHp: MAX_HP, invulnUntil: 0, lastRegenAt: 0, downUntil: 0 },
       discovered: [], placed: 0, collected: 0, fed: 0, digs: 0, seenGuide: false, craftWrong: false
     };
     INV_KEYS.forEach(function (k) { st.inv[k] = 0; });
@@ -27783,7 +27858,8 @@
         scaredUntil: fin(w.scaredUntil) ? w.scaredUntil : 0,
         warnUntil: fin(w.warnUntil) ? w.warnUntil : 0,
         chaseStart: fin(w.chaseStart) ? w.chaseStart : 0,
-        calmUntil: fin(w.calmUntil) ? w.calmUntil : 0
+        calmUntil: fin(w.calmUntil) ? w.calmUntil : 0,
+        holdUntil: fin(w.holdUntil) ? w.holdUntil : 0
       };
       // 原地复用对象（保持外部持有的 wild 引用有效；tickCrisis 每帧不会分配新对象）
       for (var k in out) if (Object.prototype.hasOwnProperty.call(out, k)) w[k] = out[k];
@@ -27889,8 +27965,14 @@
         pickupAt: fin(d.pickupAt) ? d.pickupAt : 0
       };
     });
-    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { invulnUntil: 0 };
-    state.crisis.invulnUntil = fin(state.crisis.invulnUntil) ? state.crisis.invulnUntil : 0;
+    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { hp: MAX_HP, maxHp: MAX_HP, invulnUntil: 0, lastRegenAt: 0, downUntil: 0 };
+    var cr = state.crisis;
+    cr.maxHp = (fin(cr.maxHp) && cr.maxHp > 0) ? Math.max(1, Math.round(cr.maxHp)) : MAX_HP;
+    cr.hp = fin(cr.hp) ? Math.max(0, Math.min(cr.maxHp, cr.hp)) : cr.maxHp;
+    cr.invulnUntil = fin(cr.invulnUntil) ? cr.invulnUntil : 0;
+    cr.lastRegenAt = fin(cr.lastRegenAt) ? cr.lastRegenAt : 0;
+    cr.downUntil = fin(cr.downUntil) ? cr.downUntil : 0;
+    state.crisis = cr;
 
     if (!Array.isArray(state.discovered)) state.discovered = [];
     state.discovered = state.discovered.filter(function (x) { return typeof x === "string" && x; });
@@ -27942,7 +28024,15 @@
     if (Array.isArray(old.events)) st.events = old.events;
     if (fin(old.nextEventAt)) st.nextEventAt = old.nextEventAt;
     if (fin(old.eventSeq)) st.eventSeq = old.eventSeq;
-    if (old.crisis && typeof old.crisis === "object") st.crisis = { invulnUntil: fin(old.crisis.invulnUntil) ? old.crisis.invulnUntil : 0 };
+    if (old.crisis && typeof old.crisis === "object") {
+      st.crisis = {
+        hp: fin(old.crisis.hp) ? old.crisis.hp : MAX_HP,
+        maxHp: (fin(old.crisis.maxHp) && old.crisis.maxHp > 0) ? old.crisis.maxHp : MAX_HP,
+        invulnUntil: fin(old.crisis.invulnUntil) ? old.crisis.invulnUntil : 0,
+        lastRegenAt: fin(old.crisis.lastRegenAt) ? old.crisis.lastRegenAt : 0,
+        downUntil: fin(old.crisis.downUntil) ? old.crisis.downUntil : 0
+      };
+    }
     if (!oldWorldOk || !Array.isArray(old.wilds)) st.wilds = genWilds(sd);
     st.worldV = 2;
     return normalizeState(st);
@@ -28012,12 +28102,16 @@
       };
     }
 
+    if (def.requiresTool && !hasTool(state, def.requiresTool)) {
+      return { ok: false, reason: "need_pickaxe", nodeId: n.id, type: n.type };
+    }
     if (now < (st.readyAt || 0)) {
       return { ok: false, reason: "cooldown", nodeId: n.id, type: n.type, remainingMs: Math.max(0, (st.readyAt || 0) - now), cooldownUntil: st.readyAt || 0 };
     }
 
     var got = {}, bonus = {}, usedTool = null;
     Object.keys(def.yields || {}).forEach(function (k) { got[k] = def.yields[k]; });
+    if (def.requiresTool && hasTool(state, def.requiresTool)) usedTool = def.requiresTool;
     if (def.bonusTool && hasTool(state, def.bonusTool)) {
       usedTool = def.bonusTool;
       Object.keys(def.bonusAdd || {}).forEach(function (k) { bonus[k] = def.bonusAdd[k]; got[k] = (got[k] || 0) + def.bonusAdd[k]; });
@@ -28047,6 +28141,20 @@
     return miss;
   }
 
+  function nearWorkbench(state) {
+    if (!state || typeof state !== "object" || !Array.isArray(state.buildings)) return false;
+    var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
+    for (var i = 0; i < state.buildings.length; i++) {
+      var b = state.buildings[i];
+      if (!b || typeof b !== "object") continue;
+      var p = PIECES[b.pieceId || b.piece];
+      if (p && p.kind === "workbench") {
+        if (Math.hypot(px - (fin(b.x) ? b.x : 0), pz - (fin(b.z) ? b.z : 0)) <= 4) return true;
+      }
+    }
+    return false;
+  }
+
   function canCraft(state, recipeId) {
     if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
     normalizeState(state);
@@ -28054,6 +28162,9 @@
     if (!r) return { ok: false, reason: "bad_recipe", recipeId: recipeId };
     if (r.kind === "tool" && state.tools[recipeId]) return { ok: false, can: false, reason: "owned", recipeId: recipeId, recipe: r };
     if (r.kind === "gear" && state.gear[recipeId]) return { ok: false, can: false, reason: "owned", recipeId: recipeId, recipe: r };
+    if (r.station === "workbench" && !nearWorkbench(state)) {
+      return { ok: false, can: false, reason: "need_workbench", recipeId: recipeId, recipe: r };
+    }
     var miss = missingFor(state, r.cost);
     if (Object.keys(miss).length) return { ok: false, can: false, reason: "missing", missing: miss, cost: r.cost, recipeId: recipeId, recipe: r };
     return { ok: true, can: true, missing: {}, cost: r.cost, recipeId: recipeId, recipe: r };
@@ -28098,6 +28209,16 @@
     var p = PIECES[pieceId];
     if (!p) return { ok: false, reason: "bad_piece", pieceId: pieceId };
     if (!fin(x) || !fin(z)) return { ok: false, reason: "bad_position" };
+    if (p.kind === "facility") {
+      var fcount = 0;
+      (state.buildings || []).forEach(function (b) {
+        var pp = PIECES[b.pieceId || b.piece];
+        if (pp && pp.kind === "facility") fcount++;
+      });
+      if (fcount >= FACILITY_LIMIT) {
+        return { ok: false, reason: "facility_limit", limit: FACILITY_LIMIT, pieceId: pieceId };
+      }
+    }
     var miss = missingFor(state, p.cost);
     if (Object.keys(miss).length) return { ok: false, reason: "missing", missing: miss, cost: p.cost, pieceId: pieceId };
     Object.keys(p.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) - p.cost[k]; });
@@ -28135,7 +28256,15 @@
     state.buildings.splice(idx, 1);
     if (state.plots[id]) delete state.plots[id];
     var refund = {};
-    Object.keys(p.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) + p.cost[k]; refund[k] = p.cost[k]; });
+    if (p.kind === "workbench") {
+      // 工作台拆除返还一半材料（木板1+石头1）；未触发的陷阱/灯按原价退回 1 个道具
+      Object.keys(p.cost).forEach(function (k) {
+        var half = Math.floor((p.cost[k] || 0) / 2);
+        if (half > 0) { state.inv[k] = (state.inv[k] || 0) + half; refund[k] = half; }
+      });
+    } else {
+      Object.keys(p.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) + p.cost[k]; refund[k] = p.cost[k]; });
+    }
     state.placed = Math.max(0, (state.placed || 0) - 1);
     return { ok: true, id: id, building: b, refund: refund, piece: p, inv: state.inv };
   }
@@ -28385,14 +28514,50 @@
   }
 
 
+  /* ---------- v164：人物 HP / 吃莓果回血 ---------- */
+  function playerStats(state) {
+    var c = (state && state.crisis && typeof state.crisis === "object") ? state.crisis : {};
+    var maxHp = (fin(c.maxHp) && c.maxHp > 0) ? Math.max(1, Math.round(c.maxHp)) : MAX_HP;
+    var hp = fin(c.hp) ? Math.max(0, Math.min(maxHp, c.hp)) : maxHp;
+    var gear = (state && state.gear && typeof state.gear === "object") ? state.gear : {};
+    var armor = (gear.vest ? 1 : 0) + (gear.ironhelm ? 1 : 0);
+    var reduction = Math.min(CATCH_DAMAGE - MIN_DAMAGE, armor * ARMOR_REDUCE);
+    var damage = Math.max(MIN_DAMAGE, CATCH_DAMAGE - reduction);
+    return { hp: hp, maxHp: maxHp, armor: armor, damage: damage, reduction: reduction };
+  }
+
+  function eatBerry(state) {
+    if (!state || typeof state !== "object") return { ok: false, hp: 0, heal: 0, reason: "bad_state" };
+    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { hp: MAX_HP, maxHp: MAX_HP, invulnUntil: 0, lastRegenAt: 0, downUntil: 0 };
+    var c = state.crisis;
+    var maxHp = (fin(c.maxHp) && c.maxHp > 0) ? Math.max(1, Math.round(c.maxHp)) : MAX_HP;
+    var hp = fin(c.hp) ? Math.max(0, Math.min(maxHp, c.hp)) : maxHp;
+    c.maxHp = maxHp; c.hp = hp;
+    if (!state.inv || typeof state.inv !== "object") state.inv = {};
+    if (hp >= maxHp) return { ok: false, hp: hp, heal: 0, reason: "full" };
+    if ((state.inv.berry || 0) < 1) return { ok: false, hp: hp, heal: 0, reason: "no_berry" };
+    var heal = Math.min(BERRY_HEAL, maxHp - hp);
+    state.inv.berry = (state.inv.berry || 0) - 1;
+    c.hp = hp + heal;
+    state.crisis = c;
+    return { ok: true, hp: c.hp, heal: heal, reason: "" };
+  }
+
   /* ---------- v157：危机感（凶猛龙 / 安全区 / 勇气题吓退 / 掉落可捡回） ---------- */
   function ensureCrisisState(state) {
     if (!state || typeof state !== "object") return state;
     var needFull = false;
     if (!(fin(state.worldV) && state.worldV >= 2)) needFull = true;
     if (!Array.isArray(state.drops)) state.drops = [];
-    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { invulnUntil: 0 };
-    if (!fin(state.crisis.invulnUntil)) state.crisis.invulnUntil = 0;
+    if (!state.crisis || typeof state.crisis !== "object") state.crisis = { hp: MAX_HP, maxHp: MAX_HP, invulnUntil: 0, lastRegenAt: 0, downUntil: 0 };
+    var ecr = state.crisis;
+    if (!fin(ecr.maxHp) || ecr.maxHp <= 0) ecr.maxHp = MAX_HP;
+    if (!fin(ecr.hp)) ecr.hp = ecr.maxHp;
+    if (ecr.hp < 0) ecr.hp = 0;
+    if (ecr.hp > ecr.maxHp) ecr.hp = ecr.maxHp;
+    if (!fin(ecr.invulnUntil)) ecr.invulnUntil = 0;
+    if (!fin(ecr.lastRegenAt)) ecr.lastRegenAt = 0;
+    if (!fin(ecr.downUntil)) ecr.downUntil = 0;
     if (!Array.isArray(state.wilds)) { state.wilds = genWilds(fin(state.seed) ? state.seed : 20261217); needFull = true; }
     if (!fin(state.px)) state.px = 0;
     if (!fin(state.pz)) state.pz = 0;
@@ -28408,6 +28573,7 @@
       if (!fin(w.warnUntil)) w.warnUntil = 0;
       if (!fin(w.chaseStart)) w.chaseStart = 0;
       if (!fin(w.calmUntil)) w.calmUntil = 0;
+      if (!fin(w.holdUntil)) w.holdUntil = 0;
       if (!fin(w.tameGot)) w.tameGot = 0;
       if (!w.name) w.name = (D.SPECIES && D.SPECIES[w.speciesId] && D.SPECIES[w.speciesId].name) || w.speciesId;
     }
@@ -28475,14 +28641,95 @@
     w.x = nx; w.z = nz;
   }
 
+  function triggerFacilities(state, dangerWilds, now) {
+    var events = [];
+    if (!Array.isArray(state.buildings) || !dangerWilds.length) return events;
+    function removeFacility(buildingId) {
+      for (var i = 0; i < state.buildings.length; i++) {
+        if (state.buildings[i].id === buildingId) {
+          state.buildings.splice(i, 1);
+          state.placed = Math.max(0, (state.placed || 0) - 1);
+          return true;
+        }
+      }
+      return false;
+    }
+    function stillThere(buildingId) {
+      for (var i = 0; i < state.buildings.length; i++) if (state.buildings[i].id === buildingId) return true;
+      return false;
+    }
+    var facs = [];
+    for (var i = 0; i < state.buildings.length; i++) {
+      var b = state.buildings[i];
+      var p = PIECES[b.pieceId || b.piece];
+      if (p && p.kind === "facility") facs.push(b);
+    }
+    for (var fi = 0; fi < facs.length; fi++) {
+      var fac = facs[fi], pid = fac.pieceId || fac.piece;
+      if (!stillThere(fac.id)) continue;
+      var fx = fin(fac.x) ? fac.x : 0, fz = fin(fac.z) ? fac.z : 0;
+      if (pid === "trap_snare") {
+        var target = null, bestD = TRAP_RANGE + 1e-9;
+        for (var ti = 0; ti < dangerWilds.length; ti++) {
+          var tw = dangerWilds[ti];
+          if (!tw || (tw.holdUntil || 0) > now || (tw.scaredUntil || 0) > now) continue;
+          var td = dist2d(tw.x, tw.z, fx, fz);
+          if (td <= TRAP_RANGE && td < bestD) { bestD = td; target = tw; }
+        }
+        if (target) {
+          removeFacility(fac.id);
+          target.warnUntil = 0; target.chaseStart = 0; target.scaredUntil = 0;
+          target.holdUntil = now + TRAP_HOLD_MS;
+          target.calmUntil = now + TRAP_HOLD_MS + CRISIS.CALM_MS;
+          events.push({
+            type: "trap", buildingId: fac.id, pieceId: "trap_snare", wildId: target.id,
+            x: fx, z: fz, holdMs: TRAP_HOLD_MS, calmMs: CRISIS.CALM_MS
+          });
+        }
+      } else if (pid === "repel_lamp") {
+        var trig = null, bestL = LAMP_RANGE + 1e-9;
+        for (var li = 0; li < dangerWilds.length; li++) {
+          var lw = dangerWilds[li];
+          if (!lw) continue;
+          var ld = dist2d(lw.x, lw.z, fx, fz);
+          if (ld <= LAMP_RANGE && ld < bestL) { bestL = ld; trig = lw; }
+        }
+        if (trig) {
+          removeFacility(fac.id);
+          for (var ri = 0; ri < dangerWilds.length; ri++) {
+            var rw = dangerWilds[ri];
+            if (!rw) continue;
+            if (dist2d(rw.x, rw.z, fx, fz) <= LAMP_RADIUS) {
+              rw.scaredUntil = now + CRISIS.SCARE_MS;
+              rw.calmUntil = now + CRISIS.SCARE_MS;
+              rw.warnUntil = 0; rw.chaseStart = 0; rw.holdUntil = 0;
+            }
+          }
+          events.push({
+            type: "lamp", buildingId: fac.id, pieceId: "repel_lamp", wildId: trig.id,
+            x: fx, z: fz, scareMs: CRISIS.SCARE_MS
+          });
+        }
+      }
+    }
+    return events;
+  }
+
   function tickCrisis(state, dt, now) {
-    var out = { ok: false, threat: null, warns: [], catches: [], picked: [], drops: [] };
+    var out = {
+      ok: false, threat: null, warns: [], catches: [], picked: [], drops: [],
+      facilityEvents: [], heals: [], down: false, respawn: null
+    };
     if (!state || typeof state !== "object") { out.reason = "bad_state"; return out; }
     ensureCrisisState(state);
     out.ok = true;
     now = fin(now) ? now : Date.now();
     dt = fin(dt) && dt > 0 ? dt : 0;
-    var playerInSafe = inSafeZone(state, state.px, state.pz);
+    var cr = state.crisis;
+    var maxHp = (fin(cr.maxHp) && cr.maxHp > 0) ? cr.maxHp : MAX_HP;
+    if (!fin(cr.hp)) cr.hp = maxHp;
+    if (cr.hp > maxHp) cr.hp = maxHp;
+    if (cr.hp < 0) cr.hp = 0;
 
     /* ① 自动捡回掉落；过期移除（原地 splice，保持 drops 数组引用不变） */
     var dropsArr = state.drops;
@@ -28490,7 +28737,6 @@
       var dr = dropsArr[i];
       if (now > dr.until) { dropsArr.splice(i, 1); continue; }
       var d = dist2d(state.px, state.pz, dr.x, dr.z);
-      /* v157b：掉落物刚落地有 0.6s 缓冲，且落在离玩家 1.9 格处（>PICK_R），要孩子自己走一步/跑过去捡，才能在 3D 里看见并体现「8 秒内捡回」 */
       var canPick = !(dr.pickupAt && now < dr.pickupAt);
       if (d <= CRISIS.PICK_R && canPick) {
         if (dr.item && INV_KEYS.indexOf(dr.item) !== -1) state.inv[dr.item] = (state.inv[dr.item] || 0) + 1;
@@ -28501,12 +28747,55 @@
       }
     }
 
+    /* ①b 累瘫期间：冻结、不再受击、不推进凶龙/设施 */
+    if (cr.downUntil > 0 && now < cr.downUntil) {
+      out.down = true;
+      return out;
+    }
+    if (cr.downUntil > 0 && now >= cr.downUntil) {
+      cr.downUntil = 0;
+      state.px = 0; state.pz = 0;
+      cr.hp = Math.min(maxHp, RESPAWN_HP);
+      cr.invulnUntil = now + 2000;
+      cr.lastRegenAt = now;
+      (state.wilds || []).forEach(function (w) {
+        if (!isDangerousWild(w)) return;
+        w.scaredUntil = 0; w.warnUntil = 0; w.chaseStart = 0; w.holdUntil = 0;
+        w.calmUntil = now + CRISIS.CALM_MS;
+      });
+      out.respawn = { hp: cr.hp, x: 0, z: 0 };
+    }
+
+    var playerInSafe = inSafeZone(state, state.px, state.pz);
+
+    /* ①c 安全区每 2 秒回 5 HP */
+    if (!playerInSafe) {
+      cr.lastRegenAt = now;
+    } else if (cr.hp < maxHp) {
+      var lastRegen = fin(cr.lastRegenAt) ? cr.lastRegenAt : 0;
+      if (now - lastRegen >= SAFE_REGEN_MS) {
+        var healAmt = Math.min(SAFE_REGEN_AMOUNT, maxHp - cr.hp);
+        if (healAmt > 0) {
+          cr.hp += healAmt;
+          cr.lastRegenAt = now;
+          out.heals.push({ type: "regen", amount: healAmt, hp: cr.hp, x: state.px, z: state.pz });
+        }
+      }
+    } else {
+      cr.lastRegenAt = now;
+    }
+
     var dangerWilds = [];
     for (var wi = 0; wi < state.wilds.length; wi++) if (isDangerousWild(state.wilds[wi])) dangerWilds.push(state.wilds[wi]);
 
-    /* 受惊：以略快速度远离玩家，不进入安全区 */
+    /* ①d 设施（绊索陷阱 / 萤光驱龙灯）只对凶龙触发，一次性移除 */
+    var facEvents = triggerFacilities(state, dangerWilds, now);
+    for (var fe = 0; fe < facEvents.length; fe++) out.facilityEvents.push(facEvents[fe]);
+
+    /* 受惊：以略快速度远离玩家；被绊住的凶龙原地不动 */
     for (var si = 0; si < dangerWilds.length; si++) {
       var sw = dangerWilds[si];
+      if ((sw.holdUntil || 0) > now) { sw.warnUntil = 0; sw.chaseStart = 0; continue; }
       if (sw.scaredUntil > now) {
         sw.warnUntil = 0; sw.chaseStart = 0;
         var oldX = sw.x, oldZ = sw.z;
@@ -28515,11 +28804,11 @@
       }
     }
 
-    /* 同时只允许 1 只处于 chase/warn：优先正在追的，否则预警的 */
+    /* 同时只允许 1 只处于 chase/warn：优先正在追的，否则预警的；受惊/被绊住的不算 active */
     var active = null, phase = null;
     for (var ci = 0; ci < dangerWilds.length; ci++) {
       var cw = dangerWilds[ci];
-      if (cw.scaredUntil > now) continue;
+      if (cw.scaredUntil > now || (cw.holdUntil || 0) > now) continue;
       if (cw.chaseStart > 0) {
         if (!active) { active = cw; phase = "chase"; }
         else if (phase !== "chase") { active = cw; phase = "chase"; }
@@ -28531,7 +28820,7 @@
     } else {
       for (var wj = 0; wj < dangerWilds.length; wj++) {
         var ww = dangerWilds[wj];
-        if (ww.scaredUntil > now) continue;
+        if (ww.scaredUntil > now || (ww.holdUntil || 0) > now) continue;
         if (ww.warnUntil > 0) {
           if (!active) { active = ww; phase = "warn"; }
           else ww.warnUntil = 0;
@@ -28565,15 +28854,33 @@
           var awayX = state.px - w.x, awayZ = state.pz - w.z;
           var awayLen = Math.sqrt(awayX * awayX + awayZ * awayZ);
           if (awayLen > 1e-6) { awayX /= awayLen; awayZ /= awayLen; } else { awayX = 1; awayZ = 0; }
+          // 受击伤害：基础 20，皮甲/铁盔各 -4，最低 12
+          var pstats = playerStats(state);
+          var dmg = pstats.damage;
+          var hpBefore = fin(cr.hp) ? cr.hp : maxHp;
+          var hpAfter = Math.max(0, hpBefore - dmg);
+          cr.hp = hpAfter;
+          // 击退 1.5 格，沿远离凶龙方向，clamp 世界边界
+          var knockX = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, state.px + awayX * KNOCKBACK));
+          var knockZ = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, state.pz + awayZ * KNOCKBACK));
+          state.px = knockX; state.pz = knockZ;
           var dropX = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, state.px + awayX * 1.9));
           var dropZ = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, state.pz + awayZ * 1.9));
           var drop = { id: nextDropId(state), item: item, x: dropX, z: dropZ, until: now + CRISIS.DROP_MS, pickupAt: now + 600 };
           state.drops.push(drop);
-          state.crisis.invulnUntil = now + CRISIS.INVULN_MS;
+          state.crisis.invulnUntil = now + INVULN_MS;
           w.scaredUntil = now + 5000;
           w.calmUntil = now + CRISIS.CALM_MS;
           w.warnUntil = 0; w.chaseStart = 0;
-          out.catches.push({ type: "caught", wildId: w.id, name: w.name, item: item, x: dropX, z: dropZ });
+          var down = hpAfter <= 0;
+          if (down) {
+            state.crisis.downUntil = now + DOWN_MS;
+            out.down = true;
+          }
+          out.catches.push({
+            type: "caught", wildId: w.id, name: w.name, item: item, x: dropX, z: dropZ,
+            damage: dmg, hpBefore: hpBefore, hpAfter: hpAfter, down: down, knockX: knockX, knockZ: knockZ
+          });
           out.drops.push({ type: "drop", id: drop.id, item: drop.item, x: dropX, z: dropZ, until: drop.until });
           active = null; phase = null;
         }
@@ -28595,10 +28902,10 @@
     }
 
     /* ④ 空闲凶猛龙：没有活跃威胁时，玩家不在安全区且距离≤6.5 触发预警 */
-    if (!active && !playerInSafe) {
+    if (!active && !playerInSafe && !out.down) {
       for (var ti = 0; ti < dangerWilds.length; ti++) {
         var dw = dangerWilds[ti];
-        if (dw.scaredUntil > now) continue;
+        if (dw.scaredUntil > now || (dw.holdUntil || 0) > now) continue;
         if (now < (dw.calmUntil || 0)) continue;
         if (dw.chaseStart > 0 || dw.warnUntil > now) continue;
         var tdist = dist2d(state.px, state.pz, dw.x, dw.z);
@@ -28612,14 +28919,16 @@
       }
     }
 
-    /* ⑤ 空闲凶猛龙缓慢巡逻：未受惊、未预警、未追击且 now>=calmUntil 才动 */
-    for (var pi = 0; pi < dangerWilds.length; pi++) {
-      var pw = dangerWilds[pi];
-      if (pw.scaredUntil > now) continue;
-      if (pw.calmUntil > now) continue;
-      if (pw.chaseStart > 0 || pw.warnUntil > 0) continue;
-      if (pw === active) continue;
-      patrolIdleWild(pw, state, dt, now);
+    /* ⑤ 空闲凶猛龙缓慢巡逻：未受惊、未预警、未追击、未绊住且 now>=calmUntil 才动 */
+    if (!out.down) {
+      for (var pi = 0; pi < dangerWilds.length; pi++) {
+        var pw = dangerWilds[pi];
+        if (pw.scaredUntil > now || (pw.holdUntil || 0) > now) continue;
+        if (pw.calmUntil > now) continue;
+        if (pw.chaseStart > 0 || pw.warnUntil > 0) continue;
+        if (pw === active) continue;
+        patrolIdleWild(pw, state, dt, now);
+      }
     }
 
     if (active) {
@@ -28930,6 +29239,12 @@
     WORLD_SEA_LIMIT: WORLD_SEA_LIMIT, FLY_LIMIT: FLY_LIMIT, SWIM_LIMIT: SWIM_LIMIT, WATER_EDGE_R: WATER_EDGE_R, STAR_LAKE: STAR_LAKE,
     WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT,
     CRISIS: CRISIS,
+    MAX_HP: MAX_HP, CATCH_DAMAGE: CATCH_DAMAGE, ARMOR_REDUCE: ARMOR_REDUCE, MIN_DAMAGE: MIN_DAMAGE,
+    INVULN_MS: INVULN_MS, SAFE_REGEN_AMOUNT: SAFE_REGEN_AMOUNT, SAFE_REGEN_MS: SAFE_REGEN_MS,
+    BERRY_HEAL: BERRY_HEAL, DOWN_MS: DOWN_MS, RESPAWN_HP: RESPAWN_HP, KNOCKBACK: KNOCKBACK,
+    ORE_COOLDOWN_MS: ORE_COOLDOWN_MS, ORE_YIELD: ORE_YIELD,
+    TRAP_HOLD_MS: TRAP_HOLD_MS, TRAP_RANGE: TRAP_RANGE, LAMP_RANGE: LAMP_RANGE, LAMP_RADIUS: LAMP_RADIUS,
+    FACILITY_LIMIT: FACILITY_LIMIT,
 
     RECIPE_IDS: RECIPES.map(function (r) { return r.id; }),
     PIECE_IDS: PIECES.map(function (p) { return p.id; }),
@@ -28950,7 +29265,8 @@
     tickEvents: tickEvents, resolveEvent: resolveEvent, enterRealm: enterRealm,
     speciesMoveCaps: speciesMoveCaps, isMythSpecies: isMythSpecies, listMountCandidates: listMountCandidates,
     waterAt: waterAt, moveLimitFor: moveLimitFor,
-    setMount: setMount, getMount: getMount, cycleMountMode: cycleMountMode
+    setMount: setMount, getMount: getMount, cycleMountMode: cycleMountMode,
+    playerStats: playerStats, eatBerry: eatBerry, nearWorkbench: nearWorkbench
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -28977,6 +29293,11 @@
   var camPointers = {}, camDrag = null, camPinch = null;
   var currentTarget = null, currentTargetKey = "";
   var crisisThreat = null, crisisThreatKey = "", crisisDrumTimer = null, crisisAlertText = "", crisisCatchInfo = null;
+  /* v164：生存危机（HP/累瘫/危字/地图 overlay） */
+  var fallbackDownUntil = 0, hitShakeT = 0, lastDangerInfo = null;
+  var mapOpen = false, mapReturnSheet = false;
+  var mapView = { zoom: 1, panX: 0, panY: 0, layers: { resources: true, ore: true, wild: true, danger: true, facility: true, landmark: true, event: true, safe: true } };
+  var mapPointers = {}, mapDrag = null, mapPinch = null;
   var safeZoneMeshes = [], safeZoneKey = "", safeLabelEls = [], campMarker = null;
   var CAMP_MARK = { x: -2.2, z: -1.5 };
   var threatRing = null, threatSprite = null, dropMeshes = {};
@@ -29012,14 +29333,18 @@
     tree: { icon: "🌳", name: "树", verb: "🪓砍树", item: "wood", unit: "木头" },
     rock: { icon: "🪨", name: "石头", verb: "⛏采石", item: "stone", unit: "石头" },
     berry: { icon: "🫐", name: "莓果丛", verb: "🫐采莓", item: "berry", unit: "莓果" },
-    fossil: { icon: "🦴", name: "化石丘", verb: "🦴挖化石", item: "fossil", unit: "化石" }
+    fossil: { icon: "🦴", name: "化石丘", verb: "🦴挖化石", item: "fossil", unit: "化石" },
+    ore: { icon: "⛏️", name: "矿石矿脉", verb: "⛏️ 挖矿", item: "ore", unit: "矿石" }
   };
   var PIECE_META = {
     wall_wood: { icon: "🪵", name: "木墙", desc: "搭小屋的墙（4 面墙 + 1 屋顶 + 1 地板）" },
     floor_wood: { icon: "🟫", name: "木地板", desc: "小屋的地板" },
     roof_wood: { icon: "🏠", name: "屋顶", desc: "小屋的屋顶" },
     farm: { icon: "🌱", name: "农田", desc: "种下莓果，约 20 秒成熟可收获" },
-    nest: { icon: "🪺", name: "恐龙窝", desc: "同种 2 只驯养恐龙 + 2 颗莓果在这里孵蛋" }
+    nest: { icon: "🪺", name: "恐龙窝", desc: "同种 2 只驯养恐龙 + 2 颗莓果在这里孵蛋" },
+    workbench: { icon: "🛠️", name: "工作台", desc: "放在营地旁，靠近 4 格内可做石镐、铁盔、陷阱、驱龙灯等高级配方" },
+    trap_snare: { icon: "🪤", name: "绊索陷阱", desc: "凶龙踩到会被绊住 5 秒，之后平静 8 秒；一次性，不伤害恐龙" },
+    repel_lamp: { icon: "🏮", name: "萤光驱龙灯", desc: "凶龙靠近到 3 格会触发，吓退周围凶龙 10 秒；一次性，不伤害恐龙" }
   };
   var FALLBACK_META = {
     wood: { icon: "🪵", name: "木头", desc: "建造和做工具的基础材料" },
@@ -29031,9 +29356,17 @@
     spear: { icon: "🔱", name: "石矛", desc: "驯服恐龙少答 1 题（最少 2 题）" },
     hat: { icon: "👒", name: "草帽", desc: "采莓果、采纤维每次多 +1" },
     vest: { icon: "🦺", name: "皮甲", desc: "农田收获每次多 +1 莓果" },
-    boots: { icon: "🥾", name: "草鞋", desc: "走路速度 +15%" }
+    boots: { icon: "🥾", name: "草鞋", desc: "走路速度 +15%" },
+    ore: { icon: "⛏️", name: "矿石", desc: "矿脉里挖出的矿石；做铁盔用（需石镐）" },
+    pickaxe: { icon: "⛏️", name: "石镐", desc: "挖矿脉每次 +2 矿石，冷却 60 秒" },
+    ironhelm: { icon: "⛑️", name: "铁盔", desc: "被凶龙抓时伤害 −4（和皮甲可叠加，最低 12）" },
+    trap_snare: { icon: "🪤", name: "绊索陷阱", desc: "在建造「设施」里放置：绊住靠近的凶龙 5 秒，之后平静 8 秒；一次性" },
+    repel_lamp: { icon: "🏮", name: "萤光驱龙灯", desc: "在建造「设施」里放置：凶龙靠近触发，吓退周围凶龙 10 秒；一次性" }
   };
-  var GB_ICON = { axe: "🪓", spear: "🔱", hat: "👒", vest: "🦺", boots: "🥾" };
+  var GB_ICON = { axe: "🪓", spear: "🔱", hat: "👒", vest: "🦺", boots: "🥾", pickaxe: "⛏️", ironhelm: "⛑️" };
+  var FACILITY_IDS = { trap_snare: 1, repel_lamp: 1 };
+  var WORKBENCH_ID = "workbench";
+  var NEW_RECIPE_IDS = { pickaxe: 1, ironhelm: 1, trap_snare: 1, repel_lamp: 1 };
 
   function CORE() { return (typeof window !== "undefined" && window.SandboxCore) || null; }
   var CRISIS_FB = { SAFE_CAMP_R: 6, SAFE_BUILDING_R: 4, AGGRO_R: 6.5, WARN_MS: 1500, CHASE_SPEED: 2.475, CATCH_DIST: 1.25, CHASE_MAX_MS: 9000, CHASE_MAX_DIST: 18, INVULN_MS: 3000, DROP_MS: 8000, SCARE_MS: 10000, CALM_MS: 8000, PICK_R: 1.5 };
@@ -29399,7 +29732,11 @@
     egg: "恐龙窝里还有蛋，孵化后再拆。", not_ready: "还没成熟，再等一会儿", occupied: "这块田已经种着东西啦",
     no_berry: "需要 2 颗 🫐 莓果（现在不够）", need_pair: "需要同种 2 只恐龙", no_nest: "需要先建造一个 🪺 恐龙窝",
     not_found: "没找到目标", no_farm: "这里不是农田", empty: "田里还没有种东西", not_done: "亲近度还不够",
-    bad_species: "这个物种不能繁殖", bad_wild: "没找到这只恐龙"
+    bad_species: "这个物种不能繁殖", bad_wild: "没找到这只恐龙",
+    need_pickaxe: "需要石镐（工坊：木2+石2）",
+    need_workbench: "需要靠近放置的工作台（在右上「🏗️ 建造」→「🧰 设施」放工作台：木板2+石2）",
+    facility_limit: "场上陷阱/驱龙灯最多 2 个，先拆掉或等它触发吧",
+    full: "生命值已经满啦"
   };
   function resText(res, fallback) {
     if (res && res.hint) return res.hint;
@@ -29469,7 +29806,9 @@
     return false;
   }
   function isOwnedRecipe(id) {
-    return id === "axe" || id === "spear" || id === "hat" || id === "vest" || id === "boots";
+    if (id === "axe" || id === "spear" || id === "hat" || id === "vest" || id === "boots") return true;
+    var r = recipeById(id);
+    return !!(r && (r.kind === "tool" || r.kind === "gear" || r.owned));
   }
   function costText(cost) {
     var out = [];
@@ -29511,6 +29850,174 @@
     Object.keys(cost || {}).forEach(function (k) { if (countOf(k) < (cost[k] || 0)) ok = false; });
     return ok;
   }
+  /* ---------- v164：HP / 危字 / 飘字 / 累瘫 辅助 ---------- */
+  function hpStatsSafe() {
+    var C = CORE(), p = null;
+    if (C && typeof C.playerStats === "function") { try { p = C.playerStats(state); } catch (e) { p = null; } }
+    if (p && p.maxHp != null) {
+      var mx = Math.max(1, Number(p.maxHp) || 100);
+      var hp = clamp(Number(p.hp != null ? p.hp : mx) || 0, 0, mx);
+      return { hp: Math.round(hp), maxHp: Math.round(mx), armor: Number(p.armor) || 0, reduction: Number(p.reduction) || 0,
+        damage: Number(p.damage) || Math.max(12, 20 - (Number(p.reduction) || 0)) };
+    }
+    var cr = (state && state.crisis) || {};
+    var maxHp = 100, h = cr.hp != null ? Number(cr.hp) : 100;
+    h = clamp(isFinite(h) ? h : 100, 0, maxHp);
+    var red = (owned("vest") ? 4 : 0) + (owned("ironhelm") ? 4 : 0);
+    return { hp: Math.round(h), maxHp: maxHp, armor: (owned("vest") ? 1 : 0) + (owned("ironhelm") ? 1 : 0), reduction: red, damage: Math.max(12, 20 - red) };
+  }
+  function isDownNow() {
+    if (!state) return false;
+    var c = state.crisis || {};
+    var until = Math.max(Number(c.downUntil) || 0, fallbackDownUntil || 0);
+    return until > nowMs();
+  }
+  function inSafeNow() {
+    if (!state) return false;
+    var C = CORE();
+    if (C && typeof C.inSafeZone === "function") { try { return !!C.inSafeZone(state, Number(state.px) || 0, Number(state.pz) || 0); } catch (e) {} }
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var zs = safeZonesList();
+    for (var i = 0; i < zs.length; i++) { var dx = px - (Number(zs[i].x) || 0), dz = pz - (Number(zs[i].z) || 0); if (Math.sqrt(dx * dx + dz * dz) <= (Number(zs[i].r) || 4)) return true; }
+    return false;
+  }
+  function threatPhaseOf(t) {
+    if (!t) return "";
+    if (t.phase) return t.phase;
+    var tw = wildById(t.wildId != null ? t.wildId : t.id);
+    return (tw && Number(tw.chaseStart) > 0) ? "chase" : "warn";
+  }
+  function updateHpHud() {
+    if (!state) return;
+    var st = hpStatsSafe();
+    var bar = $("sbHpBar"), fill = $("sbHpFill"), txt = $("sbHpTxt");
+    var pct = clamp(st.hp / st.maxHp * 100, 0, 100);
+    if (fill && fill.style) fill.style.width = pct.toFixed(1) + "%";
+    if (txt) { var newT = st.hp + "/" + st.maxHp; if (txt.textContent !== newT) txt.textContent = newT; }
+    if (bar) {
+      if (bar.classList) { if (bar.classList.toggle) bar.classList.toggle("low", st.hp <= 40); }
+      if (bar.setAttribute) bar.setAttribute("aria-label", "生命值 " + st.hp + "/" + st.maxHp + (st.hp <= 40 ? "（偏低）" : ""));
+    }
+    var down = isDownNow();
+    var db = $("sbDownBanner");
+    if (db) { if (db.hidden !== !down) db.hidden = !down; }
+    updateDangerMark();
+    return st;
+  }
+  function worldScreenPoint(wx, wy, wz) {
+    if (!view3d || !view3d.view || typeof view3d.view.project !== "function" || !state) return null;
+    var pr = null;
+    try { pr = view3d.view.project({ x: wx, y: wy, z: wz }); } catch (e) { return null; }
+    if (!pr || pr.behind || pr.in === false) return null;
+    var box = $("sbViewport");
+    var cw = (box && box.clientWidth) || (view3d.view.width) || 360;
+    var ch = (box && box.clientHeight) || (view3d.view.height) || 300;
+    var vw = view3d.view.width || cw, vh = view3d.view.height || ch;
+    return { x: pr.x * cw / vw, y: pr.y * ch / vh };
+  }
+  function worldHeadScreen(extra) {
+    if (!state) return null;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var gy = groundY(px, pz);
+    var base = avatar.mounted ? (avatar.mode === "fly" ? avatar.alt : 0) : 0;
+    var headY = gy + base + (avatar.mounted ? (avatar.mode === "swim" ? 1.8 : 2.7) : (avatar.humanSwim ? 1.25 : 1.95)) + (extra || 0);
+    return worldScreenPoint(px, headY, pz);
+  }
+  function worldPointScreen(wx, wy, wz) { return worldScreenPoint(Number(wx) || 0, wy, Number(wz) || 0); }
+  function showFloat(text, kind, wx, wy, wz) {
+    var layer = $("sbFloatLayer");
+    if (!layer || typeof document === "undefined" || !document.createElement) return;
+    var p = (wx != null) ? worldPointScreen(wx, wy, wz) : null;
+    if (!p) p = worldHeadScreen(0.25);
+    if (!p) {
+      var box = $("sbViewport");
+      p = { x: ((box && box.clientWidth) || 360) / 2, y: ((box && box.clientHeight) || 300) * 0.42 };
+    }
+    var el = document.createElement("span");
+    el.className = "sb3d-float " + (kind || "dmg");
+    el.textContent = text;
+    el.style.left = Math.round(p.x) + "px";
+    el.style.top = Math.round(p.y) + "px";
+    layer.appendChild(el);
+    setTimeout(function () { try { if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {} }, 950);
+  }
+  function hitFeedback(damage) {
+    hitShakeT = 0.26;
+    var vp = $("sbViewport");
+    if (vp && vp.classList) {
+      if (vp.classList.remove) vp.classList.remove("hit-shake");
+      if (vp.classList.add) vp.classList.add("hit-shake");
+      setTimeout(function () { if (vp && vp.classList && vp.classList.remove) vp.classList.remove("hit-shake"); }, 260);
+    }
+    showFloat("−" + Math.abs(Number(damage) || 0), "dmg");
+  }
+  function dangerMarkInfo() {
+    if (!state) return { visible: false, eligible: false, phase: "", x: null, y: null, no3D: !!no3D, paused: !!pausedUI };
+    var now = nowMs(), c = state.crisis || {};
+    var phase = threatPhaseOf(crisisThreat);
+    var invuln = now < (Number(c.invulnUntil) || 0);
+    var down = isDownNow();
+    var safe = inSafeNow();
+    var eligible = !!(crisisThreat && phase === "chase" && !invuln && !safe && !down && !pausedUI && !mapOpen);
+    var p = (eligible && !no3D) ? worldHeadScreen(0.35) : null;
+    var visible = !!(eligible && p);
+    return { visible: visible, eligible: eligible, phase: phase, invuln: invuln, safe: safe, down: down,
+      paused: !!pausedUI, mapOpen: !!mapOpen, no3D: !!no3D,
+      x: p ? Math.round(p.x) : null, y: p ? Math.round(p.y) : null,
+      chase: phase === "chase" };
+  }
+  function updateDangerMark() {
+    var el = $("sbDangerMark");
+    var info = dangerMarkInfo();
+    lastDangerInfo = info;
+    if (el) {
+      if (el.hidden !== !info.visible) el.hidden = !info.visible;
+      if (info.visible) {
+        var lx = info.x + "px", ly = Math.max(4, info.y - 24) + "px";
+        if (el.style.left !== lx) el.style.left = lx;
+        if (el.style.top !== ly) el.style.top = ly;
+      }
+    }
+    return info;
+  }
+  function nearWorkbenchNow() {
+    if (!state) return false;
+    var C = CORE();
+    if (C && typeof C.nearWorkbench === "function") {
+      try { var r = C.nearWorkbench(state); if (typeof r === "boolean") return r; if (r && r.ok != null) return !!r.ok; } catch (e) {}
+    }
+    var bx = buildingsList();
+    for (var i = 0; i < bx.length; i++) {
+      var b = bx[i], pid = b.pieceId || b.type || b.id;
+      if (pid === WORKBENCH_ID) { var dx = (Number(b.x) || 0) - (Number(state.px) || 0), dz = (Number(b.z) || 0) - (Number(state.pz) || 0); if (Math.sqrt(dx * dx + dz * dz) <= 4) return true; }
+    }
+    return false;
+  }
+  function facilityCount() {
+    var n = 0;
+    buildingsList().forEach(function (b) { var pid = b.pieceId || b.type || b.id; if (FACILITY_IDS[pid]) n++; });
+    return n;
+  }
+  function eatBerryNow() {
+    if (!state) return false;
+    var C = CORE();
+    if (!C || typeof C.eatBerry !== "function") { notify("现在吃不了莓果，稍后再试"); return false; }
+    var res = null;
+    try { res = C.eatBerry(state); } catch (e) { res = null; }
+    if (!resOk(res)) {
+      var why = res && res.reason === "full" ? "生命值已经满啦，不用吃莓果～" : (res && res.reason === "no_berry" ? "没有莓果了，去莓果丛采一些吧" : resText(res, "现在吃不了莓果"));
+      notify(why);
+      return false;
+    }
+    var heal = (res && res.heal != null) ? Number(res.heal) : 15;
+    if (!isFinite(heal)) heal = 15;
+    save(); updateHpHud(); updateHud();
+    showFloat("+" + heal + " ❤️", "heal");
+    notify("🍓 吃了一颗莓果，生命 +" + heal + "！");
+    if (pausedUI && sheetTab === "items") openPack("items");
+    return true;
+  }
+
   function ensureState() {
     var C = CORE();
     if (!C || !S || !S.state) return null;
@@ -29570,16 +30077,28 @@
     for (var i = 0; i < bs.length; i++) if (bs[i].id === farmId) return bs[i].plot || bs[i].crop || null;
     return null;
   }
-  function nodeReady(node) {
-    var C = CORE();
+  function nodeCooldownInfo(node) {
+    var C = CORE(), now = nowMs();
     if (C && C.nodeReady) {
       try {
-        var r = C.nodeReady(state, node, nowMs());
-        if (r && typeof r === "object") return !!(r.ok && r.ready);
-        return !!r;
+        var r = C.nodeReady(state, node, now);
+        if (r && typeof r === "object") {
+          var ready = !!(r.ok && r.ready);
+          var rem = ready ? 0 : Math.max(0, Number(r.remainingMs != null ? r.remainingMs : (Number(r.cooldownUntil || 0) - now)) || 0);
+          return { ready: ready, remainingMs: rem, cooldownUntil: Number(r.cooldownUntil) || 0 };
+        }
+        return { ready: !!r, remainingMs: 0, cooldownUntil: 0 };
       } catch (e) {}
     }
-    return !(!node.used && (!node.readyAt || node.readyAt <= nowMs()));
+    var ready2 = !(!node.used && (!node.readyAt || node.readyAt <= now));
+    return { ready: ready2, remainingMs: ready2 ? 0 : Math.max(0, (Number(node.readyAt) || 0) - now), cooldownUntil: Number(node.readyAt) || 0 };
+  }
+  function nodeReady(node) { return !!nodeCooldownInfo(node).ready; }
+  function oreWaitInfo(node) {
+    var inf = nodeCooldownInfo(node);
+    if (inf.ready) return { ready: true, remainingMs: 0, seconds: 0 };
+    var sec = Math.max(1, Math.min(60, Math.ceil(inf.remainingMs / 1000)));
+    return { ready: false, remainingMs: inf.remainingMs, seconds: sec };
   }
   function plotStage(plot) {
     if (!plot) return 0;
@@ -30345,7 +30864,7 @@
     return true;
   }
   function requestJump() {
-    if (!state || pausedUI || !avatar) return;
+    if (!state || pausedUI || mapOpen || isDownNow() || !avatar) return;
     if (avatar.mounted) {
       if (avatar.mode !== "land" || avatar.jumpActive) return;
       avatar.jumpActive = true; avatar.jumpVy = (moveSpeeds().human.jump || 6.4) * 0.9; avatar.jumpY = 0.01;
@@ -30391,16 +30910,16 @@
     if (avatar.mounted) {
       if (avatar.mode === "fly") {
         var overW = inWaterNow(Number(state.px) || 0, Number(state.pz) || 0);
-        if (avatar.caps.myth) return overW ? "▲▼调高度 · 点「🌊 变身游水」" : "▲▼调高度 · 飞到水面点「🌊 变身游水」";
-        return "▲▼调高度 · 点「🛬 降落」";
+        if (avatar.caps.myth) return overW ? "▲▼调高度/点「🌊 变身游水」/拖屏转视角" : "▲▼调高度/飞到水面点「🌊 变身游水」/拖屏转视角";
+        return "▲▼调高度/点「🛬 降落」/拖屏转视角";
       }
       if (avatar.mode === "swim") return "点「🛟 上岸」回陆地 · 拖屏转视角";
-      if (avatar.caps.myth || avatar.caps.fly) return "摇杆跑 · 点「🪽 起飞」 · 右上🐎下马";
-      if (avatar.caps.swim) return "摇杆跑 · 进水里会自动游 · 右上🐎下马";
-      return "摇杆跑 · 右上🐎下马";
+      if (avatar.caps.myth || avatar.caps.fly) return "摇杆跑/点「🪽 起飞」/拖屏转视角/右上🐎下马";
+      if (avatar.caps.swim) return "摇杆跑/进水里会自动游/拖屏转视角/右上🐎下马";
+      return "摇杆跑/拖屏转视角/右上🐎下马";
     }
     if (avatar.humanSwim) return "点「🛟 上岸」回陆地 · 拖屏转视角";
-    return "摇杆轻推散步 · 推满奔跑 · 🦘跳 · 拖屏转视角";
+    return "摇杆轻推散步/推满奔跑/🦘跳/拖屏转视角/点小地图放大";
   }
   function updateAvatarHud() {
     var g = $("sbGait");
@@ -30462,6 +30981,31 @@
       b.add(G3D.prim.sph(1, 12, 8), 0xe0c27e, [0, 0.12, 0], null, [0.62, 0.16, 0.62]);
       b.add(G3D.prim.sph(1, 8, 5), 0xa9854a, [0.46, 0.28, 0.3], null, [0.2, 0.1, 0.16]);
       b.add(G3D.prim.sph(1, 8, 5), 0xa9854a, [-0.42, 0.28, -0.25], null, [0.2, 0.1, 0.16]);
+    } else if (pieceId === "workbench") {
+      /* v164：小工作台（木桌 + 工具 + 小矿石灯） */
+      b.add(G3D.prim.box(1.46, 0.14, 0.86), 0xb07845, [0, 0.76, 0]);
+      b.add(G3D.prim.box(1.54, 0.055, 0.94), 0x8d5d36, [0, 0.86, 0]);
+      for (var wx = -1; wx <= 1; wx += 2) for (var wz = -1; wz <= 1; wz += 2) b.add(G3D.prim.box(0.12, 0.72, 0.12), 0x7a5230, [wx * 0.62, 0.38, wz * 0.34]);
+      b.add(G3D.prim.box(0.42, 0.06, 0.13), 0x9aa7b2, [0.32, 0.95, 0.1]);
+      b.add(G3D.prim.cyl(0.035, 0.04, 0.38, 5), 0x6d4329, [-0.32, 0.96, 0.12], [0, 0, Math.PI / 2]);
+      b.add(G3D.prim.sph(0.12, 8, 6), 0x6fd7f2, [-0.28, 1.03, -0.12], null, [0.85, 1, 0.85]);
+    } else if (pieceId === "trap_snare") {
+      /* v164：绊索陷阱（绳圈 + 木桩，贴地不挡角色） */
+      b.add(G3D.prim.torus(0.62, 0.062, 5, 14), 0xa9854a, [0, 0.11, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.torus(0.3, 0.045, 5, 10), 0x8a6a3a, [0, 0.13, 0], [Math.PI / 2, 0, 0]);
+      for (var tx = -1; tx <= 1; tx += 2) for (var tz = -1; tz <= 1; tz += 2) {
+        b.add(G3D.prim.cyl(0.05, 0.065, 0.28, 5), 0x7a5230, [tx * 0.58, 0.14, tz * 0.58]);
+        b.add(G3D.prim.sph(0.075, 6, 4), 0xc9a55a, [tx * 0.58, 0.29, tz * 0.58]);
+      }
+      b.add(G3D.prim.box(0.2, 0.045, 0.12), 0xd9c08a, [0, 0.2, 0.06]);
+    } else if (pieceId === "repel_lamp") {
+      /* v164：萤光驱龙灯（木柱 + 暖黄灯球 + 青色光环） */
+      b.add(G3D.prim.cyl(0.055, 0.075, 1.18, 6), 0x8a623c, [0, 0.59, 0]);
+      b.add(G3D.prim.box(0.34, 0.07, 0.34), 0x6d4329, [0, 1.2, 0]);
+      b.add(G3D.prim.sph(0.21, 10, 8), 0xffe27a, [0, 1.43, 0]);
+      b.add(G3D.prim.sph(0.11, 8, 6), 0xfff7cf, [0, 1.43, 0]);
+      b.add(G3D.prim.torus(0.32, 0.035, 5, 14), 0x9be7ff, [0, 1.43, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.box(0.28, 0.03, 0.28), 0xfff2b0, [0, 1.66, 0]);
     }
     return b.geometry();
   }
@@ -30536,6 +31080,15 @@
         var ang = i * 1.7 + (seed % 5) * 0.3;
         b.add(G3D.prim.sph(0.105, 6, 4), 0x6a4bb3, [Math.cos(ang) * 0.55, 0.55 + (i % 2) * 0.22, Math.sin(ang) * 0.55]);
       }
+    } else if (type === "ore") {
+      /* v164：矿脉（岩石 + 蓝青晶簇） */
+      G3D.addRock(b, 0, 0, 0, 0.88, seed, false);
+      G3D.addRock(b, 0.38, 0, 0.26, 0.42, seed + 5, false);
+      b.add(G3D.prim.cone(0.17, 0.66, 5), 0x6fd7f2, [-0.22, 0.42, 0.04], [0.16, 0, -0.14]);
+      b.add(G3D.prim.cone(0.15, 0.58, 5), 0x9be7ff, [0.18, 0.46, -0.08], [-0.12, 0, 0.18]);
+      b.add(G3D.prim.cone(0.12, 0.46, 5), 0x4aaad8, [0.02, 0.34, 0.28], [0.22, 0, 0.05]);
+      b.add(G3D.prim.cone(0.11, 0.42, 5), 0xb687ff, [-0.04, 0.58, -0.22], [-0.16, 0, 0.06]);
+      b.add(G3D.prim.sph(0.09, 6, 4), 0xd8f6ff, [-0.2, 0.56, 0.04]);
     } else {
       G3D.addBone(b, 0, 0.28, 0, 1.05);
       G3D.addRock(b, -0.35, 0, 0.25, 0.42, seed + 3, false);
@@ -31071,7 +31624,8 @@
     if (box) box.innerHTML = "";
   }
   function labelBlocked(px, py, cw, ch) {
-    if (px < 168 && py < 138) return true;                /* 左上小地图 + 步态胶囊 */
+    if (px < 168 && py < 150) return true;                /* 左上小地图 + 步态胶囊 + 血条 */
+    if (px < 224 && py < 152) return true;                /* 血条（120×10 + 数值） */
     if (px > cw - 88 && py < 124) return true;            /* 右上 🎒/模式 chip */
     if (crisisThreat && !pausedUI && py < 108) return true; /* 顶部危机胶囊 */
     if (buildMode && py < 72) return true;                /* 建造条 */
@@ -31239,7 +31793,7 @@
       var x = Number(node.x) || 0, z = Number(node.z) || 0;
       m.position.set(x, groundY(x, z), z);
       m.rotation.y = (hashNum(nodeKey(node)) % 628) / 100;
-      m.visible = nodeReady(node);
+      m.visible = (type === "ore") ? true : nodeReady(node);
       m.userData.node = node;
       m.userData.type = type;
     });
@@ -31738,7 +32292,7 @@
   }
   function bindKeys() {
     addEv(window, "keydown", function (e) {
-      if (!state || pausedUI) return;
+      if (!state || pausedUI || mapOpen || isDownNow()) return;
       var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
       if (map[e.key]) { keys[map[e.key]] = true; if (e.preventDefault) e.preventDefault(); return; }
       if (e.key === "Shift") { keys.sprint = true; return; }
@@ -31768,6 +32322,7 @@
   function inRange(x, z, r) { return distUnits(x, z) <= r; }
   function nearestTarget() {
     if (!state) return null;
+    if (isDownNow() || mapOpen) return null;
     if (avatar.mounted || avatar.humanSwim) return null;
     var best = null, bd = 1e9;
     function consider(kind, obj, x, z, range, icon, txt) {
@@ -31777,9 +32332,15 @@
     }
     nodesList().forEach(function (n) {
       if (distUnits(n.x, n.z) > 3.1) return;
-      if (!nodeReady(n)) return;
       var type = n.type || n.kind || "tree";
       var meta = NODE_META[type] || NODE_META.tree;
+      if (type === "ore") {
+        var wi = oreWaitInfo(n);
+        if (wi.ready) consider("node", n, n.x, n.z, 3.1, meta.icon, meta.verb);
+        else consider("node", n, n.x, n.z, 3.1, "⏳", "矿脉休息中 " + wi.seconds + " 秒");
+        return;
+      }
+      if (!nodeReady(n)) return;
       consider("node", n, n.x, n.z, 3.1, meta.icon, meta.verb);
     });
     wildsList().forEach(function (w) { consider("wild", w, w.x, w.z, 3.0, "👋", "认识恐龙"); });
@@ -31827,6 +32388,7 @@
   function refreshActionBtn() {
     var btn = $("sbAct"), ico = $("sbActIco"), txt = $("sbActTxt");
     if (!btn) return;
+    if (isDownNow() || mapOpen || pausedUI) { btn.hidden = true; return; }
     if (buildMode) {
       btn.hidden = false;
       if (ico) ico.textContent = "🔨";
@@ -31867,6 +32429,10 @@
     currentTarget = nearestTarget();
     var flyWaterKey = (avatar.mounted && avatar.mode === "fly" && inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)) ? ":water" : "";
     var key = buildMode ? ("build:" + buildPiece) : (avatar.mounted ? ("mount:" + avatar.mode + flyWaterKey) : (avatar.humanSwim ? "humanSwim" : (currentTarget ? currentTarget.key : "")));
+    if (!buildMode && !avatar.mounted && !avatar.humanSwim && currentTarget && currentTarget.kind === "node" && currentTarget.obj && (currentTarget.obj.type || currentTarget.obj.kind) === "ore") {
+      var owi = oreWaitInfo(currentTarget.obj);
+      key += owi.ready ? ":ready" : (":wait" + owi.seconds);
+    }
     if (key !== currentTargetKey) { currentTargetKey = key; refreshActionBtn(); }
     if (highlight && view3d && view3d.view) {
       if (currentTarget && !buildMode && !crisisThreat) {
@@ -31975,6 +32541,7 @@
   }
   function tick(dt) {
     if (!state) return;
+    if (hitShakeT > 0) hitShakeT = Math.max(0, hitShakeT - dt);
     if (!pausedUI) {
       var sx = 0, sy = 0;
       if (keys.left) sx -= 1;
@@ -31990,6 +32557,11 @@
         dX = stick.x; dY = stick.y; mag = stick.mag;
       }
       var movingInput = mag > 0.08;
+      if (isDownNow()) {
+        /* v164：累瘫期间暂停移动输入（核心 tickCrisis 负责 3 秒后回营地） */
+        movingInput = false; mag = 0; dX = 0; dY = 0;
+        avatar.sprinting = false; avatar.sprintT = 0;
+      }
       if (movingInput) {
         if (keyMove) { avatar.sprinting = !!keys.sprint; avatar.sprintT = 0; }
         else if (mag > 0.72) { avatar.sprintT += dt; if (avatar.sprintT >= 1.2) avatar.sprinting = true; }
@@ -32106,7 +32678,9 @@
       rootY = waterSurfaceY(px, pz) - 0.46;
     }
     if (!nearNum(playerObj.rotation.y)) playerObj.rotation.y = avatar.yaw || 0;
-    playerObj.position.set(px, rootY, pz);
+    var shakeOff = hitShakeT > 0 ? Math.sin(hitShakeT * 55) * 0.045 : 0;
+    playerObj.position.set(px + shakeOff, rootY, pz);
+    if (playerObj.rotation && "z" in playerObj.rotation) playerObj.rotation.z = shakeOff * 1.1;
     if (mountObj) {
       mountObj.position.set(0, 0, 0);
       if (window.G3D && window.G3D.animateDino) {
@@ -32328,6 +32902,7 @@
     if (view3d.clouds) view3d.clouds.rotation.y = t * 0.0025;
     view3d.view.render();
     updateSafeLabels();
+    updateDangerMark();
   }
   function startLoop() {
     stopLoop();
@@ -32345,7 +32920,7 @@
           if (uiTick >= 0.4) {
             uiTick = 0;
             var n = nowMs();
-            Object.keys(nodeMeshes).forEach(function (k) { var m = nodeMeshes[k]; if (m && m.userData && m.userData.node) m.visible = nodeReady(m.userData.node); });
+            Object.keys(nodeMeshes).forEach(function (k) { var m = nodeMeshes[k]; if (m && m.userData && m.userData.node) m.visible = (m.userData.type === "ore") ? true : nodeReady(m.userData.node); });
             Object.keys(buildMeshes).forEach(function (k) { var g = buildMeshes[k]; if (g && g.userData && g.userData.farmId) updateFarmMesh(g); });
           }
           render3D(dt);
@@ -32382,7 +32957,7 @@
   function toast(text) { msg(text); }
   function refreshAll() { save(); updateHud(); if (view3d) syncEntities(); updateTarget(); }
   function doInteract() {
-    if (!state || pausedUI) return;
+    if (!state || pausedUI || mapOpen || isDownNow()) return;
     var C = CORE();
     if (buildMode) { placeBuild(); return; }
     if (avatar.mounted) { mountAction(); return; }
@@ -32396,9 +32971,21 @@
     if (t.kind === "realm") { openRealmPanel(t.obj); return; }
     if (t.kind === "node") {
       var node = t.obj, type = node.type || node.kind || "tree";
+      if (type === "ore") {
+        var owi2 = oreWaitInfo(node);
+        if (!owi2.ready) { msg("⏳ 矿脉休息中，还要等 " + owi2.seconds + " 秒再来挖"); updateTarget(); return; }
+      }
       var res = null;
       try { res = C.gather(state, node, nowMs()); } catch (e) { msg("现在采不了，稍后再试"); return; }
-      if (!resOk(res)) { msg(resText(res, "现在还不能采这个")); return; }
+      if (!resOk(res)) {
+        if (type === "ore" && res && res.reason === "cooldown") {
+          var csec = Math.max(1, Math.min(60, Math.ceil(Number(res.remainingMs != null ? res.remainingMs : 0) / 1000)));
+          msg("⏳ 矿脉休息中，还要等 " + csec + " 秒再来挖");
+          updateTarget();
+          return;
+        }
+        msg(resText(res, "现在还不能采这个")); return;
+      }
       if (res.firstDiscovery) {
         S.grantStars(2, "sandbox-discovery");
         save();
@@ -32420,7 +33007,8 @@
         gainTxt = " " + itn.icon + itn.name + "×" + (res.n != null ? res.n : (res.count != null ? res.count : 1));
       }
       refreshAll();
-      msg("采到了" + gainTxt + "！");
+      if (type === "ore") msg("采到了" + gainTxt + "！⛏️ 矿脉要休息 60 秒再来挖～");
+      else msg("采到了" + gainTxt + "！");
       return;
     }
     if (t.kind === "wild") { openTamePanel(t.obj); return; }
@@ -32492,6 +33080,10 @@
     if (res.houseJustCompleted) {
       msg("🏠 小屋落成了！墙 4 面 + 屋顶 + 地板，真棒！");
       openHouseQuestion();
+    } else if (buildPiece === WORKBENCH_ID) {
+      msg("🛠️ 工作台放好了！站在它 4 格内打开工坊，就能做石镐/铁盔/陷阱/驱龙灯了");
+    } else if (FACILITY_IDS[buildPiece]) {
+      msg(pname + " 放好了！只对凶龙触发，不伤害恐龙（场上陷阱/灯 " + facilityCount() + "/2）");
     } else {
       msg(pname + " 放好了！");
     }
@@ -32513,7 +33105,13 @@
     try { res = C.removeBuilding(state, best.id); } catch (e) { res = null; }
     if (!resOk(res)) { msg(resText(res, "这里还有东西，先收获/孵化再拆")); return; }
     refreshAll();
-    msg("🧹 拆掉了，材料都退回背包了");
+    var rpid = best.pieceId || best.type || best.id;
+    var rname = pieceName(pieceById(rpid));
+    if (FACILITY_IDS[rpid]) msg("🧹 收回了 " + pieceIcon(pieceById(rpid)) + " " + rname + "，退回背包 ×" + countOf(rpid));
+    else if (rpid === WORKBENCH_ID) {
+      var rfTxt = (res && res.refund) ? Object.keys(res.refund).map(function (k) { var it = itemDef(k); return it.icon + it.name + "×" + res.refund[k]; }).join("、") : "";
+      msg("🧹 拆掉了 " + pieceIcon(pieceById(rpid)) + " 工作台" + (rfTxt ? "，退回 " + rfTxt : "") + "（高级配方需要重新放一个工作台）");
+    } else msg("🧹 拆掉了，材料都退回背包了");
     if (buildMode) updateGhost();
   }
   function openStory(story, first) {
@@ -32545,10 +33143,16 @@
     if (!stage) return;
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
     stage.innerHTML = '<div class="sb-modal sb-sheet">' + html + "</div>";
+    /* 让 DOM 桩里的 disabled 属性与真实浏览器一致（disabled 属性 → button.disabled） */
+    if (stage.querySelectorAll) Array.prototype.forEach.call(stage.querySelectorAll("button"), function (b) {
+      if (b && b.hasAttribute && b.hasAttribute("disabled")) b.disabled = true;
+    });
     if (stage.classList) stage.classList.add("show");
     pausedUI = true;
     stopCrisisDrum();
     updateAlert();
+    updateDangerMark();
+    refreshActionBtn();
     resetStick();
     keys = {};
   }
@@ -32561,6 +33165,7 @@
     updateTarget();
     refreshActionBtn();
     updateAlert();
+    updateDangerMark();
     updateHud();
     if (buildMode) updateGhost();
   }
@@ -32572,10 +33177,11 @@
     if (!state) return;
     var el = $("sbInv");
     if (el) {
-      var ids = ["wood", "stone", "fiber", "berry", "plank"];
+      var ids = ["wood", "stone", "fiber", "berry", "plank", "ore"];
       var html = ids.map(function (id) {
-        var it = itemDef(id);
-        return '<span class="sb3d-chip">' + it.icon + " " + esc(it.name) + " <b>" + countOf(id) + "</b></span>";
+        var it = itemDef(id), n = countOf(id);
+        return '<span class="sb3d-chip" data-item="' + esc(id) + '" data-count="' + n + '" aria-label="' + esc(it.name + " " + n) + '">' +
+          '<span class="sb-inv-ico">' + it.icon + '</span> <span class="sb-inv-name">' + esc(it.name) + "</span> <b>" + n + "</b></span>";
       }).join("");
       el.innerHTML = html;
     }
@@ -32600,13 +33206,15 @@
       if (farms) parts.push("🌱 农田 " + farms);
       st.innerHTML = parts.map(function (p) { return "<span>" + esc(p) + "</span>"; }).join("");
     }
+    updateHpHud();
   }
   function openPack(tab) {
     sheetTab = tab || sheetTab || "items";
+    if (sheetTab === "map") { sheetTab = "items"; openMapOverlay(true); return; }
     var tabs = [["items", "🎒 物品"], ["craft", "🛠️ 工坊"], ["ranch", "🥚 牧场"], ["map", "🗺️ 地图"]].map(function (t) {
       return '<button class="sb-tab' + (sheetTab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>";
     }).join("");
-    var body = sheetTab === "craft" ? craftHTML() : (sheetTab === "ranch" ? ranchHTML() : (sheetTab === "map" ? mapHTML() : itemsHTML()));
+    var body = sheetTab === "craft" ? craftHTML() : (sheetTab === "ranch" ? ranchHTML() : itemsHTML());
     openSheetHTML(
       '<div class="sb-sheet-head"><h3>🎒 背包</h3><button id="sbSheetClose">关闭</button></div>' +
       '<div class="sb-tabs" id="sbTabs">' + tabs + "</div>" +
@@ -32618,19 +33226,36 @@
     });
     if (sheetTab === "craft") bindCraftEvents();
     else if (sheetTab === "ranch") bindRanchEvents();
-    else if (sheetTab === "map") drawBigMap();
+    else if (sheetTab === "items") bindItemEvents();
     updateHud();
   }
+  function bindItemEvents() {
+    Array.prototype.forEach.call(document.querySelectorAll("#sbTabBody [data-eat-berry]"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (btn.disabled) return;
+        if (window.SFX) { try { SFX.click(); } catch (e) {} }
+        eatBerryNow();
+      });
+    });
+  }
   function itemsHTML() {
-    var known = ["wood", "stone", "fiber", "berry", "plank"];
+    var known = ["wood", "stone", "fiber", "berry", "plank", "ore", "trap_snare", "repel_lamp"];
     var extra = [];
     Object.keys(inv()).forEach(function (k) { if (known.indexOf(k) === -1 && !isOwnedRecipe(k)) extra.push(k); });
+    var hps = hpStatsSafe();
     var invRows = known.concat(extra).map(function (id) {
       var it = itemDef(id);
-      return '<div class="sb-row"><span class="ico">' + it.icon + '</span><div class="info"><b>' + esc(it.name) + " ×" + countOf(id) + "</b><small>" + esc(it.desc) + "</small></div></div>";
+      var btn = "";
+      if (id === "berry") {
+        var can = hps.hp < hps.maxHp && countOf("berry") > 0;
+        btn = can
+          ? '<button class="sb-eat-btn" data-eat-berry="1" aria-label="吃一颗莓果恢复 15 点生命">🍓 吃一颗 +15</button>'
+          : '<button disabled data-eat-berry="1" aria-label="现在不能吃莓果">' + (hps.hp >= hps.maxHp ? "生命已满" : "没有莓果") + "</button>";
+      }
+      return '<div class="sb-row"><span class="ico">' + it.icon + '</span><div class="info"><b>' + esc(it.name) + " ×" + countOf(id) + "</b><small>" + esc(it.desc) + "</small></div>" + btn + "</div>";
     }).join("");
     var gearRows = [];
-    ["axe", "spear", "hat", "vest", "boots"].forEach(function (id) {
+    ["axe", "spear", "pickaxe", "hat", "vest", "ironhelm", "boots"].forEach(function (id) {
       if (!owned(id)) return;
       var it = itemDef(id);
       gearRows.push('<div class="sb-row"><span class="ico">' + it.icon + '</span><div class="info"><b>' + esc(it.name) + '<span class="tag">已拥有</span></b><small>' + esc(it.desc) + "</small></div></div>");
@@ -32640,28 +33265,74 @@
       '<div class="sb-sheet-head" style="margin-top:10px"><h3 style="font-size:15px">🛠️ 已拥有的工具与装备</h3></div>' +
       (gearRows.length ? '<div class="sb-list">' + gearRows.join("") + "</div>" : '<div class="sb-empty">还没有工具和装备～去「工坊」做一把石斧吧。</div>');
   }
+  function recipeStation(r) {
+    if (!r) return "";
+    if (r.station === "workbench" || r.station === true || r.needWorkbench || r.workbench) return "workbench";
+    return "";
+  }
+  function craftCheck(id, rec) {
+    var C = CORE();
+    rec = rec || recipeById(id);
+    if (C && typeof C.canCraft === "function") {
+      try {
+        var r = C.canCraft(state, id);
+        if (r === true) return { ok: true, reason: "" };
+        if (r && typeof r === "object" && r.ok != null) return { ok: !!r.ok, reason: r.reason || "", res: r };
+        if (r === false) return { ok: false, reason: "" };
+      } catch (e) {}
+    }
+    if (recipeStation(rec) === "workbench" && !nearWorkbenchNow()) return { ok: false, reason: "need_workbench" };
+    return canAfford(recipeCost(rec)) ? { ok: true, reason: "" } : { ok: false, reason: "missing" };
+  }
+  function craftBlockMsg(id, rec, chk) {
+    chk = chk || craftCheck(id, rec);
+    if (chk.reason === "need_workbench") return "需要靠近已放置的工作台：先点右上「🏗️ 建造」→「🧰 设施」放一个工作台（木板×2 + 石×2），站在它 4 格内再做";
+    if (chk.reason === "missing" || (!chk.reason && rec && !canAfford(recipeCost(rec)))) {
+      var miss = missingCost(recipeCost(rec || recipeById(id)));
+      return miss.length ? "材料还差：" + miss.join("，") : "材料不够，先去采集吧～";
+    }
+    return resText(chk.res || { reason: chk.reason || "missing" }, "材料不够，先去采集吧～");
+  }
   function craftHTML() {
     var rs = recipes();
-    var rows = rs.map(function (r) {
+    var near = nearWorkbenchNow();
+    var adv = rs.filter(function (r) { return recipeStation(r) === "workbench"; });
+    var basic = rs.filter(function (r) { return recipeStation(r) !== "workbench"; });
+    var hint = adv.length ? '<div class="sb-station-hint' + (near ? " on" : "") + '" id="sbStationHint">' +
+      '<div>' + (near ? "🛠️ 附近有工作台，可做高级配方" : "🛠️ 高级配方需靠近工作台：先在「🏗️ 建造 → 🧰 设施」放工作台（木板×2 + 石×2）") + "</div>" +
+      "</div>" : "";
+    var advHeader = '<h4><span>⭐ 高级配方</span>' +
+      (near ? '<span class="sb-craft-sec-note">需靠近工作台</span>' : '<button type="button" class="sb-go-workbench" id="sbGoWorkbench" aria-label="去建造设施放工作台">去「建造 → 设施」放工作台 ▶</button>') +
+      "</h4>";
+    var SHORT_DESC = { pickaxe: "挖矿 +2 矿石", ironhelm: "受击伤害 −4", trap_snare: "绊住凶龙 5 秒", repel_lamp: "吓退凶龙 10 秒" };
+    function rowHTML(r) {
       var id = r.id, cost = recipeCost(r);
-      var name = recipeName(r), icon = recipeIcon(r), desc = recipeDesc(r);
+      var name = recipeName(r), icon = recipeIcon(r), desc = SHORT_DESC[id] || recipeDesc(r);
       var own = isOwnedRecipe(id) && owned(id);
       var afford = canAfford(cost);
       var seen = !!(state.seen && state.seen.crafted && state.seen.crafted[id]);
       var miss = missingCost(cost);
+      var station = recipeStation(r) === "workbench";
+      var nearOk = !station || near;
       var btn;
       if (own) btn = '<button disabled>已拥有</button>';
+      else if (!nearOk) btn = '<button disabled>需靠近工作台</button>';
       else if (!afford) btn = '<button disabled>材料不足</button>';
       else if (!seen) btn = '<button data-craft="' + esc(id) + '" data-first="1">答题制作</button>';
       else btn = '<button data-craft="' + esc(id) + '" data-first="0">制作</button>';
-      return '<div class="sb-row"><span class="ico">' + icon + '</span><div class="info"><b>' + esc(name) + (seen ? '<span class="tag">已学会</span>' : "") + "</b>" +
+      var reason = "";
+      if (!own && nearOk && afford === false && miss.length) reason = '<div class="sb-reason">还差：' + esc(miss.join("，")) + "</div>";
+      return '<div class="sb-row' + (station ? " sb-station-row" : "") + '"><span class="ico">' + icon + '</span><div class="info"><b>' + esc(name) +
+        (seen ? '<span class="tag">已学会</span>' : "") + "</b>" +
         "<small>" + esc(desc) + '</small><small class="cost">需要：' + costText(cost) + "（现有 " + haveCost(cost) + "）</small>" +
-        (miss.length && !afford ? '<div class="sb-reason">还差：' + esc(miss.join("，")) + "</div>" : "") +
-        (own ? "" : "") +
-        "</div>" + btn + "</div>";
-    }).join("");
-    return '<div class="sb-list">' + (rows || '<div class="sb-empty">工坊暂时没有配方</div>') + "</div>" +
-      '<div class="sb3d-tip" style="margin-top:8px">第一次做每个新配方要做一道算术题；学会以后再做不用答题，直接做好。</div>';
+        reason + "</div>" + btn + "</div>";
+    }
+    var advRows = adv.map(rowHTML).join("");
+    var basicRows = basic.map(rowHTML).join("");
+    return hint +
+      (adv.length ? '<div class="sb-craft-sec">' + advHeader + '<div class="sb-list">' + advRows + "</div></div>" : "") +
+      '<div class="sb-craft-sec"><h4>🧰 基础配方 <span class="sb-craft-sec-note">随处可做</span></h4><div class="sb-list">' + (basicRows || '<div class="sb-empty">工坊暂时没有基础配方</div>') + "</div></div>" +
+      '<div class="sb3d-tip" style="margin-top:8px">第一次做每个新配方要做一道算术题；学会以后再做不用答题，直接做好。高级配方（石镐/铁盔/陷阱/驱龙灯）要先在「🏗️ 建造 → 🧰 设施」放好工作台并靠近它。</div>';
   }
   function bindCraftEvents() {
     Array.prototype.forEach.call(document.querySelectorAll("#sbTabBody [data-craft]"), function (btn) {
@@ -32673,28 +33344,37 @@
         else doCraftNow(id);
       });
     });
+    var goWb = $("sbGoWorkbench");
+    if (goWb) goWb.addEventListener("click", function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (window.SFX) { try { SFX.click(); } catch (e2) {} }
+      openBuildPanel();
+    });
   }
   function canCraftNow(id, rec) {
-    var C = CORE();
-    if (C && C.canCraft) { try { var r = C.canCraft(state, id); if (typeof r === "boolean") return r; if (r && r.ok != null) return !!r.ok; } catch (e) {} }
-    return canAfford(recipeCost(rec || recipeById(id)));
+    return !!craftCheck(id, rec).ok;
   }
   function doCraftNow(id) {
     var C = CORE(), rec = recipeById(id);
     if (!rec) return;
-    if (!canCraftNow(id, rec)) { notify("材料不够，先去采集吧～"); return; }
+    var chk = craftCheck(id, rec);
+    if (!chk.ok) { notify(craftBlockMsg(id, rec, chk)); return; }
+    if (!C || typeof C.applyCraft !== "function") { notify("工坊还没准备好，稍后再试"); return; }
     var res = null;
     try { res = C.applyCraft(state, id); } catch (e) { res = null; }
     if (!resOk(res)) {
-      notify(resText(res, "材料不够，做不了"));
+      notify(resText(res, chk.reason === "need_workbench" ? craftBlockMsg(id, rec, chk) : "材料不够，做不了"));
       return;
     }
-    if (res.firstTime) S.addStars(1, "sandbox-craft");
+    var isNew = !!NEW_RECIPE_IDS[id];
+    var gotStar = !!(res.firstTime && !isNew);
+    if (gotStar) S.addStars(1, "sandbox-craft");
     save();
     syncEntities();
     updateHud();
+    updateHpHud();
     var nm = recipeName(rec);
-    notify("做好了 " + recipeIcon(rec) + " " + nm + "！" + (res.firstTime ? "（+1⭐）" : ""));
+    notify("做好了 " + recipeIcon(rec) + " " + nm + "！" + (gotStar ? "（+1⭐）" : ""));
     if (pausedUI && sheetTab === "craft") openPack("craft");
     else updateTarget();
   }
@@ -32744,7 +33424,8 @@
   function openCraftQuestion(id) {
     var C = CORE(), rec = recipeById(id);
     if (!rec) return;
-    if (!canCraftNow(id, rec)) { notify("材料不够，先去采集吧～"); return; }
+    var chk = craftCheck(id, rec);
+    if (!chk.ok) { notify(craftBlockMsg(id, rec, chk)); return; }
     var q = null;
     try { q = C.makeCraftQuestion ? C.makeCraftQuestion(state, id, grade()) : null; } catch (e) { q = null; }
     if (!q || !q.opts || !q.opts.length) { doCraftNow(id); return; }
@@ -32784,18 +33465,35 @@
   }
   function openBuildPanel() {
     var ps = pieces();
-    var rows = ps.map(function (p) {
+    var facs = ps.filter(function (p) { return p && (p.id === WORKBENCH_ID || FACILITY_IDS[p.id]); });
+    var structs = ps.filter(function (p) { return !(p && (p.id === WORKBENCH_ID || FACILITY_IDS[p.id])); });
+    var facN = facilityCount();
+    function rowFor(p, isFac) {
       var id = p.id, cost = pieceCost(p);
       var name = pieceName(p), icon = pieceIcon(p), desc = pieceDesc(p);
       var afford = canAfford(cost);
       var miss = missingCost(cost);
-      return '<div class="sb-row"><span class="ico">' + icon + '</span><div class="info"><b>' + esc(name) + "</b><small>" + esc(desc) + '</small><small class="cost">需要：' + costText(cost) + "（现有 " + haveCost(cost) + "）</small>" +
-        (miss.length && !afford ? '<div class="sb-reason">还差：' + esc(miss.join("，")) + "</div>" : "") +
-        "</div>" + (afford ? '<button data-piece="' + esc(id) + '">选这个</button>' : '<button disabled>材料不足</button>') + "</div>";
-    }).join("");
+      var isTrapLamp = !!FACILITY_IDS[id];
+      var limitHit = isTrapLamp && facN >= 2;
+      var stock = "";
+      if (isTrapLamp) stock = '<div class="sb-stock-line">背包库存：' + esc(itemDef(id).icon + " " + itemDef(id).name + " ×" + countOf(id)) + "（需先工坊做一个，放好后场上最多 2 个）</div>";
+      var btn;
+      if (limitHit) btn = '<button disabled>场上已满</button>';
+      else if (afford) btn = '<button data-piece="' + esc(id) + '">选这个</button>';
+      else btn = '<button disabled>材料不足</button>';
+      var reason = "";
+      if (limitHit) reason = '<div class="sb-reason">场上陷阱/驱龙灯已满 ' + facN + "/2，先拆掉或等它触发吧</div>";
+      else if (miss.length && !afford) reason = '<div class="sb-reason">还差：' + esc(miss.join("，")) + "</div>";
+      return '<div class="sb-row' + (isFac ? " sb-fac-row" : "") + '"><span class="ico">' + icon + '</span><div class="info"><b>' + esc(name) + "</b><small>" + esc(desc) + '</small><small class="cost">需要：' + costText(cost) + "（现有 " + haveCost(cost) + "）</small>" + stock + reason + "</div>" + btn + "</div>";
+    }
+    var rows = structs.map(function (p) { return rowFor(p, false); }).join("");
+    var facRows = facs.map(function (p) { return rowFor(p, true); }).join("");
     openSheetHTML(
       '<div class="sb-sheet-head"><h3>🏗️ 建造</h3><button id="sbSheetClose">关闭</button></div>' +
-      '<div class="sb-list">' + (rows || '<div class="sb-empty">还没有可建造的部件</div>') + "</div>" +
+      '<div class="sb-build-sec"><h4>🏗️ 建筑</h4><div class="sb-list">' + (rows || '<div class="sb-empty">暂时没有可建造的建筑</div>') + "</div></div>" +
+      '<div class="sb-build-sec"><h4>🧰 设施 <span class="sb-fac-count" id="sbFacCount">场上陷阱/灯 ' + facN + "/2</span></h4>" +
+        '<div class="sb-build-hint">工作台放在身边 4 格内就能做高级配方；陷阱和驱龙灯只对凶龙触发、一次性、不伤害恐龙。</div>' +
+        '<div class="sb-list">' + (facRows || '<div class="sb-empty">设施配方还没准备好</div>') + "</div></div>" +
       '<div class="sb-sheet-foot"><button id="sbBRemove">🧹 拆除最近</button><button class="blue" id="sbBClose">好了</button></div>'
     );
     bind("sbSheetClose", closeSheet);
@@ -33141,7 +33839,7 @@
   function updateAlert() {
     var el = $("sbAlert");
     if (!el) return;
-    if (pausedUI || !crisisThreat) {
+    if (pausedUI || mapOpen || isDownNow() || !crisisThreat) {
       if (!el.hidden) el.hidden = true;
       crisisAlertText = "";
       return;
@@ -33150,10 +33848,10 @@
     var nm = crisisThreat.name || (tw && tw.name) || "凶猛恐龙";
     var phase = crisisThreat.phase || ((tw && Number(tw.chaseStart) > 0) ? "chase" : "warn");
     var text;
-    if (phase === "chase") text = "⚠️ " + nm + "在追你！跑回淡金安心圈，或点右下「🛡️ 勇气题」";
-    else text = "❓ " + nm + "盯上你了…快跑回淡金安心圈，或准备「🛡️ 勇气题」";
-    if (buildMode && phase === "chase") text = "⚠️ " + nm + "在追你！先退出建造，跑回淡金安心圈，或点右下「🛡️ 勇气题」";
-    if (avatar.mounted) text = phase === "chase" ? ("⚠️ " + nm + "在追你！快骑回淡金安心圈，或按右上「🐎 下马」再答勇气题") : ("❓ " + nm + "盯上你了…快回淡金安心圈，或按右上「🐎 下马」准备勇气题");
+    if (phase === "chase") text = "⚠️ " + nm + "在追你！快回淡金安心圈或点「🛡️」勇气题";
+    else text = "❓ " + nm + "盯上你了…回淡金安心圈，点「🛡️」勇气题";
+    if (buildMode && phase === "chase") text = "⚠️ " + nm + "在追你！退出建造，回安心圈或答勇气题";
+    if (avatar.mounted) text = phase === "chase" ? ("⚠️ " + nm + "在追你！回淡金安心圈，按「🐎」下马") : ("❓ " + nm + "盯上你了…回淡金安心圈，按「🐎」下马");
     var cls = "sb3d-alert " + (phase === "chase" ? "chase" : "warn");
     if (el.className !== cls) el.className = cls;
     if (crisisAlertText !== text) { el.textContent = text; crisisAlertText = text; }
@@ -33177,22 +33875,67 @@
     }
     if (t && phase === "warn" && !crisisDrumTimer) startCrisisDrum();
     updateAlert();
+    updateDangerMark();
   }
   function onCatchEvent(c, now) {
     var nm = c.name || "凶猛恐龙";
     var item = c.item || null;
     var wild = wildById(c.wildId);
     if (!c.name && wild && wild.name) nm = wild.name;
-    crisisCatchInfo = { at: now, name: nm, item: item };
+    var st = hpStatsSafe();
+    var dmg = (c.damage != null) ? Math.max(0, Math.round(Number(c.damage) || 0)) : st.damage;
+    var hpAfter = (c.hpAfter != null) ? Number(c.hpAfter) : ((state.crisis && state.crisis.hp != null) ? state.crisis.hp : null);
+    var down = !!c.down || (hpAfter != null && hpAfter <= 0);
+    if (down) fallbackDownUntil = Math.max(fallbackDownUntil || 0, Number(state.crisis && state.crisis.downUntil) || 0, now + 3000);
+    crisisCatchInfo = { at: now, name: nm, item: item, damage: dmg };
+    hitFeedback(dmg);
+    var extra = "";
     if (item) {
       var it = itemDef(item);
-      msg("😱 " + nm + "撞落了你 " + (item === "wood" ? "1 根 " : "1 颗 ") + it.icon + " " + it.name + "，掉在脚边快捡回来！");
-    } else {
-      msg("😱 " + nm + "撞了你一下，还好背包里没有会掉的东西，快跑回淡金安心圈！");
+      extra = "，撞落了你 1 " + (item === "wood" ? "根" : "颗") + " " + it.icon + " " + it.name + "，掉在脚边快捡回来！";
     }
+    var line = "😱 " + nm + "撞了你一下 −" + dmg + " 生命" + extra;
+    if (down) line += " 😵 累瘫了…休息一下回营地";
+    else if (!item) line += " 快跑回淡金安心圈！";
+    msg(line);
+    if (down) { if (buildMode) exitBuildMode(); resetStick(); keys = {}; }
     try { if (window.FX && typeof window.FX.roar === "function") window.FX.roar("small"); } catch (e) {}
     save();
+    updateHpHud();
     updateHud();
+    updateAlert();
+    refreshActionBtn();
+  }
+  function onFacilityEvent(ev) {
+    if (!ev) return;
+    var wid = ev.wildId != null ? ev.wildId : ev.wild;
+    var tw = wid != null ? wildById(wid) : null;
+    var nm = ev.name || (tw && tw.name) || (crisisThreat && crisisThreat.name) || "凶猛恐龙";
+    var ex = Number(ev.x) || 0, ez = Number(ev.z) || 0;
+    if (ev.type === "lamp" || ev.pieceId === "repel_lamp") {
+      var sm = Math.max(1, Math.round((Number(ev.scareMs) || 10000) / 1000));
+      notify("🏮 萤光驱龙灯吓退了 " + nm + " " + sm + " 秒！");
+      showFloat("🏮 吓退 " + sm + " 秒", "lamp", ex, groundY(ex, ez) + 1.6, ez);
+    } else if (ev.type === "trap" || ev.pieceId === "trap_snare") {
+      var hm = Math.max(1, Math.round((Number(ev.holdMs) || 5000) / 1000));
+      notify("🪤 绊索陷阱绊住了 " + nm + " " + hm + " 秒");
+      showFloat("🪤 绊住 " + hm + " 秒", "trap", ex, groundY(ex, ez) + 1.1, ez);
+    }
+    var fxEl = $("sbFxFlash");
+    if (fxEl && fxEl.classList) {
+      var fxCls = (ev.type === "lamp" || ev.pieceId === "repel_lamp") ? "lamp" : "trap";
+      fxEl.classList.remove("lamp", "trap");
+      fxEl.classList.add(fxCls);
+      if (fxEl._tm) clearTimeout(fxEl._tm);
+      fxEl._tm = setTimeout(function () { if (fxEl.classList) fxEl.classList.remove("lamp", "trap"); }, 700);
+    }
+    save();
+    if (view3d) syncEntities();
+    updateHud();
+    updateTarget();
+    updateAlert();
+    drawMiniMap();
+    if (mapOpen) drawBigMapOverlay();
   }
   function onPickedEvent(p) {
     var item = p && typeof p === "object" ? (p.item || p.type) : p;
@@ -33216,14 +33959,39 @@
     if (!C || typeof C.tickCrisis !== "function") return;
     var now = nowMs(), res = null;
     try { res = C.tickCrisis(state, dt, now); } catch (e) { return; }
-    if (!res) return;
+    if (!res) { updateHpHud(); return; }
     if (Array.isArray(res.warns) && res.warns.length) { playDrum(); startCrisisDrum(); }
     if (Array.isArray(res.catches)) res.catches.forEach(function (c) { onCatchEvent(c || {}, now); });
+    if (Array.isArray(res.facilityEvents)) res.facilityEvents.forEach(function (ev) { onFacilityEvent(ev); });
     if (Array.isArray(res.picked)) res.picked.forEach(function (p) { onPickedEvent(p); });
+    if (res.heals) {
+      var hAmt = 0;
+      if (Array.isArray(res.heals)) {
+        res.heals.forEach(function (h) { hAmt += Math.abs(Number(h && h.amount != null ? h.amount : (h && h.heal != null ? h.heal : 5))) || 5; });
+      } else if (typeof res.heals === "number") hAmt = Math.abs(res.heals);
+      else if (typeof res.heals === "object") hAmt = Math.abs(Number(res.heals.amount != null ? res.heals.amount : (res.heals.heal != null ? res.heals.heal : 5))) || 5;
+      if (hAmt > 0) { showFloat("+" + Math.round(hAmt) + " ❤️", "heal"); save(); }
+    }
+    if (res.respawn) {
+      fallbackDownUntil = 0;
+      var hpNow = hpStatsSafe().hp;
+      msg("😵 累瘫后回到营地休息，生命恢复到 " + Math.round(hpNow) + "！");
+      showFloat("+" + Math.round(hpNow) + " ❤️", "heal");
+      resetStick(); keys = {};
+      updateHud();
+      save();
+    }
+    if (res.down && !res.respawn) {
+      if (!(state.crisis && Number(state.crisis.downUntil) > now)) fallbackDownUntil = Math.max(fallbackDownUntil || 0, now + 3000);
+    }
+    if (typeof res.down === "boolean" && !res.down && !res.respawn && !(state.crisis && Number(state.crisis.downUntil))) fallbackDownUntil = 0;
     setCrisisThreat(res.threat || null);
+    updateHpHud();
+    updateDangerMark();
+    if (crisisThreat) refreshActionBtn();
   }
   function openCourageQuestion() {
-    if (!state || pausedUI) return;
+    if (!state || pausedUI || mapOpen || isDownNow()) return;
     var C = CORE();
     var tw = crisisThreat ? wildById(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : null;
     var tname = (crisisThreat && crisisThreat.name) || (tw && tw.name) || "迅猛龙";
@@ -33293,6 +34061,8 @@
           save();
           closeSheet();
           updateTarget();
+          updateDangerMark();
+          updateAlert();
           notify("🛡️ 勇气题答对！" + tname + "被吓退了" + (scared > 1 ? "（" + scared + " 只）" : ""));
         } else {
           if (S && S.recordAnswer) S.recordAnswer(domain, false);
@@ -33819,6 +34589,39 @@
     var canClip = typeof ctx.clip === "function";
     if (canClip) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip(); }
     drawMapIsland(ctx, cx, cy, R);
+    /* v164：安全区淡金圈 */
+    try {
+      safeZonesList().forEach(function (z) {
+        var zp = mapPoint(z.x, z.z, cx, cy, R * 0.94);
+        var zr = Math.max(3, (Number(z.r) || 4) / (worldR || 80) * R * 0.94);
+        ctx.beginPath(); ctx.arc(zp[0], zp[1], zr, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,236,168,.20)"; ctx.fill();
+        ctx.lineWidth = Math.max(1, W * 0.009); ctx.strokeStyle = "rgba(255,236,168,.88)"; ctx.stroke();
+      });
+    } catch (eZ) {}
+    /* v164：矿脉（青色菱形） */
+    try {
+      nodesList().forEach(function (n) {
+        if ((n.type || n.kind) !== "ore") return;
+        var op = mapPoint(n.x, n.z, cx, cy, R * 0.94);
+        var r = W * 0.03;
+        ctx.beginPath(); ctx.moveTo(op[0], op[1] - r); ctx.lineTo(op[0] + r, op[1]); ctx.lineTo(op[0], op[1] + r); ctx.lineTo(op[0] - r, op[1]); ctx.closePath();
+        ctx.fillStyle = "#63d8f2"; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#f4fdff"; ctx.stroke();
+      });
+    } catch (eO) {}
+    /* v164：陷阱 / 驱龙灯 / 工作台 */
+    try {
+      buildingsList().forEach(function (b) {
+        var pid = b.pieceId || b.type || b.id;
+        if (!FACILITY_IDS[pid] && pid !== WORKBENCH_ID) return;
+        var fp = mapBuildingPoint(b, cx, cy, R, true);
+        ctx.beginPath(); ctx.arc(fp[0], fp[1], W * 0.052, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = pid === "trap_snare" ? "#b87a2e" : (pid === "repel_lamp" ? "#3f9ac9" : "#8a6a3a"); ctx.stroke();
+        ctx.font = Math.round(W * 0.06) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(pid === "trap_snare" ? "🪤" : (pid === "repel_lamp" ? "🏮" : "🛠️"), fp[0], fp[1] + 1);
+      });
+    } catch (eF) {}
     var dm = (state && state.seen && state.seen.landmarks) || {};
     landmarksList().forEach(function (lm) {
       if (!dm[lm.id]) return;
@@ -33848,6 +34651,19 @@
       ctx.font = Math.round(W * 0.068) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(edef.icon || "✨", ep[0], ep[1] + 1);
     });
+    /* v164：凶龙橙/红点（追你的那只更大更红） */
+    try {
+      var activeWid = crisisThreat ? (crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : null;
+      wildsList().forEach(function (w) {
+        if (!isDangerWild(w)) return;
+        var wp = mapPoint(w.x, w.z, cx, cy, R * 0.94);
+        var isActive = activeWid != null && String(w.id) === String(activeWid);
+        ctx.beginPath(); ctx.arc(wp[0], wp[1], isActive ? W * 0.046 : W * 0.032, 0, Math.PI * 2);
+        ctx.fillStyle = isActive ? "#e8542f" : "#f29a3e"; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,248,230,.92)"; ctx.stroke();
+        if (isActive) { ctx.beginPath(); ctx.arc(wp[0], wp[1], W * 0.07, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,120,60,.8)"; ctx.stroke(); }
+      });
+    } catch (eW) {}
     var near = nearestUndiscoveredFn();
     if (near) {
       var np = mapPoint(near.x, near.z, cx, cy, R * 0.94);
@@ -33865,10 +34681,358 @@
     ctx.lineWidth = Math.max(2, W * 0.016); ctx.strokeStyle = "rgba(255,250,238,.92)"; ctx.stroke();
   }
   function drawBigMap() {
+    if (mapOpen) { drawBigMapOverlay(); return; }
     var cv = $("sbBigMap"); if (!cv) return;
     var ctx = mapCtxOf(cv);
     if (!ctx) return;
     try { drawBigMapOn(ctx, cv); } catch (e) {}
+  }
+  /* v164：全屏可拖动/缩放地图 overlay + 图例层 */
+  function copyMapLayers() {
+    var o = {};
+    Object.keys(mapView.layers).forEach(function (k) { o[k] = !!mapView.layers[k]; });
+    return o;
+  }
+  function mapMarkersInfo() {
+    var ns = nodesList(), ws = wildsList(), bs = buildingsList(), zs = safeZonesList();
+    var dm = (state && state.seen && state.seen.landmarks) || {};
+    var res = [], ore = [], gentle = [], danger = [];
+    ns.forEach(function (n) { if ((n.type || n.kind) === "ore") ore.push(n); else res.push(n); });
+    ws.forEach(function (w) { if (isDangerWild(w)) danger.push(w); else gentle.push(w); });
+    var traps = [], lamps = [], workbenches = [];
+    bs.forEach(function (b) { var pid = b.pieceId || b.type || b.id; if (pid === "trap_snare") traps.push(b); else if (pid === "repel_lamp") lamps.push(b); else if (pid === WORKBENCH_ID) workbenches.push(b); });
+    var found = landmarksList().filter(function (lm) { return !!dm[lm.id]; });
+    var near = nearestUndiscoveredFn();
+    var far = landmarksList().find(function (lm) { return near && lm.id === near.id; }) || null;
+    return {
+      resources: res.length, ore: ore.length, gentleWilds: gentle.length, dangerousWilds: danger.length,
+      traps: traps.length, lamps: lamps.length, workbenches: workbenches.length, facilities: traps.length + lamps.length + workbenches.length,
+      safeZones: zs.length, events: activeEventsList().length,
+      landmarksFound: found.length, unknownShown: near ? 1 : 0, landmarksTotal: landmarksList().length,
+      activeThreat: crisisThreat ? 1 : 0,
+      player: { x: Number(state && state.px) || 0, z: Number(state && state.pz) || 0 }
+    };
+  }
+  function mapStateNow() {
+    var cv = $("sbBigMap");
+    return {
+      open: !!mapOpen, zoom: mapView.zoom, panX: Math.round(mapView.panX * 10) / 10, panY: Math.round(mapView.panY * 10) / 10,
+      layers: copyMapLayers(), markers: mapMarkersInfo(),
+      canvas: cv ? { width: cv.width || 640, height: cv.height || 640 } : null,
+      hasOverlay: !!$("sbMapOverlay"), hasWebGL: !!view3d,
+      zoomLevels: [1, 2], draggable: true, pinchZoom: true, teleport: false
+    };
+  }
+  function mapPanLimits() {
+    var cv = $("sbBigMap");
+    var W = (cv && cv.width) || 640, H = (cv && cv.height) || 640;
+    return { x: W * 0.4 * mapView.zoom, y: H * 0.4 * mapView.zoom };
+  }
+  function clampMapPan() {
+    var l = mapPanLimits();
+    mapView.panX = clamp(Number(mapView.panX) || 0, -l.x, l.x);
+    mapView.panY = clamp(Number(mapView.panY) || 0, -l.y, l.y);
+  }
+  function updateMapOverlayUI() {
+    var info = $("sbMapInfo");
+    if (info) info.textContent = "已发现 " + mapMarkersInfo().landmarksFound + "/" + (landmarksList().length || 6) + " · 缩放 " + (Math.round(mapView.zoom * 10) / 10) + "×";
+    var zin = $("sbMapZoomIn"), zout = $("sbMapZoomOut");
+    if (zin) zin.disabled = mapView.zoom >= 1.99;
+    if (zout) zout.disabled = mapView.zoom <= 1.01;
+    Array.prototype.forEach.call(document.querySelectorAll("#sbMapLegend [data-layer]"), function (b) {
+      var k = b.getAttribute("data-layer");
+      var on = !!mapView.layers[k];
+      if (b.classList && b.classList.toggle) b.classList.toggle("on", on);
+      if (b.setAttribute) b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function drawBigMapView(ctx, cv) {
+    var W = cv.width || 640, H = cv.height || 640, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 16;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#dff0fb"; ctx.fillRect(0, 0, W, H);
+    var canClip = typeof ctx.clip === "function";
+    ctx.save();
+    ctx.translate(cx + mapView.panX, cy + mapView.panY);
+    ctx.scale(mapView.zoom, mapView.zoom);
+    ctx.translate(-cx, -cy);
+    if (canClip) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.clip(); }
+    drawMapIsland(ctx, cx, cy, R);
+    var layers = mapView.layers;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "bold 22px sans-serif";
+    [["森林", -135], ["云顶", -90], ["高地", -45], ["化石谷", 45], ["萤火", 90], ["星光湖", 135]].forEach(function (rl) {
+      var a = rl[1] * Math.PI / 180, rr = R * 0.62;
+      ctx.fillStyle = "rgba(255,255,255,.62)"; ctx.fillText(rl[0], cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    });
+    /* 安全区 */
+    if (layers.safe) {
+      safeZonesList().forEach(function (z) {
+        var zp = mapPoint(z.x, z.z, cx, cy, R * 0.94);
+        var zr = Math.max(8, (Number(z.r) || 4) / (worldR || 80) * R * 0.94);
+        ctx.beginPath(); ctx.arc(zp[0], zp[1], zr, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,236,168,.22)"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(232,178,64,.88)"; ctx.stroke();
+      });
+    }
+    /* 营地 5 建筑（始终显示，帮助分辨方向） */
+    worldBuildingsList().forEach(function (b) {
+      var bp = mapBuildingPoint(b, cx, cy, R, false);
+      ctx.beginPath(); ctx.arc(bp[0], bp[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = BLD_COLOR[b.id] || "#e0ae55"; ctx.stroke();
+      ctx.font = "20px sans-serif"; ctx.fillText(b.icon || "🏠", bp[0], bp[1] + 1);
+    });
+    /* 资源点 */
+    if (layers.resources) {
+      var rcols = { tree: "#2f9e4f", rock: "#8c96a0", berry: "#7c4fc0", fossil: "#c79a52" };
+      nodesList().forEach(function (n) {
+        var t = n.type || n.kind || "tree"; if (t === "ore") return;
+        var np = mapPoint(n.x, n.z, cx, cy, R * 0.94);
+        ctx.beginPath(); ctx.arc(np[0], np[1], 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = rcols[t] || "#4a9a58"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "rgba(255,250,238,.88)"; ctx.stroke();
+      });
+    }
+    /* 矿脉 */
+    if (layers.ore) {
+      nodesList().forEach(function (n) {
+        if ((n.type || n.kind) !== "ore") return;
+        var op = mapPoint(n.x, n.z, cx, cy, R * 0.94);
+        var rr = 10;
+        ctx.beginPath(); ctx.moveTo(op[0], op[1] - rr); ctx.lineTo(op[0] + rr, op[1]); ctx.lineTo(op[0], op[1] + rr); ctx.lineTo(op[0] - rr, op[1]); ctx.closePath();
+        ctx.fillStyle = "#55cdec"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+        ctx.font = "12px sans-serif"; ctx.fillStyle = "#0d4a63"; ctx.fillText("⛏", op[0], op[1] + 1);
+      });
+    }
+    /* 温顺野龙 */
+    if (layers.wild) {
+      wildsList().forEach(function (w) {
+        if (isDangerWild(w)) return;
+        var wp = mapPoint(w.x, w.z, cx, cy, R * 0.94);
+        ctx.beginPath(); ctx.arc(wp[0], wp[1], 7, 0, Math.PI * 2); ctx.fillStyle = "#2f9b72"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,250,238,.92)"; ctx.stroke();
+      });
+    }
+    /* 凶龙 / 当前追击 / 危险 */
+    if (layers.danger) {
+      var activeWid = crisisThreat ? (crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : null;
+      wildsList().forEach(function (w) {
+        if (!isDangerWild(w)) return;
+        var wp = mapPoint(w.x, w.z, cx, cy, R * 0.94);
+        var on = activeWid != null && String(w.id) === String(activeWid);
+        ctx.beginPath(); ctx.arc(wp[0], wp[1], on ? 11 : 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = on ? "#e8542f" : "#f29a3e"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
+        if (on) { ctx.beginPath(); ctx.arc(wp[0], wp[1], 18, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = "rgba(232,84,47,.82)"; ctx.stroke(); }
+      });
+    }
+    /* 设施（工作台 / 陷阱 / 驱龙灯 / 农田 / 窝） */
+    if (layers.facility) {
+      buildingsList().forEach(function (b) {
+        var pid = b.pieceId || b.type || b.id;
+        if (pid !== WORKBENCH_ID && !FACILITY_IDS[pid] && pid !== "farm" && pid !== "nest") return;
+        var bp = mapPoint(b.x, b.z, cx, cy, R * 0.94);
+        ctx.beginPath(); ctx.arc(bp[0], bp[1], 14, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = pid === "trap_snare" ? "#b87a2e" : (pid === "repel_lamp" ? "#3f9ac9" : "#8a6a3a"); ctx.stroke();
+        ctx.font = "16px sans-serif"; ctx.fillText(pid === "trap_snare" ? "🪤" : (pid === "repel_lamp" ? "🏮" : (pid === WORKBENCH_ID ? "🛠️" : (pid === "farm" ? "🌱" : "🪺"))), bp[0], bp[1] + 1);
+      });
+    }
+    /* 事件 */
+    if (layers.event) {
+      activeEventsList().forEach(function (ev) {
+        var edef = eventDef(ev.defId); if (!edef) return;
+        var ep = mapPoint(ev.x, ev.z, cx, cy, R * 0.94);
+        ctx.beginPath(); ctx.arc(ep[0], ep[1], 16, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,236,.96)"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = edef.domain === "math" ? "#e0ae55" : "#62b8e8"; ctx.stroke();
+        ctx.font = "18px sans-serif"; ctx.fillText(edef.icon || "✨", ep[0], ep[1] + 1);
+      });
+    }
+    /* 地标：已发现显示；未发现只显示最近一个「?」 */
+    if (layers.landmark) {
+      var dm = (state && state.seen && state.seen.landmarks) || {};
+      var nearLm = nearestUndiscoveredFn();
+      landmarksList().forEach(function (lm) {
+        var found = !!dm[lm.id];
+        if (!found && !(nearLm && lm.id === nearLm.id)) return;
+        var p = mapPoint(lm.x, lm.z, cx, cy, R * 0.94);
+        if (found) {
+          ctx.beginPath(); ctx.arc(p[0], p[1], 20, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = "#e0ae55"; ctx.stroke();
+          ctx.font = "22px sans-serif"; ctx.fillText(lm.icon || "✨", p[0], p[1] + 1);
+          ctx.font = "bold 18px sans-serif"; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.strokeText(lm.name || lm.id, p[0], p[1] + 38);
+          ctx.fillStyle = "#3a3022"; ctx.fillText(lm.name || lm.id, p[0], p[1] + 38);
+          if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
+            ctx.beginPath(); ctx.arc(p[0] + 18, p[1] - 17, 10, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
+            ctx.font = "12px sans-serif"; ctx.fillText("✓", p[0] + 18, p[1] - 16);
+          }
+        } else {
+          ctx.beginPath(); ctx.arc(p[0], p[1], 18, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,246,214,.96)"; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = "#d99a2b"; ctx.stroke();
+          ctx.fillStyle = "#8a5a12"; ctx.font = "bold 22px sans-serif"; ctx.fillText("?", p[0], p[1] + 1);
+        }
+      });
+    }
+    /* 营地标记（中心） */
+    ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+    ctx.font = "20px sans-serif"; ctx.fillText("🏕️", cx, cy + 1);
+    ctx.font = "bold 17px sans-serif"; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.strokeText("营地", cx, cy + 34);
+    ctx.fillStyle = "#3a3022"; ctx.fillText("营地", cx, cy + 34);
+    drawPlayerMarker(ctx, cx, cy, R * 0.94, W, false);
+    if (canClip) ctx.restore();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(cx, cy, R - 4, 0, Math.PI * 2);
+    ctx.lineWidth = 8; ctx.strokeStyle = "rgba(255,248,230,.92)"; ctx.stroke();
+  }
+  function drawBigMapOverlay() {
+    if (!mapOpen) return;
+    var cv = $("sbBigMap"); if (!cv) return;
+    var ctx = mapCtxOf(cv);
+    if (ctx) { try { drawBigMapView(ctx, cv); } catch (e) {} }
+    updateMapOverlayUI();
+  }
+  function setMapZoom(z) {
+    mapView.zoom = clamp(Number(z) || 1, 1, 2);
+    clampMapPan();
+    drawBigMapOverlay();
+    return mapStateNow();
+  }
+  function panMapBy(dx, dy) {
+    mapView.panX = (Number(mapView.panX) || 0) + (Number(dx) || 0);
+    mapView.panY = (Number(mapView.panY) || 0) + (Number(dy) || 0);
+    clampMapPan();
+    drawBigMapOverlay();
+    return mapStateNow();
+  }
+  function toggleMapLayer(key, val) {
+    if (!(key in mapView.layers)) return copyMapLayers();
+    if (val === undefined) mapView.layers[key] = !mapView.layers[key];
+    else mapView.layers[key] = !!val;
+    drawBigMapOverlay();
+    updateMapOverlayUI();
+    return copyMapLayers();
+  }
+  function ensureMapOverlay() {
+    var old = $("sbMapOverlay");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var el = document.createElement("div");
+    el.id = "sbMapOverlay";
+    el.className = "sb-map-overlay";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "全屏探索地图");
+    var legend = [["resources", "🌳 资源"], ["ore", "⛏️ 矿脉"], ["wild", "🦕 野龙"], ["danger", "🔥 危险"], ["facility", "🪤 设施"], ["landmark", "✨ 地标"], ["event", "🎪 事件"], ["safe", "🏕️ 安全区"]].map(function (x) {
+      return '<button type="button" class="sb-map-layer' + (mapView.layers[x[0]] ? " on" : "") + '" data-layer="' + x[0] + '" aria-pressed="' + (mapView.layers[x[0]] ? "true" : "false") + '">' + x[1] + "</button>";
+    }).join("");
+    el.innerHTML =
+      '<div class="sb-map-panel">' +
+        '<div class="sb-map-top">' +
+          '<b>🗺️ 探索地图</b><span id="sbMapInfo">已发现 0/6 · 缩放 1×</span>' +
+          '<button type="button" id="sbMapClose">关闭</button>' +
+        "</div>" +
+        '<div class="sb-map-canvas-wrap" id="sbMapWrap">' +
+          '<canvas id="sbBigMap" width="640" height="640" aria-label="恐龙大世界全屏地图，可拖动、双指或按钮缩放"></canvas>' +
+          '<div class="sb-map-zoombox">' +
+            '<button type="button" id="sbMapZoomOut" aria-label="缩小地图">−</button>' +
+            '<button type="button" id="sbMapZoomIn" aria-label="放大地图">＋</button>' +
+          "</div>" +
+        "</div>" +
+        '<div class="sb-map-legend" id="sbMapLegend" aria-label="地图图层">' + legend + "</div>" +
+        '<div class="sb-map-note">拖动查看 · 双指或 ± 缩放 · 不能传送</div>' +
+      "</div>";
+    document.body.appendChild(el);
+    var closeB = el.querySelector("#sbMapClose");
+    if (closeB) closeB.addEventListener("click", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } closeMapOverlay(); });
+    el.addEventListener("click", function (e) { if (e && e.target === el) closeMapOverlay(); });
+    var zin = el.querySelector("#sbMapZoomIn"), zout = el.querySelector("#sbMapZoomOut");
+    if (zin) zin.addEventListener("click", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } setMapZoom(2); });
+    if (zout) zout.addEventListener("click", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } setMapZoom(1); });
+    Array.prototype.forEach.call(el.querySelectorAll("#sbMapLegend [data-layer]"), function (b) {
+      b.addEventListener("click", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } toggleMapLayer(b.getAttribute("data-layer")); });
+    });
+    bindMapGestures(el.querySelector("#sbMapWrap"));
+    return el;
+  }
+  function bindMapGestures(wrap) {
+    if (!wrap || !wrap.addEventListener) return;
+    mapPointers = {}; mapDrag = null; mapPinch = null;
+    function ids() { return Object.keys(mapPointers); }
+    function down(e) {
+      if (!mapOpen || !e) return;
+      var id = e.pointerId != null ? e.pointerId : "p";
+      mapPointers[id] = { x: Number(e.clientX) || 0, y: Number(e.clientY) || 0 };
+      var ks = ids();
+      if (ks.length === 1) {
+        if (wrap.setPointerCapture && e.pointerId != null) { try { wrap.setPointerCapture(e.pointerId); } catch (eC) {} }
+        mapPinch = null;
+        mapDrag = { id: id, x: mapPointers[id].x, y: mapPointers[id].y, panX: mapView.panX, panY: mapView.panY };
+      } else if (ks.length >= 2) {
+        var a = mapPointers[ks[0]], b = mapPointers[ks[1]];
+        mapPinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: mapView.zoom, panX: mapView.panX, panY: mapView.panY };
+        mapDrag = null;
+      }
+      if (e.preventDefault) e.preventDefault();
+    }
+    function move(e) {
+      if (!mapOpen || !e) return;
+      var id = e.pointerId != null ? e.pointerId : "p";
+      if (!mapPointers[id]) return;
+      mapPointers[id].x = Number(e.clientX) || 0; mapPointers[id].y = Number(e.clientY) || 0;
+      var ks = ids();
+      if (ks.length >= 2 && mapPinch) {
+        var a = mapPointers[ks[0]], b = mapPointers[ks[1]];
+        var d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        mapView.zoom = clamp(mapPinch.zoom * (d / mapPinch.dist), 1, 2);
+        var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        clampMapPan(); drawBigMapOverlay();
+      } else if (mapDrag && mapDrag.id === id) {
+        mapView.panX = mapDrag.panX + (mapPointers[id].x - mapDrag.x);
+        mapView.panY = mapDrag.panY + (mapPointers[id].y - mapDrag.y);
+        clampMapPan(); drawBigMapOverlay();
+      }
+      if (e.preventDefault) e.preventDefault();
+    }
+    function up(e) {
+      if (!e) return;
+      var id = e.pointerId != null ? e.pointerId : "p";
+      delete mapPointers[id];
+      var ks = ids();
+      if (ks.length === 1) {
+        var k = ks[0];
+        mapDrag = { id: k, x: mapPointers[k].x, y: mapPointers[k].y, panX: mapView.panX, panY: mapView.panY };
+        mapPinch = null;
+      } else if (!ks.length) { mapDrag = null; mapPinch = null; }
+      else if (ks.length >= 2) {
+        var a = mapPointers[ks[0]], b = mapPointers[ks[1]];
+        mapPinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: mapView.zoom, panX: mapView.panX, panY: mapView.panY };
+      }
+    }
+    wrap.addEventListener("pointerdown", down);
+    wrap.addEventListener("pointermove", move);
+    wrap.addEventListener("pointerup", up);
+    wrap.addEventListener("pointercancel", up);
+    wrap.addEventListener("pointerleave", function (e) { /* keep pointers for drag */ });
+  }
+  function openMapOverlay(fromSheet) {
+    if (!state) return false;
+    if (sheetTab === "map") sheetTab = "items";
+    if (fromSheet) {
+      var stage = $("sbStage");
+      if (pausedUI && stage && stage.classList && stage.classList.contains("show")) closeSheet();
+    }
+    mapOpen = true; pausedUI = true;
+    resetStick(); keys = {};
+    stopCrisisDrum(); updateAlert(); updateDangerMark(); refreshActionBtn();
+    ensureMapOverlay();
+    drawBigMapOverlay();
+    updateMapOverlayUI();
+    return true;
+  }
+  function closeMapOverlay(silent) {
+    if (!mapOpen && !$("sbMapOverlay")) return;
+    if (sheetTab === "map") sheetTab = "items";
+    mapOpen = false;
+    var ov = $("sbMapOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    mapPointers = {}; mapDrag = null; mapPinch = null;
+    if (!silent) {
+      pausedUI = false;
+      updateAlert(); updateDangerMark(); refreshActionBtn(); updateTarget(); drawMiniMap();
+      if (state) updateHud();
+    }
   }
   function drawBigMapOn(ctx, cv) {
     var W = cv.width || 640, H = cv.height || 640, cx = W / 2, cy = H / 2, R = W / 2 - 16;
@@ -33967,11 +35131,12 @@
   /* ---------- 引导 ---------- */
   var GUIDE_STEPS = [
     ["🌍", "恐龙大世界：营地 5 个建筑", "营地里学院屋、训练场、孵化园、故事剧场、玩法广场通向所有玩法；退出会回到大世界原地，顶部「🏕️ 回家」随时回来。看左上小地图或 🎒 → 🗺️ 地图找方向。"],
-    ["🕹️", "散步 / 奔跑 / 冲刺 / 跳跃", "左下摇杆轻推=散步、中推=行走、推满=奔跑，推满 1.2 秒自动冲刺（镜头拉远+风线）；点 🦘 或按空格跳；键盘 WASD + Shift 冲刺。"],
+    ["🕹️", "散步 / 奔跑 / 冲刺 / 跳跃 / 视角", "左下摇杆轻推=散步、中推=行走、推满=奔跑，推满 1.2 秒自动冲刺（镜头拉远+风线）；点 🦘 或按空格跳；拖屏转视角（拖动屏幕转动视角）；键盘 WASD + Shift 冲刺。"],
     ["🐎", "恐龙坐骑与飞行 / 游水", "点右上「🐎 坐骑」或去牧场，直接骑上成年龙 / 已唤醒的神兽；翼龙按「🪽 起飞」/「🛬 降落」，会游的龙走进水里自动游；神兽陆行点「🪽 起飞」，飞到水面上方点「🌊 变身游水」，游水点「🛟 上岸」。右上「🐎」随时下马，家长面板可关闭骑乘与飞行。"],
     ["🌀", "6 个地标秘境", "走近 6 个神秘地标听故事、得 1⭐ 并盖章；卡片里的探索小问选做，只加经验；已发现地标再靠近点「🌀 进入秘境」，首次通关得经验和材料（不发星）。"],
     ["🏫", "随机事件与采集建造", "岛上偶尔出现随机事件，可做可不做，答对得经验和材料不发星；砍树采石采莓挖化石，工坊首次答题，建造小屋/农田，驯服野龙与牧场孵蛋。"],
-    ["🌈", "安心圈与勇气题", "凶龙看到「❓」预警就跑回淡金安心圈；被撞只掉 1 颗莓果或木头，8 秒内捡回；「🛡️ 勇气题」答对能吓退它（石矛多一次重试）。没有倒计时、不会失败。"]
+    ["❤️", "安心圈、血条与勇气题", "人物有 100 生命；被凶龙抓 −20（皮甲/铁盔各减 4，最低 12），3 秒无敌并掉 1 个材料。血条在左上小地图下方，头顶出现暖橙「危」字时快跑回淡金安心圈；圈里每 2 秒 +5，背包点莓果 +15。生命归零只是累瘫 3 秒后回营地恢复到 60，不掉装备和星。没有倒计时、不会失败。"],
+    ["⛏️", "矿脉 · 工作台 · 陷阱 · 地图", "矿脉要拿石镐挖（石镐/铁盔/陷阱/驱龙灯在工坊「⭐高级配方」；先在右上「🏗️ 建造 → 🧰 设施」放工作台：木板2+石2，站在它 4 格内才能做）。设施里还能放绊索陷阱/萤光驱龙灯（场上合计最多 2 个）。点左上小地图或 🎒 → 🗺️ 地图可打开全屏地图，单指拖动、双指或 ± 缩放、底部图层可开关。"]
   ];
   function showGuide() {
     openSheetHTML(
@@ -34008,6 +35173,8 @@
     bindKeys();
     bindResize();
     updateHud();
+    updateHpHud();
+    updateDangerMark();
     updateModeUI();
     updateTarget();
     miniAcc = 0;
@@ -34049,7 +35216,12 @@
         '<div class="sb3d-viewport" id="sbViewport">' +
           '<canvas id="sb3dCanvas"></canvas>' +
           '<div class="sb3d-safelabels" id="sbSafeLabels"></div>' +
-          '<canvas id="sbMiniMap" class="sb3d-minimap" width="168" height="168" aria-hidden="true"></canvas>' +
+          '<canvas id="sbMiniMap" class="sb3d-minimap" width="168" height="168" role="button" tabindex="0" aria-label="点击打开全屏地图"></canvas>' +
+          '<div class="sb3d-hp" id="sbHpBar" role="status" aria-label="生命值 100/100"><span class="sb-hp-ico" aria-hidden="true">❤️</span><div class="sb-hp-track"><i id="sbHpFill" class="sb-hp-fill"></i></div><span class="sb-hp-txt" id="sbHpTxt">100/100</span></div>' +
+          '<div class="sb3d-danger" id="sbDangerMark" hidden aria-hidden="true">危</div>' +
+          '<div class="sb3d-down" id="sbDownBanner" hidden role="status">😵 累瘫了…休息一下回营地</div>' +
+          '<div class="sb3d-floats" id="sbFloatLayer" aria-hidden="true"></div>' +
+          '<div class="sb3d-fxflash" id="sbFxFlash" aria-hidden="true"></div>' +
           '<div class="sb3d-no3d" id="sbLoading">🏝️ 小岛正在醒来…</div>' +
           '<div class="sb3d-alert" id="sbAlert" hidden></div>' +
           '<div class="sb3d-side">' +
@@ -34065,10 +35237,10 @@
           '<button class="sb3d-altbtn" id="sbAltUp" type="button" aria-label="升高" hidden>▲</button>' +
           '<button class="sb3d-altbtn" id="sbAltDown" type="button" aria-label="降低" hidden>▼</button>' +
           '<div class="sb3d-pop" id="sbPop"></div>' +
-          '<div class="sb3d-hint" id="sbHint">摇杆轻推散步 · 推满奔跑 · 🦘跳 · 拖屏转视角</div>' +
+          '<div class="sb3d-hint" id="sbHint">摇杆轻推散步/推满奔跑/🦘跳/拖屏转视角/点小地图放大</div>' +
         "</div>" +
         '<div class="sb3d-msg" id="sbMsg"></div>' +
-        '<div class="sb3d-tip">🏫 营地 5 个建筑通玩法 · 🌀 地标秘境 · ✨ 事件可做可不做 · 右上「🐎 坐骑」/ 🐎 驯服龙当坐骑（翼龙会飞/水龙会游/神兽三形态）· 没有倒计时～</div>' +
+        '<div class="sb3d-tip">🏫 营地 5 个建筑通玩法 · 🌀 地标秘境 · ✨ 事件可做可不做 · ❤️ 看左上血条，被追时头顶「危」字就回淡金安心圈 · ⛏️ 矿脉要石镐、高级配方靠工作台 · 🗺️ 点小地图可放大看全岛 · 没有倒计时～</div>' +
         '<div class="sb-stage" id="sbStage"></div>' +
       "</div>";
     bind("sbBack", function () {
@@ -34078,9 +35250,15 @@
       if (App) App.go("home");
     });
     bind("sbHow", showGuide);
-    bind("sbPack", function () { if (!pausedUI) openPack(sheetTab || "items"); });
-    bind("sbMount", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openMountSheet(); });
+    bind("sbPack", function () { if (!pausedUI && !isDownNow()) openPack(sheetTab || "items"); });
+    bind("sbMiniMap", function () { if (!pausedUI && !isDownNow()) openMapOverlay(false); });
+    var miniCv = $("sbMiniMap");
+    if (miniCv && miniCv.addEventListener) miniCv.addEventListener("keydown", function (e) {
+      if (e && (e.key === "Enter" || e.key === " " || e.key === "Spacebar")) { if (e.preventDefault) e.preventDefault(); if (!pausedUI && !isDownNow()) openMapOverlay(false); }
+    });
+    bind("sbMount", function () { if (isDownNow() || mapOpen) return; if (window.SFX) { try { SFX.click(); } catch (e) {} } openMountSheet(); });
     bind("sbMode", function () {
+      if (isDownNow() || mapOpen) return;
       if (avatar.mounted) { if (window.SFX) { try { SFX.click(); } catch (e) {} } dismountMount(); return; }
       toggleBuild();
     });
@@ -34109,6 +35287,8 @@
   }
   function stopAll() {
     if (state && S && S.save) { try { S.save(); } catch (e0) {} }
+    try { closeMapOverlay(true); } catch (eM) {}
+    pausedUI = false;
     bootSeq++;
     stopLoop();
     stopCrisisDrum();
@@ -34201,7 +35381,50 @@
         lakeFish: waterFx.lake ? waterFx.lake.fish.length : 0,
         wakeRings: waterFx.wakeRings.length, wakeActive: waterFx.wakeRings.filter(function (r) { return r.userData && r.userData.active; }).length };
     },
-    _tick: function (dt) { if (!state) return; tick(dt || 0.016); return avatarStateInfo(); }
+    _tick: function (dt) { if (!state) return; tick(dt || 0.016); return avatarStateInfo(); },
+    /* v164 新调试/测试钩子 */
+    _hpInfo: function () {
+      var st = hpStatsSafe(), c = (state && state.crisis) || {};
+      var now = nowMs();
+      return {
+        hp: st.hp, maxHp: st.maxHp, armor: st.armor, damage: st.damage, reduction: st.reduction,
+        low: st.hp <= 40, invulnUntil: Number(c.invulnUntil) || 0,
+        invulnRemainingMs: Math.max(0, (Number(c.invulnUntil) || 0) - now),
+        down: isDownNow(), downUntil: Math.max(Number(c.downUntil) || 0, fallbackDownUntil || 0),
+        downRemainingMs: Math.max(0, Math.max(Number(c.downUntil) || 0, fallbackDownUntil || 0) - now),
+        inSafeZone: inSafeNow(), berry: countOf("berry"),
+        canEatBerry: st.hp < st.maxHp && countOf("berry") > 0,
+        hud: { barExists: !!$("sbHpBar"), txt: ($("sbHpTxt") && $("sbHpTxt").textContent) || "", downBanner: !!($("sbDownBanner") && !$("sbDownBanner").hidden) }
+      };
+    },
+    _armorInfo: function () {
+      var st = hpStatsSafe();
+      return { armor: st.armor, reduction: st.reduction, damage: st.damage, maxHp: st.maxHp, hp: st.hp,
+        vest: owned("vest"), ironhelm: owned("ironhelm"), minDamage: 12, baseDamage: 20 };
+    },
+    _dangerMarkInfo: function () {
+      var info = dangerMarkInfo();
+      var el = $("sbDangerMark");
+      info.dom = { exists: !!el, hidden: el ? !!el.hidden : true, text: el ? el.textContent : "" };
+      return info;
+    },
+    _mapState: function () { return mapStateNow(); },
+    _openMap: function () { if (!state) return { open: false }; openMapOverlay(false); return mapStateNow(); },
+    _closeMap: function () { closeMapOverlay(); return mapStateNow(); },
+    _mapZoom: function (n) { return setMapZoom(n); },
+    _mapPan: function (dx, dz) { return panMapBy(dx, dz); },
+    _mapLayers: function (key, val) {
+      if (key == null) return copyMapLayers();
+      if (val == null && typeof key === "string" && !(key in mapView.layers)) return copyMapLayers();
+      return toggleMapLayer(key, val);
+    },
+    _nearWorkbench: function () { return nearWorkbenchNow(); },
+    _eatBerry: function () { eatBerryNow(); return state ? hpStatsSafe() : null; },
+    _facilityInfo: function () {
+      var bs = buildingsList(), traps = [], lamps = [], wbs = [];
+      bs.forEach(function (b) { var pid = b.pieceId || b.type || b.id; if (pid === "trap_snare") traps.push(b.id); else if (pid === "repel_lamp") lamps.push(b.id); else if (pid === WORKBENCH_ID) wbs.push(b.id); });
+      return { count: traps.length + lamps.length, limit: 2, traps: traps, lamps: lamps, workbenches: wbs, inv: { ore: countOf("ore"), trap_snare: countOf("trap_snare"), repel_lamp: countOf("repel_lamp") } };
+    }
   };
 })();
 

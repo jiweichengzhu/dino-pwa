@@ -3269,3 +3269,145 @@ body.world-mode .fw-result-btns.fw-fail-bar{bottom:calc(10px + env(safe-area-ins
 .pf-ship{padding:3px 8px}
 .pf-ship .pf-eq{padding:1px 6px;margin-bottom:2px;line-height:1.3}
 .pf-ship-tip{line-height:1.25}
+
+/* ===== v164：大世界生存危机（HP/危字/累瘫/矿业/工作台/设施/全屏地图） ===== */
+.sb3d-minimap{pointer-events:auto;cursor:pointer;touch-action:manipulation}
+.sb3d-minimap:focus-visible{outline:3px solid #ffe066;outline-offset:2px}
+.sb3d-hp{position:absolute;left:8px;top:116px;z-index:10;display:flex;align-items:center;gap:4px;background:rgba(255,250,238,.94);border:1px solid rgba(230,208,158,.92);border-radius:999px;padding:2px 7px;box-shadow:0 1px 4px rgba(90,70,30,.16);pointer-events:none;user-select:none;-webkit-user-select:none;line-height:1}
+.sb-hp-ico{font-size:13px;line-height:1;flex:0 0 auto}
+.sb-hp-track{position:relative;width:120px;height:10px;border-radius:999px;background:#e8dcc4;overflow:hidden;flex:0 0 auto;box-shadow:inset 0 1px 2px rgba(90,70,30,.18)}
+.sb-hp-fill{display:block;height:100%;width:100%;border-radius:999px;background:linear-gradient(180deg,#57c784,#2f9e60);transition:width .22s ease;min-width:0}
+.sb-hp-txt{font-size:12px;font-weight:900;color:#3a4a3a;line-height:1;white-space:nowrap;min-width:42px;text-align:right}
+.sb3d-hp.low .sb-hp-fill{background:linear-gradient(180deg,#f4b354,#e08b24)}
+.sb3d-hp.low .sb-hp-txt{color:#a85400}
+.sb3d-danger{position:absolute;left:0;top:0;z-index:15;width:24px;height:24px;border-radius:50%;background:linear-gradient(180deg,#ffd47d,#ef8f2e);color:#5a2d00;font-size:16px;font-weight:900;line-height:22px;text-align:center;box-shadow:0 2px 8px rgba(120,60,0,.32),0 0 0 2px rgba(255,248,224,.92);transform:translate(-50%,-50%);pointer-events:none;user-select:none;-webkit-user-select:none;animation:sbDangerPulse 1.9s ease-in-out infinite}
+.sb3d-danger[hidden]{display:none}
+@keyframes sbDangerPulse{0%,100%{transform:translate(-50%,-50%) scale(.96);opacity:.9}50%{transform:translate(-50%,-50%) scale(1.07);opacity:1}}
+.sb3d-down{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);z-index:16;max-width:calc(100% - 28px);background:rgba(255,248,232,.97);border:2px solid #eac27a;border-radius:14px;padding:8px 14px;font-size:14px;font-weight:900;line-height:1.4;color:#6b4a12;text-align:center;box-shadow:0 4px 14px rgba(100,70,20,.22);pointer-events:none}
+.sb3d-down[hidden]{display:none}
+.sb3d-floats{position:absolute;inset:0;z-index:17;pointer-events:none;overflow:hidden}
+.sb3d-float{position:absolute;transform:translate(-50%,-50%);font-size:18px;font-weight:900;line-height:1.1;white-space:nowrap;text-shadow:0 2px 5px rgba(255,255,255,.95),0 1px 0 rgba(255,255,255,.9);animation:sbFloatUp .92s ease-out forwards;pointer-events:none}
+.sb3d-float.dmg{color:#d9541c}
+.sb3d-float.heal{color:#1e8a4b}
+.sb3d-float.trap{color:#9a5700;font-size:14px}
+.sb3d-float.lamp{color:#2c78b2;font-size:14px}
+@keyframes sbFloatUp{0%{transform:translate(-50%,-50%) scale(.9);opacity:0}18%{opacity:1;transform:translate(-50%,-70%) scale(1.05)}100%{transform:translate(-50%,-190%) scale(1);opacity:0}}
+.sb3d-viewport.hit-shake canvas#sb3dCanvas{animation:sbHitShake .24s ease}
+@keyframes sbHitShake{0%,100%{transform:translate(0,0)}25%{transform:translate(-2px,1px)}50%{transform:translate(2px,-1px)}75%{transform:translate(-1px,-1px)}}
+@media (max-height:700px){
+  .sb3d-hp{top:111px;padding:1px 6px}
+  .sb-hp-track{width:110px;height:9px}
+  .sb-hp-txt{font-size:12px;min-width:40px}
+}
+/* 工坊工作台门禁 / 建造设施 / 吃莓果 */
+.sb-station-hint{padding:7px 9px;border-radius:11px;font-size:12px;font-weight:800;line-height:1.45;margin-bottom:8px;background:#f5f0e4;border:1px solid #e4d8c0;color:#6b6252}
+.sb-station-hint.on{background:#eaf7ee;border-color:#a9d8bd;color:#1e6b43}
+.sb-row .tag.station{color:#8a4d00;background:#fff2d8}
+.sb-build-sec{margin-bottom:8px}
+.sb-build-sec h4{margin:8px 0 4px;font-size:14px;color:#22313e;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sb-fac-count{font-size:12px;font-weight:800;color:#8a4d00;background:#fff2d8;border:1px solid #f0d8a8;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.sb-build-hint{font-size:12px;color:#61717c;line-height:1.45;margin-bottom:6px}
+.sb-stock-line{font-size:12px;font-weight:700;color:#3f6180;margin-top:3px;line-height:1.4}
+.sb-eat-btn{background:#2e9e60!important;border-color:#23854d!important;color:#fff!important;white-space:nowrap}
+/* 全屏地图 overlay */
+.sb-map-overlay{position:fixed;inset:0;z-index:120;background:rgba(18,34,28,.55);display:flex;align-items:center;justify-content:center;padding:10px;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sb-map-panel{width:92vw;max-width:560px;max-height:78vh;background:#fffdf8;border:1px solid #d8cfba;border-radius:18px;box-shadow:0 12px 36px rgba(20,30,20,.35);display:flex;flex-direction:column;padding:7px 8px;gap:5px;overflow:hidden}
+.sb-map-top{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.sb-map-top b{font-size:15px;color:#22313e;white-space:nowrap}
+#sbMapInfo{flex:1;min-width:0;font-size:12px;font-weight:700;color:#57666f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+#sbMapClose{min-height:44px;padding:4px 10px;border-radius:11px;border:1px solid #d8d0be;background:#fff;font-size:12px;font-weight:800;color:#33434f;cursor:pointer;flex:0 0 auto}
+.sb-map-canvas-wrap{position:relative;flex:1 1 auto;min-height:0;width:100%;max-height:calc(78vh - 168px);aspect-ratio:1/1;margin:0 auto;border-radius:12px;overflow:hidden;background:#dff0fb;border:1px solid #cfe0f5;touch-action:none;user-select:none;-webkit-user-select:none}
+.sb-map-canvas-wrap canvas{display:block;width:100%;height:100%;touch-action:none}
+.sb-map-zoombox{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column;gap:5px;z-index:2}
+.sb-map-zoombox button{width:44px;height:44px;min-height:44px;padding:0;border-radius:12px;border:1.5px solid rgba(90,110,130,.4);background:rgba(255,253,248,.96);color:#22313e;font-size:21px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(30,50,70,.22);touch-action:manipulation}
+.sb-map-zoombox button:active{transform:scale(.95)}
+.sb-map-zoombox button:disabled{opacity:.4;cursor:not-allowed}
+.sb-map-legend{display:flex;flex-wrap:wrap;gap:4px;flex:0 0 auto;justify-content:center}
+.sb-map-layer{min-height:44px;padding:2px 6px;border-radius:999px;border:1px solid #d8d0be;background:#f5f0e4;color:#6b6252;font-size:12px;font-weight:800;line-height:1.15;cursor:pointer;white-space:nowrap;font-family:inherit;touch-action:manipulation}
+.sb-map-layer.on{background:#e8f6ee;border-color:#8cc9a2;color:#1e6b43}
+.sb-map-layer:active{transform:scale(.96)}
+.sb-map-note{font-size:12px;line-height:1.35;color:#57666f;text-align:center;flex:0 0 auto}
+@media (max-width:400px){
+  .sb-map-panel{padding:6px;gap:4px}
+  .sb-map-top b{font-size:14px}
+  .sb-map-layer{padding:2px 5px;font-size:12px}
+  .sb-map-canvas-wrap{max-height:calc(78vh - 164px)}
+}
+/* v164 修正：375 也保持 120×10 血条；陷阱/驱龙灯触发轻量光效 */
+@media (max-height:700px){
+  .sb-hp-track{width:120px;height:10px}
+  .sb3d-hp{padding:2px 7px}
+}
+.sb3d-fxflash{position:absolute;inset:0;z-index:14;pointer-events:none;opacity:0}
+.sb3d-fxflash.lamp{animation:sbFxLamp .68s ease-out}
+.sb3d-fxflash.trap{animation:sbFxTrap .58s ease-out}
+@keyframes sbFxLamp{0%{opacity:1;background:radial-gradient(circle at 50% 50%,rgba(255,232,150,.46),rgba(255,232,150,0) 68%)}100%{opacity:0;background:radial-gradient(circle at 50% 50%,rgba(255,232,150,.1),rgba(255,232,150,0) 70%)}}
+@keyframes sbFxTrap{0%{opacity:1;background:radial-gradient(circle at 50% 72%,rgba(196,156,94,.32),rgba(196,156,94,0) 62%)}100%{opacity:0;background:radial-gradient(circle at 50% 72%,rgba(196,156,94,.08),rgba(196,156,94,0) 64%)}}
+
+/* ===== v164b：顶部库存 3×2 紧凑格 / 提示与步态字号 ≥12 ===== */
+#sbInv, .sb3d-inv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 5px;margin-top:4px;overflow:visible;padding-bottom:0;-webkit-overflow-scrolling:auto}
+.sb3d-chip{display:flex;align-items:center;justify-content:flex-start;gap:3px;min-width:0;padding:2px 6px;font-size:12px;line-height:1.35;border-radius:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#faf6ec;border:1px solid var(--line);color:#33434f;font-weight:700}
+.sb3d-chip .sb-inv-ico{flex:0 0 auto;font-size:13px;line-height:1}
+.sb3d-chip .sb-inv-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb3d-chip b{color:#22313e;font-size:12px;margin-left:auto;flex:0 0 auto;font-weight:900}
+.sb3d-gait{font-size:12px;line-height:1.25;top:96px;padding:2px 8px;max-width:calc(100% - 96px);white-space:nowrap;overflow:visible;text-overflow:clip}
+.sb3d-hp{top:119px}
+.sb3d-hint{left:calc(50% + 22px);top:8px;bottom:auto;transform:translateX(-50%);z-index:9;max-width:calc(100% - 158px);font-size:12px;line-height:1.32;font-weight:800;color:#fff;background:rgba(20,40,35,.58);border-radius:12px;padding:3px 8px;text-align:center;white-space:normal;overflow:visible;text-overflow:clip;pointer-events:none}
+.sb3d-alert:not([hidden]) ~ .sb3d-hint{top:68px}
+@media (max-height:700px){
+  .sb3d-gait{top:92px;font-size:12px;line-height:1.25;padding:1px 7px;max-width:calc(100% - 96px)}
+  .sb3d-hp{top:115px;padding:2px 7px}
+  .sb3d-hint{top:6px;font-size:12px;line-height:1.3;padding:2px 8px;max-width:calc(100% - 158px)}
+  .sb3d-alert:not([hidden]) ~ .sb3d-hint{top:66px}
+}
+
+/* v164b：提示/预警胶囊显式同宽居中（不与小地图/右侧按钮/步态/血条重叠） */
+.sb3d-alert{left:calc(50% + 20px);top:10px;transform:translateX(-50%);width:calc(100% - 164px);max-width:calc(100% - 164px);font-size:12px;line-height:1.3;padding:4px 8px}
+.sb3d-viewport.build-on .sb3d-alert{top:60px}
+.sb3d-gait{top:96px;font-size:12px;line-height:1.25;max-width:calc(100% - 96px);overflow:visible;text-overflow:clip}
+.sb3d-hp{top:119px}
+.sb3d-hint{left:calc(50% + 20px);top:8px;width:calc(100% - 164px);max-width:calc(100% - 164px);font-size:12px;line-height:1.3;padding:3px 8px;white-space:normal;overflow:visible;text-overflow:clip}
+.sb3d-alert:not([hidden]) ~ .sb3d-hint{top:58px}
+@media (max-height:700px){
+  .sb3d-alert{left:calc(50% + 20px);top:10px;width:calc(100% - 164px);max-width:calc(100% - 164px);font-size:12px;line-height:1.3;padding:4px 8px}
+  .sb3d-viewport.build-on .sb3d-alert{top:58px}
+  .sb3d-gait{top:96px;font-size:12px;line-height:1.25;max-width:calc(100% - 96px)}
+  .sb3d-hp{top:119px;padding:2px 7px}
+  .sb3d-hint{left:calc(50% + 20px);top:8px;width:calc(100% - 164px);max-width:calc(100% - 164px);font-size:12px;line-height:1.3;padding:3px 8px}
+  .sb3d-alert:not([hidden]) ~ .sb3d-hint{top:58px}
+  .sb3d-viewport:not(.build-on) .sb3d-pop{top:48px}
+  .sb3d-viewport:not(.build-on) .sb3d-alert:not([hidden]) ~ .sb3d-pop{top:104px}
+}
+
+/* v164b：工坊分组（高级在前、减少重复说明与高度） */
+.sb-station-hint{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.sb-go-workbench{min-height:44px;padding:4px 9px;border-radius:10px;border:1.5px solid #e6b34a;background:#fff7e2;color:#7a4a0b;font-size:12px;font-weight:900;font-family:inherit;cursor:pointer}
+.sb-go-workbench:active{transform:scale(.97)}
+.sb-craft-sec{margin-bottom:8px}
+.sb-craft-sec h4{margin:6px 0 4px;font-size:13.5px;color:#22313e;display:flex;align-items:baseline;gap:5px}
+.sb-craft-sec-note{font-size:12px;font-weight:700;color:#7a6a50}
+.sb-craft-sec .sb-list{gap:5px}
+.sb-craft-sec .sb-row{padding:6px 8px;gap:7px}
+.sb-craft-sec .sb-row .ico{font-size:22px;width:27px}
+.sb-craft-sec .sb-row .info b{font-size:13.5px}
+.sb-craft-sec .sb-row .info small{line-height:1.35;margin-top:0}
+.sb-craft-sec .sb-row .tag{font-size:12px;padding:1px 6px}
+
+/* v164b-2：提示/预警在 375 加宽到两行内，不与小地图/右侧按钮/步态/血条重叠 */
+.sb3d-alert:not([hidden]) ~ .sb3d-hint{top:57px}
+.sb3d-alert{width:calc(100% - 164px);max-width:calc(100% - 164px)}
+.sb3d-hint{width:calc(100% - 164px);max-width:calc(100% - 164px)}
+@media (max-width:400px){
+  .sb3d-alert{width:calc(100% - 152px);max-width:calc(100% - 152px)}
+  .sb3d-hint{left:calc(50% + 20px);width:calc(100% - 152px);max-width:calc(100% - 152px);top:8px}
+  .sb3d-alert:not([hidden]) ~ .sb3d-hint{top:57px}
+}
+
+/* v164b-3：工坊快捷按钮并入高级分区标题，卡片更紧凑；375 高级 4 项少滚动可见 */
+.sb-craft-sec h4{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.sb-craft-sec h4 .sb-go-workbench{margin-left:auto;flex:0 0 auto;min-height:44px;padding:4px 7px;font-size:12px}
+.sb-craft-sec .sb-row{padding:5px 7px;gap:6px}
+.sb-craft-sec .sb-row button{min-width:66px;padding:4px 7px;font-size:12.5px;min-height:44px}
+.sb-craft-sec .sb-row .info b{font-size:13px}
+.sb-craft-sec .sb-row .ico{font-size:21px;width:25px}
+.sb-go-workbench{white-space:nowrap}
