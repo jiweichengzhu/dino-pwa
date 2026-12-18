@@ -96,6 +96,8 @@
           '<div class="toggle' + (st.tts ? " on" : "") + '" id="tgTts"></div></div>' +
         '<div class="switch"><div><div class="t">🎵 音效</div><div class="d">合成音效与打击感</div></div>' +
           '<div class="toggle' + (st.sfx ? " on" : "") + '" id="tgSfx"></div></div>' +
+        '<div class="switch"><div><div class="t">🐎 允许骑乘与飞行</div><div class="d">关闭后大世界里不能上坐骑、不能起飞（默认开启）</div></div>' +
+          '<div class="toggle' + ((!(st.settings && st.settings.allowMount === false)) ? " on" : "") + '" id="tgMount"></div></div>' +
         '<label class="f">数学难度（20 以内 / 100 以内进阶）</label>' +
         '<select id="fMathLvl">' +
           '<option value="1"' + (st.mathLevel === 1 ? " selected" : "") + ">20 以内</option>" +
@@ -146,6 +148,21 @@
     });
     view.querySelector("#tgSfx").addEventListener("click", function () {
       S.state.sfx = !S.state.sfx; S.save(); SFX.setEnabled(S.state.sfx); render();
+    });
+    var tgMount = view.querySelector("#tgMount");
+    if (tgMount) tgMount.addEventListener("click", function () {
+      var cur = !(S.state.settings && S.state.settings.allowMount === false);
+      var next = !cur;
+      try {
+        if (S.setSetting) S.setSetting("allowMount", next);
+        else { if (!S.state.settings) S.state.settings = {}; S.state.settings.allowMount = next; S.save(); }
+      } catch (e) {
+        if (!S.state.settings) S.state.settings = {};
+        S.state.settings.allowMount = next; S.save();
+      }
+      SFX.click();
+      if (App && App.toast) App.toast(next ? "🐎 已允许骑乘与飞行" : "已关闭骑乘与飞行");
+      render();
     });
     view.querySelector("#fGrade").addEventListener("change", function () {
       var g = parseInt(view.querySelector("#fGrade").value, 10) || 1;

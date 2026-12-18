@@ -2736,3 +2736,41 @@ body.world-subgame .tabbar{display:none}
 .sb-world-entry.half .swe-txt b{font-size:13px}
 .sb-realm-hint{margin:6px 0 2px;padding:7px 10px;border-radius:11px;background:#f3f0ff;border:1px solid #d9d0f0;font-size:12.5px;font-weight:700;color:#4b3b7a;line-height:1.45}
 .sb-map-row .tag.stamp{color:#7a4a0b;background:#fff0cf}
+
+/* ===== v160：人类主角 / 坐骑 / 飞行游水操控 ===== */
+.sb3d-gait{position:absolute;left:8px;top:96px;z-index:9;pointer-events:none;font-size:11px;font-weight:800;color:#5b4a2c;background:rgba(255,250,238,.92);border:1px solid rgba(230,208,158,.88);border-radius:999px;padding:2px 8px;max-width:156px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(90,70,30,.14)}
+.sb3d-jump{position:absolute;right:88px;bottom:20px;z-index:11;width:56px;height:56px;border-radius:50%;border:1px solid rgba(255,255,255,.7);background:linear-gradient(135deg,#f7b84b,#e8912c);color:#3a2400;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 5px 14px rgba(120,70,10,.32);cursor:pointer;touch-action:manipulation;font-family:inherit;font-weight:900}
+.sb3d-jump[hidden]{display:none}
+.sb3d-jump .ico{font-size:20px;line-height:1.05}
+.sb3d-jump .txt{font-size:11px;line-height:1.1}
+.sb3d-jump:active{transform:scale(.94)}
+.sb3d-altbtn{position:absolute;z-index:11;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.75);background:rgba(255,250,238,.92);color:#4b3b7a;font-size:18px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(30,40,70,.25);cursor:pointer;touch-action:none;font-family:inherit}
+.sb3d-altbtn[hidden]{display:none}
+.sb3d-altbtn:active{transform:scale(.94);background:#fff}
+#sbAltUp{right:14px;bottom:88px}
+#sbAltDown{right:64px;bottom:88px;color:#1f6a9a}
+.sb-mount-row .tag{font-size:11px;font-weight:800;color:#2a6b4a;background:#e9f6ee;border-radius:999px;padding:1px 6px;margin-left:3px}
+.sb-mount-row .tag.fly{color:#1f5aa8;background:#e4f0fd}
+.sb-mount-row .tag.swim{color:#1f6a7a;background:#e1f5fb}
+.sb-mount-row .tag.myth{color:#7a4a0b;background:#fff0cf}
+@media (max-height:700px){
+  .sb3d-gait{top:92px;font-size:10.5px;padding:1px 7px;max-width:150px}
+  .sb3d-jump{right:82px;bottom:14px;width:52px;height:52px}
+  .sb3d-jump .ico{font-size:18px}
+  #sbAltUp{right:10px;bottom:80px}
+  #sbAltDown{right:58px;bottom:80px}
+}
+
+/* ===== v160b：首屏主角尺度 / 一屏坐骑入口 / 完整不截断的提示 / 水面质感 ===== */
+#sbMount{background:rgba(255,247,226,.95);border-color:rgba(234,196,120,.95);color:#5b4a2c}
+.sb3d-hint{position:absolute;left:calc(50% + 18px);top:8px;bottom:auto;transform:translateX(-50%);z-index:9;max-width:calc(100% - 150px);font-size:10.5px;line-height:1.35;font-weight:700;color:#fff;background:rgba(20,40,35,.58);border-radius:12px;padding:3px 9px;text-align:center;white-space:normal;overflow:visible;text-overflow:clip;pointer-events:none}
+.sb3d-alert:not([hidden]) ~ .sb3d-hint{top:70px}
+.sb3d-viewport.build-on .sb3d-hint{display:none}
+.sb3d-viewport:not(.build-on) .sb3d-pop{top:48px}
+.sb3d-viewport:not(.build-on) .sb3d-alert:not([hidden]) ~ .sb3d-pop{top:118px}
+@media (max-height:700px){
+  .sb3d-hint{top:6px;font-size:10px;line-height:1.3;padding:2px 8px;max-width:calc(100% - 148px)}
+  .sb3d-alert:not([hidden]) ~ .sb3d-hint{top:66px}
+  .sb3d-viewport:not(.build-on) .sb3d-pop{top:44px}
+  .sb3d-viewport:not(.build-on) .sb3d-alert:not([hidden]) ~ .sb3d-pop{top:112px}
+}

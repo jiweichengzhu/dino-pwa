@@ -1736,7 +1736,7 @@
       battles: { win: 0, lose: 0 },
       today: { date: "", ok: 0 },
       /* 家长可自定义的东西（面板里改）：藏起来的玩法、奖励倍率、每日目标 */
-      settings: { hidden: {}, starRate: 1, dailyGoal: 20 },
+      settings: { hidden: {}, starRate: 1, dailyGoal: 20, allowMount: true },
       lastSave: 0
     };
   }
@@ -1851,6 +1851,7 @@
         }
         s.settings.starRate = clampNum(rset.starRate, 1, 0, 2);
         s.settings.dailyGoal = clampNum(rset.dailyGoal, 20, 5, 100);
+        s.settings.allowMount = rset.allowMount !== false;
       }
       /* 小游戏各自的存档命名空间：以前这里没搬，刷新一次就等于清档
        * （"我会算了"清单、化石/运动会/迷宫的进度全在各自的命名空间里）。
@@ -1959,8 +1960,9 @@
     /* ---------- 家长自定义 ---------- */
     settings: function () {
       var st = Store.state;
-      if (!st.settings || typeof st.settings !== "object") st.settings = { hidden: {}, starRate: 1, dailyGoal: 20 };
+      if (!st.settings || typeof st.settings !== "object") st.settings = { hidden: {}, starRate: 1, dailyGoal: 20, allowMount: true };
       if (!st.settings.hidden || typeof st.settings.hidden !== "object") st.settings.hidden = {};
+      if (typeof st.settings.allowMount !== "boolean") st.settings.allowMount = true;
       return st.settings;
     },
     isHidden: function (tileId) {
@@ -23872,6 +23874,8 @@
           '<div class="toggle' + (st.tts ? " on" : "") + '" id="tgTts"></div></div>' +
         '<div class="switch"><div><div class="t">🎵 音效</div><div class="d">合成音效与打击感</div></div>' +
           '<div class="toggle' + (st.sfx ? " on" : "") + '" id="tgSfx"></div></div>' +
+        '<div class="switch"><div><div class="t">🐎 允许骑乘与飞行</div><div class="d">关闭后大世界里不能上坐骑、不能起飞（默认开启）</div></div>' +
+          '<div class="toggle' + ((!(st.settings && st.settings.allowMount === false)) ? " on" : "") + '" id="tgMount"></div></div>' +
         '<label class="f">数学难度（20 以内 / 100 以内进阶）</label>' +
         '<select id="fMathLvl">' +
           '<option value="1"' + (st.mathLevel === 1 ? " selected" : "") + ">20 以内</option>" +
@@ -23922,6 +23926,21 @@
     });
     view.querySelector("#tgSfx").addEventListener("click", function () {
       S.state.sfx = !S.state.sfx; S.save(); SFX.setEnabled(S.state.sfx); render();
+    });
+    var tgMount = view.querySelector("#tgMount");
+    if (tgMount) tgMount.addEventListener("click", function () {
+      var cur = !(S.state.settings && S.state.settings.allowMount === false);
+      var next = !cur;
+      try {
+        if (S.setSetting) S.setSetting("allowMount", next);
+        else { if (!S.state.settings) S.state.settings = {}; S.state.settings.allowMount = next; S.save(); }
+      } catch (e) {
+        if (!S.state.settings) S.state.settings = {};
+        S.state.settings.allowMount = next; S.save();
+      }
+      SFX.click();
+      if (App && App.toast) App.toast(next ? "🐎 已允许骑乘与飞行" : "已关闭骑乘与飞行");
+      render();
     });
     view.querySelector("#fGrade").addEventListener("change", function () {
       var g = parseInt(view.querySelector("#fGrade").value, 10) || 1;
@@ -24980,6 +24999,45 @@
   var PLOT_GROW_MS = 20000;
   var WILD_TIERS = [2, 3, 3, 4]; // tier 1..4 基础需要答对题数
 
+  /* ---------- v160：人类主角 / 坐骑 / 三形态移动 ---------- */
+  var MOUNT_MODES = [
+    { id: "land", name: "陆行", icon: "🦶" },
+    { id: "fly", name: "飞行", icon: "🪽" },
+    { id: "swim", name: "游水", icon: "🌊" }
+  ];
+  var MOUNT_MODE_IDS = MOUNT_MODES.map(function (m) { return m.id; });
+  var MYTH_IDS = (D.MYTH_LIST && D.MYTH_LIST.length) ? D.MYTH_LIST.slice() : (D.MYTH ? Object.keys(D.MYTH) : []);
+  var MOVE_SPEEDS = {
+    human: { walk: 2.2, run: 3.9, sprint: 5.4, jump: 6.4 },
+    mount: {
+      land: { walk: 2.8, run: 4.9, sprint: 6.4 },
+      fly: { walk: 5.2, run: 6.8, sprint: 8.2 },
+      swim: { walk: 2.6, run: 3.6, sprint: 4.4 }
+    }
+  };
+  var FLY_MAX_ALT = 16;
+  var SWIM_DEPTH = 0.35;
+  var WORLD_SEA_LIMIT = 100;
+  var FLY_LIMIT = 82;
+  var SWIM_LIMIT = 100;
+  var WATER_EDGE_R = 78.5;
+  var STAR_LAKE = { x: -48, z: 36, r: 8.0 };
+  function isMythSpecies(id) {
+    if (!id) return false;
+    if (MYTH_IDS.indexOf(id) !== -1) return true;
+    if (D.MYTH && D.MYTH[id]) return true;
+    return !!(D.SPECIES && D.SPECIES[id] && D.SPECIES[id].myth);
+  }
+  function speciesMoveCaps(speciesId) {
+    var caps = { land: true, fly: false, swim: false, myth: false };
+    if (!speciesId || !D.SPECIES || !D.SPECIES[speciesId]) return caps;
+    if (isMythSpecies(speciesId)) return { land: true, fly: true, swim: true, myth: true };
+    var plan = D.SPECIES[speciesId].plan;
+    if (plan === "pter") caps.fly = true;
+    else if (plan === "spin" || plan === "saur" || plan === "anky") caps.swim = true;
+    return caps;
+  }
+
   /* ---------- 物品 ---------- */
   var ITEMS = [
     { id: "wood", name: "木头", icon: "🪵", desc: "砍树获得，建造和合成的基础材料" },
@@ -25269,7 +25327,7 @@
       danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0
     };
   }
-  /* v158：14 只 = 7 种×2；2 只凶猛（raptor/dilopho 按种子）+ 6 个温和种按 6 扇区各一对 */
+  /* v160：14 只 = 7 种×2；2 只凶猛（raptor/dilopho 按种子）+ 4 个陆行温和种 + 翼龙/棘龙各一对（按扇区） */
   function genWilds(seed) {
     var spMap = D.SPECIES || {};
     var list = (D.SPECIES_LIST || []).filter(function (id) {
@@ -25282,16 +25340,45 @@
     var rnd = mulberry32((seed >>> 0) ^ 0x5bd1e995);
     var dangerPool = DANGER_SPECIES.filter(function (id) { return list.indexOf(id) !== -1; }).sort();
     var dangerSid = dangerPool.length ? dangerPool[Math.floor(rnd() * dangerPool.length) % dangerPool.length] : null;
-    var gentlePool = list.filter(function (id) { return id !== dangerSid && !isCarnivoreSpecies(id); }).sort();
-    if (gentlePool.length < 6) {
-      var rest = list.filter(function (id) { return id !== dangerSid && gentlePool.indexOf(id) === -1; }).sort();
-      gentlePool = gentlePool.concat(rest);
+    function pickFrom(preferred, check, fallback) {
+      var pool = preferred.filter(function (id) {
+        var sp = spMap[id];
+        return sp && !sp.myth && sp.tier >= 1 && sp.tier <= 2 && check(sp);
+      });
+      if (!pool.length) pool = fallback.filter(function (id) {
+        var sp = spMap[id];
+        return sp && !sp.myth && sp.tier >= 1 && sp.tier <= 2 && check(sp);
+      });
+      pool.sort();
+      return pool.length ? pool[Math.floor(rnd() * pool.length) % pool.length] : null;
+    }
+    var pterSid = pickFrom(["pterodactyl", "dimorpho", "pteranodon"], function (sp) { return sp.plan === "pter"; },
+      list.filter(function (id) { return spMap[id].plan === "pter"; }));
+    var spinSid = pickFrom(["irritator", "sucho", "baryonyx"], function (sp) { return sp.plan === "spin"; },
+      list.filter(function (id) { return spMap[id].plan === "spin"; }));
+    var gentlePool = list.filter(function (id) {
+      var sp = spMap[id];
+      return id !== dangerSid && sp.plan !== "pter" && sp.plan !== "spin" && !isCarnivoreSpecies(id);
+    }).sort();
+    if (gentlePool.length < 4) {
+      gentlePool = gentlePool.concat((D.SPECIES_LIST || []).filter(function (id) {
+        var sp = spMap[id];
+        return sp && !sp.myth && sp.tier >= 1 && sp.tier <= 2 && id !== dangerSid && sp.plan !== "pter" && sp.plan !== "spin" && !isCarnivoreSpecies(id) && gentlePool.indexOf(id) === -1;
+      }).sort());
     }
     for (var i = gentlePool.length - 1; i > 0; i--) {
       var j = Math.floor(rnd() * (i + 1));
       var t = gentlePool[i]; gentlePool[i] = gentlePool[j]; gentlePool[j] = t;
     }
-    var gentle = gentlePool.slice(0, 6);
+    var land = gentlePool.slice(0, 4);
+    if (land.length < 4) {
+      // 极端数据兜底：用可用温和种补足（正常数据 10 个可选，不会走到）
+      var extra = (D.SPECIES_LIST || []).filter(function (id) {
+        var sp = spMap[id];
+        return sp && !sp.myth && sp.tier >= 1 && sp.tier <= 2 && id !== dangerSid && id !== pterSid && id !== spinSid && land.indexOf(id) === -1;
+      }).sort();
+      while (land.length < 4 && extra.length) land.push(extra.shift());
+    }
     var wilds = [], seq = 0;
     function pushWild(sid, danger, ang, rad) {
       var sp = spMap[sid] || {};
@@ -25310,9 +25397,12 @@
         pushWild(dangerSid, true, dAng, dRad);
       }
     }
+    // 扇区顺序：forest NW(-135)、highland NE(-45)、badlands SE(45)、star_lake SW(135)、firefly_grove S(90)、cloud_peak N(-90)
     var sectors = [-135, -45, 45, 135, 90, -90];
+    var sectorSids = [land[0], land[1], land[2], spinSid, land[3], pterSid];
     for (var s = 0; s < 6; s++) {
-      var sid = gentle[s % gentle.length];
+      var sid = sectorSids[s];
+      if (!sid) continue;
       var center = sectors[s] * Math.PI / 180;
       for (var k = 0; k < 2; k++) {
         var rad = 32.2 + rnd() * 25.6;
@@ -25333,6 +25423,7 @@
     seed = fin(seed) ? (seed >>> 0) : 20261217;
     var st = {
       v: 2, seed: seed, px: 0, pz: 0,
+      avatar: "explorer", mount: { speciesId: "", mode: "land", active: false },
       inv: {}, tools: {}, gear: {},
       worldV: 2,
       seen: { crafted: {}, houseDone: false, guide: false, landmarks: {}, landmarkQuiz: {}, realms: {} },
@@ -25373,6 +25464,17 @@
     state.worldV = 2;
     state.px = fin(state.px) ? state.px : 0;
     state.pz = fin(state.pz) ? state.pz : 0;
+    if (typeof state.avatar !== "string" || !state.avatar) state.avatar = "explorer";
+    var mv = (state.mount && typeof state.mount === "object") ? state.mount : {};
+    var msid = (typeof mv.speciesId === "string" && D.SPECIES && D.SPECIES[mv.speciesId]) ? mv.speciesId : "";
+    var mmode = (MOUNT_MODE_IDS.indexOf(mv.mode) !== -1) ? mv.mode : "land";
+    if (!msid) mmode = "land";
+    else {
+      var mcaps = speciesMoveCaps(msid);
+      if (!mcaps[mmode]) mmode = mcaps.land ? "land" : (mcaps.fly ? "fly" : "swim");
+    }
+    mv.speciesId = msid; mv.mode = mmode; mv.active = !!mv.active && !!msid;
+    state.mount = mv;
 
     if (!state.inv || typeof state.inv !== "object") state.inv = {};
     INV_KEYS.forEach(function (k) { state.inv[k] = int(state.inv[k], 0, 0); });
@@ -25566,6 +25668,8 @@
     if (old.gear && typeof old.gear === "object") GEAR_KEYS.forEach(function (k) { st.gear[k] = !!old.gear[k]; });
     if (fin(old.px)) st.px = old.px;
     if (fin(old.pz)) st.pz = old.pz;
+    if (typeof old.avatar === "string" && old.avatar) st.avatar = old.avatar;
+    if (old.mount && typeof old.mount === "object") st.mount = { speciesId: old.mount.speciesId, mode: old.mount.mode, active: !!old.mount.active };
     if (oldWorldOk && Array.isArray(old.wilds)) st.wilds = old.wilds;
     if (Array.isArray(old.tamed)) st.tamed = old.tamed;
     if (Array.isArray(old.buildings)) st.buildings = old.buildings;
@@ -26464,11 +26568,105 @@
     return { ok: true, realm: realm, firstTime: true, reward: { xp: realm.xp || 0, items: items } };
   }
 
+  /* ---------- v160：坐骑候选 / 水域 / 坐骑状态 ---------- */
+  function listMountCandidates(state, ownedList) {
+    var out = [], seen = {};
+    function add(sid, src) {
+      if (!sid) return;
+      sid = String(sid);
+      if (!D.SPECIES || !D.SPECIES[sid] || seen[sid]) return;
+      var sp = D.SPECIES[sid];
+      var cand = {
+        speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
+        caps: speciesMoveCaps(sid), source: src, owned: true
+      };
+      seen[sid] = cand;
+      out.push(cand);
+    }
+    if (state && Array.isArray(state.tamed)) {
+      state.tamed.forEach(function (t) {
+        if (!t || typeof t !== "object" || t.baby) return;
+        add(t.speciesId, "tamed");
+      });
+    }
+    if (Array.isArray(ownedList)) {
+      ownedList.forEach(function (x) {
+        var sid = (typeof x === "string") ? x : (x && (x.id || x.speciesId));
+        if (sid) add(sid, "owned");
+      });
+    }
+    return out;
+  }
+
+  function waterAt(x, z) {
+    if (!fin(x) || !fin(z)) return false;
+    if (Math.sqrt(x * x + z * z) > WATER_EDGE_R) return true;
+    var dx = x - STAR_LAKE.x, dz = z - STAR_LAKE.z;
+    return dx * dx + dz * dz <= STAR_LAKE.r * STAR_LAKE.r;
+  }
+  function moveLimitFor(mode) {
+    if (mode === "fly") return FLY_LIMIT;
+    if (mode === "swim") return SWIM_LIMIT;
+    return WORLD_LIMIT;
+  }
+
+  function setMount(state, speciesId, mode) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var sid = speciesId == null ? "" : String(speciesId);
+    var cur = (state.mount && typeof state.mount === "object") ? state.mount : {};
+    if (!sid) {
+      cur.speciesId = ""; cur.mode = "land"; cur.active = false;
+      state.mount = cur;
+      return { ok: true, mount: state.mount, caps: speciesMoveCaps("") };
+    }
+    if (!D.SPECIES || !D.SPECIES[sid]) return { ok: false, reason: "bad_species", speciesId: sid };
+    var caps = speciesMoveCaps(sid);
+    var m = (mode == null || mode === "") ? "land" : String(mode);
+    if (MOUNT_MODE_IDS.indexOf(m) === -1) return { ok: false, reason: "bad_mode", mode: m, caps: caps };
+    if (!caps[m]) return { ok: false, reason: "mode_unsupported", mode: m, caps: caps };
+    cur.speciesId = sid; cur.mode = m; cur.active = true;
+    state.mount = cur;
+    return { ok: true, mount: state.mount, caps: caps };
+  }
+
+  function getMount(state) {
+    var m = (state && state.mount && typeof state.mount === "object") ? state.mount : {};
+    var sid = typeof m.speciesId === "string" ? m.speciesId : "";
+    var mode = MOUNT_MODE_IDS.indexOf(m.mode) !== -1 ? m.mode : "land";
+    return { speciesId: sid, mode: mode, active: !!m.active && !!sid, caps: speciesMoveCaps(sid) };
+  }
+
+  function cycleMountMode(state, wantMode) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var m = (state.mount && typeof state.mount === "object") ? state.mount : {};
+    var sid = typeof m.speciesId === "string" ? m.speciesId : "";
+    if (!sid || !D.SPECIES || !D.SPECIES[sid]) return { ok: false, reason: "no_mount" };
+    var caps = speciesMoveCaps(sid);
+    var order = MOUNT_MODE_IDS.filter(function (id) { return !!caps[id]; });
+    var cur = MOUNT_MODE_IDS.indexOf(m.mode) !== -1 ? m.mode : "land";
+    var target;
+    if (wantMode != null) {
+      target = String(wantMode);
+      if (MOUNT_MODE_IDS.indexOf(target) === -1) return { ok: false, reason: "bad_mode", mode: cur, caps: caps };
+      if (!caps[target]) return { ok: false, reason: "mode_unsupported", mode: cur, caps: caps };
+    } else {
+      var idx = order.indexOf(cur);
+      target = order[(idx + 1) % order.length];
+    }
+    m.mode = target;
+    if (typeof m.active !== "boolean") m.active = true;
+    state.mount = m;
+    return { ok: true, mount: m, caps: caps, mode: target };
+  }
+
   var API = {
     ITEMS: ITEMS, RECIPES: RECIPES, PIECES: PIECES, NODE_DEFS: NODE_DEFS, STORIES: STORIES,
     LANDMARKS: LANDMARKS, LANDMARK_IDS: LANDMARK_IDS,
     WORLD_BUILDINGS: WORLD_BUILDINGS, WORLD_BUILDING_IDS: WORLD_BUILDING_IDS,
     SECRET_REALMS: SECRET_REALMS, WORLD_EVENTS: WORLD_EVENTS, WORLD_EVENT_IDS: WORLD_EVENT_IDS,
+    MOUNT_MODES: MOUNT_MODES, MOUNT_MODE_IDS: MOUNT_MODE_IDS, MYTH_IDS: MYTH_IDS,
+    MOVE_SPEEDS: MOVE_SPEEDS, FLY_MAX_ALT: FLY_MAX_ALT, SWIM_DEPTH: SWIM_DEPTH,
+    WORLD_SEA_LIMIT: WORLD_SEA_LIMIT, FLY_LIMIT: FLY_LIMIT, SWIM_LIMIT: SWIM_LIMIT, WATER_EDGE_R: WATER_EDGE_R, STAR_LAKE: STAR_LAKE,
     WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT,
     CRISIS: CRISIS,
 
@@ -26488,7 +26686,10 @@
     isDangerousWild: isDangerousWild, safeZones: safeZones, inSafeZone: inSafeZone,
     tickCrisis: tickCrisis, scareWilds: scareWilds,
     discoverNearby: discoverNearby, exploredCount: exploredCount, nearestUndiscovered: nearestUndiscovered,
-    tickEvents: tickEvents, resolveEvent: resolveEvent, enterRealm: enterRealm
+    tickEvents: tickEvents, resolveEvent: resolveEvent, enterRealm: enterRealm,
+    speciesMoveCaps: speciesMoveCaps, isMythSpecies: isMythSpecies, listMountCandidates: listMountCandidates,
+    waterAt: waterAt, moveLimitFor: moveLimitFor,
+    setMount: setMount, getMount: getMount, cycleMountMode: cycleMountMode
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -26526,6 +26727,25 @@
   var eventMeshes = {}, eventLabelKey = "";
   var nodesCache = null, nodesCacheSeed = null;
   var moveSaveAcc = 0;
+  /* v160：人类主角 / 坐骑 / 飞行 / 游水 / 神兽三形态 */
+  var humanObj = null, mountObj = null, avatarRing = null, avatarShadow = null, avatarWaterFx = null, playerWindFx = null, mythFx = null;
+  var altHoldTimer = null;
+  var RIDE_SCALE = 0.86;
+  /* v160b：步行主角整体放大到约 1.5m（渲染比例，基础骨架仍 1.3），首屏更易读且不裁切 5 建筑 */
+  var HUMAN_SCALE = 1.2;
+  /* v160b：世界水面特效（海岸浪环 / 湖面泡沫与涟漪 / 游动尾迹池） */
+  var waterFx = null;
+  var MOUNT_EMPTY_TEXT = "在大世界找翼龙/激龙/陆龙，用『认识恐龙』驯服，成年后就能骑；已唤醒的神兽会出现在这里";
+  var HUMAN_SWIM_SPEEDS = { walk: 1.8, run: 2.4, sprint: 2.9 };
+  var avatar = {
+    mounted: false, speciesId: "", name: "", plan: "", tamedId: null, mode: "land",
+    caps: { land: true, fly: false, swim: false, myth: false },
+    alt: 0, jumpActive: false, jumpVy: 0, jumpY: 0, landSquash: 0,
+    sprintT: 0, sprinting: false, gait: "idle", speed: 0, moving: false, inputMag: 0,
+    yaw: 0, humanSwim: false, anim: "idle", animT: 0,
+    camReturn: null, flyResume: null, sprintResume: null, _wasFly: false, _wasSprint: false,
+    waterToastT: 0, edgeToastT: 0, _hintText: ""
+  };
   var STAGE_SCALE = [0.82, 0.9, 1.0, 1.08, 1.16];
   var NODE_META = {
     tree: { icon: "🌳", name: "树", verb: "🪓砍树", item: "wood", unit: "木头" },
@@ -26563,12 +26783,13 @@
 
   /* ---------- v158：大世界 / 六地貌 / 六地标 / 探索 ---------- */
   var BIOME_DEFS = [
-    { key: "forest", angle: -135, land: 0x3f9a55, map: "#4f9c57", label: "森林" },
-    { key: "peak", angle: -90, land: 0x9bb9c2, map: "#a9c6cc", label: "云顶" },
-    { key: "highland", angle: -45, land: 0x9da791, map: "#a7ad94", label: "高地" },
-    { key: "badlands", angle: 45, land: 0xd8b268, map: "#dab56c", label: "化石谷" },
-    { key: "grove", angle: 90, land: 0x3f9a78, map: "#479c7a", label: "萤火秘境" },
-    { key: "lake", angle: 135, land: 0x63b9a8, map: "#6fc0b1", label: "星光湖" }
+    /* v160c：线性空间配色整体加深提饱和，配合压低灯光，避免 sRGB 输出后泛白 */
+    { key: "forest", angle: -135, land: 0x0d571a, map: "#4f9c57", label: "森林" },
+    { key: "peak", angle: -90, land: 0x4a7584, map: "#a9c6cc", label: "云顶" },
+    { key: "highland", angle: -45, land: 0x4e6440, map: "#a7ad94", label: "高地" },
+    { key: "badlands", angle: 45, land: 0xa76619, map: "#dab56c", label: "化石谷" },
+    { key: "grove", angle: 90, land: 0x08592f, map: "#479c7a", label: "萤火秘境" },
+    { key: "lake", angle: 135, land: 0x197561, map: "#6fc0b1", label: "星光湖" }
   ];
   var MAP_SECTORS = [
     { key: "forest", a0: -180, a1: -112.5, color: "#4f9c57" },
@@ -26712,6 +26933,117 @@
   var BLD_LABEL_H = { academy: 3.3, training: 2.8, hatchery: 2.8, theater: 3.0, plaza: 3.4 };
   var EVT_LABEL_H = 2.9;
   var BLD_COLOR = { academy: "#4f8fcf", training: "#d96b5a", hatchery: "#e8a25a", theater: "#8f6fc7", plaza: "#d9a441" };
+  /* ---------- v160：人类 / 坐骑 / 飞行 / 游水 辅助 ---------- */
+  function isMountAllowed() {
+    return !(S && S.state && S.state.settings && S.state.settings.allowMount === false);
+  }
+  function speciesCapsOf(id) {
+    var C = CORE();
+    if (C && typeof C.speciesMoveCaps === "function") { try { return C.speciesMoveCaps(id); } catch (e) {} }
+    return { land: true, fly: false, swim: false, myth: false };
+  }
+  function isMythSpecies(id) {
+    var C = CORE();
+    if (C && typeof C.isMythSpecies === "function") { try { return !!C.isMythSpecies(id); } catch (e) {} }
+    var D = window.DATA || {};
+    return !!((D.MYTH_LIST || []).indexOf(id) !== -1 || (D.MYTH && D.MYTH[id]) || (D.SPECIES && D.SPECIES[id] && D.SPECIES[id].myth));
+  }
+  function moveSpeeds() {
+    var C = CORE();
+    return (C && C.MOVE_SPEEDS) ? C.MOVE_SPEEDS : {
+      human: { walk: 2.2, run: 3.9, sprint: 5.4, jump: 6.4 },
+      mount: { land: { walk: 2.8, run: 4.9, sprint: 6.4 }, fly: { walk: 5.2, run: 6.8, sprint: 8.2 }, swim: { walk: 2.6, run: 3.6, sprint: 4.4 } }
+    };
+  }
+  function waterAtXY(x, z) {
+    var C = CORE();
+    if (C && typeof C.waterAt === "function") { try { return !!C.waterAt(x, z); } catch (e) {} }
+    return Math.hypot(x, z) > 78.5;
+  }
+  function inWaterNow(x, z) {
+    if (waterAtXY(x, z)) return true;
+    return groundY(x, z) < -0.45;
+  }
+  function landWalkLimit() {
+    var lim = worldLimit();
+    var C = CORE();
+    var edge = (C && isFinite(C.WATER_EDGE_R)) ? Number(C.WATER_EDGE_R) : 78.5;
+    if (!avatar.mounted || (avatar.caps && avatar.caps.swim)) {
+      /* 人类与水龙可以走到海岸线再自动下水游泳 */
+      lim = Math.max(lim, Math.min(flyLimit(), edge + 0.3));
+    } else {
+      /* v160b：不会游泳的坐骑允许走到真实水边，只有下一步会踏入水时才拦住并提示 */
+      lim = Math.max(lim, Math.min(flyLimit(), worldLimit() + 1.6));
+    }
+    return lim;
+  }
+  function flyLimit() {
+    var C = CORE();
+    if (C && isFinite(C.FLY_LIMIT)) return Number(C.FLY_LIMIT);
+    var lim = (C && typeof C.moveLimitFor === "function") ? Number(C.moveLimitFor("fly")) : 82;
+    if (!isFinite(lim)) lim = 82;
+    return Math.min(lim, 82);
+  }
+  function swimLimit() {
+    var C = CORE();
+    if (C && isFinite(C.SWIM_LIMIT)) return Number(C.SWIM_LIMIT);
+    var lim = (C && typeof C.moveLimitFor === "function") ? Number(C.moveLimitFor("swim")) : 100;
+    if (!isFinite(lim)) lim = 100;
+    return Math.min(lim, 100);
+  }
+  function flyMaxAlt() {
+    var C = CORE();
+    var a = (C && isFinite(C.FLY_MAX_ALT)) ? Number(C.FLY_MAX_ALT) : 16;
+    return Math.max(3, Math.min(16, a));
+  }
+  function waterSurfaceY(x, z) {
+    var C = CORE();
+    var lake = (C && C.STAR_LAKE) || { x: -48, z: 36, r: 8 };
+    if (Math.hypot(x - lake.x, z - lake.z) <= (Number(lake.r) || 8) + 0.6) return groundY(lake.x, lake.z) + 0.55;
+    return -0.55;
+  }
+  function nearestDryPoint(x, z) {
+    var C = CORE();
+    var lim = worldLimit() - 0.8;
+    var lake = (C && C.STAR_LAKE) || { x: -48, z: 36, r: 8 };
+    var lr = Number(lake.r) || 8;
+    var r = Math.hypot(x, z);
+    if (r > lim) {
+      if (r < 0.001) { x = 0; z = 0; } else { x = x / r * lim; z = z / r * lim; }
+    }
+    if (!inWaterNow(x, z)) return { x: x, z: z };
+    var dl = Math.hypot(x - lake.x, z - lake.z);
+    if (dl <= lr + 0.8) {
+      var dx = x - lake.x, dz = z - lake.z, dd = Math.hypot(dx, dz) || 1;
+      var rr = lr + 1.8;
+      var lx = lake.x + dx / dd * rr, lz = lake.z + dz / dd * rr;
+      if (!inWaterNow(lx, lz) && Math.hypot(lx, lz) <= lim) return { x: lx, z: lz };
+      for (var i = 0; i < 16; i++) {
+        var a = i * Math.PI / 8;
+        var tx = lake.x + Math.cos(a) * rr, tz = lake.z + Math.sin(a) * rr;
+        if (!inWaterNow(tx, tz) && Math.hypot(tx, tz) <= lim) return { x: tx, z: tz };
+      }
+    }
+    if (r < 0.001) return { x: 0, z: 0 };
+    x = x / r * lim; z = z / r * lim;
+    return { x: x, z: z };
+  }
+  function ownedMythIds() {
+    var ids = [], seen = {};
+    var list = (S && S.state && S.state.dinos) || [];
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i] && (list[i].id || list[i]);
+      if (id && isMythSpecies(id) && !seen[id]) { seen[id] = true; ids.push(id); }
+    }
+    return ids;
+  }
+  function mountCandidatesList() {
+    var C = CORE();
+    if (C && typeof C.listMountCandidates === "function") {
+      try { return C.listMountCandidates(state, ownedMythIds()) || []; } catch (e) {}
+    }
+    return [];
+  }
   function worldLimit() {
     var C = CORE();
     if (C && isFinite(C.WORLD_LIMIT)) return Number(C.WORLD_LIMIT) || 76;
@@ -27061,12 +27393,20 @@
     return 80;
   }
   function groundY(x, z) {
-    return 0.22 * Math.sin(x / 8.5) + 0.16 * Math.cos(z / 7.5) + 0.06 * Math.sin((x + z) / 12);
+    var y = 0.22 * Math.sin(x / 8.5) + 0.16 * Math.cos(z / 7.5) + 0.06 * Math.sin((x + z) / 12);
+    var rr = Math.sqrt(x * x + z * z);
+    if (rr > 75.0) {
+      /* v160：海岸外缓缓沉入海面，让飞行/游水能真切驶向海面 */
+      var k = clamp((rr - 75.0) / 4.0, 0, 1);
+      k = k * k * (3 - 2 * k);
+      y = y * (1 - k) + (-1.9) * k;
+    }
+    return y;
   }
   var _terrainPal = null;
   function terrainColor(x, z, T) {
     if (!_terrainPal) {
-      _terrainPal = { camp: new T.Color(0x7fcf63), sand: new T.Color(0xe3cb90), b: BIOME_DEFS.map(function (b) { return new T.Color(b.land); }) };
+      _terrainPal = { camp: new T.Color(0x2d941b), sand: new T.Color(0xb88a36), b: BIOME_DEFS.map(function (b) { return new T.Color(b.land); }) };
     }
     var r = Math.sqrt(x * x + z * z);
     var ang = Math.atan2(z, x) * 180 / Math.PI;
@@ -27083,7 +27423,7 @@
     if (campW > 0) out.lerp(_terrainPal.camp, campW * 0.85);
     var n = Math.sin(x * 0.31) + Math.cos(z * 0.27);
     out.offsetHSL(0, 0, n * 0.022);
-    if (r > worldR - 2.4) out.lerp(_terrainPal.sand, clamp((r - (worldR - 2.4)) / 2.4, 0, 0.75));
+    if (r > worldR - 5.5) out.lerp(_terrainPal.sand, clamp((r - (worldR - 5.5)) / 4.0, 0, 0.75));
     return out;
   }
   function addEv(target, type, fn, opt) {
@@ -27100,6 +27440,8 @@
   function disposeObj(o) {
     if (!o) return;
     var G3D = window.G3D;
+    /* v160c：坐骑挂在 playerObj 下，只从 scene.remove 摘不掉；必须从父节点摘除，否则下马/换乘后旧模型叠在人物身上 */
+    if (o.parent && o.parent.remove) { try { o.parent.remove(o); } catch (ep) {} }
     if (view3d && view3d.view) { try { view3d.view.scene.remove(o); } catch (e) {} }
     if (G3D && G3D.disposeObj) { try { G3D.disposeObj(o); } catch (e2) {} }
   }
@@ -27115,27 +27457,728 @@
     var sp = (active && window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[active.id]) || {};
     return { active: active, sp: sp, plan: sp.plan || "ther", stage: (active && S.shownStage) ? S.shownStage(active) : 2 };
   }
+  /* ---------- v160：人类小探险家 3D 模型 + 程序动画 ---------- */
+  function partMesh(batch) { return new window.THREE.Mesh(batch.geometry(), window.G3D.vcMat); }
+  /* 人类主角分层：hat 苔绿探险帽 / hair 头发 / eyes 黑豆眼+单高光 / scarf 橙围巾飘带 / vest 卡其背心 / backpack 小背包 / arms 双臂 / legs 短裤+靴子 */
+  function buildHumanModel() {
+    var G3D = window.G3D, T = window.THREE;
+    if (!G3D || !T) return null;
+    var root = new T.Group();
+    var rig = new T.Group(); root.add(rig);
+    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, HAT = 0x5f7d48, HAT2 = 0x4c683a, BAND = 0x6b4a2c,
+        SHIRT = 0xf4e8d0, VEST = 0xc8a26a, VEST2 = 0xa9854f, SCARF = 0xe8782f, SCARF2 = 0xc95f22,
+        SHORTS = 0x566a4b, BOOT = 0x5c3f2a, SOLE = 0x3d2a1c, PACK = 0x8a5a34, PACK2 = 0x6d4527,
+        EYE = 0x1c1a1a, WHITE = 0xffffff, BLUSH = 0xf0a58f;
+    var HIP = 0.42;
+    function makeLeg(side) {
+      var g = new T.Group();
+      var b = G3D.batch();
+      b.add(G3D.prim.sph(1, 8, 6), SHORTS, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
+      b.add(G3D.prim.cyl(0.045, 0.052, 0.19, 8), SKIN, [0, -0.21, 0]);
+      b.add(G3D.prim.cyl(0.056, 0.058, 0.055, 8), WHITE, [0, -0.31, 0]);
+      b.add(G3D.prim.sph(1, 8, 6), BOOT, [0, -0.365, 0.025], null, [0.07, 0.058, 0.112]);
+      b.add(G3D.prim.box(0.125, 0.035, 0.2), SOLE, [0, -0.402, 0.035]);
+      g.add(partMesh(b));
+      g.position.set(side * 0.096, HIP, 0);
+      rig.add(g);
+      return g;
+    }
+    var legL = makeLeg(1), legR = makeLeg(-1);
+    var body = new T.Group();
+    body.position.set(0, HIP, 0);
+    rig.add(body);
+    var bb = G3D.batch();
+    bb.add(G3D.prim.sph(1, 10, 7), SHORTS, [0, 0.05, 0], null, [0.185, 0.10, 0.13]);
+    bb.add(G3D.prim.sph(1, 10, 7), SHIRT, [0, 0.25, 0], null, [0.205, 0.22, 0.14]);
+    bb.add(G3D.prim.box(0.33, 0.28, 0.055), VEST, [0, 0.265, -0.125]);
+    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [0.115, 0.27, 0.105]);
+    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [-0.115, 0.27, 0.105]);
+    bb.add(G3D.prim.box(0.36, 0.035, 0.075), VEST2, [0, 0.13, 0.06]);
+    bb.add(G3D.prim.box(0.07, 0.055, 0.03), 0xf0c965, [0, 0.13, 0.115]);
+    bb.add(G3D.prim.sph(1, 8, 6), PACK, [0, 0.28, -0.19], null, [0.135, 0.16, 0.075]);
+    bb.add(G3D.prim.sph(1, 8, 6), PACK2, [0, 0.37, -0.185], null, [0.11, 0.06, 0.06]);
+    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [0.105, 0.30, 0.108]);
+    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [-0.105, 0.30, 0.108]);
+    bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), SCARF, [0, 0.44, 0]);
+    bb.add(G3D.prim.sph(0.05, 7, 5), SCARF, [0.11, 0.43, -0.07]);
+    body.add(partMesh(bb));
+    var scarfTail1 = new T.Group(); scarfTail1.position.set(0.12, 0.43, -0.09);
+    var sb1 = G3D.batch();
+    sb1.add(G3D.prim.box(0.075, 0.25, 0.035), SCARF, [0, -0.125, -0.02]);
+    sb1.add(G3D.prim.box(0.06, 0.06, 0.03), SCARF2, [0, -0.25, -0.02]);
+    scarfTail1.add(partMesh(sb1)); body.add(scarfTail1);
+    var scarfTail2 = new T.Group(); scarfTail2.position.set(0.04, 0.43, -0.10); scarfTail2.rotation.z = -0.25;
+    var sb2 = G3D.batch();
+    sb2.add(G3D.prim.box(0.065, 0.20, 0.03), SCARF2, [0, -0.10, -0.03]);
+    scarfTail2.add(partMesh(sb2)); body.add(scarfTail2);
+    function makeArm(side) {
+      var g = new T.Group();
+      var b = G3D.batch();
+      b.add(G3D.prim.sph(1, 8, 6), SHIRT, [0, -0.03, 0], null, [0.075, 0.09, 0.08]);
+      b.add(G3D.prim.cyl(0.042, 0.05, 0.2, 8), SKIN, [0, -0.19, 0]);
+      b.add(G3D.prim.sph(0.055, 8, 6), SKIN2, [0, -0.31, 0.01]);
+      g.add(partMesh(b));
+      g.position.set(side * 0.22, 0.37, 0);
+      body.add(g);
+      return g;
+    }
+    var armL = makeArm(1), armR = makeArm(-1);
+    var head = new T.Group(); head.position.set(0, 0.52, 0); body.add(head);
+    var hb = G3D.batch();
+    hb.add(G3D.prim.sph(0.185, 12, 9), SKIN, [0, 0, 0], null, [0.95, 1.0, 0.92]);
+    hb.add(G3D.prim.sph(0.045, 7, 5), SKIN2, [0.18, -0.01, 0]);
+    hb.add(G3D.prim.sph(0.045, 7, 5), SKIN2, [-0.18, -0.01, 0]);
+    hb.add(G3D.prim.sph(0.022, 6, 4), SKIN2, [0, 0.005, 0.175]);
+    hb.add(G3D.prim.sph(0.032, 6, 4), EYE, [0.07, 0.035, 0.158]);
+    hb.add(G3D.prim.sph(0.032, 6, 4), EYE, [-0.07, 0.035, 0.158]);
+    hb.add(G3D.prim.sph(0.011, 5, 4), WHITE, [0.06, 0.048, 0.185]);
+    hb.add(G3D.prim.sph(0.011, 5, 4), WHITE, [-0.08, 0.048, 0.185]);
+    hb.add(G3D.prim.sph(0.032, 6, 4), BLUSH, [0.115, -0.035, 0.145], null, [1, 0.6, 0.35]);
+    hb.add(G3D.prim.sph(0.032, 6, 4), BLUSH, [-0.115, -0.035, 0.145], null, [1, 0.6, 0.35]);
+    hb.add(G3D.prim.box(0.05, 0.012, 0.02), 0x9a5648, [0, -0.07, 0.172]);
+    /* v160b：额头三撮凸起刘海改成帽檐下一整片平滑发片，不再像三根尖刺 */
+    hb.add(G3D.prim.sph(0.19, 12, 8), HAIR, [0, 0.05, -0.035], null, [0.98, 0.88, 0.95]);
+    hb.add(G3D.prim.sph(1, 14, 8), HAIR, [0, 0.118, 0.038], null, [0.172, 0.04, 0.108]);
+    hb.add(G3D.prim.cyl(0.285, 0.285, 0.032, 16), HAT2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
+    hb.add(G3D.prim.cyl(0.172, 0.19, 0.05, 14), BAND, [0, 0.188, 0]);
+    hb.add(G3D.prim.cyl(0.155, 0.185, 0.15, 14), HAT, [0, 0.275, 0]);
+    hb.add(G3D.prim.sph(1, 10, 6), HAT, [0, 0.352, 0], null, [0.15, 0.035, 0.15]);
+    hb.add(G3D.prim.sph(0.035, 6, 4), 0xf0c965, [0.135, 0.26, 0.105]);
+    head.add(partMesh(hb));
+    root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2 }, height: 1.3, renderScale: HUMAN_SCALE, worldHeight: 1.56 };
+    return root;
+  }
+  /* 程序动画 8 套：idle 待机 / stroll 散步 / walk 行走 / run 奔跑 / sprint 冲刺 / jump 跳跃 / ride 骑乘 / swim 游水 */
+  function updateHumanPose(dt) {
+    if (!humanObj || !humanObj.userData || !humanObj.userData.rig) return;
+    var u = humanObj.userData.rig;
+    var anim = avatar.anim || "idle";
+    var t = avatar.animT;
+    var ph = t * (anim === "sprint" ? 11.5 : anim === "run" ? 8.8 : anim === "walk" ? 6.4 : anim === "stroll" ? 4.6 : 2);
+    var bob = 0, lean = 0, rigY = 0, rigX = 0, legLx = 0, legRx = 0, legLz = 0, legRz = 0,
+        armLx = 0, armRx = 0, armLz = 0.06, armRz = -0.06, headX = 0, scarfX = 0.12;
+    var s = Math.sin(ph);
+    if (anim === "idle") {
+      bob = Math.sin(t * 1.8) * 0.008;
+      armLx = Math.sin(t * 1.8) * 0.04; armRx = -armLx;
+      headX = Math.sin(t * 1.1) * 0.03;
+    } else if (anim === "stroll" || anim === "walk" || anim === "run" || anim === "sprint") {
+      var amp = anim === "stroll" ? 0.28 : anim === "walk" ? 0.42 : anim === "run" ? 0.72 : 0.95;
+      var armAmp = amp * 0.8;
+      legLx = s * amp; legRx = -s * amp;
+      armLx = -s * armAmp; armRx = s * armAmp;
+      bob = Math.abs(Math.cos(ph)) * (anim === "sprint" ? 0.05 : anim === "run" ? 0.035 : 0.015);
+      lean = anim === "sprint" ? 0.3 : anim === "run" ? 0.16 : anim === "walk" ? 0.05 : 0.02;
+      headX = -lean * 0.4;
+      scarfX = anim === "sprint" ? 1.0 + Math.sin(t * 14) * 0.15 : anim === "run" ? 0.55 + Math.sin(t * 9) * 0.1 : 0.16 + Math.sin(t * 3) * 0.05;
+    } else if (anim === "jump") {
+      legLx = 0.55; legRx = -0.35; armLx = -1.3; armRx = -1.3; armLz = 0.35; armRz = -0.35;
+      lean = 0.12; bob = 0.02; scarfX = 0.6;
+    } else if (anim === "ride") {
+      legLx = -1.05; legRx = -1.05; legLz = 0.36; legRz = -0.36;
+      armLx = -1.12; armRx = -1.12; armLz = 0.18; armRz = -0.18;
+      bob = Math.sin(t * 2.2) * 0.006;
+      lean = avatar.mounted && avatar.mode === "fly" ? 0.16 : 0.06;
+      headX = -0.03;
+      scarfX = avatar.mounted && avatar.mode === "fly" ? 0.95 + Math.sin(t * 12) * 0.12 : 0.2 + Math.sin(t * 3) * 0.06;
+    } else if (anim === "swim") {
+      rigX = 0.26; rigY = 0.02;
+      var sw = Math.sin(t * 6.2);
+      legLx = sw * 0.32; legRx = -sw * 0.32;
+      armLx = -0.95 + sw * 0.55; armRx = -0.95 - sw * 0.55; armLz = 0.45; armRz = -0.45;
+      headX = -0.22; scarfX = 0.7;
+    }
+    if (avatar.landSquash > 0 && !avatar.mounted && !avatar.jumpActive) {
+      var q = avatar.landSquash / 0.16;
+      bob -= 0.07 * q; legLx = 0.25 * q; legRx = 0.25 * q; lean = 0.08 * q;
+    }
+    u.rig.position.y = rigY; u.rig.rotation.x = rigX;
+    u.body.position.y = 0.42 + bob;
+    u.body.rotation.x = lean;
+    u.legL.rotation.x = legLx; u.legR.rotation.x = legRx;
+    u.legL.rotation.z = legLz; u.legR.rotation.z = legRz;
+    u.armL.rotation.x = armLx; u.armR.rotation.x = armRx;
+    u.armL.rotation.z = armLz; u.armR.rotation.z = armRz;
+    u.head.rotation.x = headX;
+    if (u.scarfTail1) { u.scarfTail1.rotation.x = scarfX; u.scarfTail1.rotation.z = Math.sin(t * 4) * 0.08; }
+    if (u.scarfTail2) { u.scarfTail2.rotation.x = scarfX * 0.85; u.scarfTail2.rotation.z = -0.25 + Math.cos(t * 3.4) * 0.08; }
+  }
+
+  /* ---------- v160：坐骑模型 / 鞍具 / 特效 ---------- */
+  function makeWindFx() {
+    var G3D = window.G3D, T = window.THREE, g = new T.Group();
+    var mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false });
+    mat.__owned = true;
+    for (var i = 0; i < 5; i++) {
+      var m = new T.Mesh(G3D.prim.box(0.035, 0.035, 0.9 + (i % 2) * 0.5), mat);
+      m.position.set((i - 2) * 0.28, 0.45 + (i % 3) * 0.32, -0.9 - (i % 2) * 0.45);
+      g.add(m);
+    }
+    g.visible = false;
+    return g;
+  }
+  function makeWaterFx() {
+    var G3D = window.G3D, T = window.THREE, g = new T.Group();
+    var mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false });
+    mat.__owned = true;
+    var mat2 = new T.MeshBasicMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.65, depthWrite: false });
+    mat2.__owned = true;
+    var r1 = new T.Mesh(G3D.prim.torus(0.98, 0.06, 5, 24), mat); r1.rotation.x = Math.PI / 2; r1.position.y = 0.04; g.add(r1);
+    var r2 = new T.Mesh(G3D.prim.torus(0.58, 0.045, 5, 20), mat2); r2.rotation.x = Math.PI / 2; r2.position.y = 0.05; g.add(r2);
+    g.userData = { ring: r1, ring2: r2 };
+    g.visible = false;
+    return g;
+  }
+  function makeMythFx() {
+    var G3D = window.G3D, T = window.THREE, g = new T.Group();
+    function basic(color, op) {
+      var m = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: op, depthWrite: false, side: T.DoubleSide });
+      m.__owned = true; return m;
+    }
+    /* v160c：三形态特效加粗、加深、拉长，默认镜头（步行 16 / 飞行 24）也能一眼分辨，且不遮挡骑手 */
+    /* 陆行：脚下双层金橙光环（半径约 1.3，管径加粗、opacity 0.9+） */
+    var landRing = new T.Mesh(G3D.prim.torus(1.3, 0.10, 6, 28), basic(0xff9f1c, 0.95));
+    landRing.rotation.x = -Math.PI / 2; landRing.position.y = 0.12; g.add(landRing);
+    var landRing2 = new T.Mesh(G3D.prim.torus(0.98, 0.06, 5, 24), basic(0xffe45c, 0.92));
+    landRing2.rotation.x = -Math.PI / 2; landRing2.position.y = 0.15; g.add(landRing2);
+    /* 飞行：身后/下方明显可见的云带 + 风线拖尾 + 脚下轻云气环（z 全为负=身后，不包住骑手） */
+    var flyTrail = new T.Group();
+    var trailDefs = [
+      /* x, y, z, sx, sy, sz, color, opacity —— v160c：身后向下张开的云带（屏幕投影在骑手下方/后方，不成头顶扇面） */
+      [-0.55, 0.30, -1.00, 0.46, 0.12, 0.74, 0xcff6ff, 0.84],
+      [0.52, 0.26, -1.05, 0.48, 0.12, 0.76, 0xcff6ff, 0.84],
+      [-1.05, -0.65, -2.20, 0.58, 0.14, 0.94, 0x7fe2ff, 0.74],
+      [1.10, -0.62, -2.30, 0.66, 0.14, 0.98, 0x7fe2ff, 0.78],
+      [-1.58, -1.65, -3.55, 0.68, 0.16, 1.08, 0xbff4ff, 0.60],
+      [1.80, -1.75, -3.65, 0.86, 0.16, 1.20, 0xbff4ff, 0.70],
+      [2.50, -2.80, -4.95, 0.96, 0.18, 1.34, 0x3fc4f2, 0.60],
+      [3.10, -3.30, -5.90, 0.76, 0.16, 1.16, 0xd8f8ff, 0.46],
+      /* 中央偏右向下拖尾 3 团（打破左右对称，读作飘散云带而非对称扇面） */
+      [0.36, -0.45, -1.70, 0.58, 0.13, 0.92, 0xffffff, 0.80],
+      [0.12, -1.55, -3.00, 0.78, 0.15, 1.24, 0xaeefff, 0.64],
+      [0.46, -2.55, -4.30, 0.66, 0.14, 1.08, 0x4fc8f2, 0.50],
+      /* 金色灵光沿云带点缀神兽辨识 */
+      [0.78, 0.82, -1.80, 0.16, 0.16, 0.16, 0xffd45a, 0.95],
+      [-0.84, 0.58, -2.50, 0.14, 0.14, 0.14, 0xffe27a, 0.92],
+      [1.42, -0.55, -3.55, 0.14, 0.14, 0.14, 0xffd45a, 0.90],
+      [-1.52, -1.05, -4.20, 0.12, 0.12, 0.12, 0xffe27a, 0.86],
+      [2.25, -1.75, -4.90, 0.12, 0.12, 0.12, 0xffd45a, 0.82]
+    ];
+    for (var i = 0; i < trailDefs.length; i++) {
+      var td = trailDefs[i];
+      var pm = new T.Mesh(G3D.prim.sph(1, 7, 5), basic(td[6], td[7]));
+      pm.position.set(td[0], td[1], td[2]);
+      pm.scale.set(td[3], td[4], td[5]);
+      pm.userData = { baseX: td[0], baseY: td[1], baseZ: td[2], baseO: td[7], phase: i * 1.37 };
+      flyTrail.add(pm);
+    }
+    /* 长而细的风线沿云带向下斜掠（从身后看也是两道亮蓝斜线） */
+    var streakDefs = [
+      [-0.95, -0.40, -2.70, 4.4, 0x7fe8ff, 0.72, -0.52],
+      [0.95, -0.46, -2.80, 4.4, 0x7fe8ff, 0.72, -0.52],
+      [-1.55, -1.55, -3.90, 3.2, 0x3fc4f2, 0.52, -0.58],
+      [1.70, -1.65, -4.00, 3.8, 0x3fc4f2, 0.60, -0.58]
+    ];
+    for (var k = 0; k < streakDefs.length; k++) {
+      var sd = streakDefs[k];
+      var sm = new T.Mesh(G3D.prim.box(0.09, 0.09, sd[3]), basic(sd[4], sd[5]));
+      sm.position.set(sd[0], sd[1], sd[2]);
+      sm.rotation.x = sd[6];
+      sm.userData = { baseX: sd[0], baseY: sd[1], baseZ: sd[2], baseO: sd[5], phase: k * 1.9, streak: true, sway: 1.4 };
+      flyTrail.add(sm);
+    }
+    /* 脚下轻云气环：只看得出"飞起来了"，不包围人物 */
+    var flyRing = new T.Mesh(G3D.prim.torus(1.45, 0.07, 5, 24), basic(0x5fd8ff, 0.72));
+    flyRing.rotation.x = -Math.PI / 2; flyRing.position.y = 0.14;
+    flyRing.userData = { baseX: 0, baseY: 0.14, baseZ: 0, baseO: 0.72, phase: 0.4, ring: true };
+    flyTrail.add(flyRing);
+    g.add(flyTrail);
+    /* 游水：水面青蓝双层光环（挂在坐骑水面高度，不再沉到水下） */
+    var swimRing = new T.Mesh(G3D.prim.torus(1.42, 0.10, 6, 28), basic(0x00d9ff, 0.98));
+    swimRing.rotation.x = -Math.PI / 2; swimRing.position.y = 0.80; g.add(swimRing);
+    var swimRing2 = new T.Mesh(G3D.prim.torus(1.08, 0.07, 5, 24), basic(0xe8ffff, 0.96));
+    swimRing2.rotation.x = -Math.PI / 2; swimRing2.position.y = 0.84; g.add(swimRing2);
+    g.userData = { landRing: landRing, landRing2: landRing2, flyTrail: flyTrail, swimRing: swimRing, swimRing2: swimRing2 };
+    g.visible = false;
+    return g;
+  }
+  function reinPoint(p0, pc, p1, u) {
+    var a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    return [p0[0] * a + pc[0] * b + p1[0] * c, p0[1] * a + pc[1] * b + p1[1] * c, p0[2] * a + pc[2] * b + p1[2] * c];
+  }
+  /* v160c：重做鞍具 —— 圆润软鞍垫 + 低鞍桥 + 收短软镫带 + 两条连到颈/头的缰绳；去掉平板与长木腿 */
+  function makeSaddleMesh(mount, seat) {
+    var G3D = window.G3D, T = window.THREE, b = G3D.batch();
+    var myth = !!(avatar && avatar.caps && avatar.caps.myth);
+    var plan = avatar.plan || "";
+    var pad = myth ? 0x7a3f18 : 0x6f4324,
+        padHi = myth ? 0xa65a24 : 0x94602f,
+        blanket = myth ? 0xa63a2a : 0x2f6f86,
+        trim = myth ? 0xf0b93a : 0xc8a35a,
+        strap = 0x3f2616,
+        rein = myth ? 0x2e1a0c : 0x3a2110,
+        reinHi = myth ? 0xf0b93a : 0xb89a56;
+    var sy = seat.y, sz = seat.z;
+    /* 底层圆角毯 + 厚软椭圆鞍垫（贴合背脊，不再是平板） */
+    b.add(G3D.prim.sph(1, 14, 9), blanket, [0, sy - 0.02, sz], null, [0.40, 0.085, 0.58]);
+    b.add(G3D.prim.sph(1, 14, 9), pad, [0, sy + 0.035, sz], null, [0.34, 0.10, 0.50]);
+    b.add(G3D.prim.sph(1, 12, 8), padHi, [0, sy + 0.085, sz + 0.01], null, [0.27, 0.055, 0.36]);
+    /* 低矮前后鞍桥（圆润小隆起） */
+    b.add(G3D.prim.sph(1, 10, 7), trim, [0, sy + 0.10, sz + 0.33], null, [0.19, 0.11, 0.10]);
+    b.add(G3D.prim.sph(1, 10, 7), trim, [0, sy + 0.09, sz - 0.34], null, [0.21, 0.10, 0.09]);
+    /* 两侧软垫片 + 收短的软镫带（仅 0.2 高，贴着坐骑体侧，不再像桌腿） */
+    for (var s = -1; s <= 1; s += 2) {
+      b.add(G3D.prim.sph(1, 10, 7), blanket, [s * 0.33, sy - 0.04, sz + 0.02], null, [0.065, 0.20, 0.36]);
+      b.add(G3D.prim.sph(1, 9, 6), padHi, [s * 0.35, sy + 0.01, sz + 0.02], null, [0.045, 0.10, 0.18]);
+      b.add(G3D.prim.box(0.045, 0.20, 0.05), strap, [s * 0.38, sy - 0.13, sz + 0.03]);
+      b.add(G3D.prim.torus(0.072, 0.022, 5, 12), trim, [s * 0.385, sy - 0.25, sz + 0.03], [0, s * 0.25, 0]);
+    }
+    /* 两条清晰缰绳：从鞍前两侧（手部位置）弧形连到坐骑颈侧/头侧，末端小环扣在颈上 */
+    var neckUp = plan === "saur" ? 0.78 : (plan === "pter" ? 0.46 : 0.54);
+    var neckFwd = plan === "saur" ? 0.98 : (plan === "pter" ? 0.72 : 0.86);
+    for (var r = -1; r <= 1; r += 2) {
+      /* 起点在骑手双手处，弧形前伸到坐骑颈侧，两条缰绳左右分明 */
+      var p0 = [r * 0.19, sy + 0.27, sz + 0.20];
+      var pc = [r * 0.24, sy + 0.44, sz + 0.50];
+      var p1 = [r * 0.12, sy + neckUp, sz + neckFwd];
+      /* 用密集重叠小球串成连续软缰绳（避免看起来像一串断珠） */
+      for (var k = 0; k <= 26; k++) {
+        var pt = reinPoint(p0, pc, p1, k / 26);
+        b.add(G3D.prim.sph(0.034, 5, 4), k >= 25 ? reinHi : rein, [pt[0], pt[1], pt[2]]);
+      }
+      b.add(G3D.prim.torus(0.055, 0.02, 4, 10), trim, [p1[0], p1[1], p1[2]], [0, Math.PI / 2, 0]);
+      b.add(G3D.prim.sph(0.045, 6, 4), trim, [p0[0], p0[1], p0[2]]);
+    }
+    var mesh = new T.Mesh(b.geometry(), G3D.vcMat);
+    mount.add(mesh);
+    return mesh;
+  }
+  function buildMountVisual() {
+    var G3D = window.G3D, T = window.THREE;
+    if (mountObj) {
+      if (humanObj && humanObj.parent === mountObj) mountObj.remove(humanObj);
+      disposeObj(mountObj); mountObj = null;
+    }
+    if (!view3d || !view3d.view || !G3D || !T || !playerObj || !avatar.mounted) return false;
+    var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[avatar.speciesId]) || {};
+    var plan = avatar.plan || sp.plan || "rapt";
+    var myth = !!avatar.caps.myth;
+    /* v160b：神兽坐骑不再用 stage 4 究极形态（晶冠/晶刺/能量翼围住骑手），统一用干净的成年 stage2 真骨骼模型 */
+    var model = G3D.dino(plan, {
+      scale: 0.96, stage: 2, seed: avatar.speciesId,
+      hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan)
+    });
+    if (!model) return false;
+    /* 隐藏 G3D 程序附加的物种装饰（头刺/夸张扇面/额外背棱），保留模型本体轮廓与翼/帆/背板 */
+    var rg0 = model.userData && model.userData.rigged;
+    if (rg0 && rg0.decor && rg0.decor.root) rg0.decor.root.visible = false;
+    /* v160d：头/角等装饰挂在 GLB 骨骼锚点上（不在 decor.root 下），而 GLB 骨骼带 36× 缩放，
+       这些附加装饰会被放大成几十米的紫色巨片，飞行拉远镜头时从四角入镜（白虎 brow 角实测量到约 20×7×5）；
+       坐骑统一隐藏所有骨骼附加装饰，保留 GLB 本体。 */
+    if (rg0 && rg0.decor) {
+      var anc0 = rg0.decor.anchors || [];
+      for (var ai = 0; ai < anc0.length; ai++) {
+        if (anc0[ai] && anc0[ai].mesh) anc0[ai].mesh.visible = false;
+      }
+    }
+    mountObj = model;
+    playerObj.add(mountObj);
+    var dims = model.userData && model.userData.rigged && model.userData.rigged.dims;
+    var hgt = dims ? Number(dims.h) : 2.2;
+    if (!isFinite(hgt) || hgt < 1) hgt = 2.2;
+    /* v160c：坐姿高度整体降低 15%，更贴合坐骑背脊 */
+    var seatY = clamp(hgt * 0.6, 1.32, 1.78) * 0.85;
+    var seatZ = plan === "saur" ? 0.04 : (plan === "pter" ? 0.05 : -0.03);
+    avatar.seat = { y: seatY, z: seatZ };
+    try { makeSaddleMesh(mountObj, avatar.seat); } catch (eSeat) {}
+    if (humanObj) {
+      if (humanObj.parent) humanObj.parent.remove(humanObj);
+      humanObj.position.set(0, seatY - 0.42 * RIDE_SCALE + 0.07, seatZ - 0.06);
+      humanObj.scale.setScalar(RIDE_SCALE);
+      humanObj.rotation.set(0, 0, 0);
+      mountObj.add(humanObj);
+    }
+    mountObj.position.set(0, 0, 0);
+    mountObj.rotation.set(0, 0, 0);
+    return true;
+  }
+  function detachHumanToPlayer() {
+    if (!humanObj) return;
+    if (humanObj.parent && humanObj.parent !== playerObj) humanObj.parent.remove(humanObj);
+    if (playerObj && humanObj.parent !== playerObj) playerObj.add(humanObj);
+    humanObj.position.set(0, 0, 0); humanObj.scale.setScalar(HUMAN_SCALE); humanObj.rotation.set(0, 0, 0);
+  }
+  function disposeAvatarAll() {
+    stopAltHold();
+    if (mountObj) {
+      if (humanObj && humanObj.parent === mountObj) mountObj.remove(humanObj);
+      disposeObj(mountObj); mountObj = null;
+    }
+    if (humanObj) {
+      if (humanObj.parent) humanObj.parent.remove(humanObj);
+      disposeObj(humanObj); humanObj = null;
+    }
+    if (playerObj) { disposeObj(playerObj); playerObj = null; }
+    if (avatarRing) { disposeObj(avatarRing); avatarRing = null; }
+    if (avatarShadow) { disposeObj(avatarShadow); avatarShadow = null; }
+    if (playerWindFx) { disposeObj(playerWindFx); playerWindFx = null; }
+    if (avatarWaterFx) { disposeObj(avatarWaterFx); avatarWaterFx = null; }
+    mythFx = null;
+  }
+  function resetAvatarFields() {
+    avatar.mounted = false; avatar.speciesId = ""; avatar.name = ""; avatar.plan = ""; avatar.tamedId = null; avatar.mode = "land";
+    avatar.caps = { land: true, fly: false, swim: false, myth: false };
+    avatar.alt = 0; avatar.jumpActive = false; avatar.jumpVy = 0; avatar.jumpY = 0; avatar.landSquash = 0;
+    avatar.sprintT = 0; avatar.sprinting = false; avatar.gait = "idle"; avatar.speed = 0; avatar.moving = false; avatar.inputMag = 0;
+    avatar.yaw = 0; avatar.humanSwim = false; avatar.anim = "idle"; avatar.animT = 0;
+    avatar.camReturn = null; avatar.flyResume = null; avatar.sprintResume = null; avatar._wasFly = false; avatar._wasSprint = false;
+    avatar.seat = null; avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
+  }
+  function restoreAvatarMount() {
+    resetAvatarFields();
+    if (!state) return;
+    var C = CORE();
+    var m = (C && typeof C.getMount === "function") ? C.getMount(state) : { speciesId: "", mode: "land", active: false, caps: speciesCapsOf("") };
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    if (m && m.active && m.speciesId) {
+      if (!isMountAllowed() || !(window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[m.speciesId])) {
+        try { if (C && C.setMount) C.setMount(state, "", "land"); } catch (e0) {}
+        save(); m = { active: false };
+      }
+    }
+    if (m && m.active && m.speciesId) {
+      var caps = m.caps || speciesCapsOf(m.speciesId);
+      var mode = m.mode || "land";
+      if (!caps[mode]) mode = "land";
+      var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[m.speciesId]) || {};
+      avatar.mounted = true; avatar.speciesId = m.speciesId; avatar.name = sp.name || m.speciesId; avatar.plan = sp.plan || "rapt";
+      avatar.mode = mode; avatar.caps = caps;
+      if (mode === "fly") avatar.alt = clamp(4.5, 3, flyMaxAlt());
+      var tid = null;
+      if (Array.isArray(state.tamed)) {
+        for (var i = 0; i < state.tamed.length; i++) {
+          var t = state.tamed[i];
+          if (t && !t.baby && t.speciesId === m.speciesId) { tid = t.id; break; }
+        }
+      }
+      avatar.tamedId = tid;
+      try { buildMountVisual(); } catch (e1) {}
+    }
+    avatar.humanSwim = !avatar.mounted && inWaterNow(px, pz);
+    avatar.anim = avatar.mounted ? "ride" : (avatar.humanSwim ? "swim" : "idle");
+    avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
+    if (mythFx) mythFx.visible = !!(avatar.mounted && avatar.caps.myth);
+    updateAvatarHud();
+  }
+  function speciesNameOf(id) {
+    var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[id]) || {};
+    return sp.name || id || "恐龙";
+  }
+  function setAvatarMode(mode, silent) {
+    if (!avatar.mounted) return false;
+    if (!avatar.caps || !avatar.caps[mode]) return false;
+    if (mode === "fly" && !isMountAllowed()) { msg("家长已关闭骑乘与飞行"); return false; }
+    var C = CORE(), res = null;
+    try { res = (C && typeof C.cycleMountMode === "function") ? C.cycleMountMode(state, mode) : null; } catch (e0) { res = null; }
+    if (res && res.ok === false) return false;
+    var prev = avatar.mode;
+    avatar.mode = mode;
+    if (mode === "fly") {
+      avatar.alt = clamp(Number(avatar.alt) || 4.5, 3, flyMaxAlt());
+      avatar.jumpActive = false; avatar.jumpY = 0; avatar.jumpVy = 0; avatar.landSquash = 0;
+      avatar.humanSwim = false;
+    } else {
+      avatar.alt = 0;
+    }
+    if (prev !== mode) save();
+    updateModeUI(); refreshActionBtn(); updateAvatarHud();
+    if (!silent && prev !== mode) {
+      if (mode === "fly") {
+        if (avatar.caps.myth) msg("🪽 起飞啦！右侧 ▲▼ 调高度，飞到水面上方点「🌊 变身游水」");
+        else msg("🪽 起飞啦！右侧 ▲▼ 调高度，点「🛬 降落」");
+      }
+      else if (mode === "swim") msg("🌊 下水游起来啦！点「🛟 上岸」回陆地");
+      else if (prev === "fly") msg("🛬 降落啦！");
+      else if (prev === "swim") msg("🛟 上岸啦！");
+    }
+    return true;
+  }
+  function takeOff() {
+    if (!avatar.mounted) return;
+    if (!isMountAllowed()) { msg("家长已关闭骑乘与飞行"); return; }
+    if (!avatar.caps.fly) { msg("这只恐龙不会飞，换翼龙或神兽吧"); return; }
+    if (avatar.jumpActive) return;
+    setAvatarMode("fly");
+  }
+  function landFromFly() {
+    if (!avatar.mounted || avatar.mode !== "fly") return;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    if (inWaterNow(px, pz) || Math.hypot(px, pz) > worldLimit()) {
+      var d = nearestDryPoint(px, pz);
+      state.px = d.x; state.pz = d.z;
+      setAvatarMode("land", true);
+      msg("🛬 在岸边降落啦！");
+    } else {
+      setAvatarMode("land");
+    }
+  }
+  function shoreUpMounted() {
+    if (!avatar.mounted || avatar.mode !== "swim") return;
+    var d = nearestDryPoint(Number(state.px) || 0, Number(state.pz) || 0);
+    state.px = d.x; state.pz = d.z;
+    setAvatarMode("land", true);
+    msg("🛟 上岸啦！");
+  }
+  function shoreUpHuman() {
+    if (avatar.mounted) return;
+    var d = nearestDryPoint(Number(state.px) || 0, Number(state.pz) || 0);
+    state.px = d.x; state.pz = d.z;
+    avatar.humanSwim = inWaterNow(state.px, state.pz);
+    save();
+    msg("🛟 上岸啦！");
+    updateAvatarHud();
+    updateTarget();
+    refreshActionBtn();
+  }
+  function mythTransform() {
+    if (!avatar.mounted || !avatar.caps.myth) return;
+    if (!isMountAllowed()) { msg("家长已关闭骑乘与飞行"); return; }
+    if (avatar.mode === "land") { setAvatarMode("fly"); return; }
+    if (avatar.mode === "fly") {
+      /* v160b：飞到水面上方 → 变身游水；飞到陆地上方 → 降落，按钮/提示与下一步一致 */
+      if (inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)) { setAvatarMode("swim"); }
+      else { setAvatarMode("land"); }
+      return;
+    }
+    if (avatar.mode === "swim") {
+      var d = nearestDryPoint(Number(state.px) || 0, Number(state.pz) || 0);
+      state.px = d.x; state.pz = d.z;
+      setAvatarMode("land", true);
+      msg("🛟 上岸啦，变回陆行形态！");
+    }
+  }
+  function mountActionLabel() {
+    if (!avatar.mounted) return null;
+    if (avatar.caps.myth) {
+      if (avatar.mode === "land") return { icon: "🪽", txt: "起飞", aria: "神兽起飞：飞到天上" };
+      if (avatar.mode === "fly") {
+        var overWater = inWaterNow(Number(state.px) || 0, Number(state.pz) || 0);
+        if (overWater) return { icon: "🌊", txt: "变身游水", aria: "神兽变身游水：落到水面游泳" };
+        return { icon: "🛬", txt: "降落", aria: "神兽降落：回到陆地" };
+      }
+      return { icon: "🛟", txt: "上岸", aria: "神兽上岸：变回陆行形态" };
+    }
+    if (avatar.mode === "fly") return { icon: "🛬", txt: "降落", aria: "降落" };
+    if (avatar.mode === "swim") return { icon: "🛟", txt: "上岸", aria: "上岸" };
+    if (avatar.caps.fly) return { icon: "🪽", txt: "起飞", aria: "起飞" };
+    return { icon: "🐎", txt: "下马", aria: "下坐骑" };
+  }
+  function mountAction() {
+    if (!avatar.mounted) return;
+    if (avatar.caps.myth) { mythTransform(); return; }
+    if (avatar.mode === "fly") { landFromFly(); return; }
+    if (avatar.mode === "swim") { shoreUpMounted(); return; }
+    if (avatar.caps.fly) { takeOff(); return; }
+    dismountMount();
+  }
+  function mountSpecies(speciesId, tamedId, opts) {
+    opts = opts || {};
+    if (!state) return false;
+    if (!isMountAllowed()) { msg("家长已关闭骑乘与飞行"); return false; }
+    var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[speciesId]) || null;
+    if (!sp) { msg("这只恐龙还不能骑乘"); return false; }
+    if (!opts.debug) {
+      var cands = mountCandidatesList(), allowed = false;
+      for (var ci = 0; ci < cands.length; ci++) if (cands[ci].speciesId === speciesId) { allowed = true; break; }
+      if (!allowed) { msg("先在牧场驯服它（或唤醒神兽）才能骑乘哦"); return false; }
+    }
+    var startCaps = speciesCapsOf(speciesId);
+    var pxm = Number(state.px) || 0, pzm = Number(state.pz) || 0;
+    var startInWater = inWaterNow(pxm, pzm);
+    if (buildMode) exitBuildMode();
+    if (avatar.mounted) {
+      if (avatar.speciesId === speciesId && (tamedId == null || String(tamedId) === String(avatar.tamedId))) return true;
+      if (startInWater && !startCaps.swim) { msg("先上岸再上坐骑吧～"); return false; }
+      if (avatar.tamedId != null) {
+        var oldTl = tamedList();
+        for (var oi = 0; oi < oldTl.length; oi++) if (oldTl[oi] && String(oldTl[oi].id) === String(avatar.tamedId)) { oldTl[oi].x = Number(state.px) || 0; oldTl[oi].z = Number(state.pz) || 0; break; }
+      }
+      if (mountObj) { if (humanObj && humanObj.parent === mountObj) mountObj.remove(humanObj); disposeObj(mountObj); mountObj = null; }
+      detachHumanToPlayer();
+      avatar.mounted = false;
+    }
+    if (tamedId == null) {
+      var tl = tamedList();
+      for (var i = 0; i < tl.length; i++) if (tl[i] && !tl[i].baby && tl[i].speciesId === speciesId) { tamedId = tl[i].id; break; }
+    }
+    if (startInWater && !startCaps.swim) { msg("先上岸再上坐骑吧～"); return false; }
+    var startMode = startInWater ? "swim" : "land";
+    var C = CORE(), res = null;
+    try { res = (C && typeof C.setMount === "function") ? C.setMount(state, speciesId, startMode) : null; } catch (e0) { res = null; }
+    if (!res || !res.ok) { msg("这只恐龙还不能骑乘"); return false; }
+    avatar.mounted = true; avatar.speciesId = speciesId; avatar.plan = sp.plan || "rapt"; avatar.name = sp.name || speciesId;
+    avatar.mode = startMode; avatar.caps = res.caps || startCaps; avatar.tamedId = tamedId != null ? tamedId : null;
+    avatar.alt = 0; avatar.jumpActive = false; avatar.jumpY = 0; avatar.jumpVy = 0; avatar.jumpActive = false;
+    avatar.sprinting = false; avatar.sprintT = 0; avatar.gait = "idle"; avatar.speed = 0; avatar.moving = false; avatar.humanSwim = false;
+    avatar.anim = "ride"; avatar._wasFly = false; avatar._wasSprint = false; avatar.camReturn = null;
+    avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
+    try { buildMountVisual(); } catch (e1) {}
+    avatar.yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : avatar.yaw;
+    save();
+    if (view3d) { try { syncEntities(); } catch (e2) {} }
+    updateModeUI(); refreshActionBtn(); updateAvatarHud(); updateTarget();
+    if (!opts.silent) {
+      var hint2;
+      if (startMode === "swim") hint2 = "🌊 已经在游水啦，点「🛟 上岸」回陆地";
+      else if (avatar.caps.myth) hint2 = "点「🪽 起飞」飞上天，飞到水面上方再点「🌊 变身游水」";
+      else if (avatar.caps.fly) hint2 = "点「🪽 起飞」飞上天";
+      else if (avatar.caps.swim) hint2 = "走进水里会自动游水";
+      else hint2 = "点「🐎 下马」下来";
+      msg("🐎 骑上 " + avatar.name + "！" + hint2);
+    }
+    return true;
+  }
+  function dismountMount(opts) {
+    opts = opts || {};
+    if (!avatar.mounted) return false;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    if (avatar.mode === "fly" || avatar.mode === "swim" || inWaterNow(px, pz)) {
+      var d = nearestDryPoint(px, pz);
+      px = d.x; pz = d.z; state.px = px; state.pz = pz;
+    }
+    var tamedId = avatar.tamedId, oldName = avatar.name || "";
+    var camBack = null;
+    if (avatar.mode === "fly") camBack = (avatar.flyResume != null) ? avatar.flyResume : 16;
+    else if (avatar.sprintResume != null) camBack = avatar.sprintResume;
+    if (mountObj) {
+      if (humanObj && humanObj.parent === mountObj) mountObj.remove(humanObj);
+      disposeObj(mountObj); mountObj = null;
+    }
+    detachHumanToPlayer();
+    if (tamedId != null) {
+      var tl = tamedList(), yaw = avatar.yaw || 0;
+      for (var i = 0; i < tl.length; i++) {
+        if (tl[i] && String(tl[i].id) === String(tamedId)) {
+          var ox = px + Math.cos(yaw) * 1.35, oz = pz - Math.sin(yaw) * 1.35;
+          if (inWaterNow(ox, oz)) { ox = px; oz = pz; }
+          var lim = worldLimit(); ox = clamp(ox, -lim, lim); oz = clamp(oz, -lim, lim);
+          tl[i].x = ox; tl[i].z = oz;
+          break;
+        }
+      }
+    }
+    var C = CORE();
+    try { if (C && typeof C.setMount === "function") C.setMount(state, "", "land"); } catch (e0) {}
+    avatar.mounted = false; avatar.speciesId = ""; avatar.plan = ""; avatar.name = ""; avatar.tamedId = null; avatar.mode = "land";
+    avatar.caps = { land: true, fly: false, swim: false, myth: false };
+    avatar.alt = 0; avatar.jumpActive = false; avatar.jumpVy = 0; avatar.jumpY = 0; avatar.landSquash = 0;
+    avatar.sprinting = false; avatar.sprintT = 0; avatar.gait = "idle"; avatar.speed = 0; avatar.moving = false;
+    avatar.humanSwim = inWaterNow(px, pz); avatar.anim = avatar.humanSwim ? "swim" : "idle";
+    avatar._wasFly = false; avatar._wasSprint = false; avatar.camReturn = camBack; avatar.flyResume = null; avatar.sprintResume = null; avatar.seat = null;
+    avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
+    if (mythFx) mythFx.visible = false;
+    save();
+    if (view3d) { try { syncEntities(); } catch (e1) {} }
+    updateModeUI(); refreshActionBtn(); updateAvatarHud(); updateTarget();
+    if (!opts.silent) msg("🐎 下马啦，脚踏实地的感觉也不错～");
+    return true;
+  }
+  function requestJump() {
+    if (!state || pausedUI || !avatar) return;
+    if (avatar.mounted) {
+      if (avatar.mode !== "land" || avatar.jumpActive) return;
+      avatar.jumpActive = true; avatar.jumpVy = (moveSpeeds().human.jump || 6.4) * 0.9; avatar.jumpY = 0.01;
+    } else {
+      if (avatar.humanSwim || inWaterNow(Number(state.px) || 0, Number(state.pz) || 0) || avatar.jumpActive) return;
+      avatar.jumpActive = true; avatar.jumpVy = moveSpeeds().human.jump || 6.4; avatar.jumpY = 0.01;
+    }
+    if (window.SFX) { try { SFX.click(); } catch (e) {} }
+  }
+  function adjustAltitude(delta) {
+    if (!avatar.mounted || avatar.mode !== "fly") return;
+    var maxA = flyMaxAlt();
+    avatar.alt = clamp((Number(avatar.alt) || 4.5) + delta, 3, maxA);
+    updateAvatarHud();
+  }
+  function stopAltHold() {
+    if (altHoldTimer) { clearInterval(altHoldTimer); altHoldTimer = null; }
+  }
+  function startAltHold(dir) {
+    stopAltHold();
+    adjustAltitude(dir * 0.8);
+    altHoldTimer = setInterval(function () { if (!state || pausedUI || !avatar.mounted || avatar.mode !== "fly") { stopAltHold(); return; } adjustAltitude(dir * 0.45); }, 120);
+  }
+  function jumpAllowed() {
+    if (!state || pausedUI) return false;
+    if (avatar.mounted) return avatar.mode === "land";
+    return !avatar.humanSwim && !inWaterNow(Number(state.px) || 0, Number(state.pz) || 0);
+  }
+  function gaitText() {
+    if (!avatar.mounted) {
+      if (avatar.humanSwim) return "🌊 游泳";
+      if (avatar.jumpActive) return "🦘 跳跃";
+      var gm = { idle: "🧍 待机", stroll: "🚶 散步", walk: "🚶 行走", run: "🏃 奔跑", sprint: "⚡ 冲刺" };
+      return gm[avatar.gait] || "🧍 待机";
+    }
+    if (avatar.mode === "fly") return "🪽 飞行 · 高度 " + (Number(avatar.alt) || 0).toFixed(1) + "m";
+    if (avatar.mode === "swim") return "🌊 游水 · " + (avatar.name || "坐骑");
+    var lab = avatar.gait === "sprint" ? "⚡冲刺" : (avatar.gait === "run" ? "🏃奔跑" : ((avatar.gait === "walk" || avatar.gait === "stroll") ? "🐎行走" : "🐎骑乘"));
+    return "🐎 " + (avatar.name || "坐骑") + " · " + lab;
+  }
+  function hintText() {
+    if (!state) return "";
+    if (avatar.mounted) {
+      if (avatar.mode === "fly") {
+        var overW = inWaterNow(Number(state.px) || 0, Number(state.pz) || 0);
+        if (avatar.caps.myth) return overW ? "▲▼调高度 · 点「🌊 变身游水」" : "▲▼调高度 · 飞到水面点「🌊 变身游水」";
+        return "▲▼调高度 · 点「🛬 降落」";
+      }
+      if (avatar.mode === "swim") return "点「🛟 上岸」回陆地 · 拖屏转视角";
+      if (avatar.caps.myth || avatar.caps.fly) return "摇杆跑 · 点「🪽 起飞」 · 右上🐎下马";
+      if (avatar.caps.swim) return "摇杆跑 · 进水里会自动游 · 右上🐎下马";
+      return "摇杆跑 · 右上🐎下马";
+    }
+    if (avatar.humanSwim) return "点「🛟 上岸」回陆地 · 拖屏转视角";
+    return "摇杆轻推散步 · 推满奔跑 · 🦘跳 · 拖屏转视角";
+  }
+  function updateAvatarHud() {
+    var g = $("sbGait");
+    if (g) { var txt = gaitText(); if (g.textContent !== txt) g.textContent = txt; }
+    var jb = $("sbJump");
+    if (jb) { var hj = !jumpAllowed(); if (jb.hidden !== hj) jb.hidden = hj; }
+    var altOn = !!(avatar.mounted && avatar.mode === "fly");
+    var au = $("sbAltUp"), ad = $("sbAltDown");
+    if (au) { if (au.hidden !== !altOn) au.hidden = !altOn; }
+    if (ad) { if (ad.hidden !== !altOn) ad.hidden = !altOn; }
+    if (state) {
+      var h = $("sbHint");
+      if (h) { var ht = hintText(); if (avatar._hintText !== ht) { avatar._hintText = ht; h.textContent = ht; } }
+    }
+  }
   function syncPlayer() {
     if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
-    var T = window.THREE, G3D = window.G3D;
-    if (playerObj) { disposeObj(playerObj); playerObj = null; }
-    var ai = activeInfo();
-    playerObj = G3D.dino(ai.plan, {
-      scale: STAGE_SCALE[ai.stage] || 1, stage: ai.stage, seed: (ai.active && ai.active.id) || "player",
-      hue: ai.sp.hue, p: ai.sp.p, flags: ai.sp.flags, equip: (ai.active && ai.active.equip) || null,
-      model: dinoModelReady(ai.plan)
-    });
-    var px = state.px != null ? state.px : 0, pz = state.pz != null ? state.pz : 0;
+    var T = window.THREE;
+    disposeAvatarAll();
+    resetAvatarFields();
+    playerObj = new T.Group();
+    humanObj = buildHumanModel();
+    if (humanObj) { humanObj.scale.setScalar(HUMAN_SCALE); playerObj.add(humanObj); }
+    avatarRing = new T.Mesh(new T.RingGeometry(0.64, 0.86, 28), new T.MeshBasicMaterial({ color: 0xfff29a, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false }));
+    if (avatarRing.geometry) avatarRing.geometry.__owned = true;
+    if (avatarRing.material) avatarRing.material.__owned = true;
+    avatarRing.rotation.x = -Math.PI / 2; avatarRing.renderOrder = 2; avatarRing.visible = false; view3d.view.scene.add(avatarRing);
+    avatarShadow = new T.Mesh(new T.CircleGeometry(0.66, 20), new T.MeshBasicMaterial({ color: 0x16261a, transparent: true, opacity: 0.26, depthWrite: false }));
+    if (avatarShadow.geometry) avatarShadow.geometry.__owned = true;
+    if (avatarShadow.material) avatarShadow.material.__owned = true;
+    avatarShadow.rotation.x = -Math.PI / 2; avatarShadow.renderOrder = 1; avatarShadow.visible = false; view3d.view.scene.add(avatarShadow);
+    playerWindFx = makeWindFx(); view3d.view.scene.add(playerWindFx);
+    avatarWaterFx = makeWaterFx(); view3d.view.scene.add(avatarWaterFx);
+    mythFx = makeMythFx(); playerObj.add(mythFx);
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     playerObj.position.set(px, groundY(px, pz), pz);
-    /* v156b：给玩家脚下加一圈亮色选中环，绿恐龙站在绿地上也能一眼找到自己 */
-    try {
-      var ring = new T.Mesh(new T.RingGeometry(0.62, 0.82, 28), new T.MeshBasicMaterial({ color: 0xfff29a, transparent: true, opacity: 0.92, side: T.DoubleSide, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.09;
-      ring.renderOrder = 2;
-      playerObj.add(ring);
-    } catch (eRing) {}
     view3d.view.scene.add(playerObj);
+    restoreAvatarMount();
+    updateAvatarHud();
   }
   function pieceGeometry(pieceId) {
     var G3D = window.G3D, b = G3D.batch();
@@ -27429,9 +28472,10 @@
       }
       addBeam(group, 0, 5.2, 0, 0xffd27a, 28, 1.0);
     } else if (id === "star_lake") {
-      var w1 = new T.Mesh(G3D.prim.circle(8.6, 30), new T.MeshBasicMaterial({ color: 0x6fd3e8, transparent: true, opacity: 0.62, depthWrite: false, side: T.DoubleSide }));
+      /* v160c：湖水改用更深的青蓝并提高不透明度，白沫/涟漪/小鱼才看得清 */
+      var w1 = new T.Mesh(G3D.prim.circle(8.6, 30), new T.MeshBasicMaterial({ color: 0x0c6a90, transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide }));
       w1.material.__owned = true; w1.rotation.x = -Math.PI / 2; w1.position.y = 0.5; w1.renderOrder = 1; group.add(w1);
-      var w2 = new T.Mesh(G3D.prim.circle(5.0, 24), new T.MeshBasicMaterial({ color: 0xb8f4ff, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide }));
+      var w2 = new T.Mesh(G3D.prim.circle(5.0, 24), new T.MeshBasicMaterial({ color: 0x1f8fb8, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
       w2.material.__owned = true; w2.rotation.x = -Math.PI / 2; w2.position.y = 0.56; w2.renderOrder = 2; group.add(w2);
       for (var ci = 0; ci < 7; ci++) {
         var ca = ci * Math.PI * 2 / 7 + 0.4, cr2 = 6.8 + (ci % 2) * 1.1;
@@ -27441,7 +28485,8 @@
         var pa = pi2 * 0.83, pr = 2 + (pi2 % 4) * 1.3;
         glow.add(G3D.prim.sph(0.11, 5, 4), pi2 % 2 ? 0xfff2a8 : 0xe8fdff, [Math.cos(pa) * pr, 1.5 + (pi2 % 3) * 0.7, Math.sin(pa) * pr]);
       }
-      addBeam(group, 0, 1.4, 0, 0x9fefff, 30, 1.05);
+      /* v160c：信标光球抬到游泳者头顶上方，湖心游泳时不再被大光球盖住 */
+      addBeam(group, 0, 3.2, 0, 0x9fefff, 30, 1.05);
     } else if (id === "cloud_peak") {
       b.add(G3D.prim.cyl(3.9, 5.7, 3.0, 8), 0x9fb4c2, [0, 1.5, 0]);
       b.add(G3D.prim.cyl(2.7, 4.1, 2.6, 8), 0xaec4d0, [0, 4.3, 0]);
@@ -27765,7 +28810,7 @@
     if (box) box.innerHTML = "";
   }
   function labelBlocked(px, py, cw, ch) {
-    if (px < 106 && py < 112) return true;                /* 左上小地图 */
+    if (px < 168 && py < 138) return true;                /* 左上小地图 + 步态胶囊 */
     if (px > cw - 88 && py < 124) return true;            /* 右上 🎒/模式 chip */
     if (crisisThreat && !pausedUI && py < 108) return true; /* 顶部危机胶囊 */
     if (buildMode && py < 72) return true;                /* 建造条 */
@@ -27969,7 +29014,9 @@
       var p = tamedPos(t, 0);
       m.position.set(p.x, groundY(p.x, p.z) + 0.02, p.z);
       m.rotation.y = (hashNum(t.id || t.speciesId) % 628) / 100;
-      tamedAnim.push({ mesh: m, phase: (hashNum(t.id || t.speciesId) % 100) / 17 });
+      var hid = !!(avatar.mounted && avatar.tamedId != null && String(t.id) === String(avatar.tamedId));
+      m.visible = !hid;
+      tamedAnim.push({ mesh: m, phase: (hashNum(t.id || t.speciesId) % 100) / 17, hidden: hid });
     });
     /* 建筑件 */
     reconcile(buildMeshes, buildingsList(), function (b) { return String(b.id) + ":" + (b.pieceId || b.type || ""); }, function (b) {
@@ -28013,20 +29060,289 @@
     tamedAnim = []; wildAnim = []; eggAnim = [];
     if (ghost) { disposeObj(ghost); ghost = null; }
     if (highlight) { disposeObj(highlight); highlight = null; }
-    if (playerObj) { disposeObj(playerObj); playerObj = null; }
+    disposeAvatarAll();
+    disposeWaterFx();
   }
 
+  /* ---------- v160b：世界水面质感（海岸浪环 / 星光湖白沫与涟漪 / 游动尾迹池） ---------- */
+  function wavyRingGeo(T, r, width, amp, waves, phase, seg) {
+    seg = seg || 96;
+    var pos = [], idx = [];
+    for (var i = 0; i <= seg; i++) {
+      var a = i / seg * Math.PI * 2;
+      var wob = Math.sin(a * waves + phase) * amp + Math.sin(a * (waves + 3) + phase * 1.7) * amp * 0.35;
+      var ww = width * (0.72 + 0.28 * Math.sin(a * 3 + phase * 1.3));
+      var rr = r + wob;
+      var r0 = rr - ww * 0.5, r1 = rr + ww * 0.5;
+      pos.push(Math.cos(a) * r0, 0, Math.sin(a) * r0);
+      pos.push(Math.cos(a) * r1, 0, Math.sin(a) * r1);
+      if (i < seg) {
+        var b = i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+    var g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeBoundingSphere();
+    g.__owned = true;
+    return g;
+  }
+  function foamRingMesh(T, o) {
+    var geo = wavyRingGeo(T, o.r, o.w, o.amp || 0.16, o.waves || 7, o.phase || 0, o.seg || 96);
+    var mat = new T.MeshBasicMaterial({ color: o.color || 0xffffff, transparent: true, opacity: o.opacity || 0.45, depthWrite: false, side: T.DoubleSide });
+    mat.__owned = true;
+    var m = new T.Mesh(geo, mat);
+    m.position.y = o.y || 0;
+    if (o.x != null || o.z != null) { m.position.x = o.x || 0; m.position.z = o.z || 0; }
+    m.renderOrder = 1;
+    m.userData = { baseO: o.opacity || 0.45, phase: o.phase || 0, speed: o.speed || 0.9, spin: o.spin || 0.03 };
+    return m;
+  }
+  function buildWaterWorldFx(scene, T, G3D) {
+    if (!scene || !T || !G3D) return null;
+    var wfx = { root: new T.Group(), seaRings: [], swellRings: [], glints: [], lake: null, wakeRings: [], wakePuffs: [], wakeAcc: 0, puffToggle: false };
+    var root = wfx.root;
+    root.name = "waterFx";
+    var SEA_Y = -0.58;
+    /* 海岸 3 层半透明白/浅蓝浪环，柔和脉动、缓慢漂移；贴海面放置，被岸上地形自然遮挡不盖住角色 */
+    var seaSpecs = [
+      { r: worldR - 3.68, w: 0.52, amp: 0.26, waves: 9, phase: 0.4, color: 0xffffff, opacity: 0.88, speed: 0.95, spin: 0.012 },
+      { r: worldR - 3.05, w: 0.44, amp: 0.36, waves: 7, phase: 2.1, color: 0x9fe8ff, opacity: 0.72, speed: 0.75, spin: -0.009 },
+      { r: worldR - 2.35, w: 0.36, amp: 0.45, waves: 6, phase: 4.0, color: 0x4fd0ff, opacity: 0.58, speed: 0.6, spin: 0.007 }
+    ];
+    seaSpecs.forEach(function (q, i) {
+      var m = foamRingMesh(T, Object.assign({ y: SEA_Y + 0.028 + i * 0.004 }, q));
+      root.add(m); wfx.seaRings.push(m);
+    });
+    /* 外海 2 条更淡的涌浪高光带 */
+    [{ r: worldR + 3.2, w: 0.42, amp: 0.55, waves: 5, phase: 1.2, opacity: 0.36, speed: 0.5, spin: 0.004 },
+     { r: worldR + 9.0, w: 0.52, amp: 0.75, waves: 4, phase: 3.4, opacity: 0.28, speed: 0.4, spin: -0.003 }].forEach(function (q) {
+      var m = foamRingMesh(T, Object.assign({ y: SEA_Y + 0.02, color: 0x7fd8ff }, q));
+      root.add(m); wfx.swellRings.push(m);
+    });
+    /* 海面浅色波纹/高光带：两组合批短条缓慢漂移，避免一整块平涂蓝 */
+    function addGlints(seed, count, rMin, rMax, opacity, spin) {
+      var rnd = makeRng(seed), b = G3D.batch();
+      for (var gi = 0; gi < count; gi++) {
+        var a = rnd() * Math.PI * 2, rr = rMin + Math.sqrt(rnd()) * (rMax - rMin);
+        var len = 1.0 + rnd() * 2.6;
+        b.add(G3D.prim.box(len, 0.02, 0.16 + rnd() * 0.16), gi % 3 === 0 ? 0xffffff : 0x7fe0ff,
+          [Math.cos(a) * rr, 0, Math.sin(a) * rr], [0, -a + 0.3 + (rnd() - 0.5) * 0.6, 0], [1, 1, 1]);
+      }
+      var mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: opacity, depthWrite: false });
+      mat.__owned = true;
+      var mesh = new T.Mesh(b.geometry(), mat);
+      mesh.position.y = SEA_Y + 0.034;
+      mesh.renderOrder = 1;
+      mesh.userData = { baseO: opacity, spin: spin, phase: seed % 7 };
+      root.add(mesh);
+      wfx.glints.push(mesh);
+    }
+    addGlints(20261218, 32, 82, 150, 0.42, 0.012);
+    addGlints(77123, 22, 85, 120, 0.34, -0.009);
+    /* 星光湖：外缘白沫环 + 2 圈动态涟漪 + 荷叶/小花 + 3 条小鱼剪影 */
+    var C = CORE();
+    var lakeDef = (C && C.STAR_LAKE) || { x: -48, z: 36, r: 8 };
+    var lx = Number(lakeDef.x) || -48, lz = Number(lakeDef.z) || 36, lr = Number(lakeDef.r) || 8;
+    var lakeY = groundY(lx, lz) + 0.55;
+    var lakeGrp = new T.Group();
+    lakeGrp.position.set(lx, 0, lz);
+    root.add(lakeGrp);
+    var lakeFoam = foamRingMesh(T, { r: lr + 0.36, w: 0.54, amp: 0.16, waves: 7, phase: 0.7, color: 0xffffff, opacity: 0.92, speed: 1.0, spin: 0.04, y: lakeY + 0.055, seg: 72 });
+    lakeGrp.add(lakeFoam);
+    var lakeFoam2 = foamRingMesh(T, { r: lr - 0.35, w: 0.32, amp: 0.20, waves: 5, phase: 2.6, color: 0xbff4ff, opacity: 0.62, speed: 0.7, spin: -0.03, y: lakeY + 0.058, seg: 64 });
+    lakeGrp.add(lakeFoam2);
+    var rippleA = foamRingMesh(T, { r: 3.0, w: 0.22, amp: 0.12, waves: 4, phase: 0.2, color: 0x9feaff, opacity: 0.68, speed: 1.25, spin: 0.12, y: lakeY + 0.06, seg: 48 });
+    var rippleB = foamRingMesh(T, { r: 5.4, w: 0.26, amp: 0.16, waves: 5, phase: 1.9, color: 0xd4fbff, opacity: 0.56, speed: 1.0, spin: -0.09, y: lakeY + 0.061, seg: 56 });
+    lakeGrp.add(rippleA); lakeGrp.add(rippleB);
+    var lilyB = G3D.batch();
+    var lilySpots = [[-3.4, -2.2, 0.55], [-2.3, -3.6, 0.42], [3.9, 1.8, 0.50], [2.6, 4.0, 0.38], [-4.6, 2.9, 0.46], [4.7, -2.8, 0.34]];
+    for (var li = 0; li < lilySpots.length; li++) {
+      var ls = lilySpots[li];
+      lilyB.add(G3D.prim.cyl(ls[2], ls[2] * 0.95, 0.03, 9), li % 2 ? 0x2f8f4c : 0x3fa35a, [ls[0], lakeY + 0.066, ls[1]], [0, li * 0.7, 0], [1, 1, 0.82]);
+      if (li === 1 || li === 3) lilyB.add(G3D.prim.sph(0.12, 6, 4), 0xff8fb5, [ls[0] + 0.08, lakeY + 0.135, ls[1] - 0.05], null, [1, 0.68, 1]);
+    }
+    lakeGrp.add(new T.Mesh(lilyB.geometry(), G3D.vcMat));
+    var fishB = G3D.batch();
+    fishB.add(G3D.prim.sph(1, 7, 4), 0x0d3a4e, [0, 0, 0], null, [0.15, 0.095, 0.34]);
+    fishB.add(G3D.prim.cone(0.12, 0.24, 4), 0x0d3a4e, [0, 0, -0.38], [Math.PI / 2, 0, 0], [1, 1, 0.45]);
+    var fishGeo = fishB.geometry();
+    var fishMat = new T.MeshBasicMaterial({ color: 0x0d3a4e, transparent: true, opacity: 0.9 });
+    fishMat.__owned = true;
+    var fish = [];
+    for (var fi = 0; fi < 3; fi++) {
+      var fm = new T.Mesh(fishGeo, fishMat);
+      fm.scale.setScalar(0.95);
+      lakeGrp.add(fm);
+      fish.push({ mesh: fm, radius: 2.7 + fi * 1.25, speed: 0.34 + fi * 0.12, phase: fi * 2.1, y: lakeY + 0.09 });
+    }
+    wfx.lake = { group: lakeGrp, foam: lakeFoam, foam2: lakeFoam2, ripples: [rippleA, rippleB], fish: fish, y: lakeY };
+    /* 游动尾迹池：8 个扩散泡沫环 + 6 颗水花，池化复用 */
+    var ringGeo = new T.RingGeometry(0.42, 0.64, 28);
+    ringGeo.__owned = true;
+    for (var wi = 0; wi < 8; wi++) {
+      var wmat = new T.MeshBasicMaterial({ color: wi % 2 ? 0xbff2ff : 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+      wmat.__owned = true;
+      var wm = new T.Mesh(ringGeo, wmat);
+      wm.rotation.x = -Math.PI / 2;
+      wm.visible = false;
+      wm.renderOrder = 2;
+      wm.userData = { active: false, life: 0, maxLife: 1.05, kind: "ring", startScale: 0.55, endScale: 2.7, baseO: 0.85 };
+      root.add(wm);
+      wfx.wakeRings.push(wm);
+    }
+    var puffGeo = G3D.prim.sph(1, 6, 4);
+    for (var pi = 0; pi < 6; pi++) {
+      var pmat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+      pmat.__owned = true;
+      var pm = new T.Mesh(puffGeo, pmat);
+      pm.visible = false;
+      pm.renderOrder = 2;
+      pm.userData = { active: false, life: 0, maxLife: 0.62, kind: "puff", vx: 0, vz: 0, baseO: 0.85 };
+      root.add(pm);
+      wfx.wakePuffs.push(pm);
+    }
+    scene.add(root);
+    return wfx;
+  }
+  function spawnWakeFx(wfx, x, z, yaw, moving) {
+    if (!wfx) return;
+    var y = waterSurfaceY(x, z) + 0.045;
+    var sinY = Math.sin(yaw || 0), cosY = Math.cos(yaw || 0);
+    for (var i = 0; i < wfx.wakeRings.length; i++) {
+      var ring = wfx.wakeRings[i], u = ring.userData;
+      if (u.active) continue;
+      u.active = true; u.life = 0; u.maxLife = moving ? 1.05 : 1.25;
+      u.startScale = moving ? 0.55 : 0.34;
+      u.endScale = moving ? 2.55 : 1.35;
+      u.baseO = moving ? 0.88 : 0.62;
+      var bx = x - sinY * (moving ? 0.55 : 0), bz = z - cosY * (moving ? 0.55 : 0);
+      ring.position.set(bx, y, bz);
+      ring.rotation.z = (x + z) * 0.7 + i * 1.1;
+      ring.scale.setScalar(u.startScale);
+      if (ring.material) ring.material.opacity = u.baseO;
+      ring.visible = true;
+      break;
+    }
+    wfx.puffToggle = !wfx.puffToggle;
+    if (!wfx.puffToggle) return;
+    for (var j = 0; j < 2; j++) {
+      var puff = null;
+      for (var k = 0; k < wfx.wakePuffs.length; k++) if (!wfx.wakePuffs[k].userData.active) { puff = wfx.wakePuffs[k]; break; }
+      if (!puff) break;
+      var pu = puff.userData, side = j === 0 ? -1 : 1;
+      var px = x - sinY * 0.42 + cosY * side * 0.38;
+      var pz = z - cosY * 0.42 - sinY * side * 0.38;
+      pu.active = true; pu.life = 0; pu.maxLife = 0.62;
+      pu.vx = cosY * side * 0.45 - sinY * 0.25; pu.vz = -sinY * side * 0.45 - cosY * 0.25;
+      pu.baseO = 0.88;
+      puff.position.set(px, y + 0.03, pz);
+      puff.scale.set(0.26, 0.12, 0.26);
+      if (puff.material) puff.material.opacity = pu.baseO;
+      puff.visible = true;
+    }
+  }
+  function updateWaterWorldFx(dt, t) {
+    if (!waterFx) return;
+    var w = waterFx;
+    for (var i = 0; i < w.seaRings.length; i++) {
+      var m = w.seaRings[i], u = m.userData;
+      var pulse = 0.5 + 0.5 * Math.sin(t * u.speed + u.phase);
+      if (m.material) m.material.opacity = u.baseO * (0.62 + 0.38 * pulse);
+      var ss = 1 + (pulse - 0.5) * 0.012;
+      m.scale.set(ss, 1, ss);
+      m.rotation.y = t * u.spin + u.phase;
+    }
+    for (var si = 0; si < w.swellRings.length; si++) {
+      var sm = w.swellRings[si], su = sm.userData;
+      if (sm.material) sm.material.opacity = su.baseO * (0.65 + 0.35 * Math.sin(t * su.speed + su.phase));
+      var ssc = 1 + Math.sin(t * su.speed * 0.8 + su.phase) * 0.018;
+      sm.scale.set(ssc, 1, ssc);
+      sm.rotation.y = t * su.spin + su.phase;
+    }
+    for (var gi = 0; gi < w.glints.length; gi++) {
+      var gm = w.glints[gi], gu = gm.userData;
+      gm.rotation.y = t * gu.spin;
+      if (gm.material) gm.material.opacity = gu.baseO * (0.82 + 0.18 * Math.sin(t * 0.45 + gu.phase));
+    }
+    if (w.lake) {
+      var L = w.lake;
+      if (L.foam) { L.foam.rotation.y = t * 0.05; if (L.foam.material) L.foam.material.opacity = 0.82 + Math.sin(t * 1.6) * 0.10; }
+      if (L.foam2) { L.foam2.rotation.y = -t * 0.04; if (L.foam2.material) L.foam2.material.opacity = 0.54 + Math.sin(t * 1.9 + 1.1) * 0.08; }
+      for (var ri = 0; ri < L.ripples.length; ri++) {
+        var rm = L.ripples[ri], rph = ri * 1.9;
+        var rsc = 1 + Math.sin(t * (0.85 + ri * 0.25) + rph) * (0.05 + ri * 0.01);
+        rm.scale.set(rsc, 1, rsc);
+        if (rm.material) rm.material.opacity = (ri === 0 ? 0.64 : 0.52) * (0.62 + 0.38 * (0.5 + 0.5 * Math.sin(t * (1.1 + ri * 0.3) + rph)));
+        rm.rotation.y = t * 0.05 * (ri ? -1 : 1);
+      }
+      for (var fi = 0; fi < L.fish.length; fi++) {
+        var f = L.fish[fi], ang = t * f.speed + f.phase;
+        f.mesh.position.set(Math.cos(ang) * f.radius, f.y + Math.sin(t * 2 + fi) * 0.015, Math.sin(ang) * f.radius * 0.72);
+        f.mesh.rotation.y = Math.atan2(-Math.sin(ang), Math.cos(ang) * 0.72);
+      }
+    }
+    w.wakeRings.forEach(function (ring) {
+      var u = ring.userData;
+      if (!u.active) return;
+      u.life += dt;
+      if (u.life >= u.maxLife) { u.active = false; ring.visible = false; return; }
+      var p = u.life / u.maxLife;
+      var sc = u.startScale + (u.endScale - u.startScale) * (1 - (1 - p) * (1 - p));
+      ring.scale.setScalar(sc);
+      if (ring.material) ring.material.opacity = u.baseO * Math.pow(1 - p, 1.35);
+      ring.rotation.z += dt * 0.35;
+    });
+    w.wakePuffs.forEach(function (puff) {
+      var u = puff.userData;
+      if (!u.active) return;
+      u.life += dt;
+      if (u.life >= u.maxLife) { u.active = false; puff.visible = false; return; }
+      var p = u.life / u.maxLife;
+      puff.position.x += u.vx * dt;
+      puff.position.z += u.vz * dt;
+      puff.position.y += dt * 0.22;
+      var s = 0.26 + p * 0.26;
+      puff.scale.set(s, s * 0.5, s);
+      if (puff.material) puff.material.opacity = u.baseO * (1 - p) * (1 - p);
+    });
+    if (state && !pausedUI) {
+      var swimming = avatar.mounted ? (avatar.mode === "swim") : avatar.humanSwim;
+      if (swimming) {
+        w.wakeAcc += dt;
+        var movingSw = !!(avatar.moving && avatar.speed > 0.05);
+        var iv = movingSw ? 0.18 : 0.55;
+        if (w.wakeAcc >= iv) {
+          w.wakeAcc = 0;
+          spawnWakeFx(w, Number(state.px) || 0, Number(state.pz) || 0, avatar.yaw || 0, movingSw);
+        }
+      } else {
+        w.wakeAcc = 0;
+      }
+    }
+  }
+  function disposeWaterFx() {
+    if (!waterFx) return;
+    if (waterFx.root) disposeObj(waterFx.root);
+    waterFx = null;
+  }
   function init3D() {
     if (no3D) return false;
     var canvas = $("sb3dCanvas");
     if (!canvas || !window.G3D || !window.THREE) return false;
     var G3D = window.G3D, T = window.THREE;
-    var v = G3D.create(canvas, { sky: 0x9fd8ff, fog: { color: 0xcfeeff, near: 72, far: 260 }, fov: 54, maxDpr: 1.5 });
+    /* v160c：压低沙盒场景灯光（原 hemi0.9/sun0.95 导致整屏泛白）；只影响沙盒，不改 G3D 全局默认 */
+    var v = G3D.create(canvas, { sky: 0x6fbce8, fog: { color: 0x9fd3ea, near: 80, far: 250 }, fov: 54, maxDpr: 1.5, hemi: 0.48, sun: 0.62 });
     if (!v) return false;
     worldR = computeRadius();
     var size = Math.max(170, worldR * 2 + 10);
     var scene = v.scene;
-    var sea = new T.Mesh(new T.PlaneGeometry(size * 5, size * 5), new T.MeshLambertMaterial({ color: 0x3f95c9 }));
+    var seaMat = new T.MeshLambertMaterial({ color: 0x1f7fb8 });
+    seaMat.__owned = true;
+    var seaGeo = new T.PlaneGeometry(size * 5, size * 5);
+    seaGeo.__owned = true;
+    var sea = new T.Mesh(seaGeo, seaMat);
     sea.rotation.x = -Math.PI / 2; sea.position.y = -0.58; scene.add(sea);
     scene.add(new T.Mesh(G3D.terrain({
       size: size, seg: 96,
@@ -28067,6 +29383,7 @@
     if (threatSprite) scene.add(threatSprite);
     view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300 };
     v.resize(view3d.canvasW, view3d.canvasH);
+    try { waterFx = buildWaterWorldFx(scene, T, G3D); } catch (eW) { waterFx = null; }
     bindCamera(canvas);
     syncPlayer();
     if (buildMode) updateGhost();
@@ -28162,11 +29479,17 @@
     addEv(window, "keydown", function (e) {
       if (!state || pausedUI) return;
       var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
-      if (map[e.key]) { keys[map[e.key]] = true; if (e.preventDefault) e.preventDefault(); }
+      if (map[e.key]) { keys[map[e.key]] = true; if (e.preventDefault) e.preventDefault(); return; }
+      if (e.key === "Shift") { keys.sprint = true; return; }
+      if (e.key === " " || e.key === "Spacebar" || e.code === "Space") {
+        if (e.preventDefault) e.preventDefault();
+        if (!e.repeat) requestJump();
+      }
     });
     addEv(window, "keyup", function (e) {
       var map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
       if (map[e.key]) keys[map[e.key]] = false;
+      if (e.key === "Shift") keys.sprint = false;
     });
   }
   function bindResize() {
@@ -28184,6 +29507,7 @@
   function inRange(x, z, r) { return distUnits(x, z) <= r; }
   function nearestTarget() {
     if (!state) return null;
+    if (avatar.mounted || avatar.humanSwim) return null;
     var best = null, bd = 1e9;
     function consider(kind, obj, x, z, range, icon, txt) {
       var d = distUnits(x, z);
@@ -28229,6 +29553,14 @@
       if (!realmForLandmark(lm.id)) return;
       consider("realm", lm, lm.x, lm.z, 5.5, "🌀", "进入秘境");
     });
+    /* v160：靠近牧场里的成年龙可「上马」 */
+    if (isMountAllowed()) {
+      tamedList().forEach(function (t) {
+        if (!t || t.baby) return;
+        var mp = tamedPos(t, 0);
+        consider("mount", t, mp.x, mp.z, 3.4, "🐎", "上马");
+      });
+    }
     return best;
   }
   function refreshActionBtn() {
@@ -28241,11 +29573,26 @@
       btn.setAttribute && btn.setAttribute("aria-label", "放置" + pieceName(pieceById(buildPiece)));
       return;
     }
+    if (avatar.mounted) {
+      var ma = mountActionLabel();
+      btn.hidden = false;
+      if (ico) ico.textContent = ma.icon;
+      if (txt) txt.textContent = ma.txt;
+      btn.setAttribute && btn.setAttribute("aria-label", ma.aria);
+      return;
+    }
     if (crisisThreat) {
       btn.hidden = false;
       if (ico) ico.textContent = "🛡️";
       if (txt) txt.textContent = "勇气题";
       btn.setAttribute && btn.setAttribute("aria-label", "勇气题：答对把凶猛恐龙吓退");
+      return;
+    }
+    if (avatar.humanSwim) {
+      btn.hidden = false;
+      if (ico) ico.textContent = "🛟";
+      if (txt) txt.textContent = "上岸";
+      btn.setAttribute && btn.setAttribute("aria-label", "上岸");
       return;
     }
     var t = currentTarget;
@@ -28257,7 +29604,8 @@
   }
   function updateTarget() {
     currentTarget = nearestTarget();
-    var key = buildMode ? ("build:" + buildPiece) : (currentTarget ? currentTarget.key : "");
+    var flyWaterKey = (avatar.mounted && avatar.mode === "fly" && inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)) ? ":water" : "";
+    var key = buildMode ? ("build:" + buildPiece) : (avatar.mounted ? ("mount:" + avatar.mode + flyWaterKey) : (avatar.humanSwim ? "humanSwim" : (currentTarget ? currentTarget.key : "")));
     if (key !== currentTargetKey) { currentTargetKey = key; refreshActionBtn(); }
     if (highlight && view3d && view3d.view) {
       if (currentTarget && !buildMode && !crisisThreat) {
@@ -28295,6 +29643,75 @@
     ghost.rotation.y = 0;
   }
   function nearNum(v) { return typeof v === "number" && isFinite(v); }
+  function edgeToast(text) {
+    var now = nowMs();
+    if (now - (avatar.edgeToastT || 0) < 2200) return;
+    avatar.edgeToastT = now;
+    msg(text);
+  }
+  function waterBlockToast() {
+    var now = nowMs();
+    if (now - (avatar.waterToastT || 0) < 2500) return;
+    avatar.waterToastT = now;
+    msg("这只恐龙不会游泳，换水龙或神兽吧～");
+  }
+  function tryMountTamed(t) {
+    if (!t) return;
+    if (!isMountAllowed()) { msg("家长已关闭骑乘与飞行"); return; }
+    mountSpecies(t.speciesId, t.id);
+  }
+  function clampRadialPoint(x, z, lim) {
+    var r = Math.sqrt(x * x + z * z);
+    if (r > lim && r > 0.0001) return { x: x / r * lim, z: z / r * lim, hit: true };
+    return { x: x, z: z, hit: false };
+  }
+  function moveAvatarStep(nx, nz) {
+    var mounted = avatar.mounted, caps = avatar.caps || {};
+    if (mounted && avatar.mode === "fly") {
+      var c0 = clampRadialPoint(nx, nz, flyLimit());
+      if (c0.hit) edgeToast("飞得太远啦，岛界到了～");
+      return { x: c0.x, z: c0.z };
+    }
+    if (mounted && avatar.mode === "swim") {
+      if (!inWaterNow(nx, nz)) {
+        setAvatarMode("land", true);
+        var c1 = clampRadialPoint(nx, nz, landWalkLimit());
+        return { x: c1.x, z: c1.z };
+      }
+      var c2 = clampRadialPoint(nx, nz, swimLimit());
+      if (c2.hit) edgeToast("游得太远啦，回岸边休息一下吧～");
+      return { x: c2.x, z: c2.z };
+    }
+    if (!mounted && avatar.humanSwim) {
+      if (!inWaterNow(nx, nz)) {
+        var ce = clampRadialPoint(nx, nz, landWalkLimit());
+        return { x: ce.x, z: ce.z };
+      }
+      var cw = clampRadialPoint(nx, nz, swimLimit());
+      if (cw.hit) edgeToast("游得太远啦，回岸边休息一下吧～");
+      return { x: cw.x, z: cw.z };
+    }
+    var walkLim = landWalkLimit();
+    var c3 = clampRadialPoint(nx, nz, walkLim);
+    if (c3.hit) {
+      if (mounted && !(caps && caps.swim)) waterBlockToast();
+      else edgeToast("到岛的边缘啦，回去继续探索吧～");
+    }
+    var tx = c3.x, tz = c3.z;
+    if (mounted) {
+      if (inWaterNow(tx, tz)) {
+        if (caps.swim) {
+          /* v160b：入水自动游水时给出准确提示；不会游泳的龙只在尝试入水时提示 */
+          setAvatarMode("swim", false);
+          return { x: tx, z: tz };
+        }
+        waterBlockToast();
+        return null;
+      }
+      return { x: tx, z: tz };
+    }
+    return { x: tx, z: tz };
+  }
   function tick(dt) {
     if (!state) return;
     if (!pausedUI) {
@@ -28303,49 +29720,275 @@
       if (keys.right) sx += 1;
       if (keys.up) sy -= 1;
       if (keys.down) sy += 1;
-      if (stick.active && stick.mag > 0.08) { sx = stick.x * stick.mag; sy = stick.y * stick.mag; }
+      var keyMove = !!(keys.left || keys.right || keys.up || keys.down);
+      var dX = 0, dY = 0, mag = 0;
+      if (keyMove) {
+        var kl = Math.sqrt(sx * sx + sy * sy) || 1;
+        dX = sx / kl; dY = sy / kl; mag = keys.sprint ? 1 : 0.86;
+      } else if (stick.active && stick.mag > 0.08) {
+        dX = stick.x; dY = stick.y; mag = stick.mag;
+      }
+      var movingInput = mag > 0.08;
+      if (movingInput) {
+        if (keyMove) { avatar.sprinting = !!keys.sprint; avatar.sprintT = 0; }
+        else if (mag > 0.72) { avatar.sprintT += dt; if (avatar.sprintT >= 1.2) avatar.sprinting = true; }
+        else { avatar.sprintT = 0; avatar.sprinting = false; }
+      } else { avatar.sprintT = 0; avatar.sprinting = false; }
+      var MS = moveSpeeds();
+      var speeds;
+      if (avatar.mounted) speeds = MS.mount[avatar.mode] || MS.mount.land;
+      else if (avatar.humanSwim) speeds = HUMAN_SWIM_SPEEDS;
+      else speeds = MS.human;
+      var bootsMul = (!avatar.mounted && !avatar.humanSwim && owned("boots")) ? 1.15 : 1;
+      var gait = "idle", spd = 0;
+      if (movingInput) {
+        if (avatar.sprinting) { gait = "sprint"; spd = (speeds.sprint || 4) * bootsMul; }
+        else if (mag > 0.72) { gait = "run"; spd = (speeds.run || 3.5) * bootsMul; }
+        else if (mag > 0.35) { gait = "walk"; spd = (speeds.walk || 2.2) * bootsMul; }
+        else { gait = "stroll"; spd = (speeds.walk || 2.2) * (avatar.mounted ? 0.72 : 0.66) * bootsMul; }
+        if (avatar.humanSwim) spd *= 0.85;
+      }
+      avatar.gait = gait; avatar.speed = spd; avatar.moving = movingInput; avatar.inputMag = mag;
       var moving = false;
-      if (Math.abs(sx) + Math.abs(sy) > 0.08) {
-        var yaw = (view3d && view3d.rig) ? view3d.rig.yaw : 0;
-        var ax = Math.cos(yaw) * sx + Math.sin(yaw) * sy;
-        var az = -Math.sin(yaw) * sx + Math.cos(yaw) * sy;
+      if (movingInput && spd > 0) {
+        var yawCam = (view3d && view3d.rig) ? view3d.rig.yaw : 0;
+        var ax = Math.cos(yawCam) * dX + Math.sin(yawCam) * dY;
+        var az = -Math.sin(yawCam) * dX + Math.cos(yawCam) * dY;
         var len = Math.sqrt(ax * ax + az * az) || 1;
-        var sp = playerSpeed() * Math.min(1, len) * dt;
-        var nx = (state.px || 0) + (ax / len) * sp;
-        var nz = (state.pz || 0) + (az / len) * sp;
-        var rr = Math.sqrt(nx * nx + nz * nz);
-        var lim1 = worldLimit();
-        if (rr > lim1) { nx = nx / rr * lim1; nz = nz / rr * lim1; }
-        state.px = nx; state.pz = nz; moving = true;
-        if (playerObj) {
-          var tyaw = Math.atan2(ax, az);
-          var cur = nearNum(playerObj.rotation.y) ? playerObj.rotation.y : tyaw;
-          var diff = tyaw - cur;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
-          playerObj.rotation.y = cur + diff * Math.min(1, dt * 12);
+        ax /= len; az /= len;
+        var nx = (Number(state.px) || 0) + ax * spd * dt;
+        var nz = (Number(state.pz) || 0) + az * spd * dt;
+        var moved = moveAvatarStep(nx, nz);
+        if (moved) {
+          state.px = moved.x; state.pz = moved.z; moving = true;
+          avatar.yaw = Math.atan2(ax, az);
+          if (playerObj) {
+            var curY = nearNum(playerObj.rotation.y) ? playerObj.rotation.y : avatar.yaw;
+            var dyaw = avatar.yaw - curY;
+            while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+            while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+            playerObj.rotation.y = curY + dyaw * Math.min(1, dt * 12);
+          }
         }
       }
-      if (playerObj && view3d) {
-        playerObj.position.set(Number(state.px) || 0, groundY(Number(state.px) || 0, Number(state.pz) || 0), Number(state.pz) || 0);
-        window.G3D.animateDino(playerObj, view3d.t, moving, moving ? 1 : 0.5);
+      if (!avatar.mounted) {
+        var wasHumanSwim = avatar.humanSwim;
+        avatar.humanSwim = inWaterNow(Number(state.px) || 0, Number(state.pz) || 0);
+        if (avatar.humanSwim && !wasHumanSwim) msg("🌊 下水游起来啦！点「🛟 上岸」回陆地");
+        if (avatar.humanSwim && avatar.jumpActive) { avatar.jumpActive = false; avatar.jumpY = 0; avatar.jumpVy = 0; }
+      }
+      if (avatar.jumpActive) {
+        avatar.jumpVy -= 20 * dt;
+        avatar.jumpY += avatar.jumpVy * dt;
+        if (avatar.jumpY <= 0) { avatar.jumpY = 0; avatar.jumpActive = false; avatar.jumpVy = 0; avatar.landSquash = 0.16; }
+      }
+      if (avatar.landSquash > 0) avatar.landSquash = Math.max(0, avatar.landSquash - dt);
+      if (avatar.mounted) avatar.anim = "ride";
+      else if (avatar.humanSwim) avatar.anim = "swim";
+      else if (avatar.jumpActive) avatar.anim = "jump";
+      else if (!moving) avatar.anim = "idle";
+      else avatar.anim = avatar.gait;
+      var rig = (view3d && view3d.rig) ? view3d.rig : null;
+      var isFly = !!(avatar.mounted && avatar.mode === "fly");
+      if (isFly !== avatar._wasFly) {
+        if (isFly) { if (rig) avatar.flyResume = rig.dist; }
+        else if (avatar.flyResume != null) { avatar.camReturn = avatar.flyResume; avatar.flyResume = null; }
+        avatar._wasFly = isFly;
+      }
+      var isSpr = !!(avatar.sprinting && moving && (!avatar.mounted || avatar.mode === "land"));
+      if (isSpr !== avatar._wasSprint) {
+        if (isSpr) { if (rig) avatar.sprintResume = rig.dist; }
+        else if (avatar.sprintResume != null) { avatar.camReturn = avatar.sprintResume; avatar.sprintResume = null; }
+        avatar._wasSprint = isSpr;
+      }
+      if (rig) {
+        if (isFly) rig.pitch = clamp(rig.pitch, 0.22, 0.9);
+        else rig.pitch = clamp(rig.pitch, 0.06, 1.12);
       }
       if (view3d) view3d.moving = moving;
       if (moving) { moveSaveAcc += dt; if (moveSaveAcc >= 1.6) { moveSaveAcc = 0; save(); } }
+      avatar.animT += dt;
       updateGhost();
       evtAcc += dt;
       if (evtAcc >= 0.5) { evtAcc = 0; stepWorldEvents(); }
       exploreDiscovery();
       if (!pausedUI) stepCrisis(dt);
+      updateAvatarHud();
     }
     updateTarget();
+  }
+  function bindAltHold(btn, dir) {
+    if (!btn || !btn.addEventListener) return;
+    addEv(btn, "pointerdown", function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (!state || pausedUI) return;
+      startAltHold(dir);
+    });
+    addEv(btn, "pointerup", stopAltHold);
+    addEv(btn, "pointercancel", stopAltHold);
+    addEv(btn, "pointerleave", stopAltHold);
+    addEv(window, "pointerup", stopAltHold);
+    addEv(window, "pointercancel", stopAltHold);
+  }
+  function updateAvatarVisuals(dt, t) {
+    if (!playerObj || !state || !view3d) return;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var gy = groundY(px, pz);
+    var rootY = gy + avatar.jumpY;
+    if (avatar.mounted) {
+      if (avatar.mode === "fly") rootY = gy + avatar.alt;
+      else if (avatar.mode === "swim") {
+        var sc = (mountObj && mountObj.scale) ? (mountObj.scale.x || 0.96) : 0.96;
+        rootY = waterSurfaceY(px, pz) - 0.72 * Math.max(0.7, sc);
+      }
+    } else if (avatar.humanSwim) {
+      rootY = waterSurfaceY(px, pz) - 0.46;
+    }
+    if (!nearNum(playerObj.rotation.y)) playerObj.rotation.y = avatar.yaw || 0;
+    playerObj.position.set(px, rootY, pz);
+    if (mountObj) {
+      mountObj.position.set(0, 0, 0);
+      if (window.G3D && window.G3D.animateDino) {
+        var spdParam = avatar.mode === "fly" ? 1.25 : (avatar.mode === "swim" ? 0.55 : (avatar.sprinting ? 1.35 : 0.95));
+        window.G3D.animateDino(mountObj, t, !!(avatar.moving && !pausedUI), avatar.moving ? spdParam : 0.45);
+      }
+    }
+    if (humanObj && humanObj.parent === playerObj) humanObj.position.set(0, 0, 0);
+    updateHumanPose(dt);
+    if (avatarRing) {
+      var landLike = avatar.mounted ? avatar.mode === "land" : !avatar.humanSwim;
+      avatarRing.visible = !!landLike;
+      if (landLike) {
+        avatarRing.position.set(px, gy + 0.08, pz);
+        var rs = avatar.jumpActive ? 0.86 : 1;
+        avatarRing.scale.set(rs, rs, rs);
+      }
+    }
+    if (avatarShadow) {
+      var shadowOn = avatar.mounted ? avatar.mode !== "swim" : !avatar.humanSwim;
+      avatarShadow.visible = !!shadowOn;
+      if (shadowOn) {
+        var hgt = (avatar.mounted && avatar.mode === "fly") ? avatar.alt : (avatar.jumpActive ? avatar.jumpY : 0);
+        var scl = clamp(1 - hgt * 0.035, 0.45, 1);
+        avatarShadow.position.set(px, gy + 0.04, pz);
+        avatarShadow.scale.setScalar(scl);
+        avatarShadow.material.opacity = 0.26 * clamp(1 - hgt * 0.04, 0.25, 1);
+      }
+    }
+    if (playerWindFx) {
+      var windOn = !pausedUI && ((avatar.sprinting && avatar.moving && (!avatar.mounted || avatar.mode === "land")) || (avatar.mounted && avatar.mode === "fly" && avatar.moving));
+      playerWindFx.visible = !!windOn;
+      if (windOn) {
+        var wy = rootY + (avatar.mounted ? 1.45 : 0.82);
+        playerWindFx.position.set(px, wy, pz);
+        playerWindFx.rotation.y = playerObj.rotation.y;
+        for (var wi = 0; wi < playerWindFx.children.length; wi++) {
+          var wm = playerWindFx.children[wi];
+          wm.position.z = -0.9 - (wi % 2) * 0.45 - ((t * 3.2 + wi * 0.7) % 1.2);
+        }
+      }
+    }
+    if (avatarWaterFx) {
+      var waterOn = avatar.mounted ? avatar.mode === "swim" : avatar.humanSwim;
+      avatarWaterFx.visible = !!waterOn;
+      if (waterOn) {
+        avatarWaterFx.position.set(px, waterSurfaceY(px, pz) + 0.03, pz);
+        var pulse = (t * 2.2) % 1;
+        var wu = avatarWaterFx.userData;
+        if (wu) {
+          if (wu.ring) { wu.ring.scale.setScalar(0.8 + pulse * 0.6); }
+          if (wu.ring2) { wu.ring2.scale.setScalar(1.0 + pulse * 0.4); }
+          if (wu.ring && wu.ring.material) wu.ring.material.opacity = 0.55 * (1 - pulse * 0.6);
+        }
+        avatarWaterFx.rotation.y = t * 0.3;
+      }
+    }
+    if (mythFx) {
+      var showM = !!(avatar.mounted && avatar.caps.myth);
+      mythFx.visible = showM;
+      if (showM) {
+        var mu = mythFx.userData;
+        if (mu) {
+          var isLand = avatar.mode === "land", isFly = avatar.mode === "fly", isSwim = avatar.mode === "swim";
+          if (mu.landRing) {
+            mu.landRing.visible = isLand;
+            if (isLand) {
+              mu.landRing.rotation.z = t * 0.55;
+              mu.landRing.scale.setScalar(1 + Math.sin(t * 2.6) * 0.05);
+              if (mu.landRing.material) mu.landRing.material.opacity = 0.82 + Math.sin(t * 3) * 0.13;
+            }
+          }
+          if (mu.landRing2) {
+            mu.landRing2.visible = isLand;
+            if (isLand) {
+              mu.landRing2.rotation.z = -t * 0.85;
+              mu.landRing2.scale.setScalar(1 + Math.sin(t * 3.1 + 1) * 0.06);
+              if (mu.landRing2.material) mu.landRing2.material.opacity = 0.80 + Math.sin(t * 3.4 + 0.8) * 0.12;
+            }
+          }
+          if (mu.flyTrail) {
+            mu.flyTrail.visible = isFly;
+            if (isFly) {
+              for (var fi = 0; fi < mu.flyTrail.children.length; fi++) {
+                var fw = mu.flyTrail.children[fi], fu = fw.userData || {};
+                var ph = fu.phase || 0;
+                if (fu.ring) {
+                  fw.position.set(0, 0.14 + Math.sin(t * 2.4 + ph) * 0.03, 0);
+                  fw.scale.setScalar(1 + Math.sin(t * 2.8 + ph) * 0.06);
+                  if (fw.material) fw.material.opacity = (fu.baseO || 0.6) * (0.72 + 0.28 * Math.sin(t * 3.1 + ph));
+                  continue;
+                }
+                var drift = ((t * (fu.streak ? 1.6 : 0.72) + ph) % 1 + 1) % 1;
+                fw.position.z = (fu.baseZ || 0) + (fu.streak ? -drift * (fu.sway || 2.2) : -drift * 1.0);
+                var ny = (fu.baseY || 0) + Math.sin(t * 2.2 + ph) * 0.07;
+                var minTrailY = -(Number(avatar.alt) || 4.5) + 0.45;
+                if (ny < minTrailY) ny = minTrailY;
+                fw.position.y = ny;
+                fw.position.x = (fu.baseX || 0) + Math.sin(t * 1.7 + ph * 1.3) * 0.08;
+                if (fw.material) fw.material.opacity = (fu.baseO || 0.6) * (0.58 + 0.42 * Math.sin(Math.PI * Math.min(1, Math.max(0, drift + 0.08))));
+              }
+            }
+          }
+          if (mu.swimRing) {
+            mu.swimRing.visible = isSwim;
+            if (isSwim) {
+              mu.swimRing.rotation.z = -t * 0.7;
+              mu.swimRing.scale.setScalar(1 + Math.sin(t * 3.2) * 0.055);
+              if (mu.swimRing.material) mu.swimRing.material.opacity = 0.86 + Math.sin(t * 4) * 0.11;
+            }
+          }
+          if (mu.swimRing2) {
+            mu.swimRing2.visible = isSwim;
+            if (isSwim) {
+              mu.swimRing2.rotation.z = t * 0.9;
+              mu.swimRing2.scale.setScalar(1 + Math.cos(t * 3.6) * 0.06);
+              if (mu.swimRing2.material) mu.swimRing2.material.opacity = 0.78 + Math.cos(t * 4.4) * 0.12;
+            }
+          }
+        }
+      }
+    }
+    var rig = view3d.rig;
+    if (rig) {
+      var k = 1 - Math.exp(-3 * dt);
+      if (avatar.mounted && avatar.mode === "fly") {
+        rig.dist = rig.dist + (24 - rig.dist) * k;
+      } else if (avatar.sprinting && avatar.moving && (!avatar.mounted || avatar.mode === "land")) {
+        rig.dist = rig.dist + (Math.min(rig.maxDist || 28, 18.4) - rig.dist) * k;
+      } else if (!avatar.mounted && avatar.moving && avatar.gait === "run") {
+        /* v160b：步行放大后，奔跑时镜头略拉远到约 17.2，仍能读清人物与前方路 */
+        rig.dist = rig.dist + (17.2 - rig.dist) * k * 0.4;
+      } else if (avatar.camReturn != null) {
+        rig.dist = rig.dist + (avatar.camReturn - rig.dist) * k;
+        if (Math.abs(rig.dist - avatar.camReturn) < 0.12) avatar.camReturn = null;
+      }
+    }
   }
   function render3D(dt) {
     if (!view3d || !view3d.view || !window.G3D) return;
     view3d.t += dt;
     var t = view3d.t;
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
-    if (playerObj && pausedUI) window.G3D.animateDino(playerObj, t, false, 0.5);
     wildAnim.forEach(function (o) {
       var w = wildById(o.wildId);
       var moving = false;
@@ -28367,6 +30010,7 @@
       window.G3D.animateDino(o.mesh, t + o.phase, moving, moving ? 0.9 : 0.45);
     });
     tamedAnim.forEach(function (o) {
+      if (o.hidden) return;
       window.G3D.animateDino(o.mesh, t + o.phase, false, 0.4);
     });
     eggAnim.forEach(function (o) {
@@ -28411,8 +30055,13 @@
       var hb = (highlight.userData && highlight.userData.base) ? highlight.userData.base : 1;
       highlight.scale.set(hs * hb, hs * hb, hs * hb);
     }
+    updateAvatarVisuals(dt || 0.016, t);
+    updateWaterWorldFx(dt || 0.016, t);
     if (view3d.rig) {
-      view3d.rig.setTarget(px, groundY(px, pz) + 1.25, pz);
+      var focusOff = avatar.mounted ? 1.55 : 0.95;
+      if (avatar.mounted && avatar.mode === "fly") focusOff = 1.35;
+      var playerY = playerObj ? playerObj.position.y : groundY(px, pz);
+      view3d.rig.setTarget(px, playerY + focusOff, pz);
       view3d.rig.update(dt || 0.016);
     }
     if (view3d.clouds) view3d.clouds.rotation.y = t * 0.0025;
@@ -28475,9 +30124,12 @@
     if (!state || pausedUI) return;
     var C = CORE();
     if (buildMode) { placeBuild(); return; }
+    if (avatar.mounted) { mountAction(); return; }
     if (crisisThreat) { openCourageQuestion(); return; }
+    if (avatar.humanSwim) { shoreUpHuman(); return; }
     var t = currentTarget;
     if (!t) return;
+    if (t.kind === "mount") { tryMountTamed(t.obj); return; }
     if (t.kind === "worldBuilding") { openWorldBuildingPanel(t.obj); return; }
     if (t.kind === "event") { openEventPanel(t.obj); return; }
     if (t.kind === "realm") { openRealmPanel(t.obj); return; }
@@ -28910,23 +30562,31 @@
     msg("回到走路模式，继续探索吧～");
   }
   function toggleBuild() {
+    if (avatar.mounted) { msg("先下坐骑"); return; }
     if (window.SFX && SFX.click) SFX.click();
     if (buildMode) exitBuildMode();
     else openBuildPanel();
   }
   function updateModeUI() {
     var ico = $("sbModeIco"), txt = $("sbModeTxt"), bar = $("sbBuildBar"), bn = $("sbBuildName");
-    if (ico) ico.textContent = buildMode ? "🏗️" : "🚶";
-    if (txt) txt.textContent = buildMode ? "建造" : "走路";
-    var mb = $("sbMode");
-    if (mb && mb.setAttribute) mb.setAttribute("aria-label", buildMode ? "退出建造模式，回到走路" : "打开建造面板，选择建筑部件");
-    if (bar) bar.hidden = !buildMode;
-    if (bn) bn.textContent = buildMode && buildPiece ? pieceIcon(pieceById(buildPiece)) + " " + pieceName(pieceById(buildPiece)) : "";
+    var mb = $("sbMode"), mounted = avatar.mounted;
+    if (mounted) {
+      if (ico) ico.textContent = "🐎";
+      if (txt) txt.textContent = "下马";
+      if (mb && mb.setAttribute) mb.setAttribute("aria-label", "下坐骑");
+    } else {
+      if (ico) ico.textContent = buildMode ? "🏗️" : "🚶";
+      if (txt) txt.textContent = buildMode ? "建造" : "走路";
+      if (mb && mb.setAttribute) mb.setAttribute("aria-label", buildMode ? "退出建造模式，回到走路" : "打开建造面板，选择建筑部件");
+    }
+    if (bar) bar.hidden = !buildMode || mounted;
+    if (bn) bn.textContent = buildMode && !mounted && buildPiece ? pieceIcon(pieceById(buildPiece)) + " " + pieceName(pieceById(buildPiece)) : "";
     var vp = $("sbViewport");
-    if (vp && vp.classList) { if (buildMode) vp.classList.add("build-on"); else vp.classList.remove("build-on"); }
+    if (vp && vp.classList) { if (buildMode && !mounted) vp.classList.add("build-on"); else vp.classList.remove("build-on"); }
     refreshActionBtn();
     updateAlert();
     updateGhost();
+    updateAvatarHud();
   }
 
   /* ---------- 牧场 / 繁殖 ---------- */
@@ -28991,6 +30651,42 @@
     if (!out.length) out = fallbackBreedEntries();
     return out;
   }
+  function mountCandidateRowsHTML() {
+    var cands = mountCandidatesList();
+    return cands.map(function (c) {
+      var here = !!(avatar.mounted && avatar.speciesId === c.speciesId);
+      var ico = c.caps.myth ? "✨" : (c.plan === "pter" ? "🪽" : (c.plan === "spin" ? "🌊" : "🦕"));
+      var badges = '<span class="tag">陆</span>' + (c.caps.fly ? '<span class="tag fly">🪽飞</span>' : '') + (c.caps.swim ? '<span class="tag swim">🌊游</span>' : '') + (c.caps.myth ? '<span class="tag myth">✨神兽</span>' : '');
+      var src = c.source === "tamed" ? "牧场伙伴" : "图鉴神兽";
+      var capTxt = c.caps.myth ? "陆 / 飞 / 游 三形态变身" : (c.caps.fly ? "陆行 + 飞行（可起飞）" : (c.caps.swim ? "陆行 + 游水（进湖自动游）" : "陆行"));
+      var btn = here ? '<button class="ghost" disabled>骑乘中</button>' : ('<button data-ride="' + esc(c.speciesId) + '"' + (isMountAllowed() ? '' : ' disabled') + '>🐎 ' + (avatar.mounted ? "换乘" : "骑乘") + '</button>');
+      return '<div class="sb-row sb-mount-row"><span class="ico">' + ico + '</span><div class="info"><b>' + esc(c.name || c.speciesId) + ' ' + badges + '</b><small>' + esc(src) + " · " + capTxt + "</small></div>" + btn + "</div>";
+    }).join("");
+  }
+  function bindMountRideEvents() {
+    Array.prototype.forEach.call(document.querySelectorAll("#sbStage [data-ride]"), function (btn) {
+      btn.addEventListener("click", function () {
+        if (window.SFX) SFX.click();
+        var sid = btn.getAttribute("data-ride");
+        if (!isMountAllowed()) { msg("家长已关闭骑乘与飞行"); return; }
+        closeSheet();
+        mountSpecies(sid, null, {});
+      });
+    });
+  }
+  function openMountSheet() {
+    if (!state || pausedUI) return;
+    var cands = mountCandidatesList();
+    var rows = mountCandidateRowsHTML();
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>🐎 坐骑（' + cands.length + '）</h3><button id="sbSheetClose">关闭</button></div>' +
+      (isMountAllowed() ? "" : '<div class="sb-reason">家长已关闭骑乘与飞行，可在家长面板重新开启。</div>') +
+      (rows ? '<div class="sb-list sb-mount-list">' + rows + "</div>" : '<div class="sb-empty">' + MOUNT_EMPTY_TEXT + "</div>") +
+      '<div class="sb3d-tip" style="margin-top:8px">点「🐎 骑乘 / 换乘」直接上马；骑乘中右上角「🐎」可下马，右下情境键会变成起飞 / 降落 / 变身游水 / 上岸。</div>'
+    );
+    bind("sbSheetClose", closeSheet);
+    bindMountRideEvents();
+  }
   function ranchHTML() {
     var tamed = tamedList();
     var trows = tamed.map(function (t) {
@@ -29012,14 +30708,20 @@
       return '<div class="sb-row"><span class="ico">' + (sp.emoji || "🦕") + '</span><div class="info"><b>' + esc(e.name || sp.name || e.speciesId) + " ×" + (e.count != null ? e.count : 0) + "</b><small>" + esc(status) + '</small><small class="cost">配对消耗 2 颗 🫐 莓果，蛋 15 秒后可以孵化</small></div>' +
         (e.ready ? '<button data-breed="' + esc(e.speciesId) + '">配对繁殖</button>' : '<button class="ghost" disabled>还没准备好</button>') + "</div>";
     }).join("");
-    return '<div class="sb-sheet-head" style="margin:2px 0"><h3 style="font-size:15px">🦕 已驯养的恐龙（' + tamed.length + "）</h3></div>" +
+    var cands = mountCandidatesList();
+    var rideRows = mountCandidateRowsHTML();
+    return '<div class="sb-sheet-head" style="margin:2px 0"><h3 style="font-size:15px">🐎 坐骑（' + cands.length + '）</h3></div>' +
+      (rideRows ? '<div class="sb-list sb-mount-list">' + rideRows + "</div>" : '<div class="sb-empty">' + MOUNT_EMPTY_TEXT + "</div>") +
+      (isMountAllowed() ? "" : '<div class="sb-reason">家长已关闭骑乘与飞行，可在家长面板重新开启。</div>') +
+      '<div class="sb-sheet-head" style="margin:10px 0 2px"><h3 style="font-size:15px">🦕 已驯养的恐龙（' + tamed.length + '）</h3></div>' +
       (trows ? '<div class="sb-list">' + trows + "</div>" : '<div class="sb-empty">还没有伙伴～去 3D 小岛靠近野生恐龙，点「认识恐龙」吧。</div>') +
-      '<div class="sb-sheet-head" style="margin:10px 0 2px"><h3 style="font-size:15px">🥚 窝里的蛋（' + eggs.length + "）</h3></div>" +
+      '<div class="sb-sheet-head" style="margin:10px 0 2px"><h3 style="font-size:15px">🥚 窝里的蛋（' + eggs.length + '）</h3></div>' +
       (erows ? '<div class="sb-list">' + erows + "</div>" : '<div class="sb-empty">还没有蛋：同种 2 只 + 🪺 恐龙窝 + 2 颗莓果就能配对繁殖。</div>') +
       '<div class="sb-sheet-head" style="margin:10px 0 2px"><h3 style="font-size:15px">💞 配对繁殖</h3></div>' +
       (brows ? '<div class="sb-list">' + brows + "</div>" : '<div class="sb-empty">驯养同种恐龙 2 只后，这里会出现配对按钮。</div>');
   }
   function bindRanchEvents() {
+    bindMountRideEvents();
     Array.prototype.forEach.call(document.querySelectorAll("#sbStage [data-breed]"), function (btn) {
       btn.addEventListener("click", function () {
         if (window.SFX) SFX.click();
@@ -29152,7 +30854,7 @@
     openSheetHTML(
       '<div class="sb-sheet-head"><h3>🎉 认识成功！</h3><button id="sbSheetClose">关闭</button></div>' +
       '<div class="sb-eq"><span>👋 ' + esc(nm) + ' 愿意跟你做朋友了</span></div>' +
-      '<div class="sb-text">它已经住进你的牧场啦（现在有 ' + tamedCount + " 只伙伴）。同种 2 只 + 恐龙窝 + 2 颗莓果，就能在牧场配对孵宝宝。</div>" +
+      '<div class="sb-text">它已经住进你的牧场啦（现在有 ' + tamedCount + " 只伙伴）。同种 2 只 + 恐龙窝 + 2 颗莓果，就能在牧场配对孵宝宝；长大后去 🎒 → 牧场「🐎 坐骑」就能骑上它！</div>" +
       (first ? '<div class="sb-fb">🦕 已收录进恐龙图鉴！</div>' : "") +
       '<div class="sb-sheet-foot"><button class="blue" id="sbTameOk">收下新伙伴</button></div>'
     );
@@ -29190,6 +30892,7 @@
     if (phase === "chase") text = "⚠️ " + nm + "在追你！跑回淡金安心圈，或点右下「🛡️ 勇气题」";
     else text = "❓ " + nm + "盯上你了…快跑回淡金安心圈，或准备「🛡️ 勇气题」";
     if (buildMode && phase === "chase") text = "⚠️ " + nm + "在追你！先退出建造，跑回淡金安心圈，或点右下「🛡️ 勇气题」";
+    if (avatar.mounted) text = phase === "chase" ? ("⚠️ " + nm + "在追你！快骑回淡金安心圈，或按右上「🐎 下马」再答勇气题") : ("❓ " + nm + "盯上你了…快回淡金安心圈，或按右上「🐎 下马」准备勇气题");
     var cls = "sb3d-alert " + (phase === "chase" ? "chase" : "warn");
     if (el.className !== cls) el.className = cls;
     if (crisisAlertText !== text) { el.textContent = text; crisisAlertText = text; }
@@ -30002,12 +31705,12 @@
 
   /* ---------- 引导 ---------- */
   var GUIDE_STEPS = [
-    ["🌍", "恐龙大世界：营地 5 个建筑", "营地周围有学院屋、训练场、孵化园、故事剧场、玩法广场——所有玩法都从这里进！退出会回到大世界原地；顶部「🏕️ 回家」随时回来。看左上小地图或 🎒 → 🗺️ 地图找方向。"],
-    ["🌀", "6 个地标秘境", "岛上有 6 个神秘地标：走近会听故事、得 1⭐ 并盖章；卡片里的探索小问选做，只加经验。再靠近已发现地标，点「🌀 进入秘境」挑战主题玩法，首次通关得经验和材料（不发星）。"],
-    ["✨", "偶遇随机事件", "岛上偶尔出现的随机事件——流星宝箱、迷路小恐龙等：可做可不做，答对得经验和材料，不发星；2–3 分钟后会自己离开，不追人、不催你。"],
-    ["🪓", "采集与建造", "空手也能砍树/采石/采莓/挖化石；工坊第一次做新配方做一道算术题，学会再做不用答题。建造 4 面墙 + 屋顶 + 地板就是小屋（落成算周长），农田种莓果 20 秒成熟。"],
-    ["🦕", "认识恐龙与牧场", "靠近野龙点「认识恐龙」，答对亲近 +1，石矛少答 1 题；同种 2 只 + 恐龙窝 + 2 颗莓果可在牧场配对孵蛋。"],
-    ["🌈", "安心圈与勇气题", "只有 2 只凶猛恐龙会巡逻：看到「❓」预警就跑回淡金安心圈；被撞只掉 1 颗莓果或木头，8 秒内捡回；点「🛡️ 勇气题」答对能吓退它（石矛多一次重试）。没有倒计时、不会失败。"]
+    ["🌍", "恐龙大世界：营地 5 个建筑", "营地里学院屋、训练场、孵化园、故事剧场、玩法广场通向所有玩法；退出会回到大世界原地，顶部「🏕️ 回家」随时回来。看左上小地图或 🎒 → 🗺️ 地图找方向。"],
+    ["🕹️", "散步 / 奔跑 / 冲刺 / 跳跃", "左下摇杆轻推=散步、中推=行走、推满=奔跑，推满 1.2 秒自动冲刺（镜头拉远+风线）；点 🦘 或按空格跳；键盘 WASD + Shift 冲刺。"],
+    ["🐎", "恐龙坐骑与飞行 / 游水", "点右上「🐎 坐骑」或去牧场，直接骑上成年龙 / 已唤醒的神兽；翼龙按「🪽 起飞」/「🛬 降落」，会游的龙走进水里自动游；神兽陆行点「🪽 起飞」，飞到水面上方点「🌊 变身游水」，游水点「🛟 上岸」。右上「🐎」随时下马，家长面板可关闭骑乘与飞行。"],
+    ["🌀", "6 个地标秘境", "走近 6 个神秘地标听故事、得 1⭐ 并盖章；卡片里的探索小问选做，只加经验；已发现地标再靠近点「🌀 进入秘境」，首次通关得经验和材料（不发星）。"],
+    ["🏫", "随机事件与采集建造", "岛上偶尔出现随机事件，可做可不做，答对得经验和材料不发星；砍树采石采莓挖化石，工坊首次答题，建造小屋/农田，驯服野龙与牧场孵蛋。"],
+    ["🌈", "安心圈与勇气题", "凶龙看到「❓」预警就跑回淡金安心圈；被撞只掉 1 颗莓果或木头，8 秒内捡回；「🛡️ 勇气题」答对能吓退它（石矛多一次重试）。没有倒计时、不会失败。"]
   ];
   function showGuide() {
     openSheetHTML(
@@ -30034,6 +31737,7 @@
       if (load) { load.style.display = "flex"; load.textContent = "当前设备不支持 3D 画面：仍可点右上角 🎒 做物品/工坊/牧场/看地图，点 🏗️ 建造面板可以拆除；更完整的 3D 小岛需要支持 WebGL 的浏览器。"; }
       var hint = $("sbHint");
       if (hint) hint.textContent = "3D 画面不可用（降级模式）";
+      try { restoreAvatarMount(); } catch (eM) {}
     } else {
       if (load) load.style.display = "none";
       try { syncEntities(); } catch (e2) {}
@@ -30089,16 +31793,21 @@
           '<div class="sb3d-alert" id="sbAlert" hidden></div>' +
           '<div class="sb3d-side">' +
             '<button id="sbPack" aria-label="打开背包、工坊与牧场"><i>🎒</i><span>背包</span></button>' +
+            '<button id="sbMount" aria-label="打开坐骑列表：上马或换乘"><i>🐎</i><span>坐骑</span></button>' +
             '<button id="sbMode" aria-label="切换走路或建造模式"><i id="sbModeIco">🚶</i><span id="sbModeTxt">走路</span></button>' +
           "</div>" +
           '<div class="sb3d-buildbar" id="sbBuildBar" hidden><b id="sbBuildName"></b><button id="sbRemoveNear" class="danger">🧹拆除最近</button><button id="sbExitBuild">退出建造</button></div>' +
           '<div class="sb3d-stick" id="sbStick"><div class="sb3d-stick-ring"></div><div class="sb3d-knob" id="sbKnob"></div><div class="sb3d-stick-hint">拖动</div></div>' +
+          '<div class="sb3d-gait" id="sbGait">🧍 待机</div>' +
           '<button class="sb3d-act" id="sbAct" hidden><span class="ico" id="sbActIco">🎁</span><span class="txt" id="sbActTxt">互动</span></button>' +
+          '<button class="sb3d-jump" id="sbJump" type="button" aria-label="跳跃"><span class="ico">🦘</span><span class="txt">跳</span></button>' +
+          '<button class="sb3d-altbtn" id="sbAltUp" type="button" aria-label="升高" hidden>▲</button>' +
+          '<button class="sb3d-altbtn" id="sbAltDown" type="button" aria-label="降低" hidden>▼</button>' +
           '<div class="sb3d-pop" id="sbPop"></div>' +
-          '<div class="sb3d-hint" id="sbHint">摇杆走路 · 拖屏转视角 · 靠近目标有金圈</div>' +
+          '<div class="sb3d-hint" id="sbHint">摇杆轻推散步 · 推满奔跑 · 🦘跳 · 拖屏转视角</div>' +
         "</div>" +
         '<div class="sb3d-msg" id="sbMsg"></div>' +
-        '<div class="sb3d-tip">🏫 营地 5 个建筑通向所有玩法 · 🌀 6 个地标秘境 · ✨ 随机事件可做可不做 · 没有倒计时、不会失败～</div>' +
+        '<div class="sb3d-tip">🏫 营地 5 个建筑通玩法 · 🌀 地标秘境 · ✨ 事件可做可不做 · 右上「🐎 坐骑」/ 🐎 驯服龙当坐骑（翼龙会飞/水龙会游/神兽三形态）· 没有倒计时～</div>' +
         '<div class="sb-stage" id="sbStage"></div>' +
       "</div>";
     bind("sbBack", function () {
@@ -30109,8 +31818,15 @@
     });
     bind("sbHow", showGuide);
     bind("sbPack", function () { if (!pausedUI) openPack(sheetTab || "items"); });
-    bind("sbMode", toggleBuild);
+    bind("sbMount", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openMountSheet(); });
+    bind("sbMode", function () {
+      if (avatar.mounted) { if (window.SFX) { try { SFX.click(); } catch (e) {} } dismountMount(); return; }
+      toggleBuild();
+    });
     bind("sbAct", function () { if (window.SFX) SFX.click(); doInteract(); });
+    bind("sbJump", function () { requestJump(); });
+    bindAltHold($("sbAltUp"), 1);
+    bindAltHold($("sbAltDown"), -1);
     bind("sbRemoveNear", removeNearestBuilding);
     bind("sbExitBuild", exitBuildMode);
     bindStick($("sbStick"));
@@ -30141,6 +31857,8 @@
     clearMiniMap();
     miniAcc = 0; evtAcc = 0; eventLabelKey = "";
     nodesCache = null; nodesCacheSeed = null;
+    stopAltHold();
+    resetAvatarFields();
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
     removeEvs();
     resetStick();
@@ -30159,6 +31877,37 @@
   }
   function stop() { stopAll(); }
   function setApp(a) { App = a; S = (a && a.Store) || window.Store; }
+  function avatarMountInfo() {
+    var cands = mountCandidatesList();
+    return {
+      mounted: !!avatar.mounted, speciesId: avatar.speciesId, name: avatar.name, mode: avatar.mode, caps: avatar.caps,
+      alt: avatar.alt, tamedId: avatar.tamedId, allowed: isMountAllowed(),
+      candidates: cands.map(function (c) { return { speciesId: c.speciesId, name: c.name, plan: c.plan, caps: c.caps, source: c.source }; })
+    };
+  }
+  function avatarStateInfo() {
+    return {
+      px: state ? state.px : 0, pz: state ? state.pz : 0, mounted: !!avatar.mounted, speciesId: avatar.speciesId, mode: avatar.mode,
+      gait: avatar.gait, anim: avatar.anim, alt: avatar.alt, jumpY: avatar.jumpY, jumpActive: avatar.jumpActive,
+      humanSwim: avatar.humanSwim, sprinting: avatar.sprinting, sprintT: avatar.sprintT, moving: avatar.moving, speed: avatar.speed,
+      yaw: avatar.yaw, inWater: !!(state && inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)),
+      stateMount: state && state.mount ? { speciesId: state.mount.speciesId, mode: state.mount.mode, active: !!state.mount.active } : null
+    };
+  }
+  function debugSetMount(id, mode) {
+    if (!state) state = ensureState();
+    if (!state) return { ok: false, reason: "no_state" };
+    if (!id) { dismountMount({ silent: true }); return { ok: true, mount: avatarMountInfo(), avatar: avatarStateInfo() }; }
+    if (!isMountAllowed()) return { ok: false, reason: "parent_off", mount: avatarMountInfo(), avatar: avatarStateInfo() };
+    var okM = mountSpecies(id, null, { debug: true, silent: true });
+    if (!okM) return { ok: false, reason: "bad_species", mount: avatarMountInfo(), avatar: avatarStateInfo() };
+    if (mode && mode !== avatar.mode) {
+      var okMode = setAvatarMode(mode, true);
+      if (!okMode) return { ok: false, reason: "bad_mode", mount: avatarMountInfo(), avatar: avatarStateInfo() };
+    }
+    return { ok: true, mount: avatarMountInfo(), avatar: avatarStateInfo() };
+  }
+
   window.Sandbox = {
     render: render,
     stop: stop,
@@ -30173,7 +31922,25 @@
     _exploreCheck: function () { return exploreDiscovery(); },
     _landmarks: function () { return landmarksList(); },
     _stepEvents: function () { stepWorldEvents(); },
-    _worldBuildings: function () { return worldBuildingsList(); }
+    _worldBuildings: function () { return worldBuildingsList(); },
+    _humanInfo: function () {
+      return { avatar: (state && state.avatar) || "explorer", name: "小探险家", height: 1.3, renderScale: HUMAN_SCALE, worldHeight: Math.round(1.3 * HUMAN_SCALE * 100) / 100,
+        mounted: !!avatar.mounted, anim: avatar.anim, hasModel: !!humanObj,
+        parts: ["hat", "head", "eyes", "scarf", "vest", "backpack", "arms", "legs", "boots"] };
+    },
+    _mountInfo: function () { return avatarMountInfo(); },
+    _setMount: function (id, mode) { return debugSetMount(id, mode); },
+    _dismount: function () { dismountMount({ silent: true }); return avatarStateInfo(); },
+    _avatarState: function () { return avatarStateInfo(); },
+    _cam: function () { return (view3d && view3d.rig) ? { yaw: view3d.rig.yaw, pitch: view3d.rig.pitch, dist: view3d.rig.dist } : null; },
+    _waterInfo: function () {
+      if (!waterFx) return { built: false };
+      return { built: true, seaRings: waterFx.seaRings.length, swellRings: waterFx.swellRings.length, glints: waterFx.glints.length,
+        lakeRings: waterFx.lake ? waterFx.lake.ripples.length : 0, lakeFoam: !!(waterFx.lake && waterFx.lake.foam),
+        lakeFish: waterFx.lake ? waterFx.lake.fish.length : 0,
+        wakeRings: waterFx.wakeRings.length, wakeActive: waterFx.wakeRings.filter(function (r) { return r.userData && r.userData.active; }).length };
+    },
+    _tick: function (dt) { if (!state) return; tick(dt || 0.016); return avatarStateInfo(); }
   };
 })();
 

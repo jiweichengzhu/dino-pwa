@@ -59,7 +59,7 @@
       battles: { win: 0, lose: 0 },
       today: { date: "", ok: 0 },
       /* 家长可自定义的东西（面板里改）：藏起来的玩法、奖励倍率、每日目标 */
-      settings: { hidden: {}, starRate: 1, dailyGoal: 20 },
+      settings: { hidden: {}, starRate: 1, dailyGoal: 20, allowMount: true },
       lastSave: 0
     };
   }
@@ -174,6 +174,7 @@
         }
         s.settings.starRate = clampNum(rset.starRate, 1, 0, 2);
         s.settings.dailyGoal = clampNum(rset.dailyGoal, 20, 5, 100);
+        s.settings.allowMount = rset.allowMount !== false;
       }
       /* 小游戏各自的存档命名空间：以前这里没搬，刷新一次就等于清档
        * （"我会算了"清单、化石/运动会/迷宫的进度全在各自的命名空间里）。
@@ -282,8 +283,9 @@
     /* ---------- 家长自定义 ---------- */
     settings: function () {
       var st = Store.state;
-      if (!st.settings || typeof st.settings !== "object") st.settings = { hidden: {}, starRate: 1, dailyGoal: 20 };
+      if (!st.settings || typeof st.settings !== "object") st.settings = { hidden: {}, starRate: 1, dailyGoal: 20, allowMount: true };
       if (!st.settings.hidden || typeof st.settings.hidden !== "object") st.settings.hidden = {};
+      if (typeof st.settings.allowMount !== "boolean") st.settings.allowMount = true;
       return st.settings;
     },
     isHidden: function (tileId) {
