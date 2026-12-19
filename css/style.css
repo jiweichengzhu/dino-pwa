@@ -3951,3 +3951,128 @@ body.world-subgame .cm-view .cm-actions{bottom:calc(10px + env(safe-area-inset-b
 .xa-static-row.on{background:#f1faf4;border-radius:8px;padding-left:5px;padding-right:5px}
 .xa-static-row.on b{color:#1a6b42}
 @media (max-width:400px){.xa-card{padding:0 9px 8px}.xa-head{padding:7px 0 4px}}
+
+/* ===== v174：大世界探索（追踪 HUD / 全屏地图三档 + 手册 / 宝箱瞭望 / 飞行提示） ===== */
+.sb3d-tracker{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:12;display:flex;align-items:center;gap:4px;max-width:58%;padding:3px 9px;border-radius:999px;background:rgba(38,32,18,.82);color:#fff2a8;border:1.5px solid rgba(255,224,120,.75);box-shadow:0 2px 8px rgba(20,20,10,.28);font-size:12px;font-weight:800;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;user-select:none;-webkit-user-select:none}
+.sb3d-tracker[hidden]{display:none!important}
+.sb-track-arrow{font-size:14px;line-height:1;flex:0 0 auto;color:#ffe066}
+.sb-track-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-map-top{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"title manual close" "info info info";align-items:center;column-gap:6px;row-gap:3px;flex:0 0 auto}
+.sb-map-top b{grid-area:title;font-size:15px;color:#22313e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sbMapInfo{grid-area:info;min-width:0;font-size:12px;font-weight:700;color:#57666f;white-space:normal;line-height:1.35;text-align:left;overflow:visible;text-overflow:clip}
+.sb-map-tool{grid-area:manual;min-height:44px;padding:4px 8px;border-radius:11px;border:1.5px solid #c9a86a;background:#fff4d6;color:#6a4210;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;flex:0 0 auto;touch-action:manipulation}
+.sb-map-tool:active{transform:scale(.96)}
+#sbMapClose{grid-area:close}
+.sb-map-track{flex:0 0 auto;font-size:12px;font-weight:800;color:#7a4a0b;background:#fff2c8;border:1px solid #efd9ac;border-radius:10px;padding:4px 8px;line-height:1.35;text-align:center}
+.sb-map-track[hidden]{display:none!important}
+.sb-map-legend-wrap{flex:0 0 auto;display:flex;flex-direction:column;gap:3px;align-items:center}
+.sb-map-legend-toggle{min-height:44px;padding:4px 12px;border-radius:11px;border:1.5px solid #d8d0be;background:#fffdf8;color:#33434f;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.sb-map-legend-toggle:active{transform:scale(.97)}
+.sb-map-legend[hidden]{display:none!important}
+.sb-map-zoombox .sb-map-locate{width:auto!important;min-width:76px!important;height:44px!important;min-height:44px!important;padding:0 8px!important;font-size:12px!important;font-weight:900!important;line-height:1.15!important;white-space:nowrap}
+/* 探索手册 */
+.sb-manual-overlay{position:fixed;inset:0;z-index:130;background:rgba(18,34,28,.62);display:flex;align-items:center;justify-content:center;padding:10px;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sb-manual-panel{width:92vw;max-width:520px;max-height:84vh;background:#fffdf8;border:1px solid #d8cfba;border-radius:18px;box-shadow:0 12px 36px rgba(20,30,20,.4);display:flex;flex-direction:column;padding:8px;gap:5px;overflow:hidden}
+.sb-manual-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex:0 0 auto}
+.sb-manual-head b{font-size:16px;color:#22313e;white-space:nowrap}
+.sb-manual-progress{flex:1;min-width:0;font-size:12px;font-weight:800;color:#1e6b43;line-height:1.35}
+#sbManualClose{min-height:44px;padding:4px 12px;border-radius:11px;border:1px solid #d8d0be;background:#fff;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;flex:0 0 auto}
+.sb-manual-trackbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#7a4a0b;background:#fff2c8;border:1px solid #efd9ac;border-radius:10px;padding:4px 8px;line-height:1.35;flex:0 0 auto}
+.sb-manual-trackbar.off{color:#57666f;background:#f3eee2;border-color:#e3dac7}
+#sbManualUntrack{min-height:44px;padding:3px 9px;border-radius:10px;border:1.5px solid #d8cfba;background:#fffdf8;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;flex:0 0 auto}
+.sb-manual-tip{font-size:12px;color:#57666f;line-height:1.4;flex:0 0 auto}
+.sb-manual-list{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:6px;padding-right:2px}
+.sb-manual-zone{border:1px solid #e3dac7;border-radius:12px;padding:6px 8px;background:#fff;flex:0 0 auto}
+.sb-manual-zone.done{border-color:#a9d8bd;background:#f6fcf8}
+.sb-manual-zone.stamped{border-color:#e0ae55;background:#fffaf0}
+.sb-manual-zhead{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:13px;color:#22313e}
+.sb-manual-zhead .zb-ico{font-size:18px;line-height:1}
+.sb-manual-zhead b{font-size:14px;flex:0 1 auto}
+.zb-pct{margin-left:auto;font-size:12px;font-weight:900;color:#1e6b43;white-space:nowrap}
+.zb-bar{flex:0 0 100%;height:6px;border-radius:999px;background:#eee5d3;overflow:hidden;display:block}
+.zb-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#57c784,#1f7a47)}
+.sb-manual-items{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.sb-manual-item{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12.5px;line-height:1.35;padding:2px 0;border-top:1px dashed #ece4d3;color:#22313e}
+.sb-manual-item:first-child{border-top:0}
+.sb-manual-item.off{color:#7a7060}
+.mi-ico{width:18px;text-align:center;flex:0 0 auto}
+.mi-name{flex:1 1 90px;min-width:0;font-weight:800}
+.mi-st{font-size:12px;font-weight:900;color:#1e6b43;white-space:nowrap}
+.sb-manual-item.off .mi-st{color:#7a7060}
+.sb-manual-track{min-height:44px;padding:3px 8px;border-radius:10px;border:1.5px solid #d8cfba;background:#fffdf8;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
+.sb-manual-track.on{background:#fff2c8;border-color:#e0ae55;color:#7a4a0b}
+.sb-manual-zone-foot{margin-top:4px;display:flex;justify-content:flex-end;align-items:center}
+.sb-manual-claim{min-height:44px;padding:4px 12px;border-radius:11px;border:1.5px solid #17663a;background:#1f7a47;color:#fff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.sb-manual-claim:active{transform:scale(.97)}
+.sb-manual-stamped{font-size:12.5px;font-weight:900;color:#1a6b42;background:#e8f6ee;border:1px solid #a9d8bd;border-radius:999px;padding:4px 10px;line-height:1.35}
+.sb-manual-claim-off{font-size:12px;font-weight:700;color:#6b6252;line-height:1.35;text-align:right}
+.sb-manual-empty{font-size:12px;color:#6b6252;padding:2px 0}
+/* 望远镜远眺 2 秒（可跳过） */
+.sb-lookout-view{position:relative;height:150px;border-radius:14px;background:linear-gradient(180deg,#8fd0f2 0%,#d8effa 55%,#8fd08a 56%,#4f9c57 100%);overflow:hidden;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.sb-lookout-sky{position:absolute;left:12px;top:8px;font-size:30px}
+.sb-lookout-scope{font-size:56px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.18));animation:sbLookoutBob 1.1s ease-in-out infinite}
+.sb-lookout-eye{position:absolute;bottom:8px;left:8px;right:8px;text-align:center;font-size:13px;font-weight:900;color:#173a20;background:rgba(255,253,248,.86);border-radius:999px;padding:3px 8px;line-height:1.3}
+@keyframes sbLookoutBob{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-6px) rotate(6deg)}}
+@media (max-width:400px){
+  .sb-map-panel{padding:6px;gap:4px}
+  .sb-map-top b{font-size:14px}
+  .sb-map-tool{padding:3px 6px;font-size:12px}
+  .sb-map-layer{padding:2px 4px;font-size:12px}
+  .sb-map-canvas-wrap{max-height:calc(78vh - 212px)}
+  .sb-manual-panel{padding:7px;max-height:86vh}
+  .sb-manual-head b{font-size:15px}
+  .sb3d-tracker{max-width:62%;font-size:12px;padding:2px 7px}
+}
+@media (max-height:700px){
+  .sb-map-canvas-wrap{max-height:calc(78vh - 212px)}
+}
+@media (prefers-reduced-motion: reduce){
+  .sb-lookout-scope{animation:none}
+}
+
+/* v174b：375 图例收成两行（11 个图层） */
+.sb-map-legend{gap:3px}
+.sb-map-layer{padding:2px 4px}
+@media (max-width:400px){.sb-map-legend{gap:3px}.sb-map-layer{padding:2px 4px;font-size:12px}}
+
+/* ===== v174b：正方形地图 / 核心图例+更多 / 手风琴手册 / 线索追踪 / 新手坐骑提示 ===== */
+.sb-map-panel{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.sb-map-canvas-wrap{flex:0 0 auto;width:min(100%, calc(78vh - 212px));max-width:100%;height:auto;aspect-ratio:1/1;max-height:none;margin:0 auto}
+.sb-map-canvas-wrap canvas{display:block;width:100%;height:100%}
+.sb-map-legend{gap:3px}
+.sb-map-legend .sb-map-layer.extra[hidden]{display:none!important}
+.sb-map-legend-toggle{background:#eef6ff;border-color:#8fb6e0;color:#173f75;white-space:nowrap}
+.sb3d-mounthint{position:absolute;left:50%;top:38px;transform:translateX(-50%);z-index:11;display:flex;align-items:center;gap:4px;max-width:70%;padding:3px 9px;border-radius:999px;background:rgba(255,250,236,.94);color:#4a3a12;border:1.5px solid #e0ae55;box-shadow:0 2px 8px rgba(60,45,10,.2);font-size:12px;font-weight:900;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;user-select:none;-webkit-user-select:none}
+.sb3d-mounthint[hidden]{display:none!important}
+.sb-mh-ico{font-size:14px;line-height:1;flex:0 0 auto}
+.sb-mh-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-manual-toggle{width:100%;min-height:44px;display:flex;align-items:center;gap:5px;padding:5px 4px;border:0;background:transparent;font-family:inherit;color:#22313e;font-size:13px;font-weight:800;text-align:left;cursor:pointer;line-height:1.35;touch-action:manipulation}
+.sb-manual-toggle:active{background:#f4efe3;border-radius:8px}
+.sb-manual-toggle .zb-ico{font-size:18px;line-height:1;flex:0 0 auto}
+.sb-manual-toggle b{font-size:14px;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-manual-toggle .zb-clue{font-size:12px;font-weight:900;color:#7a4a0b;background:#fff2c8;border:1px solid #e8c27a;border-radius:999px;padding:1px 6px;white-space:nowrap;flex:0 0 auto}
+.sb-manual-toggle .zb-pct{margin-left:auto;font-size:12px;font-weight:900;color:#1e6b43;white-space:nowrap;flex:0 0 auto}
+.sb-manual-toggle .zb-caret{font-size:15px;color:#5f5140;flex:0 0 auto;width:14px;text-align:center}
+.sb-manual-zone.open{border-color:#8cc9a2;box-shadow:0 1px 4px rgba(30,80,50,.08)}
+.sb-manual-zone.closed{padding-top:2px;padding-bottom:2px}
+.sb-manual-body{margin-top:2px;border-top:1px dashed #e3dac7;padding-top:4px}
+.sb-manual-item.hinted{background:#fffaf0;border-radius:8px;padding-left:4px;padding-right:4px}
+.sb-manual-item.hinted .mi-st{color:#9a5700;font-weight:900}
+.sb-manual-item .sb-manual-track{min-height:44px}
+.sb-manual-trackbar.hint{color:#33434f;background:#f1f7ff;border-color:#b9d4ef;font-weight:800}
+@media (max-width:400px){
+  .sb-map-canvas-wrap{width:min(100%, calc(78vh - 212px));max-height:none}
+  .sb3d-mounthint{max-width:76%;font-size:12px;padding:2px 7px;top:36px}
+  .sb-manual-toggle b{font-size:13.5px}
+}
+@media (prefers-reduced-motion: reduce){
+  .sb-manual-toggle,.sb3d-mounthint{transition:none!important}
+}
+
+/* v174b：地图 canvas 绝对填充，保证 CSS 宽高严格 1:1（内部分辨率 640×640 不变形） */
+.sb-map-canvas-wrap{position:relative;box-sizing:border-box}
+.sb-map-canvas-wrap canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+
+/* v174b：地图容器去掉实体边框改用内阴影，避免 canvas 100% 宽高各差 1px 边框导致 2px 椭圆 */
+.sb-map-canvas-wrap{border:0!important;box-shadow:inset 0 0 0 1px #cfe0f5}
+.sb-map-canvas-wrap canvas{aspect-ratio:1/1}

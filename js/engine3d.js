@@ -568,6 +568,7 @@
   function clipRole(name) {
     var n = String(name || "").toLowerCase();
     if (n.indexOf("idle") >= 0) return "idle";
+    if (n.indexOf("fly") >= 0 || n.indexOf("soar") >= 0) return "fly";
     if (n.indexOf("run") >= 0) return "run";
     if (n.indexOf("walk") >= 0) return "walk";
     if (n.indexOf("jump") >= 0) return "jump";
@@ -737,6 +738,30 @@
     var frontR = pick(["frontuplegr", "rightlegf"]), frontL = pick(["frontuplegl", "leftlegf"]);
     var armR = pick(["frontlowlegr", "righthand", "frontuplegr"]), armL = pick(["frontlowlegl", "lefthand", "frontuplegl"]);
     var neckB = pick(["neck"]);
+    /* v174b：rigged 飞行收腿/拍翼用骨骼（保留引用，飞行时在 mixer.update 之后覆盖旋转，落地恢复） */
+    var shinR = pick(["backlowlegr"]), shinL = pick(["backlowlegl"]);
+    var footR = pick(["backfootr"]), footL = pick(["backfootl"]);
+    var frontLowR = pick(["frontlowlegr"]), frontLowL = pick(["frontlowlegl"]);
+    var frontFootR = pick(["frontfootr"]), frontFootL = pick(["frontfootl"]);
+    var foldLegs = [];
+    function addFoldLeg(b, kind) { if (b && !foldLegs.some(function (x) { return x.bone === b; })) foldLegs.push({ bone: b, kind: kind }); }
+    addFoldLeg(legR, "upper"); addFoldLeg(legL, "upper");
+    if (!bipedPlan) {
+      addFoldLeg(frontR, "upper"); addFoldLeg(frontL, "upper");
+      addFoldLeg(frontLowR, "lower"); addFoldLeg(frontLowL, "lower");
+      addFoldLeg(frontFootR, "foot"); addFoldLeg(frontFootL, "foot");
+    }
+    if (shinR !== legR) addFoldLeg(shinR, "lower");
+    if (shinL !== legL) addFoldLeg(shinL, "lower");
+    addFoldLeg(footR, "foot"); addFoldLeg(footL, "foot");
+    var flyWings = [], seenWing = {};
+    function addFlyWing(b, side) { if (!b || seenWing[b.uuid]) return; if (foldLegs.some(function (x) { return x.bone === b; })) return; seenWing[b.uuid] = true; flyWings.push({ bone: b, side: side }); }
+    if (plan === "pter" || plan === "spin") {
+      addFlyWing(armR, 1); addFlyWing(armL, -1);
+      addFlyWing(boneList.handR, 1); addFlyWing(boneList.handL, -1);
+    }
+    boneList.legR = legR; boneList.legL = legL; boneList.frontR = frontR; boneList.frontL = frontL;
+    boneList.foldLegs = foldLegs; boneList.flyWings = flyWings;
     var headK = clamp(P.head || 1, 0.75, 1.38);
     if (boneList.head) boneList.head.scale.multiplyScalar(headK);
     var tailK = clamp(P.tail || 1, 0.7, 1.45);
@@ -754,7 +779,7 @@
       model: model, holder: holder, wrap: wrap, mixer: mixer, actions: actions,
       current: actions.idle ? "idle" : "", currentAction: actions.idle || null,
       animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
-      dims: dims, k: k, sx: sx, sy: sy, sz: sz, stage: stage,
+      dims: dims, k: k, sx: sx, sy: sy, sz: sz, stage: stage, plan: plan,
       gearScale: clamp(def.h / 1.7, 0.62, 1.15),
       headBoost: 1,
       topBins: profileFor(plan, gltf),
@@ -2474,9 +2499,124 @@
     return root;
   };
 
-  G3D.animateDino = function (rootObj, t, moving, speed) {
+  /* ---------- v174：飞行姿态（收腿 / 扇翼 / 前倾 / 侧倾 / 悬停浮动 / 气流环）
+   * opts: { mode:"fly"|"ground", bank:-1..1, sprint:boolean, landing:boolean, hover:boolean }
+   * 飞行时绝不播 walk/run 腿动画；地面/游泳不传 fly 时保持原逻辑完全不变。 ---------- */
+  function ensureFlyRing(u, rootObj) {
+    if (u._flyRing) return u._flyRing;
+    if (!T) return null;
+    try {
+      var mat = new T.MeshBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.45, depthWrite: false });
+      mat.__owned = true;
+      var ring = new T.Mesh(prim.torus(0.82, 0.055, 6, 22), mat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.18;
+      ring.renderOrder = 2;
+      ring.visible = false;
+      rootObj.add(ring);
+      u._flyRing = ring;
+      return ring;
+    } catch (e) { return null; }
+  }
+  function updateFlyRing(u, rootObj, t, show, subtle) {
+    var ring = show ? ensureFlyRing(u, rootObj) : u._flyRing;
+    if (!ring) return;
+    ring.visible = !!show;
+    if (!show) return;
+    var ph = u.phase || 0;
+    var s = 0.94 + Math.sin(t * 2.8 + ph) * 0.08;
+    ring.scale.set(s, s, s);
+    ring.position.y = 0.16 + Math.sin(t * 2.2 + ph) * 0.04;
+    if (ring.material) ring.material.opacity = (subtle ? 0.3 : 0.5) * (0.75 + 0.25 * Math.sin(t * 3.1 + ph));
+  }
+  function restoreRiggedFly(rootObj, u, r) {
+    var grp = r.wrap || r.holder;
+    if (r._flyBase && grp) {
+      grp.rotation.x = r._flyBase.rx; grp.rotation.y = r._flyBase.ry; grp.rotation.z = r._flyBase.rz;
+      grp.position.y = r._flyBase.py;
+    }
+    r._flyBase = null; r.flyBlend = 0;
+    if (r._flyLegBase) {
+      r._flyLegBase.forEach(function (w) { try { w.b.rotation.x = w.x; w.b.rotation.y = w.y; w.b.rotation.z = w.z; } catch (e) {} });
+      r._flyLegBase = null;
+    }
+    if (r._wingBase) {
+      r._wingBase.forEach(function (w) { try { w.b.rotation.x = w.x; w.b.rotation.y = w.y; w.b.rotation.z = w.z; } catch (e) {} });
+      r._wingBase = null;
+    }
+    updateFlyRing(u, rootObj, 0, false, true);
+  }
+  function applyRiggedFly(rootObj, u, r, t, moving, speed, opts, dt) {
+    var grp = r.wrap || r.holder;
+    if (!grp) return;
+    dt = dt == null ? 0.016 : dt;
+    if (!r._flyBase) r._flyBase = { rx: grp.rotation.x, ry: grp.rotation.y, rz: grp.rotation.z, py: grp.position.y };
+    var b = r._flyBase, ph = u.phase || 0;
+    var bank = clamp(Number(opts && opts.bank) || 0, -1, 1);
+    var sprint = !!(opts && opts.sprint) || speed > 1.25;
+    var tilt = moving ? (sprint ? 0.44 : 0.21) : 0.055;
+    if (opts && opts.landing) tilt *= 0.55;
+    grp.rotation.x = b.rx + tilt;
+    grp.rotation.z = b.rz + bank * 0.35;
+    grp.position.y = b.py + Math.sin(t * 2.2 + ph) * (moving ? 0.05 : 0.15) + 0.1;
+    /* v174b：rigged 收腿——保存原 rotation，飞行时平滑转到折叠角度（0.35s），落地恢复 */
+    if (!r._flyLegBase) {
+      var fl = (r.boneList && r.boneList.foldLegs) || [];
+      r._flyLegBase = fl.map(function (it) { return { b: it.bone, kind: it.kind, x: it.bone.rotation.x, y: it.bone.rotation.y, z: it.bone.rotation.z }; });
+      if (!r._flyLegBase.length && r.model && r.model.traverse) {
+        var seenF = {};
+        r.model.traverse(function (o) {
+          if (!o.isBone || seenF[o.uuid]) return;
+          var nm = normBoneName(o.name);
+          if (!nm || seenF[o.uuid]) return;
+          if (/(hand|arm|wing|neck|head|tail|spine|torso|hip|root|jaw)/.test(nm)) return;
+          if (!/(leg|thigh|shin|foot|knee|femur|tibia)/.test(nm)) return;
+          seenF[o.uuid] = true;
+          r._flyLegBase.push({ b: o, kind: /foot/.test(nm) ? "foot" : (/low|shin|tibia|knee/.test(nm) ? "lower" : "upper"), x: o.rotation.x, y: o.rotation.y, z: o.rotation.z });
+        });
+      }
+    }
+    r.flyBlend = Math.min(1, (r.flyBlend || 0) + dt / 0.35);
+    var fb = r.flyBlend;
+    if (r._flyLegBase && r._flyLegBase.length) {
+      r._flyLegBase.forEach(function (L) {
+        var dx = L.kind === "upper" ? 1.05 : (L.kind === "lower" ? 0.88 : 0.5);
+        L.b.rotation.x = L.x + dx * fb;
+        L.b.rotation.z = L.z + (L.kind === "upper" ? 0.08 : 0.02) * fb;
+      });
+    }
+    /* 翼龙/带翼神兽：翼骨拍翼（周期 0.9s），不依赖 walk/run clip */
+    if (!r._wingBase) {
+      var wl = (r.boneList && r.boneList.flyWings) || [];
+      r._wingBase = wl.map(function (w) { return { b: w.bone, s: w.side, x: w.bone.rotation.x, y: w.bone.rotation.y, z: w.bone.rotation.z }; });
+    }
+    var wingsOn = false;
+    if (r._wingBase && r._wingBase.length) {
+      wingsOn = true;
+      var omega = Math.PI * 2 / 0.9;
+      var flap = (Math.sin(t * omega + ph) * (moving ? 0.55 : 0.4) + 0.12) * fb;
+      r._wingBase.forEach(function (w) {
+        w.b.rotation.z = w.z + w.s * flap;
+        w.b.rotation.x = w.x + Math.sin(t * omega + ph + 0.6) * 0.1 * w.s * fb;
+      });
+    }
+    updateFlyRing(u, rootObj, t, true, wingsOn || r.plan === "pter");
+  }
+  function restoreProceduralFly(u) {
+    if (!u._flyBase) return;
+    var b = u._flyBase;
+    if (u.inner) {
+      u.inner.rotation.x = b.rx; u.inner.rotation.y = b.ry; u.inner.rotation.z = b.rz;
+      u.inner.position.y = b.py;
+    }
+    u._flyBase = null;
+    if (u.tail) u.tail.rotation.x = 0;
+  }
+  G3D.animateDino = function (rootObj, t, moving, speed, opts) {
     var u = rootObj && rootObj.userData;
     if (!u || !u.dino) return;
+    opts = opts || {};
+    var fly = !!(opts.mode === "fly" || opts.mode === "flight" || opts.fly === true);
     if (u.rigged && u.rigged.mixer) {
       var r = u.rigged;
       var dt = r.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - r.lastT));
@@ -2484,6 +2624,7 @@
       if (r.oneShot && r.animTime >= r.oneShot.until) { r.oneShot = null; r.current = ""; }
       if (u.tired) {
         /* v150：累倒——有 death/dead 就播一次并停在最后一帧；没有就退回 idle；恢复后回 idle */
+        if (r._flyMode) { restoreRiggedFly(rootObj, u, r); r._flyMode = false; }
         if (!r.tiredAnim) {
           r.oneShot = null;
           if (r.actions.death) {
@@ -2495,7 +2636,19 @@
             r.tiredAnim = "idle";
           }
         }
+      } else if (fly) {
+        /* v174：飞行时绝不播 walk/run；有 fly clip 用 fly，否则用 idle，若连 idle 都没有则淡出静止 */
+        if (r.tiredAnim) { r.tiredAnim = null; r.current = ""; r.oneShot = null; }
+        var wantFly = r.actions.fly ? "fly" : (r.actions.idle ? "idle" : null);
+        if (wantFly) {
+          if (r.current !== wantFly || !r.currentAction || r.currentAction === r.actions.walk || r.currentAction === r.actions.run) playRigClip(r, wantFly, false, 1);
+        } else {
+          if (r.currentAction) { try { r.currentAction.fadeOut(0.18); } catch (e0) {} r.currentAction = null; }
+          r.current = "fly_hold";
+        }
+        r._flyMode = true;
       } else {
+        if (r._flyMode) { restoreRiggedFly(rootObj, u, r); r._flyMode = false; }
         if (r.tiredAnim) { r.tiredAnim = null; r.current = ""; r.oneShot = null; }
         if (!r.oneShot) {
           var want = "idle";
@@ -2504,6 +2657,7 @@
         }
       }
       if (r.mixer) r.mixer.update(dt);
+      if (fly && !u.tired) applyRiggedFly(rootObj, u, r, t, moving, speed, opts, dt);
       if (r.gearRoot) updateRigGear(rootObj);
       if (r.decor) updateRigDecor(rootObj);
       return;
@@ -2513,14 +2667,62 @@
       u.inner.rotation.z = moving ? Math.sin(t * 7) * 0.1 : 0;
       return;
     }
-    var k = Math.min(1, speed == null ? 1 : speed);
     u._lastT = t;
+    /* v174：非 rigged / 幼年 / 机甲 / 究极飞行姿态：收腿 + 扇翼 + 前倾/侧倾 + 悬停浮动，绝不走跑步态 */
+    if (fly && !u.tired) {
+      if (!u._flyBase) u._flyBase = { rx: u.inner.rotation.x, ry: u.inner.rotation.y, rz: u.inner.rotation.z, py: u.inner.position.y };
+      var fb = u._flyBase, ph0 = u.phase || 0;
+      var bankP = clamp(Number(opts.bank) || 0, -1, 1);
+      var sprintP = !!opts.sprint || speed > 1.25;
+      var tiltP = moving ? (sprintP ? 0.44 : 0.21) : 0.055;
+      if (opts.landing) tiltP *= 0.55;
+      u.inner.rotation.x = fb.rx + tiltP;
+      u.inner.rotation.z = fb.rz + bankP * 0.35;
+      u.inner.rotation.y = fb.ry;
+      u.inner.position.y = fb.py + 0.12 + Math.sin(t * 2.2 + ph0) * (moving ? 0.05 : 0.15);
+      u.inner.scale.set(1, 1, 1);
+      for (var fi = 0; fi < u.legs.length; fi++) {
+        var fl = u.legs[fi];
+        fl.rotation.x = 0.95 + Math.sin(t * 2.2 + fi * 0.9 + ph0) * 0.04; /* 收腿贴身，不走路 */
+      }
+      if (u.head) u.head.rotation.x = -0.06 + Math.sin(t * 1.8 + ph0) * 0.02;
+      if (u.tail) {
+        u.tail.rotation.x = -0.16;
+        u.tail.rotation.y = Math.sin(t * 2.4 + ph0) * 0.12;
+      }
+      if (u.wings && u.wings.length === 2) {
+        var omegaP = Math.PI * 2 / 0.9;
+        var flapP = Math.sin(t * omegaP + ph0) * (moving ? 0.55 : 0.4) + 0.15;
+        u.wings[0].rotation.z = -flapP;
+        u.wings[1].rotation.z = flapP;
+      }
+      updateFlyRing(u, rootObj, t, true, !!(u.wings && u.wings.length === 2));
+      if (u.aura) u.aura.scale.setScalar(0.96 + Math.sin(t * 2.6 + ph0) * 0.06);
+      if (u.glowParts) {
+        for (var fgi = 0; fgi < u.glowParts.length; fgi++) {
+          var fgp = u.glowParts[fgi];
+          if (!fgp || !fgp.scale) continue;
+          if (fgp.userData._bs == null) fgp.userData._bs = fgp.scale.x || 1;
+          fgp.scale.setScalar(fgp.userData._bs * (0.9 + Math.sin(t * 4.2 + fgi * 1.3) * 0.12));
+        }
+      }
+      if (u.halo) {
+        u.halo.rotation.y = t * 0.75;
+        u.halo.rotation.z = Math.sin(t * 0.9) * 0.22;
+        u.halo.scale.setScalar(0.96 + Math.sin(t * 2.3) * 0.05);
+      }
+      return;
+    }
+    if (u._flyBase) { restoreProceduralFly(u); }
+    updateFlyRing(u, rootObj, t, false, false);
+    var k = Math.min(1, speed == null ? 1 : speed);
     for (var i = 0; i < u.legs.length; i++) {
       var leg = u.legs[i];
       var sw = moving ? Math.sin(t * 9 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 * k : Math.sin(t * 1.8 + i) * 0.035;
       leg.rotation.x = sw;
     }
     u.head.rotation.x = (u.tired ? 0.32 : 0) + Math.sin(t * 2.4 + u.phase) * 0.025;
+    u.tail.rotation.x = 0;
     u.tail.rotation.y = Math.sin(t * (moving ? 8 : 2.2) + u.phase) * 0.28;
     if (u.wings && u.wings.length === 2) {
       var flap = Math.sin(t * (moving ? 9 : 3.2) + u.phase) * (moving ? 0.38 : 0.16) + 0.12;

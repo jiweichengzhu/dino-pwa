@@ -356,6 +356,28 @@
       ["meadow", "rocks", "swamp", "ash"].forEach(function (z) { if ((eg.grad || {})[z] >= 1) grad += 1; });
       rows += gameRow("🦖", "大吃小", eg, 3, window.EatGame._kinds.length, "原野毕业 " + grad + " / 4");
     }
+    if (window.SandboxCore) {
+      var C = window.SandboxCore;
+      var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+      var sSm = null;
+      if (sb) { try { if (typeof C.explorationSummary === "function") sSm = C.explorationSummary(sb); } catch (eSm) {} }
+      var sSeen = (sb && sb.seen && typeof sb.seen === "object") ? sb.seen : {};
+      var sLmAll = (C && C.LANDMARKS) ? C.LANDMARKS : [];
+      var sLmTotal = sLmAll.length || 9, sLmFound = 0, sDm = sSeen.landmarks || {};
+      for (var sLi = 0; sLi < sLmAll.length; sLi++) if (sDm[sLmAll[sLi].id]) sLmFound++;
+      if (sLmAll.length === 0) { Object.keys(sDm).forEach(function (k) { if (sDm[k]) sLmFound++; }); }
+      var sStamps = (sSeen.zoneStamps && typeof sSeen.zoneStamps === "object") ? sSeen.zoneStamps : {};
+      var sStampN = Object.keys(sStamps).length;
+      if (sSm && sSm.zonesStamped != null) sStampN = Math.max(sStampN, sSm.zonesStamped);
+      var sChests = (sSeen.chests && typeof sSeen.chests === "object") ? sSeen.chests : {};
+      var sChestN = 0;
+      Object.keys(sChests).forEach(function (k) { if (sChests[k] && sChests[k].opened) sChestN++; });
+      var sChestTotal = (C && C.CHESTS) ? C.CHESTS.length : 8;
+      var sZoneTotal = (C && C.REGIONS) ? C.REGIONS.length : 9;
+      rows += '<div class="settings-row"><div><div class="sl">🌍 大世界探索</div><div class="sd">发现 ' +
+        sLmFound + "/" + sLmTotal + " 地标 · 区域印章 " + sStampN + "/" + sZoneTotal + " · 宝箱 " + sChestN + "/" + sChestTotal +
+        (sSm && sSm.pct != null ? " · 总探索 " + sSm.pct + "%" : "") + "</div></div></div>";
+    }
     if (!rows) return "";
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
