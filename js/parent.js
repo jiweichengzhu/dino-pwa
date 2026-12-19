@@ -378,6 +378,34 @@
         sLmFound + "/" + sLmTotal + " 地标 · 区域印章 " + sStampN + "/" + sZoneTotal + " · 宝箱 " + sChestN + "/" + sChestTotal +
         (sSm && sSm.pct != null ? " · 总探索 " + sSm.pct + "%" : "") + "</div></div></div>";
     }
+    if (window.SandboxCore) {
+      var Cobs = window.SandboxCore, sbO = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null, obsSm = null;
+      if (sbO && Cobs) { try { if (typeof Cobs.observationSummary === "function") obsSm = Cobs.observationSummary(sbO); } catch (eObs) {} }
+      var obsTotal = 6, obsDone = 0, obsRec = 0, obsRecent = "";
+      if (obsSm && typeof obsSm === "object") {
+        obsTotal = obsSm.total != null ? Number(obsSm.total) : (Array.isArray(obsSm.tasks) ? obsSm.tasks.length : 6);
+        if (obsSm.done != null && typeof obsSm.done === "number") obsDone = Number(obsSm.done);
+        else if (obsSm.doneCount != null) obsDone = Number(obsSm.doneCount);
+        else if (obsSm.completed != null) obsDone = Number(obsSm.completed);
+        else if (Array.isArray(obsSm.tasks)) obsDone = obsSm.tasks.filter(function (t) { return t && (t.done || t.status === "done" || t.completed); }).length;
+        if (obsSm.records != null && typeof obsSm.records === "number") obsRec = Number(obsSm.records);
+        else if (Array.isArray(obsSm.records)) obsRec = obsSm.records.length;
+        else if (obsSm.recordCount != null) obsRec = Number(obsSm.recordCount);
+        obsRecent = obsSm.recent || obsSm.last || "";
+        if (obsRecent && typeof obsRecent === "object") obsRecent = obsRecent.note || obsRecent.title || obsRecent.taskTitle || "";
+      }
+      if (!obsTotal && Cobs && typeof Cobs.observationTasks === "function") { try { var otl = Cobs.observationTasks(); if (otl && otl.length) obsTotal = otl.length; } catch (eOt) {} }
+      if (!obsTotal) obsTotal = 6;
+      var obsMap = (sbO && sbO.seen && sbO.seen.observations && typeof sbO.seen.observations === "object") ? sbO.seen.observations : {};
+      if (!obsRec) obsRec = Object.keys(obsMap).length;
+      if (!obsDone) {
+        Object.keys(obsMap).forEach(function (k) { var o = obsMap[k]; if (o && (o.status === "done" || o.status === "complete" || o.done || o.explain != null || o.explainAt || o.note)) obsDone++; });
+      }
+      if (!obsRecent) Object.keys(obsMap).forEach(function (k) { if (obsMap[k] && obsMap[k].note) obsRecent = String(obsMap[k].note); });
+      rows += '<div class="settings-row"><div><div class="sl">🌿 生态观察</div><div class="sd">完成 ' +
+        Math.min(obsDone, obsTotal) + "/" + obsTotal + " · 发现记录 " + obsRec +
+        (obsRecent ? " · 最近发现：" + esc(String(obsRecent).slice(0, 36)) : "") + "</div></div></div>";
+    }
     if (!rows) return "";
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +

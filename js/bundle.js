@@ -30976,6 +30976,34 @@
         sLmFound + "/" + sLmTotal + " 地标 · 区域印章 " + sStampN + "/" + sZoneTotal + " · 宝箱 " + sChestN + "/" + sChestTotal +
         (sSm && sSm.pct != null ? " · 总探索 " + sSm.pct + "%" : "") + "</div></div></div>";
     }
+    if (window.SandboxCore) {
+      var Cobs = window.SandboxCore, sbO = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null, obsSm = null;
+      if (sbO && Cobs) { try { if (typeof Cobs.observationSummary === "function") obsSm = Cobs.observationSummary(sbO); } catch (eObs) {} }
+      var obsTotal = 6, obsDone = 0, obsRec = 0, obsRecent = "";
+      if (obsSm && typeof obsSm === "object") {
+        obsTotal = obsSm.total != null ? Number(obsSm.total) : (Array.isArray(obsSm.tasks) ? obsSm.tasks.length : 6);
+        if (obsSm.done != null && typeof obsSm.done === "number") obsDone = Number(obsSm.done);
+        else if (obsSm.doneCount != null) obsDone = Number(obsSm.doneCount);
+        else if (obsSm.completed != null) obsDone = Number(obsSm.completed);
+        else if (Array.isArray(obsSm.tasks)) obsDone = obsSm.tasks.filter(function (t) { return t && (t.done || t.status === "done" || t.completed); }).length;
+        if (obsSm.records != null && typeof obsSm.records === "number") obsRec = Number(obsSm.records);
+        else if (Array.isArray(obsSm.records)) obsRec = obsSm.records.length;
+        else if (obsSm.recordCount != null) obsRec = Number(obsSm.recordCount);
+        obsRecent = obsSm.recent || obsSm.last || "";
+        if (obsRecent && typeof obsRecent === "object") obsRecent = obsRecent.note || obsRecent.title || obsRecent.taskTitle || "";
+      }
+      if (!obsTotal && Cobs && typeof Cobs.observationTasks === "function") { try { var otl = Cobs.observationTasks(); if (otl && otl.length) obsTotal = otl.length; } catch (eOt) {} }
+      if (!obsTotal) obsTotal = 6;
+      var obsMap = (sbO && sbO.seen && sbO.seen.observations && typeof sbO.seen.observations === "object") ? sbO.seen.observations : {};
+      if (!obsRec) obsRec = Object.keys(obsMap).length;
+      if (!obsDone) {
+        Object.keys(obsMap).forEach(function (k) { var o = obsMap[k]; if (o && (o.status === "done" || o.status === "complete" || o.done || o.explain != null || o.explainAt || o.note)) obsDone++; });
+      }
+      if (!obsRecent) Object.keys(obsMap).forEach(function (k) { if (obsMap[k] && obsMap[k].note) obsRecent = String(obsMap[k].note); });
+      rows += '<div class="settings-row"><div><div class="sl">🌿 生态观察</div><div class="sd">完成 ' +
+        Math.min(obsDone, obsTotal) + "/" + obsTotal + " · 发现记录 " + obsRec +
+        (obsRecent ? " · 最近发现：" + esc(String(obsRecent).slice(0, 36)) : "") + "</div></div></div>";
+    }
     if (!rows) return "";
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
@@ -32860,7 +32888,8 @@
       worldV: 3,
       seen: {
         crafted: {}, houseDone: false, guide: false, landmarks: {}, landmarkQuiz: {}, realms: {},
-        explored: {}, chests: {}, lookouts: {}, zoneStamps: {}, tracked: null, lookoutHints: []
+        explored: {}, chests: {}, lookouts: {}, zoneStamps: {}, tracked: null, lookoutHints: [],
+        observations: {}
       },
       nodes: {}, wilds: [], tamed: [], buildings: [], plots: {}, eggs: [],
       events: [], nextEventAt: 0, eventSeq: 0,
@@ -33018,7 +33047,9 @@
         warnUntil: fin(w.warnUntil) ? w.warnUntil : 0,
         chaseStart: fin(w.chaseStart) ? w.chaseStart : 0,
         calmUntil: fin(w.calmUntil) ? w.calmUntil : 0,
-        holdUntil: fin(w.holdUntil) ? w.holdUntil : 0
+        holdUntil: fin(w.holdUntil) ? w.holdUntil : 0,
+        herdId: (typeof w.herdId === "string" && w.herdId) ? w.herdId : null,
+        leader: !!w.leader, juvenile: !!w.juvenile
       };
       // 原地复用对象（保持外部持有的 wild 引用有效；tickCrisis 每帧不会分配新对象）
       for (var k in out) if (Object.prototype.hasOwnProperty.call(out, k)) w[k] = out[k];
@@ -33140,6 +33171,34 @@
     state.fed = int(state.fed, 0, 0);
     state.digs = int(state.digs, 0, 0);
     state.craftWrong = !!state.craftWrong;
+    /* v175：观察手册记录与生态世界自动初始化/同步 */
+    if (!state.seen.observations || typeof state.seen.observations !== "object" || Array.isArray(state.seen.observations)) state.seen.observations = {};
+    Object.keys(state.seen.observations).forEach(function (k) {
+      var oe = state.seen.observations[k];
+      if (!OBSERVE_BY_ID[k] || !oe || typeof oe !== "object") { delete state.seen.observations[k]; return; }
+      var pv = oe.predict;
+      if (pv && typeof pv === "object") pv = String(pv);
+      if (pv === undefined) pv = null;
+      var ov = oe.observed;
+      if (ov && typeof ov === "object") ov = String(ov);
+      if (ov === undefined) ov = null;
+      var ex = oe.explain;
+      if (ex && typeof ex === "object") ex = String(ex);
+      if (ex === undefined) ex = null;
+      var nt = typeof oe.note === "string" ? oe.note.slice(0, 120) : "";
+      var skipped = oe.skipped === true || oe.status === "skipped";
+      var stStatus = (typeof oe.status === "string" && oe.status) ? oe.status : "done";
+      if (skipped) stStatus = "skipped";
+      state.seen.observations[k] = {
+        predict: pv, observed: ov, explain: ex,
+        explainAt: fin(oe.explainAt) ? oe.explainAt : 0,
+        note: nt,
+        status: stStatus,
+        skipped: skipped,
+        skippedAt: skipped && fin(oe.skippedAt) ? oe.skippedAt : 0
+      };
+    });
+    ensureEco(state);
     return state;
   }
 
@@ -33169,6 +33228,7 @@
       if (old.seen.zoneStamps && typeof old.seen.zoneStamps === "object") st.seen.zoneStamps = Object.assign({}, old.seen.zoneStamps);
       if (Array.isArray(old.seen.lookoutHints)) st.seen.lookoutHints = old.seen.lookoutHints.slice();
       if (old.seen.tracked && typeof old.seen.tracked === "object") st.seen.tracked = { kind: old.seen.tracked.kind, id: old.seen.tracked.id };
+      if (old.seen.observations && typeof old.seen.observations === "object") st.seen.observations = Object.assign({}, old.seen.observations);
       st.seen.houseDone = !!old.seen.houseDone;
       if (old.seen.guide) st.seen.guide = true;
     }
@@ -33178,6 +33238,7 @@
     if (fin(old.pz)) st.pz = old.pz;
     if (typeof old.avatar === "string" && old.avatar) st.avatar = old.avatar;
     if (old.mount && typeof old.mount === "object") st.mount = { speciesId: old.mount.speciesId, mode: old.mount.mode, active: !!old.mount.active };
+    if (old.eco && typeof old.eco === "object") st.eco = old.eco;
     if (old.nodes && typeof old.nodes === "object" && !Array.isArray(old.nodes)) st.nodes = Object.assign({}, old.nodes);
     if (oldWorldOk && Array.isArray(old.wilds)) st.wilds = old.wilds;
     if (Array.isArray(old.tamed)) st.tamed = old.tamed;
@@ -33528,6 +33589,7 @@
     for (var i = 0; i < state.wilds.length; i++) if (state.wilds[i].id === wildId) { idx = i; break; }
     var w = state.wilds[idx];
     state.wilds.splice(idx, 1);
+    removeWildFromHerds(state, wildId);
     var entry = { id: w.id, speciesId: w.speciesId, name: w.name, plan: w.plan, tier: w.tier, x: w.x, z: w.z, tameGot: 0 };
     state.tamed.push(entry);
     state.stats.tamed++;
@@ -34336,6 +34398,7 @@
     if (!s.landmarks || typeof s.landmarks !== "object" || Array.isArray(s.landmarks)) s.landmarks = {};
     if (!s.realms || typeof s.realms !== "object" || Array.isArray(s.realms)) s.realms = {};
     if (!Array.isArray(s.lookoutHints)) s.lookoutHints = [];
+    if (!s.observations || typeof s.observations !== "object" || Array.isArray(s.observations)) s.observations = {};
     if (s.tracked === undefined) s.tracked = null;
     return s;
   }
@@ -34658,6 +34721,1359 @@
     };
   }
 
+  /* ================= v175：生态世界核心（时间/季节/气候/植物循环/草食群居迁徙取食/观察手册） ================= */
+  var ECO_V = 1;
+  var GAME_DAY_MS = 8 * 60 * 1000;
+  var DAYS_PER_SEASON = 5;
+  var ECO_HERD_SIM_MS = 1000;
+  var SEASONS = [
+    { id: "spring", name: "春", icon: "🌸", plantRate: 1.35, climate: "气温回升、雨水增多，植物发芽生长得很快" },
+    { id: "summer", name: "夏", icon: "☀️", plantRate: 1.0, climate: "阳光和雨水都充足，植物长得茂盛" },
+    { id: "autumn", name: "秋", icon: "🍂", plantRate: 0.8, climate: "天气转凉，果实成熟，叶子慢慢变黄" },
+    { id: "winter", name: "冬", icon: "❄️", plantRate: 0.18, climate: "寒冷，高山飘雪，植物放慢生长或休眠" }
+  ];
+  var SEASON_IDS = SEASONS.map(function (s) { return s.id; });
+  var WEATHERS = [
+    { type: "sunny", label: "晴朗", icon: "☀️", plantRate: 1.0 },
+    { type: "rain", label: "小雨", icon: "🌧️", plantRate: 1.35 },
+    { type: "fog", label: "有雾", icon: "🌫️", plantRate: 0.85 },
+    { type: "snow", label: "下雪", icon: "❄️", plantRate: 0.12 }
+  ];
+  var WEATHER_MAP = {};
+  WEATHERS.forEach(function (w) { WEATHER_MAP[w.type] = w; });
+  var WEATHER_TYPES = WEATHERS.map(function (w) { return w.type; });
+  function weatherMeta(t) { return WEATHER_MAP[t] || WEATHER_MAP.sunny; }
+  var PLANT_STAGES = ["萌芽", "生长", "茁壮", "开花结果", "凋零"];
+  var PLANT_KINDS = {
+    grass: { id: "grass", name: "草", icon: "🌱", cycleDays: [0.18, 0.30, 0.42, 0.35, 0.25] },
+    bush: { id: "bush", name: "灌木", icon: "🌿", cycleDays: [0.32, 0.48, 0.58, 0.48, 0.34] },
+    tree: { id: "tree", name: "树", icon: "🌲", cycleDays: [0.55, 0.75, 0.95, 0.75, 0.50] }
+  };
+  Object.keys(PLANT_KINDS).forEach(function (k) {
+    var kd = PLANT_KINDS[k];
+    var sum = 0;
+    kd.cycleDays.forEach(function (d) { sum += d; });
+    kd.cycleTotal = sum;
+  });
+  var PLANT_MIX = {
+    forest: ["grass", "grass", "grass", "bush", "bush", "tree", "tree", "tree"],
+    peak: ["grass", "grass", "grass", "grass", "bush", "bush", "tree", "tree"],
+    highland: ["grass", "grass", "grass", "grass", "bush", "bush", "bush", "tree"],
+    badlands: ["grass", "grass", "grass", "grass", "grass", "bush", "bush", "tree"],
+    grove: ["grass", "grass", "grass", "bush", "bush", "bush", "tree", "tree"],
+    lake: ["grass", "grass", "grass", "grass", "bush", "bush", "bush", "tree"],
+    snow_peak: ["grass", "grass", "grass", "bush", "bush", "tree", "tree", "tree"],
+    obsidian_volcano: ["grass", "grass", "grass", "grass", "bush", "bush", "tree", "tree"],
+    star_archipelago: ["grass", "grass", "grass", "grass", "bush", "bush", "tree", "tree"]
+  };
+  var BASE_WEATHER = {
+    forest: { sunny: 0.24, rain: 0.49, snow: 0.06, fog: 0.21 },
+    peak: { sunny: 0.25, rain: 0.20, snow: 0.20, fog: 0.35 },
+    highland: { sunny: 0.40, rain: 0.22, snow: 0.10, fog: 0.28 },
+    badlands: { sunny: 0.32, rain: 0.15, snow: 0.05, fog: 0.48 },
+    grove: { sunny: 0.28, rain: 0.34, snow: 0.08, fog: 0.30 },
+    lake: { sunny: 0.24, rain: 0.24, snow: 0.07, fog: 0.45 },
+    snow_peak: { sunny: 0.12, rain: 0.05, snow: 0.72, fog: 0.11 },
+    obsidian_volcano: { sunny: 0.70, rain: 0.08, snow: 0.05, fog: 0.17 },
+    star_archipelago: { sunny: 0.27, rain: 0.55, snow: 0.04, fog: 0.14 }
+  };
+  var REGION_NEIGHBORS = {
+    forest: ["peak", "grove", "lake", "snow_peak"],
+    peak: ["forest", "highland", "snow_peak", "obsidian_volcano"],
+    highland: ["peak", "badlands", "obsidian_volcano"],
+    badlands: ["highland", "grove", "lake"],
+    grove: ["forest", "badlands", "lake"],
+    lake: ["forest", "grove", "badlands"],
+    snow_peak: ["forest", "peak"],
+    obsidian_volcano: ["peak", "highland"],
+    star_archipelago: ["badlands"]
+  };
+  var HERD_SEASON_BIAS = [
+    { forest: 10, grove: 10, lake: 8, badlands: 7, highland: 5, peak: 4, snow_peak: -4, obsidian_volcano: -2, star_archipelago: 2 },
+    { lake: 9, forest: 8, grove: 8, peak: 6, highland: 4, badlands: 3, snow_peak: 2, obsidian_volcano: -2, star_archipelago: 4 },
+    { forest: 9, grove: 9, highland: 7, badlands: 8, lake: 6, peak: 4, snow_peak: 0, obsidian_volcano: 4, star_archipelago: 2 },
+    { lake: 12, grove: 11, forest: 10, badlands: 5, highland: 4, peak: 2, obsidian_volcano: -2, snow_peak: -8, star_archipelago: 6 }
+  ];
+
+  function ecoStrHash(str) {
+    var h = 2166136261;
+    str = String(str == null ? "" : str);
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function round3(v) { return Math.round(v * 1000) / 1000; }
+  function weatherWeights(regionId, seasonIndex) {
+    var base = BASE_WEATHER[regionId] || BASE_WEATHER.forest;
+    var w = { sunny: base.sunny, rain: base.rain, snow: base.snow, fog: base.fog };
+    if (seasonIndex === 0) { w.rain *= 1.15; w.sunny *= 0.95; }
+    else if (seasonIndex === 1) { w.sunny *= 1.15; w.rain *= 1.05; w.snow *= 0.55; }
+    else if (seasonIndex === 2) { w.fog *= 1.1; w.sunny *= 1.05; w.rain *= 0.9; }
+    else {
+      w.snow += 0.16; w.rain *= 0.62;
+      if (regionId === "snow_peak") w.snow += 0.12;
+      if (regionId === "obsidian_volcano" || regionId === "star_archipelago") w.snow *= 0.7;
+    }
+    var sum = 0;
+    WEATHER_TYPES.forEach(function (t) { sum += w[t] || 0; });
+    return { weights: w, sum: sum };
+  }
+  function weatherForRegion(state, regionId, day) {
+    var seasonIndex = Math.floor(day / DAYS_PER_SEASON) % SEASONS.length;
+    var ww = weatherWeights(regionId, seasonIndex);
+    var rng = mulberry32((ecoStrHash(String(state.seed) + "|" + regionId + "|" + day + "|" + seasonIndex)) || 1);
+    var roll = rng() * ww.sum;
+    var acc = 0, chosen = "sunny";
+    for (var i = 0; i < WEATHER_TYPES.length; i++) {
+      var t = WEATHER_TYPES[i];
+      acc += ww.weights[t] || 0;
+      if (roll < acc) { chosen = t; break; }
+    }
+    var meta = weatherMeta(chosen);
+    return { type: meta.type, label: meta.label, icon: meta.icon };
+  }
+  function refreshWeather(state, force) {
+    var eco = state.eco;
+    if (!eco) return;
+    var seasonIndex = Math.floor(eco.day / DAYS_PER_SEASON) % SEASONS.length;
+    REGION_IDS.forEach(function (rid) {
+      var cur = eco.weather[rid];
+      if (!force && cur && WEATHER_MAP[cur.type] && (cur.day === eco.day || cur.day === undefined || cur.day === null)) {
+        cur.label = WEATHER_MAP[cur.type].label;
+        cur.icon = WEATHER_MAP[cur.type].icon;
+        cur.regionId = rid; cur.day = eco.day;
+        cur.seasonId = SEASONS[seasonIndex].id;
+        return;
+      }
+      var w = weatherForRegion(state, rid, eco.day);
+      eco.weather[rid] = {
+        type: w.type, label: w.label, icon: w.icon,
+        regionId: rid, day: eco.day, seasonId: SEASONS[seasonIndex].id
+      };
+    });
+  }
+
+  /* ---------- 植物循环 ---------- */
+  function plantStageInfo(kind, ageDays) {
+    var kd = PLANT_KINDS[kind] || PLANT_KINDS.grass;
+    var total = kd.cycleTotal;
+    var t = fin(ageDays) ? ((ageDays % total) + total) % total : 0;
+    var start = 0;
+    for (var i = 0; i < kd.cycleDays.length; i++) {
+      var dur = kd.cycleDays[i];
+      if (t < start + dur || i === kd.cycleDays.length - 1) {
+        return {
+          stage: i, stageName: PLANT_STAGES[i],
+          progress: Math.max(0, Math.min(1, (t - start) / dur)),
+          cycleDay: round3(t), cycleTotal: round3(total)
+        };
+      }
+      start += dur;
+    }
+    return { stage: 0, stageName: PLANT_STAGES[0], progress: 0, cycleDay: 0, cycleTotal: total };
+  }
+  function plantTargetBiomass(kind, stage, progress) {
+    var p = Math.max(0, Math.min(1, progress));
+    var base = [10 + 10 * p, 25 + 25 * p, 55 + 25 * p, 80 + 20 * p, 35 - 28 * p][stage];
+    var fac = kind === "tree" ? 1.0 : (kind === "bush" ? 0.94 : 0.88);
+    return round1(clamp(base * fac, 5, 100));
+  }
+  function recalcPlantPatch(p) {
+    if (!PLANT_KINDS[p.kind]) p.kind = "grass";
+    var info = plantStageInfo(p.kind, p.ageDays);
+    p.ageDays = round3(info.cycleDay);
+    p.stage = info.stage;
+    p.stageName = info.stageName;
+    p.cyclePhase = info.stage <= 2 ? "growing" : (info.stage === 3 ? "fruiting" : "senescing");
+    p.stageProgress = round2(info.progress);
+    return info;
+  }
+  function initPlantPatch(p, rng) {
+    var kd = PLANT_KINDS[p.kind] || PLANT_KINDS.grass;
+    p.ageDays = round3(rng() * kd.cycleTotal * 0.95);
+    var info = recalcPlantPatch(p);
+    p.biomass = plantTargetBiomass(p.kind, info.stage, info.progress);
+  }
+  function normalizeEcoPlants(state) {
+    var eco = state.eco;
+    var out = [];
+    (eco.plants || []).forEach(function (p) {
+      if (!p || typeof p !== "object" || !p.id || !p.region || !fin(p.x) || !fin(p.z)) return;
+      if (!PLANT_KINDS[p.kind]) p.kind = "grass";
+      if (!fin(p.ageDays) || p.ageDays < 0) {
+        var kd = PLANT_KINDS[p.kind];
+        var st = clamp(int(p.stage, 0, 0), 0, 4), start = 0;
+        for (var i = 0; i < st; i++) start += kd.cycleDays[i];
+        p.ageDays = start + kd.cycleDays[st] * 0.25;
+      }
+      var info = recalcPlantPatch(p);
+      if (!fin(p.biomass)) p.biomass = plantTargetBiomass(p.kind, info.stage, info.progress);
+      p.biomass = round1(clamp(p.biomass, 0, 100));
+      p.x = round1(p.x); p.z = round1(p.z);
+      out.push(p);
+    });
+    eco.plants = out;
+    if (!out.length) generateEcoPlants(state);
+  }
+  function generateEcoPlants(state) {
+    var rng = mulberry32((state.seed >>> 0) ^ 0x7f4a7c15);
+    var nodes = genNodes(state.seed);
+    var patches = [];
+    var idxByRegion = {};
+    function patchOk(x, z, regionId, spacing) {
+      if (!fin(x) || !fin(z)) return false;
+      if (Math.abs(x) > WORLD_LIMIT - 1 || Math.abs(z) > WORLD_LIMIT - 1) return false;
+      if (Math.hypot(x, z) < 13) return false;
+      if (waterAt(x, z) || !isLandAt(x, z)) return false;
+      if (zoneOf(x, z) !== regionId) return false;
+      for (var bi = 0; bi < WORLD_BUILDINGS.length; bi++) {
+        if (Math.hypot(x - WORLD_BUILDINGS[bi].x, z - WORLD_BUILDINGS[bi].z) < WORLD_BUILDINGS[bi].r + 2.5) return false;
+      }
+      for (var li = 0; li < LANDMARKS.length; li++) {
+        if (Math.hypot(x - LANDMARKS[li].x, z - LANDMARKS[li].z) < LANDMARKS[li].r + 2.5) return false;
+      }
+      for (var ci = 0; ci < CHESTS.length; ci++) {
+        if (Math.hypot(x - CHESTS[ci].x, z - CHESTS[ci].z) < 3) return false;
+      }
+      for (var lo = 0; lo < LOOKOUTS.length; lo++) {
+        if (Math.hypot(x - LOOKOUTS[lo].x, z - LOOKOUTS[lo].z) < 3.5) return false;
+      }
+      for (var ni = 0; ni < nodes.length; ni++) {
+        if (Math.hypot(x - nodes[ni].x, z - nodes[ni].z) < 2.4) return false;
+      }
+      for (var pi = 0; pi < patches.length; pi++) {
+        if (Math.hypot(x - patches[pi].x, z - patches[pi].z) < spacing) return false;
+      }
+      return true;
+    }
+    function pushPatch(regionId, kind, x, z) {
+      idxByRegion[regionId] = (idxByRegion[regionId] || 0) + 1;
+      var p = {
+        id: "plant_" + regionId + "_" + idxByRegion[regionId],
+        region: regionId, x: round1(x), z: round1(z), kind: kind
+      };
+      initPlantPatch(p, rng);
+      patches.push(p);
+      return p;
+    }
+    var AREAS = {
+      forest: { deg: [-174, -118], rad: [14, 73] },
+      peak: { deg: [-108, -72], rad: [14, 72] },
+      highland: { deg: [-63, -7], rad: [14, 73] },
+      badlands: { deg: [7, 62], rad: [14, 73] },
+      grove: { deg: [73, 107], rad: [14, 73] },
+      lakeInner: { deg: [118, 174], rad: [14, 73] },
+      lakeOuter: { deg: [96, 172], rad: [86, 130] },
+      snow_peak: { deg: [-178, -94], rad: [86, 130] },
+      obsidian_volcano: { deg: [-86, -4], rad: [88, 130] }
+    };
+    function placeStar() {
+      var tries;
+      for (tries = 0; tries < 5000; tries++) {
+        var mode = rng(), x, z;
+        if (mode < 0.38) {
+          var deg = 10 + rng() * 74, rad = 81.5 + rng() * 2.0;
+          x = round1(Math.cos(deg * Math.PI / 180) * rad);
+          z = round1(Math.sin(deg * Math.PI / 180) * rad);
+        } else {
+          var isl = ISLANDS[Math.floor(rng() * ISLANDS.length) % ISLANDS.length];
+          var ang = rng() * Math.PI * 2;
+          var rr = (isl.id === "island_1") ? (7.6 + rng() * 0.5) : (2.2 + rng() * 4.6);
+          x = round1(isl.x + Math.cos(ang) * rr);
+          z = round1(isl.z + Math.sin(ang) * rr);
+        }
+        if (patchOk(x, z, "star_archipelago", 2.1)) return { x: x, z: z };
+      }
+      // 兜底：先扫岛，再扫陆架
+      var islOrder = ISLANDS.slice();
+      for (var ii = 0; ii < islOrder.length; ii++) {
+        var isl2 = islOrder[ii];
+        var rMin = (isl2.id === "island_1") ? 7.6 : 2.2;
+        var rMax = (isl2.id === "island_1") ? 8.1 : 6.8;
+        for (var a = 0; a < 360; a += 12) for (var r = rMin; r <= rMax; r += 0.8) {
+          var x2 = round1(isl2.x + Math.cos(a * Math.PI / 180) * r);
+          var z2 = round1(isl2.z + Math.sin(a * Math.PI / 180) * r);
+          if (patchOk(x2, z2, "star_archipelago", 2.1)) return { x: x2, z: z2 };
+        }
+      }
+      for (var dg = 10; dg <= 84; dg += 4) for (var rd = 81.6; rd <= 83.4; rd += 0.8) {
+        var x3 = round1(Math.cos(dg * Math.PI / 180) * rd), z3 = round1(Math.sin(dg * Math.PI / 180) * rd);
+        if (patchOk(x3, z3, "star_archipelago", 2.0)) return { x: x3, z: z3 };
+      }
+      // 最末兜底放宽间距
+      for (var dg2 = 10; dg2 <= 84; dg2 += 3) for (var rd2 = 81.5; rd2 <= 83.5; rd2 += 0.6) {
+        var x4 = round1(Math.cos(dg2 * Math.PI / 180) * rd2), z4 = round1(Math.sin(dg2 * Math.PI / 180) * rd2);
+        if (patchOk(x4, z4, "star_archipelago", 1.4)) return { x: x4, z: z4 };
+      }
+      return null;
+    }
+    REGION_IDS.forEach(function (regionId) {
+      var mix = PLANT_MIX[regionId] || PLANT_MIX.forest;
+      for (var i = 0; i < mix.length; i++) {
+        var kind = mix[i];
+        var placed = null;
+        if (regionId === "star_archipelago") {
+          placed = placeStar();
+        } else {
+          var area = regionId === "lake" ? ((i % 2 === 0) ? AREAS.lakeInner : AREAS.lakeOuter) : AREAS[regionId];
+          if (!area) area = AREAS.forest;
+          var tries;
+          for (tries = 0; tries < 1600 && !placed; tries++) {
+            var deg = area.deg[0] + rng() * (area.deg[1] - area.deg[0]);
+            var rad = area.rad[0] + rng() * (area.rad[1] - area.rad[0]);
+            var x = round1(Math.cos(deg * Math.PI / 180) * rad);
+            var z = round1(Math.sin(deg * Math.PI / 180) * rad);
+            if (patchOk(x, z, regionId, 2.4)) placed = { x: x, z: z };
+          }
+          if (!placed) {
+            for (var dg = area.deg[0]; dg <= area.deg[1] && !placed; dg += 2.5) {
+              for (var rd = area.rad[0]; rd <= area.rad[1] && !placed; rd += 2.0) {
+                var fx = round1(Math.cos(dg * Math.PI / 180) * rd), fz = round1(Math.sin(dg * Math.PI / 180) * rd);
+                if (patchOk(fx, fz, regionId, 2.2)) placed = { x: fx, z: fz };
+              }
+            }
+          }
+          if (!placed) {
+            for (var dg3 = area.deg[0]; dg3 <= area.deg[1] && !placed; dg3 += 2.0) {
+              for (var rd3 = area.rad[0]; rd3 <= area.rad[1] && !placed; rd3 += 1.5) {
+                var gx = round1(Math.cos(dg3 * Math.PI / 180) * rd3), gz = round1(Math.sin(dg3 * Math.PI / 180) * rd3);
+                if (patchOk(gx, gz, regionId, 1.6)) placed = { x: gx, z: gz };
+              }
+            }
+          }
+        }
+        if (placed) pushPatch(regionId, kind, placed.x, placed.z);
+      }
+    });
+    state.eco.plants = patches;
+    return patches;
+  }
+  function advancePlantPatch(p, gameDeltaMs, seasonIndex, weatherType) {
+    var dDays = gameDeltaMs / GAME_DAY_MS;
+    if (dDays <= 0) return;
+    var season = SEASONS[seasonIndex] || SEASONS[0];
+    var wm = weatherMeta(weatherType);
+    var kd = PLANT_KINDS[p.kind] || PLANT_KINDS.grass;
+    var kindRate = p.kind === "tree" ? 0.85 : (p.kind === "bush" ? 0.95 : 1.1);
+    var rate = season.plantRate * wm.plantRate * kindRate;
+    p.ageDays = ((p.ageDays + dDays * rate) % kd.cycleTotal + kd.cycleTotal) % kd.cycleTotal;
+    var info = recalcPlantPatch(p);
+    var target = plantTargetBiomass(p.kind, info.stage, info.progress);
+    if (seasonIndex === 3) target *= 0.88;
+    if (weatherType === "snow") target *= 0.82;
+    var maxChange = dDays * Math.max(0.05, season.plantRate * wm.plantRate * kindRate) * 50;
+    if (p.biomass < target) p.biomass = Math.min(target, p.biomass + maxChange);
+    else p.biomass = Math.max(target, p.biomass - maxChange);
+    p.biomass = round1(clamp(p.biomass, 0, 100));
+  }
+  function consumePlantPatch(p, amount) {
+    if (!p || !fin(amount) || amount <= 0) return 0;
+    var eaten = Math.min(fin(p.biomass) ? p.biomass : 0, amount);
+    if (eaten <= 0) return 0;
+    p.biomass = round1(Math.max(0, p.biomass - eaten));
+    var kd = PLANT_KINDS[p.kind] || PLANT_KINDS.grass;
+    var frac = eaten / 80;
+    p.ageDays = Math.max(0, (fin(p.ageDays) ? p.ageDays : 0) - frac * kd.cycleTotal * 0.75);
+    if (p.biomass < 12) p.ageDays = Math.min(p.ageDays, kd.cycleDays[0] * 0.5);
+    recalcPlantPatch(p);
+    var minBio = [0, 18, 32, 50, 0];
+    var guard = 0;
+    while (p.stage > 0 && p.biomass < minBio[p.stage] && guard++ < 5) {
+      var stStart = 0;
+      for (var j = 0; j < p.stage; j++) stStart += kd.cycleDays[j];
+      p.ageDays = Math.max(0, stStart - 0.002);
+      recalcPlantPatch(p);
+    }
+    return round1(eaten);
+  }
+  function plantStageOf(patch, patchId) {
+    if (typeof patch === "number") {
+      var s = clamp(Math.floor(patch), 0, 4);
+      return { stage: s, stageName: PLANT_STAGES[s] };
+    }
+    if (patch && typeof patch === "object" && patch.eco && Array.isArray(patch.eco.plants)) {
+      var id = patchId;
+      var p = (typeof id === "string") ? patch.eco.plants.filter(function (x) { return x.id === id; })[0] : (id && typeof id === "object" ? id : null);
+      if (!p) return null;
+      return plantStageOf(p);
+    }
+    if (patch && typeof patch === "object") {
+      if (!fin(patch.ageDays) && patch.stage !== undefined) {
+        var st = clamp(int(patch.stage, 0, 0), 0, 4);
+        return { stage: st, stageName: PLANT_STAGES[st], stageIndex: st, name: PLANT_STAGES[st], biomass: fin(patch.biomass) ? round1(patch.biomass) : null, kind: patch.kind || "grass", progress: 0 };
+      }
+      var info = plantStageInfo(patch.kind || "grass", patch.ageDays);
+      return {
+        stage: info.stage, stageName: info.stageName, stageIndex: info.stage, name: info.stageName,
+        progress: round2(info.progress), cycleDay: info.cycleDay, cycleTotal: info.cycleTotal,
+        biomass: fin(patch.biomass) ? round1(patch.biomass) : null, kind: patch.kind || "grass"
+      };
+    }
+    return null;
+  }
+  function regionPlantSummaryRaw(state, regionId) {
+    var reg = REGIONS[regionId];
+    if (!reg || !state || !state.eco || !Array.isArray(state.eco.plants)) return null;
+    var counts = [0, 0, 0, 0, 0], total = 0, sumBio = 0, n = 0;
+    state.eco.plants.forEach(function (p) {
+      if (!p || p.region !== regionId) return;
+      var st = clamp(int(p.stage, 0, 0), 0, 4);
+      counts[st]++;
+      n++;
+      var bio = fin(p.biomass) ? p.biomass : 0;
+      sumBio += bio;
+      total += bio;
+    });
+    var avg = n ? round1(sumBio / n) : 0;
+    var dom = 0;
+    for (var i = 1; i < 5; i++) if (counts[i] > counts[dom]) dom = i;
+    var seasonIndex = Math.floor(((state.eco.day || 0) / DAYS_PER_SEASON)) % SEASONS.length;
+    var desc;
+    if (!n) desc = "这里暂时没有植物记录。";
+    else if (dom === 4 || avg < 25) desc = "植物比较稀少，有些已经凋零，正在等待合适的季节重新发芽。";
+    else if (dom === 3 || avg >= 70) desc = "植物长得很茂盛，不少已经开花结果，是草食恐龙喜欢的季节。";
+    else desc = "植物正在生长，嫩芽和新叶一天天多起来。";
+    return {
+      regionId: regionId, name: reg.name, icon: reg.icon, count: n,
+      avgBiomass: avg, biomassAvg: avg, totalBiomass: round1(total),
+      stageCounts: counts, coverage: counts.slice(),
+      stageRatios: counts.map(function (c) { return n ? round2(c / n) : 0; }),
+      stages: counts.map(function (c, idx) { return { stage: idx, stageName: PLANT_STAGES[idx], count: c, ratio: n ? round2(c / n) : 0 }; }),
+      dominantStage: dom, dominantStageName: PLANT_STAGES[dom],
+      seasonId: SEASONS[seasonIndex].id,
+      status: dom === 4 || avg < 25 ? "sparse" : (dom === 3 || avg >= 70 ? "thriving" : "growing"),
+      description: desc
+    };
+  }
+  function regionPlantSummary(state, regionId) {
+    if (!state || typeof state !== "object" || !REGIONS[regionId]) return null;
+    ensureEco(state);
+    return regionPlantSummaryRaw(state, regionId);
+  }
+
+  /* ---------- 观察手册试点（森林 7 项） ---------- */
+  var OBSERVE_TASKS = [
+    {
+      id: "obs_forest_season", region: "forest", title: "森林现在是什么季节？",
+      predict: { prompt: "猜一猜：现在森林里最可能是什么季节？", opts: ["春", "夏", "秋", "冬"] },
+      observeKey: "clock.seasonName",
+      observePrompt: "看看树叶、花草和天气，森林现在是什么季节？",
+      explainPrompt: "为什么植物会跟着季节变化？",
+      explainOptions: ["季节带来温度和雨水的变化", "植物喜欢一年到头都不变"],
+      note: "把你看到的季节线索记下来，比如新芽、落叶或雪花。",
+      concept: "四季变化"
+    },
+    {
+      id: "obs_forest_weather", region: "forest", title: "森林今天的天气",
+      predict: { prompt: "猜一猜：今天森林会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.forest.label",
+      observePrompt: "抬头看看天空，森林现在是什么天气？",
+      explainPrompt: "天气和季节有什么关系？",
+      explainOptions: ["不同季节常见的天气不一样", "天气每天都一模一样"],
+      note: "记下今天的天气，过几天再来看有没有变化。",
+      concept: "天气与季节"
+    },
+    {
+      id: "obs_forest_plant_stage", region: "forest", title: "森林里的植物在哪个阶段？",
+      predict: { prompt: "猜一猜：森林里大多数植物在哪个阶段？", opts: ["萌芽或生长", "茁壮或开花结果", "凋零"] },
+      observeKey: "plant.forest.dominantStageName",
+      observePrompt: "看看小草、灌木和大树，森林里的植物主要在哪个阶段？",
+      explainPrompt: "植物为什么会经历萌芽、生长、开花结果和凋零？",
+      explainOptions: ["植物有自己的生长循环，也会受季节影响", "植物一直停在一个阶段不变"],
+      note: "找一株植物，记下它现在的阶段和样子。",
+      concept: "植物生长循环"
+    },
+    {
+      id: "obs_forest_plant_biomass", region: "forest", title: "森林里的植物多不多？",
+      predict: { prompt: "猜一猜：森林里的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.forest.avgBiomass",
+      observePrompt: "看看森林里植物的多少，估计一下它们的平均生物量。",
+      explainPrompt: "植物多不多，对草食恐龙有什么影响？",
+      explainOptions: ["植物多，草食恐龙更容易找到食物", "植物多少和草食恐龙没有关系"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。",
+      concept: "植物量与食物"
+    },
+    {
+      id: "obs_forest_herd_count", region: "forest", title: "森林里有多少温和草食龙？",
+      predict: { prompt: "猜一猜：森林里会住着一群温和的草食龙吗？", opts: ["会，有2只以上", "不会，一只也没有"] },
+      observeKey: "herd.forest.count",
+      observePrompt: "数一数森林里现在有几只温和的草食龙。",
+      explainPrompt: "草食龙为什么喜欢成群住在一起？",
+      explainOptions: ["成群更容易找到食物和互相提醒", "成群只是因为它们喜欢挤在一起"],
+      note: "把你在森林里看到的草食龙数量和样子记下来。",
+      concept: "群居生活"
+    },
+    {
+      id: "obs_forest_migrate", region: "forest", title: "草食龙群在迁徙吗？",
+      predict: { prompt: "猜一猜：季节或食物变化时，草食龙群会怎么做？", opts: ["搬到食物更多、更合适的地方", "永远待在原地不动"], answer: 0 },
+      observeKey: "herd.migrating.count",
+      observePrompt: "看看现在的草食龙群有没有在往别的区域走。",
+      explainPrompt: "草食龙为什么会在不同区域之间迁徙？",
+      explainOptions: ["它们会跟着季节、天气和食物寻找合适的地方", "它们只是随便乱跑"],
+      note: "如果你看到草食龙群在搬家，记下它们往哪个方向走。",
+      concept: "迁徙"
+    },
+    {
+      id: "obs_forest_feeding", region: "forest", title: "草食龙在吃植物吗？",
+      predict: { prompt: "猜一猜：草食龙饿了会找什么吃？", opts: ["植物", "石头", "泥土"], answer: 0 },
+      observeKey: "herd.grazing.count",
+      observePrompt: "看看草食龙身边的植物，有没有被吃过的痕迹？",
+      explainPrompt: "植物被吃掉以后还会长回来吗？",
+      explainOptions: ["合适的季节和雨水会让植物重新长出来", "被吃掉以后就永远不会再长了"],
+      note: "把你看到的取食痕迹和你的发现记下来。",
+      concept: "取食与植物再生",
+      explainAnimId: "food"
+    }
+  ];
+  var OBSERVE_BY_ID = {};
+  OBSERVE_TASKS.forEach(function (t, i) { t.order = i + 1; OBSERVE_BY_ID[t.id] = t; OBSERVE_TASKS[t.id] = t; });
+  var OBSERVE_TASK_IDS = OBSERVE_TASKS.map(function (t) { return t.id; });
+
+  function observationValue(state, task) {
+    if (!task) return null;
+    ensureEco(state);
+    var k = String(task.observeKey || "");
+    if (k === "clock.seasonName") return ecoClock(state).seasonName;
+    if (k === "weather.forest.label" || k === "clock.weather:forest") {
+      var w = state.eco.weather.forest;
+      return w ? w.label : "";
+    }
+    var pm = /^plant\.([a-z_]+)\.(.+)$/.exec(k);
+    if (pm) {
+      var sum = regionPlantSummaryRaw(state, pm[1]);
+      if (!sum) return null;
+      if (pm[2] === "dominantStageName") return sum.dominantStageName;
+      if (pm[2] === "avgBiomass") return round1(sum.avgBiomass);
+      return sum[pm[2]];
+    }
+    var hm = /^herd\.([a-z_]+)\.count$/.exec(k);
+    if (hm) {
+      if (k === "herd.migrating.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "migrating"; }).length;
+      if (k === "herd.grazing.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "grazing"; }).length;
+      return (state.wilds || []).filter(function (w) {
+        return w && !isDangerousWild(w) && zoneOf(w.x, w.z) === hm[1];
+      }).length;
+    }
+    if (k === "herd.migrating.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "migrating"; }).length;
+    if (k === "herd.grazing.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "grazing"; }).length;
+    return null;
+  }
+  function observationNormalizeValue(v) {
+    if (v === undefined) return undefined;
+    if (v === null) return null;
+    if (typeof v === "number") return fin(v) ? v : String(v);
+    if (typeof v === "boolean") return v;
+    if (typeof v === "string") return v.trim().slice(0, 120);
+    try { return String(v).slice(0, 120); } catch (e) { return ""; }
+  }
+  function observationTasks(regionId) {
+    if (!regionId) return OBSERVE_TASKS.slice();
+    return OBSERVE_TASKS.filter(function (t) { return t.region === regionId; });
+  }
+  function observationIndexInRange(v, opts) {
+    var n = NaN;
+    if (typeof v === "number") n = v;
+    else if (typeof v === "string" && /^\s*\d+\s*$/.test(v)) n = Number(v);
+    if (!isFinite(n) || Math.floor(n) !== n || n < 0) return null;
+    if (Array.isArray(opts) && opts.length && n >= opts.length) return null;
+    return n;
+  }
+  function observationExplainOptions(task) {
+    return (task && Array.isArray(task.explainOptions)) ? task.explainOptions : null;
+  }
+  function observationParseExplain(task, payload) {
+    var eOpts = observationExplainOptions(task);
+    var eo = payload.explainOption;
+    if (eo === undefined) eo = payload.explainAnswer;
+    if (eo !== undefined && eo !== null && eo !== "" && typeof eo !== "boolean") {
+      if (typeof eo === "number" || typeof eo === "string") {
+        var eoIdx = observationIndexInRange(eo, eOpts);
+        if (eoIdx !== null) return { valid: true, value: eoIdx };
+      }
+    }
+    if (payload.explain !== undefined && payload.explain !== null) {
+      var ex = payload.explain;
+      if (typeof ex === "number") {
+        var exIdx = observationIndexInRange(ex, eOpts);
+        if (exIdx !== null) return { valid: true, value: exIdx };
+      } else if (typeof ex === "string" && ex.trim().length > 0) {
+        return { valid: true, value: ex.trim().slice(0, 120) };
+      }
+    }
+    if (typeof payload.explainAnswer === "string" && payload.explainAnswer.trim().length > 0) {
+      return { valid: true, value: payload.explainAnswer.trim().slice(0, 120) };
+    }
+    return { valid: false, value: null };
+  }
+  function observationPredictionOpts(task) {
+    return (task && task.predict && Array.isArray(task.predict.opts)) ? task.predict.opts : null;
+  }
+  function observationHasUserInput(task, payload) {
+    if (!payload || typeof payload !== "object") return false;
+    if (observationIndexInRange(payload.predict, observationPredictionOpts(task)) !== null) return true;
+    if (observationParseExplain(task, payload).valid) return true;
+    if (typeof payload.note === "string" && payload.note.trim().length > 0) return true;
+    return false;
+  }
+  function isObservationDoneEntry(e) {
+    if (!e || typeof e !== "object") return false;
+    var st = (typeof e.status === "string") ? e.status : "";
+    if (e.skipped === true || st === "skipped") return false;
+    if (st === "done" || st === "complete" || st === "completed") return true;
+    if (!st && e.observed !== undefined && e.observed !== null) return true;
+    return false;
+  }
+  function recordObservation(state, taskId, payload) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var task = OBSERVE_BY_ID[taskId];
+    if (!task) return { ok: false, reason: "not_found", taskId: taskId };
+    payload = (payload && typeof payload === "object") ? payload : {};
+    if (!observationHasUserInput(task, payload)) {
+      return { ok: false, reason: "need_input", taskId: taskId, task: task, xp: 0, first: false, done: false, text: "先选一个预测、解释，或写一句发现，再来记录吧。" };
+    }
+    normalizeState(state);
+    ensureEco(state);
+    var s = state.seen;
+    if (!s.observations || typeof s.observations !== "object" || Array.isArray(s.observations)) s.observations = {};
+    var prev = s.observations[taskId] || null;
+    var prevDone = isObservationDoneEntry(prev);
+    var first = !prevDone;
+    var now = fin(payload.now) ? payload.now : Date.now();
+    var actual = observationValue(state, task);
+    var observed;
+    if (payload.observed !== undefined && payload.observed !== null && payload.observed !== "") observed = observationNormalizeValue(payload.observed);
+    else observed = observationNormalizeValue(actual);
+    if (observed === undefined) observed = "";
+    var pOpts = observationPredictionOpts(task);
+    var parsedPredict = observationIndexInRange(payload.predict, pOpts);
+    var predict;
+    if (parsedPredict !== null) predict = parsedPredict;
+    else if (payload.predict !== undefined && payload.predict !== null) predict = null;
+    else if (prev && observationIndexInRange(prev.predict, pOpts) !== null) predict = prev.predict;
+    else if (prev && prev.predict !== undefined && prev.predict !== null) predict = null;
+    else predict = null;
+    var note = "";
+    if (typeof payload.note === "string") note = payload.note.trim().slice(0, 120);
+    else if (prev && typeof prev.note === "string") note = prev.note;
+    var exParsed = observationParseExplain(task, payload);
+    var explainVal = null;
+    if (exParsed.valid) explainVal = exParsed.value;
+    else if (prev && prev.explain !== undefined && prev.explain !== null) explainVal = prev.explain;
+    var explainAt = (prev && fin(prev.explainAt)) ? prev.explainAt : 0;
+    if (exParsed.valid) explainAt = fin(payload.explainAt) ? payload.explainAt : now;
+    var entry = {
+      predict: predict, observed: observed, explain: explainVal, explainAt: explainAt, note: note,
+      status: "done", skipped: false, skippedAt: 0
+    };
+    s.observations[taskId] = entry;
+    var xp = first ? 2 : 0;
+    return { ok: true, task: task, first: first, done: true, skipped: false, xp: xp, entry: entry, observed: observed, actual: actual };
+  }
+  function skipObservation(state, taskId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var task = OBSERVE_BY_ID[taskId];
+    if (!task) return { ok: false, reason: "not_found", taskId: taskId };
+    normalizeState(state);
+    ensureEco(state);
+    var s = state.seen;
+    if (!s.observations || typeof s.observations !== "object" || Array.isArray(s.observations)) s.observations = {};
+    var prev = s.observations[taskId] || null;
+    if (isObservationDoneEntry(prev)) {
+      return { ok: true, taskId: taskId, task: task, skipped: false, alreadyDone: true, done: true, first: false, xp: 0, entry: prev };
+    }
+    var at = fin(now) ? now : Date.now();
+    var entry = {
+      predict: null, observed: null, explain: null, explainAt: 0, note: "",
+      status: "skipped", skipped: true, skippedAt: at
+    };
+    s.observations[taskId] = entry;
+    return { ok: true, taskId: taskId, task: task, skipped: true, alreadyDone: false, done: false, first: false, xp: 0, skippedAt: at, entry: entry };
+  }
+  function observationSummary(state) {
+    var s = (state && state.seen) ? state.seen : {};
+    var obs = (s.observations && typeof s.observations === "object" && !Array.isArray(s.observations)) ? s.observations : {};
+    var items = OBSERVE_TASKS.map(function (t) {
+      var e = obs[t.id] || null;
+      var done = isObservationDoneEntry(e);
+      var skipped = !done && !!(e && (e.skipped === true || e.status === "skipped"));
+      return {
+        id: t.id, region: t.region, title: t.title, concept: t.concept,
+        status: done ? "done" : (skipped ? "skipped" : "todo"), done: done, skipped: skipped,
+        predict: done && e && e.predict !== undefined ? e.predict : null,
+        observed: done && e && e.observed !== undefined ? e.observed : null,
+        explain: done && e && e.explain !== undefined ? e.explain : null,
+        note: done && e && typeof e.note === "string" ? e.note : "",
+        explainAt: done && e && fin(e.explainAt) ? e.explainAt : 0,
+        skippedAt: skipped && e && fin(e.skippedAt) ? e.skippedAt : 0
+      };
+    });
+    var doneCount = 0, predictedCount = 0, noteCount = 0, skippedCount = 0;
+    items.forEach(function (it) {
+      if (it.done) { doneCount++; if (it.predict !== null && it.predict !== undefined) predictedCount++; if (it.note) noteCount++; }
+      if (it.skipped) skippedCount++;
+    });
+    var byRegion = {};
+    items.forEach(function (it) {
+      if (!byRegion[it.region]) {
+        var rg = REGIONS[it.region] || {};
+        byRegion[it.region] = { id: it.region, name: rg.name || it.region, icon: rg.icon || "", total: 0, done: 0, skipped: 0, items: [] };
+      }
+      byRegion[it.region].total++;
+      if (it.done) byRegion[it.region].done++;
+      if (it.skipped) byRegion[it.region].skipped++;
+      byRegion[it.region].items.push(it);
+    });
+    return {
+      ok: true, total: items.length, done: doneCount, doneCount: doneCount, completed: doneCount, remaining: items.length - doneCount,
+      predictedCount: predictedCount, noteCount: noteCount, skippedCount: skippedCount, skipped: skippedCount,
+      items: items, byRegion: byRegion, entries: obs
+    };
+  }
+
+  /* ---------- 草食龙群居 / 迁徙 / 取食 ---------- */
+  function splitEcoGroups(list, maxSize) {
+    if (!list || !list.length) return [];
+    if (list.length === 1) return [list.slice()];
+    var groups = Math.ceil(list.length / maxSize);
+    var base = Math.floor(list.length / groups), rem = list.length % groups;
+    var out = [], idx = 0;
+    for (var g = 0; g < groups; g++) {
+      var sz = base + (g < rem ? 1 : 0);
+      out.push(list.slice(idx, idx + sz));
+      idx += sz;
+    }
+    return out;
+  }
+  function sortEcoWilds(list) {
+    return list.slice().sort(function (a, b) {
+      if (a.z !== b.z) return a.z - b.z;
+      if (a.x !== b.x) return a.x - b.x;
+      return String(a.id) < String(b.id) ? -1 : (String(a.id) > String(b.id) ? 1 : 0);
+    });
+  }
+  function uniqueSpeciesInMembers(ids, byId) {
+    var out = [], seen = {};
+    (ids || []).forEach(function (id) {
+      var w = byId[id];
+      if (w && w.speciesId && !seen[w.speciesId]) { seen[w.speciesId] = 1; out.push(w.speciesId); }
+    });
+    return out;
+  }
+  function createEcoHerd(state, id, type, members) {
+    var eco = state.eco;
+    var leader = members[0];
+    var size = members.length;
+    var juvCount = size >= 5 ? 3 : (size >= 3 ? 2 : (size === 2 ? 1 : 0));
+    if (juvCount > size - 1) juvCount = Math.max(0, size - 1);
+    var juvs = [];
+    for (var i = size - juvCount; i < size; i++) if (i > 0) juvs.push(members[i].id);
+    var region = zoneOf(leader.x, leader.z) || "forest";
+    var speciesIds = [], seen = {};
+    members.forEach(function (w) {
+      if (w.speciesId && !seen[w.speciesId]) { seen[w.speciesId] = 1; speciesIds.push(w.speciesId); }
+    });
+    var numId = parseInt(String(id).replace(/[^0-9]/g, ""), 10) || 1;
+    var hunger = 34 + ((state.seed + numId * 37) % 27);
+    var h = {
+      id: id, herdId: id, type: type || "land", speciesIds: speciesIds,
+      homeRegion: region, region: region,
+      members: members.map(function (w) { return w.id; }),
+      leader: leader.id, juveniles: juvs,
+      state: "grazing", targetRegion: region,
+      targetX: round2(leader.x), targetZ: round2(leader.z),
+      corridor: [region], hunger: hunger, lastSeason: eco.seasonIndex,
+      x: round2(leader.x), z: round2(leader.z)
+    };
+    members.forEach(function (w) {
+      w.herdId = id;
+      w.leader = (w.id === leader.id);
+      w.juvenile = (juvs.indexOf(w.id) !== -1);
+    });
+    return h;
+  }
+  function addNewEcoHerds(state, list) {
+    var eco = state.eco;
+    if (!list || !list.length) return;
+    var maxNo = 0;
+    (eco.herds || []).forEach(function (h) {
+      var m = /^herd_(\d+)$/.exec((h && h.id) || "");
+      if (m) maxNo = Math.max(maxNo, parseInt(m[1], 10));
+    });
+    var pter = [], spin = [], land = [];
+    list.forEach(function (w) {
+      if (!w) return;
+      if (w.plan === "pter") pter.push(w);
+      else if (w.plan === "spin") spin.push(w);
+      else land.push(w);
+    });
+    var groups = [];
+    splitEcoGroups(pter, 5).forEach(function (g) { groups.push({ type: "pter", members: g }); });
+    splitEcoGroups(spin, 5).forEach(function (g) { groups.push({ type: "spin", members: g }); });
+    var outerZones = { snow_peak: 1, obsidian_volcano: 1, star_archipelago: 1 };
+    var inner = sortEcoWilds(land.filter(function (w) { return !outerZones[zoneOf(w.x, w.z)]; }));
+    var outer = sortEcoWilds(land.filter(function (w) { return outerZones[zoneOf(w.x, w.z)]; }));
+    splitEcoGroups(inner, 5).forEach(function (g) { groups.push({ type: "land", members: g }); });
+    splitEcoGroups(outer, 5).forEach(function (g) { groups.push({ type: "land", members: g }); });
+    groups.forEach(function (g) {
+      if (!g.members || !g.members.length) return;
+      maxNo++;
+      eco.herds.push(createEcoHerd(state, "herd_" + maxNo, g.type, g.members));
+    });
+  }
+  function ensureEcoHerds(state) {
+    var eco = state.eco;
+    if (!eco) return [];
+    if (!Array.isArray(eco.herds)) eco.herds = [];
+    var wilds = Array.isArray(state.wilds) ? state.wilds : [];
+    var gentle = [], gentleById = {};
+    wilds.forEach(function (w) {
+      if (w && w.id && !isDangerousWild(w)) { gentle.push(w); gentleById[w.id] = w; }
+    });
+    var memberAssigned = {}, kept = [];
+    eco.herds.forEach(function (h) {
+      if (!h || typeof h !== "object" || !h.id) return;
+      h.herdId = h.id;
+      if (!Array.isArray(h.members)) h.members = [];
+      var ms = [];
+      h.members.forEach(function (id) {
+        if (gentleById[id] && !memberAssigned[id]) { memberAssigned[id] = 1; ms.push(id); }
+      });
+      if (!ms.length) return;
+      h.members = ms;
+      var leaderId = gentleById[h.leader] ? h.leader : ms[0];
+      var juvs = Array.isArray(h.juveniles) ? h.juveniles.filter(function (id) { return id !== leaderId && ms.indexOf(id) !== -1; }) : [];
+      var targetJ = ms.length >= 5 ? 3 : (ms.length >= 3 ? 2 : (ms.length === 2 ? 1 : 0));
+      if (juvs.length > 3) juvs = juvs.slice(0, 3);
+      for (var mi = ms.length - 1; mi >= 0 && juvs.length < targetJ; mi--) {
+        if (ms[mi] !== leaderId && juvs.indexOf(ms[mi]) === -1) juvs.push(ms[mi]);
+      }
+      h.leader = leaderId; h.juveniles = juvs;
+      h.speciesIds = uniqueSpeciesInMembers(ms, gentleById);
+      ms.forEach(function (id) {
+        var w = gentleById[id];
+        w.herdId = h.id; w.leader = (id === leaderId); w.juvenile = (juvs.indexOf(id) !== -1);
+      });
+      var lw = gentleById[leaderId];
+      h.x = round2(lw.x); h.z = round2(lw.z); h.region = zoneOf(lw.x, lw.z) || "forest";
+      if (!Array.isArray(h.corridor) || !h.corridor.length) h.corridor = [h.region];
+      if (!fin(h.hunger)) h.hunger = 45;
+      h.hunger = clamp(h.hunger, 0, 100);
+      if (!h.homeRegion || !REGIONS[h.homeRegion]) h.homeRegion = h.region;
+      if (h.state !== "migrating") h.state = "grazing";
+      if (h.state === "migrating" && (!fin(h.targetX) || !fin(h.targetZ) || !REGIONS[h.targetRegion])) h.state = "grazing";
+      if (!fin(h.targetX) || !fin(h.targetZ)) { h.targetX = h.x; h.targetZ = h.z; }
+      if (!h.targetRegion || !REGIONS[h.targetRegion]) h.targetRegion = h.region;
+      if (!fin(h.lastSeason)) h.lastSeason = eco.seasonIndex;
+      if (!h.type) h.type = "land";
+      kept.push(h);
+    });
+    eco.herds = kept;
+    var unassigned = gentle.filter(function (w) { return !memberAssigned[w.id]; });
+    if (unassigned.length) addNewEcoHerds(state, unassigned);
+    wilds.forEach(function (w) {
+      if (!w || typeof w !== "object") return;
+      if (isDangerousWild(w) || !w.herdId) { w.herdId = null; w.leader = false; w.juvenile = false; }
+    });
+    return eco.herds;
+  }
+  function removeWildFromHerds(state, wildId) {
+    if (!state || !state.eco || !Array.isArray(state.eco.herds)) return;
+    var eco = state.eco;
+    var wilds = Array.isArray(state.wilds) ? state.wilds : [];
+    var byId = {};
+    wilds.forEach(function (w) { if (w && w.id) byId[w.id] = w; });
+    var out = [];
+    eco.herds.forEach(function (h) {
+      if (!h || !Array.isArray(h.members)) return;
+      var idx = h.members.indexOf(wildId);
+      if (idx === -1) { out.push(h); return; }
+      h.members.splice(idx, 1);
+      h.juveniles = (h.juveniles || []).filter(function (id) { return id !== wildId; });
+      if (!h.members.length) return;
+      if (h.leader === wildId) h.leader = h.members[0];
+      var lw = byId[h.leader] || byId[h.members[0]];
+      if (!lw) return;
+      h.leader = lw.id;
+      var juvs = (h.juveniles || []).filter(function (id) { return h.members.indexOf(id) !== -1 && id !== h.leader; });
+      var targetJ = h.members.length >= 5 ? 3 : (h.members.length >= 3 ? 2 : (h.members.length === 2 ? 1 : 0));
+      for (var mi = h.members.length - 1; mi >= 0 && juvs.length < targetJ; mi--) {
+        if (h.members[mi] !== h.leader && juvs.indexOf(h.members[mi]) === -1) juvs.push(h.members[mi]);
+      }
+      if (juvs.length > 3) juvs = juvs.slice(0, 3);
+      h.juveniles = juvs;
+      h.speciesIds = uniqueSpeciesInMembers(h.members, byId);
+      h.members.forEach(function (id) {
+        var w = byId[id];
+        if (!w) return;
+        w.herdId = h.id; w.leader = (id === h.leader); w.juvenile = (juvs.indexOf(id) !== -1);
+      });
+      h.x = round2(lw.x); h.z = round2(lw.z); h.region = zoneOf(lw.x, lw.z) || h.region;
+      out.push(h);
+    });
+    eco.herds = out;
+  }
+  function pushEcoEvent(state, ev) {
+    var eco = state.eco;
+    if (!eco) return;
+    if (!Array.isArray(eco.events)) eco.events = [];
+    ev.day = eco.day;
+    ev.timeMs = round1(eco.timeMs);
+    eco.events.push(ev);
+    if (eco.events.length > 12) eco.events.splice(0, eco.events.length - 12);
+  }
+  function chooseHerdTargetRegion(state, herd, curRegion, summaries) {
+    var neighbors = REGION_NEIGHBORS[curRegion] || [];
+    var best = null, bestScore = -Infinity;
+    var bias = HERD_SEASON_BIAS[state.eco.seasonIndex] || {};
+    neighbors.forEach(function (rid) {
+      if (rid === curRegion) return;
+      var sm = summaries[rid] || regionPlantSummaryRaw(state, rid);
+      var w = state.eco.weather[rid];
+      var wt = w ? w.type : "sunny";
+      var wBonus = wt === "rain" ? 8 : (wt === "fog" ? 4 : (wt === "sunny" ? 2 : -12));
+      var score = (sm ? sm.avgBiomass : 40) * 0.55 + (bias[rid] || 0) + wBonus;
+      score += (ecoStrHash(String(state.seed) + ":" + herd.id + ":" + rid + ":" + state.eco.day) % 100) / 1000;
+      if (score > bestScore) { bestScore = score; best = rid; }
+    });
+    return best;
+  }
+  function findHerdPatch(state, regionId, x, z) {
+    var best = null, bestScore = Infinity;
+    (state.eco.plants || []).forEach(function (p) {
+      if (!p || p.region !== regionId) return;
+      if (!fin(p.biomass) || p.biomass < 4) return;
+      var d = Math.hypot(p.x - x, p.z - z);
+      var pref = (p.stage === 2 || p.stage === 3) ? -4 : 0;
+      var score = d + pref;
+      if (score < bestScore) { bestScore = score; best = p; }
+    });
+    return best;
+  }
+  function chooseHerdWaypoint(state, regionId, fromX, fromZ) {
+    var best = null, bestD = Infinity, any = null, anyD = Infinity;
+    (state.eco.plants || []).forEach(function (p) {
+      if (!p || p.region !== regionId) return;
+      var d = Math.hypot(p.x - fromX, p.z - fromZ);
+      if (d < anyD) { anyD = d; any = p; }
+      if (fin(p.biomass) && p.biomass >= 4 && d < bestD) { bestD = d; best = p; }
+    });
+    return best || any;
+  }
+  function updateEcoHerds(state, gameDeltaMs, realDeltaMs, coarse) {
+    var eco = state.eco;
+    if (!eco || !Array.isArray(eco.herds) || !eco.herds.length || gameDeltaMs <= 0) return;
+    var wilds = Array.isArray(state.wilds) ? state.wilds : [];
+    var byId = {};
+    wilds.forEach(function (w) { if (w && w.id) byId[w.id] = w; });
+    var zones = safeZones(state);
+    var buildings = (state.buildings || []).slice();
+    var gameDays = gameDeltaMs / GAME_DAY_MS;
+    var steps = coarse ? Math.max(1, Math.min(3, Math.ceil(gameDays * 2))) : Math.max(1, Math.min(8, Math.ceil(gameDeltaMs / 1000)));
+    var stepGameMs = gameDeltaMs / steps;
+    var summaries = {};
+    REGION_IDS.forEach(function (rid) { summaries[rid] = regionPlantSummaryRaw(state, rid); });
+    function blocked(x, z) {
+      if (!fin(x) || !fin(z)) return true;
+      if (Math.abs(x) > WORLD_LIMIT - 1 || Math.abs(z) > WORLD_LIMIT - 1) return true;
+      if (waterAt(x, z) || !isLandAt(x, z)) return true;
+      for (var i = 0; i < zones.length; i++) {
+        if (Math.hypot(x - zones[i].x, z - zones[i].z) < zones[i].r + 0.8) return true;
+      }
+      for (var b = 0; b < WORLD_BUILDINGS.length; b++) {
+        if (Math.hypot(x - WORLD_BUILDINGS[b].x, z - WORLD_BUILDINGS[b].z) < WORLD_BUILDINGS[b].r + 1.2) return true;
+      }
+      for (var k = 0; k < buildings.length; k++) {
+        if (Math.hypot(x - buildings[k].x, z - buildings[k].z) < 4) return true;
+      }
+      return false;
+    }
+    function stepMove(w, tx, tz, maxStep) {
+      if (!fin(tx) || !fin(tz) || maxStep <= 0) return false;
+      var dx = tx - w.x, dz = tz - w.z;
+      var d = Math.hypot(dx, dz);
+      if (d < 0.05) return false;
+      var step = Math.min(d, maxStep);
+      var base = Math.atan2(dz, dx);
+      var offs = [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.57, -1.57, 2.1, -2.1];
+      for (var i = 0; i < offs.length; i++) {
+        var a = base + offs[i];
+        var nx = round2(w.x + Math.cos(a) * step), nz = round2(w.z + Math.sin(a) * step);
+        if (!blocked(nx, nz)) { w.x = nx; w.z = nz; return true; }
+      }
+      return false;
+    }
+    eco.herds.forEach(function (h) {
+      if (!h || !Array.isArray(h.members)) return;
+      var members = [];
+      h.members.forEach(function (id) { if (byId[id]) members.push(byId[id]); });
+      if (!members.length) return;
+      var leader = byId[h.leader] || members[0];
+      h.leader = leader.id;
+      h.hunger = clamp((fin(h.hunger) ? h.hunger : 45) + gameDays * (coarse ? 8 : 14), 0, 100);
+      var curRegion = zoneOf(leader.x, leader.z) || "forest";
+      h.region = curRegion;
+      var curSummary = summaries[curRegion] || regionPlantSummaryRaw(state, curRegion);
+      if (h.state !== "migrating") {
+        var seasonChanged = fin(h.lastSeason) && h.lastSeason !== eco.seasonIndex;
+        var lowFood = curSummary && curSummary.avgBiomass < 36;
+        var hungry = h.hunger >= 78;
+        if (seasonChanged || lowFood || hungry) {
+          var target = chooseHerdTargetRegion(state, h, curRegion, summaries);
+          if (target) {
+            var wp = chooseHerdWaypoint(state, target, leader.x, leader.z);
+            if (wp) {
+              h.state = "migrating";
+              h.targetRegion = target;
+              h.targetX = round2(wp.x);
+              h.targetZ = round2(wp.z);
+              h.corridor = [curRegion, target];
+              h.lastSeason = eco.seasonIndex;
+              pushEcoEvent(state, { type: "migrate_start", herdId: h.id, from: curRegion, to: target });
+            }
+          } else if (seasonChanged) h.lastSeason = eco.seasonIndex;
+        } else if (h.lastSeason !== eco.seasonIndex) h.lastSeason = eco.seasonIndex;
+      }
+      var grazingTarget = null;
+      if (h.state !== "migrating") {
+        grazingTarget = findHerdPatch(state, curRegion, leader.x, leader.z);
+        if (grazingTarget) {
+          h.targetX = round2(grazingTarget.x);
+          h.targetZ = round2(grazingTarget.z);
+          h.targetRegion = curRegion;
+          if (!Array.isArray(h.corridor) || !h.corridor.length) h.corridor = [curRegion];
+        }
+      }
+      for (var stp = 0; stp < steps; stp++) {
+        leader = byId[leader.id] || members[0];
+        var migrating = h.state === "migrating";
+        var tx = h.targetX, tz = h.targetZ;
+        if (!fin(tx) || !fin(tz)) { tx = leader.x; tz = leader.z; }
+        var ldist = Math.hypot(tx - leader.x, tz - leader.z);
+        var targetSpeed = migrating ? 0.95 : (grazingTarget && ldist > 24 ? 0.62 : 0.45);
+        var maxStep = Math.min(1.25, Math.max(0.05, targetSpeed * (stepGameMs / 1000)));
+        if (migrating) {
+          if (ldist > 0.35) stepMove(leader, tx, tz, maxStep);
+        } else if (grazingTarget) {
+          var pdist = Math.hypot(grazingTarget.x - leader.x, grazingTarget.z - leader.z);
+          if (pdist > 9.5) stepMove(leader, grazingTarget.x, grazingTarget.z, maxStep);
+          if (pdist <= 24) {
+            var eaten = consumePlantPatch(grazingTarget, 0.85);
+            if (eaten > 0) h.hunger = Math.max(0, h.hunger - 1.5);
+          }
+        }
+        var n = members.length;
+        for (var fi = 1; fi < n; fi++) {
+          var fw = byId[members[fi].id];
+          if (!fw) continue;
+          var ang = (fi - 1) * (2 * Math.PI / Math.max(1, n - 1)) + (ecoStrHash(String(h.id)) % 628) / 100;
+          var radius = fw.juvenile ? 2.6 : 2.2;
+          var dxp = leader.x + Math.cos(ang) * radius, dzp = leader.z + Math.sin(ang) * radius;
+          if (Math.hypot(dxp - fw.x, dzp - fw.z) > 0.35) stepMove(fw, dxp, dzp, Math.min(1.2, maxStep));
+        }
+        if (h.state === "migrating") {
+          var arrDist = Math.hypot((h.targetX || 0) - leader.x, (h.targetZ || 0) - leader.z);
+          if (arrDist <= 2.2 || (zoneOf(leader.x, leader.z) === h.targetRegion && arrDist <= 6)) {
+            var fromR = (Array.isArray(h.corridor) && h.corridor.length) ? h.corridor[0] : (h.region || curRegion);
+            var toR = h.targetRegion || zoneOf(leader.x, leader.z) || "forest";
+            h.state = "grazing";
+            h.region = zoneOf(leader.x, leader.z) || toR;
+            h.targetRegion = h.region;
+            h.corridor = [fromR, toR];
+            h.targetX = round2(leader.x);
+            h.targetZ = round2(leader.z);
+            pushEcoEvent(state, { type: "migrate_arrive", herdId: h.id, from: fromR, to: h.region });
+            grazingTarget = findHerdPatch(state, h.region, leader.x, leader.z);
+            if (grazingTarget) { h.targetX = round2(grazingTarget.x); h.targetZ = round2(grazingTarget.z); }
+          }
+        }
+      }
+      leader = byId[leader.id] || members[0];
+      h.x = round2(leader.x); h.z = round2(leader.z);
+      h.region = zoneOf(leader.x, leader.z) || h.region;
+      h.hunger = clamp(h.hunger, 0, 100);
+      if (coarse && h.hunger > 90) h.hunger = 90;
+    });
+    if (Array.isArray(eco.events) && eco.events.length > 12) eco.events.splice(0, eco.events.length - 12);
+  }
+
+  /* ---------- 时间 / 季节 / 气候 / 存档初始化 ---------- */
+  function ensureEco(state, now) {
+    if (!state || typeof state !== "object") return null;
+    var eco = state.eco;
+    if (!eco || typeof eco !== "object" || Array.isArray(eco)) {
+      eco = state.eco = {
+        v: ECO_V, day: 0, timeMs: 0, seasonIndex: 0, year: 1,
+        clockSpeed: 1, paused: false, lastTs: fin(now) ? now : 0,
+        weather: {}, plants: [], herds: [], events: [],
+        herdAccMs: 0, herdAccGameMs: 0, lastHerdSimAt: 0
+      };
+      refreshWeather(state, true);
+      generateEcoPlants(state);
+      ensureEcoHerds(state);
+      return eco;
+    }
+    eco.v = ECO_V;
+    if (!fin(eco.timeMs) || eco.timeMs < 0) {
+      if (fin(eco.day) && eco.day >= 0) eco.timeMs = eco.day * GAME_DAY_MS;
+      else eco.timeMs = 0;
+    }
+    if (eco.timeMs === 0) {
+      if (fin(eco.day) && eco.day > 0) eco.timeMs = eco.day * GAME_DAY_MS;
+      else if (fin(eco.seasonIndex) && eco.seasonIndex > 0) {
+        eco.timeMs = clamp(Math.floor(eco.seasonIndex), 0, SEASONS.length - 1) * DAYS_PER_SEASON * GAME_DAY_MS;
+      }
+    }
+    eco.day = Math.floor(eco.timeMs / GAME_DAY_MS);
+    eco.seasonIndex = Math.floor(eco.day / DAYS_PER_SEASON) % SEASONS.length;
+    eco.year = Math.floor(eco.day / (DAYS_PER_SEASON * SEASONS.length)) + 1;
+    if (eco.clockSpeed !== 1 && eco.clockSpeed !== 2 && eco.clockSpeed !== 4) eco.clockSpeed = 1;
+    eco.paused = !!eco.paused;
+    if (!fin(eco.lastTs)) eco.lastTs = fin(now) ? now : 0;
+    else if (eco.lastTs === 0 && fin(now)) eco.lastTs = now;
+    if (!fin(eco.herdAccMs) || eco.herdAccMs < 0) eco.herdAccMs = 0;
+    if (!fin(eco.herdAccGameMs) || eco.herdAccGameMs < 0) eco.herdAccGameMs = 0;
+    if (!fin(eco.lastHerdSimAt)) eco.lastHerdSimAt = 0;
+    if (!eco.weather || typeof eco.weather !== "object" || Array.isArray(eco.weather)) eco.weather = {};
+    refreshWeather(state, false);
+    if (!Array.isArray(eco.plants) || !eco.plants.length) {
+      generateEcoPlants(state);
+    } else {
+      var p0 = eco.plants[0];
+      if (!p0 || !PLANT_KINDS[p0.kind] || !fin(p0.ageDays) || !p0.stageName || !p0.cyclePhase) normalizeEcoPlants(state);
+    }
+    if (!Array.isArray(eco.events)) eco.events = [];
+    else if (eco.events.length > 12) eco.events = eco.events.slice(eco.events.length - 12);
+    ensureEcoHerds(state);
+    return eco;
+  }
+  function advanceEcoClock(state, gameDeltaMs) {
+    var eco = state.eco;
+    if (!eco || !fin(gameDeltaMs) || gameDeltaMs <= 0) return;
+    var oldDay = eco.day;
+    eco.timeMs = (fin(eco.timeMs) ? eco.timeMs : 0) + gameDeltaMs;
+    var day = Math.floor(eco.timeMs / GAME_DAY_MS);
+    eco.day = day;
+    eco.seasonIndex = Math.floor(day / DAYS_PER_SEASON) % SEASONS.length;
+    eco.year = Math.floor(day / (DAYS_PER_SEASON * SEASONS.length)) + 1;
+    if (day !== oldDay) refreshWeather(state, true);
+  }
+  function simulateEcoPlants(state, gameDeltaMs) {
+    var eco = state.eco;
+    if (!eco || !Array.isArray(eco.plants) || !(gameDeltaMs > 0)) return;
+    var seasonIndex = eco.seasonIndex;
+    for (var i = 0; i < eco.plants.length; i++) {
+      var p = eco.plants[i];
+      var w = eco.weather[p.region];
+      advancePlantPatch(p, gameDeltaMs, seasonIndex, w ? w.type : "sunny");
+    }
+  }
+  function ecoClock(state, now) {
+    if (!state || typeof state !== "object") return null;
+    var eco = ensureEco(state);
+    if (!eco) return null;
+    var timeMs = eco.timeMs;
+    var day = Math.floor(timeMs / GAME_DAY_MS);
+    var dayInSeason = day % DAYS_PER_SEASON;
+    var seasonIndex = Math.floor(day / DAYS_PER_SEASON) % SEASONS.length;
+    var season = SEASONS[seasonIndex];
+    var year = Math.floor(day / (DAYS_PER_SEASON * SEASONS.length)) + 1;
+    var frac = (timeMs % GAME_DAY_MS) / GAME_DAY_MS;
+    var hour = frac * 24;
+    var hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
+    var timeOfDay = (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+    var dayPhase = (hour >= 6 && hour < 18) ? "白天" : ((hour >= 18 && hour < 20) ? "黄昏" : "夜晚");
+    var regionId = zoneOf(fin(state.px) ? state.px : 0, fin(state.pz) ? state.pz : 0) || "forest";
+    var reg = REGIONS[regionId];
+    var w = eco.weather[regionId];
+    var wLabel = w ? w.label : "晴朗";
+    return {
+      year: year, day: day, seasonIndex: seasonIndex,
+      seasonId: season.id, seasonName: season.name,
+      dayInSeason: dayInSeason, dayOfSeason: dayInSeason + 1,
+      timeMs: timeMs, timeOfDay: timeOfDay, timeFraction: Math.round(frac * 1000) / 1000,
+      hour: Math.round(hour * 100) / 100, dayPhase: dayPhase,
+      clockSpeed: eco.clockSpeed, paused: !!eco.paused,
+      regionId: regionId, weather: w ? { type: w.type, label: w.label, icon: w.icon } : null,
+      weatherSummary: season.name + " · 第" + (dayInSeason + 1) + "天 · " + (reg ? reg.name : "森林") + "：" + wLabel
+    };
+  }
+
+  function setEcoSpeed(state, n) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var eco = ensureEco(state);
+    var sp = Number(n);
+    if (sp !== 1 && sp !== 2 && sp !== 4) return { ok: false, reason: "bad_speed", clockSpeed: eco.clockSpeed };
+    eco.clockSpeed = sp;
+    return { ok: true, clockSpeed: sp };
+  }
+  function setEcoPaused(state, paused) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var eco = ensureEco(state);
+    eco.paused = (paused === undefined) ? !eco.paused : !!paused;
+    return { ok: true, paused: eco.paused };
+  }
+  function tickEco(state, now, dtMs) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    ensureEco(state);
+    var eco = state.eco;
+    now = fin(now) ? now : Date.now();
+    var realDt = 0;
+    if (dtMs !== undefined && dtMs !== null) {
+      realDt = Math.max(0, num(dtMs, 0));
+      eco.lastTs = now;
+    } else {
+      var last = fin(eco.lastTs) ? eco.lastTs : 0;
+      if (last === 0 && now > 1e11) {
+        eco.lastTs = now;
+        realDt = 0;
+      } else {
+        realDt = Math.max(0, now - last);
+        eco.lastTs = now;
+      }
+    }
+    var gameDelta = 0;
+    if (!eco.paused && realDt > 0) {
+      gameDelta = realDt * eco.clockSpeed;
+      advanceEcoClock(state, gameDelta);
+      simulateEcoPlants(state, gameDelta);
+      eco.herdAccMs = (fin(eco.herdAccMs) ? eco.herdAccMs : 0) + realDt;
+      eco.herdAccGameMs = (fin(eco.herdAccGameMs) ? eco.herdAccGameMs : 0) + gameDelta;
+      var due = realDt >= 1000 || eco.herdAccMs >= ECO_HERD_SIM_MS || !fin(eco.lastHerdSimAt) || eco.lastHerdSimAt === 0;
+      if (due) {
+        var hGame = eco.herdAccGameMs, hReal = eco.herdAccMs;
+        eco.herdAccMs = 0; eco.herdAccGameMs = 0; eco.lastHerdSimAt = now;
+        if (hGame > 0) updateEcoHerds(state, hGame, hReal, false);
+      }
+    }
+    var clk = ecoClock(state, now);
+    var out = { ok: true, advancedMs: gameDelta, realDeltaMs: realDt, realMs: realDt, gameMs: gameDelta, clock: clk };
+    for (var k in clk) if (Object.prototype.hasOwnProperty.call(clk, k)) out[k] = clk[k];
+    return out;
+  }
+  function applyOfflineEco(state, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    ensureEco(state);
+    var eco = state.eco;
+    now = fin(now) ? now : Date.now();
+    var last = fin(eco.lastTs) ? eco.lastTs : 0;
+    if (last <= 0) {
+      if (now > 1e11) {
+        eco.lastTs = now;
+        var clk0 = ecoClock(state, now);
+        return { ok: true, advancedMs: 0, rawGameMs: 0, capped: false, offline: true, paused: !!eco.paused, clock: clk0 };
+      }
+      last = 0;
+    }
+    if (eco.paused) {
+      eco.lastTs = now;
+      var clkp = ecoClock(state, now);
+      return { ok: true, advancedMs: 0, rawGameMs: 0, capped: false, offline: true, paused: true, clock: clkp };
+    }
+    var realElapsed = Math.max(0, now - last);
+    var rawGame = realElapsed * eco.clockSpeed;
+    var applied = Math.min(rawGame, GAME_DAY_MS);
+    eco.lastTs = now;
+    if (applied > 0) {
+      advanceEcoClock(state, applied);
+      simulateEcoPlants(state, applied);
+      updateEcoHerds(state, applied, applied / eco.clockSpeed, true);
+      eco.herdAccMs = 0; eco.herdAccGameMs = 0; eco.lastHerdSimAt = now;
+    }
+    var clk = ecoClock(state, now);
+    return {
+      ok: true, advancedMs: applied, rawGameMs: rawGame, capped: rawGame > GAME_DAY_MS,
+      realElapsedMs: realElapsed, offline: true, paused: false, clock: clk
+    };
+  }
+  function ecoSummary(state, now) {
+    if (!state || typeof state !== "object") return null;
+    ensureEco(state, now);
+    var eco = state.eco;
+    var clock = ecoClock(state, now);
+    var weatherByRegion = {};
+    REGION_IDS.forEach(function (rid) {
+      var w = eco.weather[rid];
+      weatherByRegion[rid] = w ? { type: w.type, label: w.label, icon: w.icon, regionId: rid, day: w.day, seasonId: w.seasonId } : null;
+    });
+    var plantSummaryByRegion = {};
+    REGION_IDS.forEach(function (rid) { plantSummaryByRegion[rid] = regionPlantSummaryRaw(state, rid); });
+    var byId = {};
+    (state.wilds || []).forEach(function (w) { if (w && w.id) byId[w.id] = w; });
+    var herds = (eco.herds || []).map(function (h) {
+      var members = Array.isArray(h.members) ? h.members : [];
+      var leader = byId[h.leader];
+      var x = leader ? leader.x : (fin(h.x) ? h.x : 0);
+      var z = leader ? leader.z : (fin(h.z) ? h.z : 0);
+      var region = zoneOf(x, z) || h.region || "forest";
+      var species = [], speciesNames = [], seen = {};
+      members.forEach(function (id) {
+        var w = byId[id];
+        if (!w || seen[w.speciesId]) return;
+        seen[w.speciesId] = 1; species.push(w.speciesId);
+        var sp = D.SPECIES && D.SPECIES[w.speciesId];
+        speciesNames.push((sp && sp.name) || w.name || w.speciesId);
+      });
+      return {
+        id: h.id, herdId: h.id, type: h.type || "land",
+        species: species, speciesIds: species, speciesNames: speciesNames,
+        count: members.length,
+        juveniles: (h.juveniles || []).length, juvenileIds: (h.juveniles || []).slice(),
+        region: region, homeRegion: h.homeRegion || region,
+        x: round2(x), z: round2(z),
+        state: h.state === "migrating" ? "migrating" : "grazing",
+        targetRegion: h.targetRegion || region,
+        targetX: fin(h.targetX) ? round2(h.targetX) : round2(x),
+        targetZ: fin(h.targetZ) ? round2(h.targetZ) : round2(z),
+        corridor: Array.isArray(h.corridor) ? h.corridor.slice() : [region],
+        hunger: fin(h.hunger) ? round1(h.hunger) : 0
+      };
+    });
+    return {
+      ok: true, clock: clock,
+      year: clock.year, seasonIndex: clock.seasonIndex, seasonId: clock.seasonId, seasonName: clock.seasonName,
+      dayInSeason: clock.dayInSeason, dayPhase: clock.dayPhase, timeOfDay: clock.timeOfDay,
+      weatherSummary: clock.weatherSummary,
+      weatherByRegion: weatherByRegion, weather: weatherByRegion,
+      plantSummaryByRegion: plantSummaryByRegion, plantSummary: plantSummaryByRegion,
+      herds: herds, events: (eco.events || []).slice()
+    };
+  }
+
+  /* ---------- v175b：附近草食群（≤60格 / 最多3群，供前端与问一问同源使用） ---------- */
+  function nearbyHerds(state, maxDist, limit) {
+    if (!state || typeof state !== "object") return [];
+    var maxD = fin(maxDist) ? Number(maxDist) : 60;
+    if (!(maxD >= 0)) maxD = 60;
+    if (maxD > 60) maxD = 60;
+    var lim = fin(limit) ? Math.floor(Number(limit)) : 3;
+    if (!(lim >= 0)) lim = 3;
+    if (lim > 3) lim = 3;
+    if (lim === 0) return [];
+    var px = fin(state.px) ? state.px : 0;
+    var pz = fin(state.pz) ? state.pz : 0;
+    var sm = ecoSummary(state);
+    var list = (sm && Array.isArray(sm.herds)) ? sm.herds : [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var h = list[i];
+      if (!h) continue;
+      var hx = fin(h.x) ? h.x : 0;
+      var hz = fin(h.z) ? h.z : 0;
+      var d = Math.hypot(hx - px, hz - pz);
+      if (d > maxD + 1e-9) continue;
+      var item = {};
+      for (var k in h) if (Object.prototype.hasOwnProperty.call(h, k)) item[k] = h[k];
+      item.distance = Math.round(d * 10) / 10;
+      item.dist = item.distance;
+      out.push(item);
+    }
+    out.sort(function (a, b) {
+      if (a.distance !== b.distance) return a.distance - b.distance;
+      var ai = String(a.id || ""), bi = String(b.id || "");
+      return ai < bi ? -1 : (ai > bi ? 1 : 0);
+    });
+    return out.slice(0, lim);
+  }
+
   /* ---------- v160：坐骑候选 / 水域 / 坐骑状态 ---------- */
   function listMountCandidates(state, ownedList) {
     var out = [], seen = {};
@@ -34807,6 +36223,10 @@
     MOVE_SPEEDS: MOVE_SPEEDS, FLY_MAX_ALT: FLY_MAX_ALT, SWIM_DEPTH: SWIM_DEPTH,
     WORLD_SEA_LIMIT: WORLD_SEA_LIMIT, FLY_LIMIT: FLY_LIMIT, SWIM_LIMIT: SWIM_LIMIT, WATER_EDGE_R: WATER_EDGE_R, STAR_LAKE: STAR_LAKE,
     WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT, WORLD_V: WORLD_V,
+    ECO_V: ECO_V, GAME_DAY_MS: GAME_DAY_MS, DAYS_PER_SEASON: DAYS_PER_SEASON,
+    SEASONS: SEASONS, SEASON_IDS: SEASON_IDS, WEATHERS: WEATHERS, WEATHER_TYPES: WEATHER_TYPES,
+    PLANT_STAGES: PLANT_STAGES, PLANT_KINDS: PLANT_KINDS, OBSERVE_TASKS: OBSERVE_TASKS, OBSERVE_TASK_IDS: OBSERVE_TASK_IDS,
+    REGION_NEIGHBORS: REGION_NEIGHBORS,
     EXPLORE_CELL: EXPLORE_CELL, REVEAL_RADIUS: REVEAL_RADIUS,
     REGIONS: REGIONS, REGION_IDS: REGION_IDS, ARCHIPELAGO: ARCHIPELAGO, ISLANDS: ISLANDS, ISLAND_IDS: ISLAND_IDS,
     LOOKOUTS: LOOKOUTS, LOOKOUT_IDS: LOOKOUT_IDS, CHESTS: CHESTS, CHEST_IDS: CHEST_IDS,
@@ -34843,10 +36263,926 @@
     visibleChests: visibleChests, openChest: openChest, useLookout: useLookout,
     setTrackedTarget: setTrackedTarget, trackedTarget: trackedTarget,
     explorationSummary: explorationSummary, claimZoneStamp: claimZoneStamp,
+    ensureEco: ensureEco, tickEco: tickEco, setEcoSpeed: setEcoSpeed, setEcoPaused: setEcoPaused,
+    ecoClock: ecoClock, applyOfflineEco: applyOfflineEco, ecoSummary: ecoSummary,
+    plantStageOf: plantStageOf, regionPlantSummary: regionPlantSummary,
+    observationTasks: observationTasks, recordObservation: recordObservation, skipObservation: skipObservation, observationSummary: observationSummary,
+    nearbyHerds: nearbyHerds,
     setMount: setMount, getMount: getMount, cycleMountMode: cycleMountMode,
     playerStats: playerStats, eatBerry: eatBerry, nearWorkbench: nearWorkbench
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : this);
+
+;
+/* ===== 小问号 AskData（v175）：生态世界儿童问答 =====
+ * 人工审校的 73 条问答，覆盖 9 区、季节/天气、植物生长循环、草食/肉食恐龙、
+ * 群居/迁徙/取食/捕猎/繁殖/死亡，以及“这里现在”模板生成器。
+ * 结构：{id, keys:[...], ctx:{kind:"species"|"plant"|"weather"|"region"|"eco"|"system", id?},
+ *        type:"what"|"why"|"whatIf", q?, answer}；answer 均为 2–3 句儿童语言，不夸大、不编造、无星。
+ * 对外 window.AskData（Node 侧 module.exports 同对象）：ENTRIES、askFor(context,type,meta?)。
+ * 无匹配返回 {ok:false, text:"这个我还没学会，先记下来告诉大人吧～"}。
+ */
+(function (root) {
+  "use strict";
+
+  var FALLBACK = "这个我还没学会，先记下来告诉大人吧～";
+  var ENTRIES = [];
+  function E(id, type, ctx, keys, answer) {
+    ENTRIES.push({ id: id, type: type, ctx: ctx, keys: keys, answer: answer });
+  }
+
+  /* ---------- 9 个区域（what / why / whatIf） ---------- */
+  E("region_forest_what", "what", { kind: "region", id: "forest" }, ["forest", "森林"],
+    "森林在岛的西北方，那里长着草、灌木和千年巨树，是小动物和草食恐龙喜欢的地方。春天雨水常常多一些，森林里的植物会长得很快。");
+  E("region_forest_why", "why", { kind: "region", id: "forest" }, ["forest", "森林"],
+    "森林里植物多、水分足，所以雨水和雾气比较常见，也给草食恐龙提供了食物和躲雨的地方。树木的根能抓住泥土，让地面更稳固。");
+  E("region_forest_whatif", "whatIf", { kind: "region", id: "forest" }, ["forest", "森林"],
+    "如果森林里的植物变少了，草食恐龙就得走更远才能找到吃的。等雨水和阳光合适，植物重新长起来，小动物们又会回来。");
+
+  E("region_peak_what", "what", { kind: "region", id: "peak" }, ["peak", "云顶", "云顶区", "云顶峰"],
+    "云顶在岛的北面，地势比较高，能看见云顶峰和远处的海。站在这里风比较大，天气也常常变化。");
+  E("region_peak_why", "why", { kind: "region", id: "peak" }, ["peak", "云顶", "云顶区", "云顶峰"],
+    "高的地方空气更凉，水汽遇冷会变成雾或云。所以云顶常常有雾，山顶也比山下冷。");
+  E("region_peak_whatif", "whatIf", { kind: "region", id: "peak" }, ["peak", "云顶", "云顶区", "云顶峰"],
+    "如果云顶变得更冷，植物会放慢生长，小动物可能往暖和的低处走。等天气回暖，嫩芽又会冒出来。");
+
+  E("region_highland_what", "what", { kind: "region", id: "highland" }, ["highland", "高地"],
+    "高地在岛的东北方，有很多大石头和远古石阵，地面比较开阔。这里适合吃草的恐龙慢慢散步。");
+  E("region_highland_why", "why", { kind: "region", id: "highland" }, ["highland", "高地"],
+    "高地石头多、排水好，草和灌木能在石缝间生长。石头白天吸热、晚上慢慢放热，让这里早晚的温差更明显。");
+  E("region_highland_whatif", "whatIf", { kind: "region", id: "highland" }, ["highland", "高地"],
+    "如果高地很久不下雨，草会变少，草食恐龙就会去湿润的森林或湖边。下雨以后，草和灌木又会重新长出来。");
+
+  E("region_badlands_what", "what", { kind: "region", id: "badlands" }, ["badlands", "化石谷"],
+    "化石谷在岛的东南方，红土和岩壁很多，地下埋着远古动物的化石。这里天气常常晴朗干燥，有时会有雾。");
+  E("region_badlands_why", "why", { kind: "region", id: "badlands" }, ["badlands", "化石谷"],
+    "化石谷的岩层一层一层堆起来，把远古生物的骨头和痕迹慢慢保存在里面。风和雨水再一点点把它们露出来。");
+  E("region_badlands_whatif", "whatIf", { kind: "region", id: "badlands" }, ["badlands", "化石谷"],
+    "如果雨水变多，化石谷的红土会被冲刷，植物可能变多一点。要是很久不下雨，土地会更干，小河也会变浅。");
+
+  E("region_grove_what", "what", { kind: "region", id: "grove" }, ["grove", "萤火秘境", "萤火"],
+    "萤火秘境在岛的南面，是一片安静的树林，傍晚有萤火虫飞舞。这里雨水和雾气都不少，植物长得绿油油的。");
+  E("region_grove_why", "why", { kind: "region", id: "grove" }, ["grove", "萤火秘境", "萤火"],
+    "树林里落叶和枯枝多，土壤保水，空气也比较湿润。所以草木和萤火虫都容易在这里安家。");
+  E("region_grove_whatif", "whatIf", { kind: "region", id: "grove" }, ["grove", "萤火秘境", "萤火"],
+    "如果萤火秘境的水变少或植物变稀，萤火虫和小动物会减少。下一场雨后，草和灌木又会慢慢长回来。");
+
+  E("region_lake_what", "what", { kind: "region", id: "lake" }, ["lake", "星光湖", "湖区"],
+    "星光湖在岛的西南方，湖面像一面大镜子，晚上能映出星光。湖边有芦苇和草地，也是会游水的恐龙喜欢的地方。");
+  E("region_lake_why", "why", { kind: "region", id: "lake" }, ["lake", "星光湖", "湖区"],
+    "湖水能映出天空，是因为风小的时候水面很平静，光射到水面上发生了反射。湖边的水汽多，早上容易起雾。");
+  E("region_lake_whatif", "whatIf", { kind: "region", id: "lake" }, ["lake", "星光湖", "湖区"],
+    "如果星光湖的水变少，湖边的草和芦苇会变稀，游水的恐龙可能要往海边找水。等雨水多起来，湖水又会慢慢涨回来。");
+
+  E("region_snow_peak_what", "what", { kind: "region", id: "snow_peak" }, ["snow_peak", "云顶雪山", "雪山"],
+    "云顶雪山在外环西北，山腰和山顶常年有积雪，天气很冷，经常下雪或起雾。那里的植物长得慢，但也有耐寒的树和草。");
+  E("region_snow_peak_why", "why", { kind: "region", id: "snow_peak" }, ["snow_peak", "云顶雪山", "雪山"],
+    "雪山高、气温低，水汽遇冷会变成雪落下来。积雪盖住地面，植物为了过冬会放慢生长。");
+  E("region_snow_peak_whatif", "whatIf", { kind: "region", id: "snow_peak" }, ["snow_peak", "云顶雪山", "雪山"],
+    "如果雪山的雪变多、天气更冷，植物会进入休眠，草食恐龙会往暖和的森林或湖边迁徙。等春天雪化，嫩芽才会再长出来。");
+
+  E("region_obsidian_what", "what", { kind: "region", id: "obsidian_volcano" }, ["obsidian_volcano", "黑曜火山", "火山"],
+    "黑曜火山在外环东北，是一座火山，山顶常常冒着白烟，天气大多晴朗干燥。火山附近有黑曜石和矿脉。");
+  E("region_obsidian_why", "why", { kind: "region", id: "obsidian_volcano" }, ["obsidian_volcano", "黑曜火山", "火山"],
+    "火山喷出的岩浆冷却得很快时，会变成黑色亮晶晶的黑曜石。干燥晴朗的天气让地面和岩石更容易被阳光晒热。");
+  E("region_obsidian_whatif", "whatIf", { kind: "region", id: "obsidian_volcano" }, ["obsidian_volcano", "黑曜火山", "火山"],
+    "如果火山喷出很多火山灰，附近的植物会暂时变暗、长慢一些，动物也会躲开。等灰尘落下去、雨水冲刷后，植物会慢慢恢复。");
+
+  E("region_archipelago_what", "what", { kind: "region", id: "star_archipelago" }, ["star_archipelago", "星落群岛", "群岛"],
+    "星落群岛在外环东南的海面上，由三座小岛和周围的海水组成，天气常常下雨，也容易起雾。岛上长着草、灌木和树，海里有鱼和贝壳。");
+  E("region_archipelago_why", "why", { kind: "region", id: "star_archipelago" }, ["star_archipelago", "星落群岛", "群岛"],
+    "群岛被海水包围，空气湿润，水汽升到空中容易变成云和雨。岛上的种子被海鸟和风带过来，慢慢长出植物。");
+  E("region_archipelago_whatif", "whatIf", { kind: "region", id: "star_archipelago" }, ["star_archipelago", "星落群岛", "群岛"],
+    "如果群岛周围的海水变暖或雨水变少，一些植物会变稀，海鸟和鱼也会换地方。等环境恢复，岛上又会绿起来。");
+
+  /* ---------- 天气（4 种 × what/why） ---------- */
+  E("weather_sunny_what", "what", { kind: "weather", id: "sunny" }, ["sunny", "晴朗", "晴天", "天气晴"],
+    "晴朗就是天空云比较少，阳光能照到地面，影子和远处的东西都看得比较清楚。晴天也不代表每天都很热，还要看季节和风。");
+  E("weather_sunny_why", "why", { kind: "weather", id: "sunny" }, ["sunny", "晴朗", "晴天", "天气晴"],
+    "太阳光被云挡住得少，地面就能得到更多光和热，所以晴天会亮堂一些。云少了，空气里的水汽不容易聚成雨滴，就比较少下雨。");
+  E("weather_rain_what", "what", { kind: "weather", id: "rain" }, ["rain", "下雨", "雨天", "小雨"],
+    "下雨是云里的小水滴聚在一起，变得太重后落下来。雨水能滋润植物、补充小河和湖里的水。");
+  E("weather_rain_why", "why", { kind: "weather", id: "rain" }, ["rain", "下雨", "雨天", "小雨"],
+    "太阳把地面的水晒热变成水汽，水汽升到高空遇冷又变回小水滴，聚成云后落下来就是雨。雨下完之后，空气常常更清新湿润。");
+  E("weather_snow_what", "what", { kind: "weather", id: "snow" }, ["snow", "下雪", "雪天", "雪花"],
+    "下雪是云里的水汽在很冷的空气里结成小冰晶，再一片片飘下来。雪盖在地上像一层被子，能帮土壤保住一点温度，但太厚也会压住小草。");
+  E("weather_snow_why", "why", { kind: "weather", id: "snow" }, ["snow", "下雪", "雪天", "雪花"],
+    "当高空的温度低于冰点，水汽就会变成雪花而不是雨滴。山上和冬天更容易下雪，因为那里更冷。");
+  E("weather_fog_what", "what", { kind: "weather", id: "fog" }, ["fog", "起雾", "有雾", "雾天"],
+    "起雾是靠近地面的空气里飘着许多很小的小水滴，看远处会朦朦胧胧。雾里的空气很湿润，太阳出来后常常会慢慢散开。");
+  E("weather_fog_why", "why", { kind: "weather", id: "fog" }, ["fog", "起雾", "有雾", "雾天"],
+    "空气变冷时，里面的水汽容易凝结成小水滴，飘在地面附近就成了雾。湖边、谷地和早晨的空气湿度大，所以更容易起雾。");
+
+  /* ---------- 四季（4 季 × what/why） ---------- */
+  E("season_spring_what", "what", { kind: "weather", id: "spring" }, ["spring", "春", "春天"],
+    "春天天气慢慢变暖，雨水也多了起来，植物开始发芽生长，很多地方变绿。休眠的植物和小动物也渐渐活跃起来。");
+  E("season_spring_why", "why", { kind: "weather", id: "spring" }, ["spring", "春", "春天"],
+    "春天白天变长、阳光变多，气温回升，植物就抓住这个机会发芽。雨水给土壤补充水分，所以春天植物会长得比较快。");
+  E("season_summer_what", "what", { kind: "weather", id: "summer" }, ["summer", "夏", "夏天"],
+    "夏天白天长、阳光足，植物长得茂盛，很多会开花结果。天气常常比较热，阵雨和雷雨也会多一些。");
+  E("season_summer_why", "why", { kind: "weather", id: "summer" }, ["summer", "夏", "夏天"],
+    "夏天太阳照得更高、白天更长，地面能收到更多光和热。温暖的空气能托住更多水汽，所以夏天容易下阵雨。");
+  E("season_autumn_what", "what", { kind: "weather", id: "autumn" }, ["autumn", "秋", "秋天"],
+    "秋天天气慢慢转凉，白天变短，很多植物的果实成熟，叶子开始变黄掉落。动物们会为过冬储存食物或准备迁徙。");
+  E("season_autumn_why", "why", { kind: "weather", id: "autumn" }, ["autumn", "秋", "秋天"],
+    "秋天太阳照得没有夏天高了，白天变短，地面得到的热量变少，天气就凉下来。植物把养分收回根和种子里，叶子慢慢变色脱落。");
+  E("season_winter_what", "what", { kind: "weather", id: "winter" }, ["winter", "冬", "冬天"],
+    "冬天很冷，白天短，高山会下雪，很多植物停止生长或进入休眠。有的动物会迁徙到暖和的地方，有的会躲起来节省能量。");
+  E("season_winter_why", "why", { kind: "weather", id: "winter" }, ["winter", "冬", "冬天"],
+    "冬天太阳照得低、白天短，地面得到的热量少，所以气温下降。植物生长变慢，是为了在寒冷和缺水时保护自己。");
+
+  /* ---------- 植物种类与生长阶段 ---------- */
+  E("plant_grass_what", "what", { kind: "plant", id: "grass" }, ["grass", "草", "小草"],
+    "草是矮矮的绿色植物，叶子细长，根浅浅地抓住泥土，长得很快。草食恐龙和很多小动物都喜欢吃嫩草。");
+  E("plant_grass_why", "why", { kind: "plant", id: "grass" }, ["grass", "草", "小草"],
+    "草用阳光、水和空气制造养分，叶子会很快长高。被吃掉或割掉后，只要根还在、天气合适，它又能重新长出来。");
+  E("plant_bush_what", "what", { kind: "plant", id: "bush" }, ["bush", "灌木", "莓果丛"],
+    "灌木比草高、比大树矮，有很多分枝，常常会长出浆果和小花。灌木丛也是小鸟和小虫子藏身的地方。");
+  E("plant_bush_why", "why", { kind: "plant", id: "bush" }, ["bush", "灌木", "莓果丛"],
+    "灌木的枝条比较硬，能在风雨里站得稳。它的花和果实能吸引昆虫和动物来帮忙传播种子。");
+  E("plant_tree_what", "what", { kind: "plant", id: "tree" }, ["tree", "树", "大树"],
+    "树有粗粗的树干、伸展的树枝和茂密的树叶，寿命常常比草和灌木长。大树的树冠能给动物遮阴，树根能固定泥土。");
+  E("plant_tree_why", "why", { kind: "plant", id: "tree" }, ["tree", "树", "大树"],
+    "树用叶子里的叶绿素吸收阳光，把水和空气变成养分。树干里的年轮一年长一圈，记录着它经历的季节。");
+  E("plant_stage_sprout", "what", { kind: "plant", id: "sprout" }, ["萌芽", "sprout", "萌芽阶段", "小芽"],
+    "萌芽是种子或植物的根茎冒出小芽的时候，嫩芽通常又小又软。这时植物需要水分和合适的温度才会继续长。");
+  E("plant_stage_growing", "what", { kind: "plant", id: "growing" }, ["生长", "growing", "生长期", "长叶"],
+    "生长阶段植物会不断长出新的叶子和枝条，身体一天天变大。它需要充足的阳光、水和空气来制造养分。");
+  E("plant_stage_mature", "what", { kind: "plant", id: "mature" }, ["茁壮", "mature", "茁壮期"],
+    "茁壮是植物长得很结实、枝叶茂盛的阶段，能更好地抵抗风雨。这时候它也在为开花结果积攒能量。");
+  E("plant_stage_fruiting", "what", { kind: "plant", id: "fruiting" }, ["开花结果", "flowering", "fruiting", "开花", "结果"],
+    "开花结果时，植物开出花朵，结出果实和种子，果实常常吸引动物来吃。种子落到合适的地方，就可能长出新植物。");
+  E("plant_stage_withering", "what", { kind: "plant", id: "withering" }, ["凋零", "withering", "senescing", "枯萎", "落叶"],
+    "凋零是植物的叶子或地上部分慢慢变黄、干枯、落下的阶段。很多植物并不是结束了生命，而是把养分收回根和种子里，等合适的时候再发芽。");
+
+  /* ---------- 恐龙（草食 / 肉食 / 翼龙 / 棘龙 / 小型两足） ---------- */
+  E("dino_herbivore_what", "what", { kind: "species", id: "herbivore" },
+    ["herbivore", "草食龙", "草食恐龙", "植食恐龙", "cera", "steg", "anky", "saur", "角龙类", "剑龙类", "甲龙类", "蜥脚类"],
+    "草食恐龙以植物为食，比如草、树叶、嫩枝和果实。它们通常有宽大的嘴或扁平的牙齿，方便咬碎植物。");
+  E("dino_herbivore_why", "why", { kind: "species", id: "herbivore" },
+    ["herbivore", "草食龙", "草食恐龙", "植食恐龙", "cera", "steg", "anky", "saur", "角龙类", "剑龙类", "甲龙类", "蜥脚类"],
+    "植物里的能量来自阳光，草食恐龙吃植物就能获得能量。它们常常成群活动，一起找食物、互相提醒危险。");
+  E("dino_herbivore_whatif", "whatIf", { kind: "species", id: "herbivore" },
+    ["herbivore", "草食龙", "草食恐龙", "植食恐龙", "cera", "steg", "anky", "saur", "角龙类", "剑龙类", "甲龙类", "蜥脚类"],
+    "如果草食恐龙太多，植物会被吃得很快。如果植物变少，它们就得迁徙到食物更多的地方。");
+  E("dino_carnivore_what", "what", { kind: "species", id: "carnivore" },
+    ["carnivore", "肉食龙", "肉食恐龙", "肉食性恐龙", "ther", "tyranno", "allosaur", "carnotaur", "raptor", "dilopho", "霸王龙", "迅猛龙", "双脊龙"],
+    "肉食恐龙主要吃其他动物，它们有锋利的牙齿和敏捷的身体。捕猎是它们获得食物、维持生命的方式。");
+  E("dino_carnivore_why", "why", { kind: "species", id: "carnivore" },
+    ["carnivore", "肉食龙", "肉食恐龙", "肉食性恐龙", "ther", "tyranno", "allosaur", "carnotaur", "raptor", "dilopho", "霸王龙", "迅猛龙", "双脊龙"],
+    "肉食恐龙处在食物链较靠后的位置，数量通常比草食恐龙少。它们捕猎时会挑选容易得手的猎物，这样自己受伤的机会更小。");
+  E("dino_carnivore_whatif", "whatIf", { kind: "species", id: "carnivore" },
+    ["carnivore", "肉食龙", "肉食恐龙", "肉食性恐龙", "ther", "tyranno", "allosaur", "carnotaur", "raptor", "dilopho", "霸王龙", "迅猛龙", "双脊龙"],
+    "如果肉食恐龙太少，草食恐龙可能变多，把植物吃得太多；如果肉食恐龙太多，草食恐龙会减少。生态需要保持平衡。");
+  E("dino_pter_what", "what", { kind: "species", id: "pter" },
+    ["pter", "pterosaur", "翼龙", "翼手龙", "无齿翼龙", "风神翼龙", "pterodactyl", "pteranodon", "dimorpho"],
+    "翼龙是会飞的爬行动物，不是恐龙，它们用皮膜做的翅膀滑翔和飞行。很多翼龙生活在海边或水边，捕食鱼、昆虫等小动物。");
+  E("dino_pter_why", "why", { kind: "species", id: "pter" },
+    ["pter", "pterosaur", "翼龙", "翼手龙", "无齿翼龙", "风神翼龙", "pterodactyl", "pteranodon", "dimorpho"],
+    "能飞让翼龙可以去更远的地方找食物，也能在高处休息、躲避危险。它们的骨头很轻，翅膀很大，所以适合飞行。");
+  E("dino_spin_what", "what", { kind: "species", id: "spin" },
+    ["spin", "棘龙", "重爪龙", "似鳄龙", "激龙", "baryonyx", "irritator", "spino", "sucho"],
+    "棘龙类是喜欢水边的恐龙，它们有长长的嘴和圆锥形的牙齿，适合捕鱼。它们也会在浅水里游动，寻找鱼和其他小动物。");
+  E("dino_rapt_what", "what", { kind: "species", id: "rapt" },
+    ["rapt", "小型两足恐龙", "窃蛋龙", "似鸟龙", "oviraptor", "ornitho", "deinonych", "utahraptor"],
+    "许多小型两足恐龙跑得很快，身体轻、尾巴长，靠两条腿保持平衡。它们有的吃植物或昆虫，有的吃小动物，不同种类差别很大。");
+  E("dino_rapt_why", "why", { kind: "species", id: "rapt" },
+    ["rapt", "小型两足恐龙", "窃蛋龙", "似鸟龙", "oviraptor", "ornitho", "deinonych", "utahraptor"],
+    "跑得快能帮它们找食物，也能在遇到危险时迅速躲开。长长的尾巴在奔跑时像平衡杆一样有用。");
+
+  /* ---------- 生态概念（群居/迁徙/取食/捕猎/繁殖/死亡/食物链） ---------- */
+  E("eco_food_chain_what", "what", { kind: "eco", id: "food_chain" },
+    ["foodweb", "food_chain", "食物链", "能量流", "energy_flow"],
+    "食物链从阳光和植物开始：草食恐龙吃植物，肉食恐龙吃草食恐龙。能量就这样一环一环传下去。");
+  E("eco_herding_why", "why", { kind: "eco", id: "herding" },
+    ["群居", "群居生活", "herd", "herds", "herding", "herd_summary", "herdSummary", "草食龙群", "hunger", "饥饿度"],
+    "草食恐龙成群生活，可以一起找食物、互相放哨，发现危险时更早提醒同伴。幼崽待在群体里也更容易得到保护。");
+  E("eco_migration_what", "what", { kind: "eco", id: "migration" },
+    ["迁徙", "migration", "migrating", "搬家", "herd_migrating"],
+    "迁徙是动物随着季节、天气和食物变化，成群搬到更合适的地方生活。草食恐龙会跟着植物多的地方移动，等环境变好再回来。");
+  E("eco_migration_why", "why", { kind: "eco", id: "migration" },
+    ["迁徙", "migration", "migrating", "搬家", "herd_migrating"],
+    "当季节变冷、雨水变少或植物不够吃时，原来的地方食物会变少。迁徙能让草食恐龙找到新的植物和水源，幼崽也更容易存活。");
+  E("eco_grazing_what", "what", { kind: "eco", id: "grazing" },
+    ["取食", "吃草", "吃植物", "grazing", "feeding", "herd_grazing"],
+    "草食恐龙用嘴咬下植物的叶子、嫩芽或果实，在嘴里慢慢磨碎后吞下去。它们吃植物时也会把种子带到别处，帮助植物传播。");
+  E("eco_hunting_why", "why", { kind: "eco", id: "hunting" },
+    ["捕猎", "捕食", "hunting", "hunt", "predator"],
+    "肉食恐龙捕猎是为了获得食物和能量，并不是为了玩耍。它们通常寻找容易得手的猎物，这样自己受伤的机会更小。");
+  E("eco_reproduction_what", "what", { kind: "eco", id: "reproduction" },
+    ["繁殖", "reproduction", "breed", "下蛋", "产卵", "幼崽"],
+    "恐龙会通过繁殖留下后代，很多恐龙会下蛋，并在安全的地方做窝。幼崽孵化后需要学着找食物、躲避危险，慢慢长大。");
+  E("eco_death_what", "what", { kind: "eco", id: "death" },
+    ["死亡", "death", "死去", "生命结束"],
+    "死亡是生命的一部分：食物不够、年老或遇到捕食者，都可能让动物结束生命。死去的动植物会被分解者慢慢分解，养分回到土壤里，帮助新的植物生长。");
+  E("eco_plant_summary_what", "what", { kind: "eco", id: "plant_summary" },
+    ["plant_summary", "plantSummary", "植物概况", "植物量", "avgBiomass", "biomass", "dominantStage", "plantSummaryByRegion"],
+    "一个区域的植物概况会看植物数量、平均生物量和主要处在哪个生长阶段。植物多、处在茁壮和开花结果阶段的区域，通常能为草食恐龙提供更多食物。");
+
+  /* ---------- 当前地区模板（由 askFor(context,type,state/meta) 依据真实生态数据填充） ---------- */
+  var HERE_TEMPLATES = {
+    what: "{weatherSentence}。{creatureSentence}。",
+    why: "{weatherMechanism}。{weatherContext}。{creatureSentence}。",
+    whatIf: "{whatIfRisk}。{creatureSentence}。{whatIfRecover}。"
+  };
+  var SEASON_CLIMATE = {
+    spring: "气温回升、雨水增多，植物发芽生长得很快",
+    summer: "阳光充足、白天长，植物长得茂盛",
+    autumn: "天气转凉，果实成熟，叶子慢慢变黄",
+    winter: "寒冷，高山容易下雪，植物放慢生长或休眠"
+  };
+  var SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+  var SEASON_PROSE = { spring: "春天", summer: "夏天", autumn: "秋天", winter: "冬天" };
+  var WEATHER_LABELS = { sunny: "晴朗", rain: "小雨", snow: "下雪", fog: "有雾" };
+  var WEATHER_PHRASES = { sunny: "天气晴朗", rain: "正在下小雨", snow: "正在下雪", fog: "有雾" };
+  var REGION_NAMES = {
+    forest: "森林", peak: "云顶", highland: "高地", badlands: "化石谷", grove: "萤火秘境",
+    lake: "星光湖", snow_peak: "云顶雪山", obsidian_volcano: "黑曜火山", star_archipelago: "星落群岛"
+  };
+  var WEATHER_WHY = {
+    snow: "下雪是因为空气很冷，水汽在冷空气里直接凝成了小雪花",
+    snow_high: "下雪是因为高处空气很冷，水汽在冷空气里直接凝成了小雪花",
+    rain: "下雨是因为空气里暖湿的水汽升到空中，遇冷聚成了小水滴，太重了就从云里落下来",
+    fog: "起雾是因为靠近地面的水汽遇冷，变成了许多飘在空气里的小水滴",
+    sunny: "晴朗是因为天空里的云比较少，阳光能直接照到地面，空气也比较干燥"
+  };
+  var SEASON_RAIN_PREFIX = { spring: "暖湿空气多", summer: "暖湿空气活跃", autumn: "冷暖空气相遇", winter: "这时气温不够低" };
+  var SEASON_FOG_PREFIX = { spring: "水汽比较多", summer: "水汽足", autumn: "天气转凉", winter: "空气很冷" };
+  var SEASON_SUNNY_PREFIX = { spring: "阳光温和，风也不大", summer: "阳光强、白天长", autumn: "空气比较干爽", winter: "太阳照得低、白天短" };
+  /* 每个区域的天气小特点：只描述当前天气，不混入其他天气词，避免与当前状态矛盾 */
+  var REGION_WEATHER_TRAITS = {
+    snow: {
+      forest: "森林里树多、水汽足，冷空气来的时候容易下雪",
+      peak: "云顶地势高、空气凉，冷空气来的时候容易下雪",
+      highland: "高地开阔、地势较高，冷空气来时水汽容易凝成雪",
+      badlands: "化石谷红土多，冷空气来时可以见到雪",
+      grove: "萤火秘境树林密、空气湿润，冷空气来时水汽会凝成雪",
+      lake: "星光湖水面大、水汽多，冷空气来时水汽会凝成雪",
+      snow_peak: "云顶雪山海拔高、气温低，水汽容易凝成雪",
+      obsidian_volcano: "黑曜火山地势高，冷空气来时水汽也能凝成雪",
+      star_archipelago: "星落群岛海风带来水汽，冷空气够冷时水汽会凝成雪"
+    },
+    rain: {
+      forest: "森林里树多、水汽足，雨水比较常见",
+      peak: "云顶地势高，水汽遇冷容易变成雨",
+      highland: "高地雨水不算多，下雨时能滋润石缝里的草",
+      badlands: "化石谷平时比较干，下雨时红土会吸饱水",
+      grove: "萤火秘境树林密、土壤保水，雨水不少",
+      lake: "星光湖水面大、水汽多，湖边常常下雨",
+      snow_peak: "这里的气温偶尔高一些时，水汽就会落成雨",
+      obsidian_volcano: "黑曜火山平时很少下雨，暖湿水汽过来时才会下小雨",
+      star_archipelago: "星落群岛被海水包围，空气湿润，很容易下雨"
+    },
+    fog: {
+      forest: "森林里树多、落叶保水，空气湿润，容易起雾",
+      peak: "云顶地势高、空气凉，水汽遇冷容易成雾",
+      highland: "高地早晚温差大，凉下来时水汽容易成雾",
+      badlands: "化石谷是谷地，低处的水汽不容易散开，容易起雾",
+      grove: "萤火秘境树林密、土壤保水，空气湿润，容易起雾",
+      lake: "星光湖水面大、水汽多，早上容易起雾",
+      snow_peak: "云顶雪山又高又冷，水汽遇冷容易变成雾",
+      obsidian_volcano: "黑曜火山低处的水汽聚起来时，也会有雾",
+      star_archipelago: "星落群岛被海水包围，海风带来水汽，容易起雾"
+    },
+    sunny: {
+      forest: "森林里树多，树荫下比较凉快，阳光从树叶间照下来很亮",
+      peak: "云顶地势高，天空开阔，能看得很远",
+      highland: "高地开阔，阳光照在石头上很亮",
+      badlands: "化石谷红土多，天空开阔，地面比较干燥",
+      grove: "萤火秘境树影斑驳，阳光从枝叶间洒下来",
+      lake: "星光湖湖面平静时像镜子一样反光",
+      snow_peak: "云顶雪山虽然冷，但高处空气透亮，阳光能照得很远",
+      obsidian_volcano: "黑曜火山一带空气干爽，地面和岩石容易被晒热",
+      star_archipelago: "星落群岛海面开阔，海风会带来湿润的水汽"
+    }
+  };
+
+  function finNum(v) { return typeof v === "number" && isFinite(v); }
+  function numOr(v, fallback) {
+    if (v === undefined || v === null || v === "") return fallback;
+    var n = Number(v);
+    return finNum(n) ? n : fallback;
+  }
+  function fmtNum(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return "";
+    return String(Math.round(n * 10) / 10);
+  }
+  function stripTrailingPunct(s) { return String(s == null ? "" : s).trim().replace(/[。！？!?]+\s*$/, ""); }
+  function cleanInline(s) {
+    var t = stripTrailingPunct(s).replace(/[。！？!?]+/g, "，");
+    return t.replace(/[，,；;]+\s*$/, "");
+  }
+  function normSeasonId(v) {
+    var k = normKey(v || "");
+    if (SEASON_NAMES[k]) return k;
+    return ({ "春": "spring", "春天": "spring", "夏": "summer", "夏天": "summer", "秋": "autumn", "秋天": "autumn", "冬": "winter", "冬天": "winter" })[k] || "";
+  }
+  function normWeatherId(w) {
+    if (w && typeof w === "object") w = w.type || w.id || w.label || w.name || "";
+    var k = normKey(w || "");
+    if (WEATHER_PHRASES[k]) return k;
+    return ({ "晴": "sunny", "晴朗": "sunny", "晴天": "sunny", "sun": "sunny",
+      "雨": "rain", "下雨": "rain", "小雨": "rain", "雨天": "rain",
+      "雪": "snow", "下雪": "snow", "雪天": "snow",
+      "雾": "fog", "有雾": "fog", "起雾": "fog", "雾天": "fog" })[k] || "";
+  }
+  function normRegionId(r) {
+    if (r && typeof r === "object") r = r.id || r.regionId || r.name || r.regionName || "";
+    var k = normKey(r || "");
+    if (REGION_NAMES[k]) return k;
+    var out = "";
+    Object.keys(REGION_NAMES).forEach(function (id) { if (!out && k === normKey(REGION_NAMES[id])) out = id; });
+    if (!out) {
+      var alias = { "火山": "obsidian_volcano", "雪山": "snow_peak", "群岛": "star_archipelago", "云顶区": "peak", "湖区": "lake" };
+      out = alias[k] || "";
+    }
+    return out;
+  }
+  function plantLineFromSummary(ps) {
+    if (!ps || typeof ps !== "object") return "";
+    var status = ps.status || "";
+    var desc = "";
+    if (status === "thriving") desc = "长得很茂盛，不少已经开花结果";
+    else if (status === "sparse") desc = "比较稀少，有些已经凋零，正在等待重新发芽";
+    else if (status === "growing") desc = "正在生长，嫩芽和新叶一天天多起来";
+    if (!desc) {
+      if (typeof ps.description === "string" && ps.description.trim()) desc = cleanInline(ps.description);
+      else desc = "正在生长，嫩芽和新叶一天天多起来";
+    }
+    var bits = [];
+    if (ps.dominantStageName) bits.push("主要在「" + String(ps.dominantStageName) + "」阶段");
+    var hasBio = ps.avgBiomass !== undefined && ps.avgBiomass !== null && ps.avgBiomass !== "";
+    if (hasBio && finNum(Number(ps.avgBiomass))) bits.push("平均生物量约 " + fmtNum(ps.avgBiomass) + "%");
+    return desc + (bits.length ? "（" + bits.join("，") + "）" : "");
+  }
+  function herdStateLabel(st) {
+    var k = normKey(st || "");
+    if (k === "migrating" || k === "migrate" || k === "moving") return "迁徙中";
+    if (k === "resting" || k === "rest") return "休息中";
+    if (k === "eating" || k === "grazing" || k === "feeding" || !k) return "取食";
+    return "活动";
+  }
+  function getSpeciesName(id) {
+    var D = getData();
+    var sp = D && D.SPECIES && D.SPECIES[id];
+    return (sp && sp.name) || "";
+  }
+  function normHerdEntry(h, px, pz, fallbackRegionId) {
+    if (!h || typeof h !== "object") return null;
+    var out = {};
+    Object.keys(h).forEach(function (k) { out[k] = h[k]; });
+    var rid = normRegionId(h.region || h.regionId || h.regionName || "");
+    if (!rid) rid = normRegionId(fallbackRegionId || "");
+    var names = [];
+    if (Array.isArray(h.speciesNames)) {
+      h.speciesNames.forEach(function (n) {
+        if (n !== undefined && n !== null && String(n).trim() && names.indexOf(String(n)) === -1) names.push(String(n));
+      });
+    }
+    if (!names.length && Array.isArray(h.speciesIds)) {
+      h.speciesIds.forEach(function (sp) {
+        if (sp && typeof sp === "object") sp = sp.name || sp.id || "";
+        if (!sp) return;
+        var nm = getSpeciesName(String(sp)) || String(sp);
+        if (nm && names.indexOf(nm) === -1) names.push(nm);
+      });
+    }
+    if (!names.length && Array.isArray(h.species)) {
+      h.species.forEach(function (sp) {
+        if (sp && typeof sp === "object") sp = sp.name || sp.id || "";
+        if (!sp) return;
+        var nm = getSpeciesName(String(sp)) || String(sp);
+        if (nm && names.indexOf(nm) === -1) names.push(nm);
+      });
+    }
+    if (!names.length && h.speciesId) {
+      var nm1 = getSpeciesName(String(h.speciesId)) || String(h.speciesId);
+      if (nm1) names.push(nm1);
+    }
+    out.regionId = rid || "";
+    out.regionName = rid ? (REGION_NAMES[rid] || rid) : (h.regionName ? String(h.regionName) : "");
+    out.speciesNames = names;
+    out.count = numOr(h.count, Array.isArray(h.members) ? h.members.length : null);
+    out.juveniles = numOr(h.juveniles, Array.isArray(h.juvenileIds) ? h.juvenileIds.length : 0);
+    out.stateKey = normKey(h.state || "");
+    out.stateLabel = herdStateLabel(h.state);
+    var d = numOr(h.distance, numOr(h.dist, numOr(h._d, null)));
+    if (d === null && px !== null && pz !== null) {
+      var hx = numOr(h.x, null), hz = numOr(h.z, null);
+      if (hx !== null && hz !== null) d = Math.hypot(hx - px, hz - pz);
+    }
+    out.distance = d === null ? null : Math.round(d * 10) / 10;
+    out.dist = out.distance;
+    return out;
+  }
+  function describeHerd(h) {
+    var names = h.speciesNames || [];
+    var label;
+    if (names.length === 1) label = names[0] + "群";
+    else if (names.length > 1) label = names.join("、") + "群";
+    else label = "温和的草食龙群";
+    var where = h.regionName ? ("在" + h.regionName) : "正在";
+    var out = label + where + h.stateLabel;
+    if (h.distance !== null && finNum(h.distance)) out += "（约 " + Math.round(h.distance) + " 米）";
+    return out;
+  }
+  function herdSort(a, b) {
+    var da = finNum(a.distance) ? a.distance : 1e9;
+    var db = finNum(b.distance) ? b.distance : 1e9;
+    if (da !== db) return da - db;
+    var ai = String(a.id || ""), bi = String(b.id || "");
+    return ai < bi ? -1 : (ai > bi ? 1 : 0);
+  }
+
+  /* 把 state / meta 里的真实草群、植物、天气、季节解析成儿童语言成分 */
+  function resolveHerds(v, opts, st, sm, core) {
+    var px = st ? numOr(st.px, 0) : numOr(opts.px, null);
+    var pz = st ? numOr(st.pz, 0) : numOr(opts.pz, null);
+    var explicitNearby = Array.isArray(opts.nearbyHerds) ? opts.nearbyHerds : null;
+    var explicitRegion = Array.isArray(opts.currentHerds) ? opts.currentHerds : (Array.isArray(opts.regionHerds) ? opts.regionHerds : null);
+    if (!explicitNearby && !explicitRegion && Array.isArray(opts.herds)) explicitNearby = opts.herds;
+    var stateHerds = (sm && Array.isArray(sm.herds)) ? sm.herds : null;
+    var nearbyList = null, regionList = null;
+
+    if (explicitNearby !== null) {
+      nearbyList = [];
+      explicitNearby.forEach(function (h) {
+        var nh = normHerdEntry(h, px, pz, v.regionId);
+        if (!nh) return;
+        if (finNum(nh.distance) && nh.distance > 60 + 1e-9) return;
+        nearbyList.push(nh);
+      });
+      nearbyList.sort(herdSort);
+      nearbyList = nearbyList.slice(0, 3);
+    } else if (st && stateHerds) {
+      nearbyList = [];
+      var nbCore = null;
+      if (core && typeof core.nearbyHerds === "function") {
+        try { nbCore = core.nearbyHerds(st, 60, 3) || []; } catch (e) { nbCore = null; }
+      }
+      if (nbCore) {
+        nbCore.forEach(function (h) { var nh = normHerdEntry(h, px, pz, v.regionId); if (nh) nearbyList.push(nh); });
+        nearbyList.sort(herdSort);
+        nearbyList = nearbyList.slice(0, 3);
+      } else {
+        stateHerds.forEach(function (h) {
+          var nh = normHerdEntry(h, px, pz, v.regionId);
+          if (nh && finNum(nh.distance) && nh.distance <= 60 + 1e-9) nearbyList.push(nh);
+        });
+        nearbyList.sort(herdSort);
+        nearbyList = nearbyList.slice(0, 3);
+      }
+    }
+    if (explicitRegion !== null) {
+      regionList = [];
+      explicitRegion.forEach(function (h) { var nh = normHerdEntry(h, px, pz, v.regionId); if (nh) regionList.push(nh); });
+      regionList.sort(herdSort);
+    } else if (st && stateHerds) {
+      regionList = [];
+      stateHerds.forEach(function (h) {
+        if (!h) return;
+        var hr = normRegionId(h.region || h.regionId || h.regionName || "");
+        if (v.regionId && hr && hr !== v.regionId) return;
+        var nh = normHerdEntry(h, px, pz, v.regionId);
+        if (nh) regionList.push(nh);
+      });
+      regionList.sort(herdSort);
+    }
+
+    var explicitCount = null;
+    var hcRaw = opts.herdCount !== undefined ? opts.herdCount : opts.herd;
+    if (hcRaw !== undefined && hcRaw !== null && hcRaw !== "" && !(typeof hcRaw === "object")) {
+      var hcN = Number(hcRaw);
+      if (finNum(hcN)) explicitCount = Math.max(0, Math.floor(hcN));
+    }
+    var explicitLine = (typeof opts.herdLine === "string" && opts.herdLine.trim()) ? cleanInline(opts.herdLine) : "";
+
+    v.herdKnown = false; v.herdScope = ""; v.herdCount = 0; v.herdLine = ""; v.herdList = [];
+    var explicitListProvided = (explicitNearby !== null) || (explicitRegion !== null);
+
+    function useNearby() {
+      v.herdKnown = true; v.herdScope = "nearby"; v.herdList = nearbyList;
+      v.herdCount = nearbyList.length;
+      v.herdLine = "附近 60 格内有 " + nearbyList.length + " 群温和的草食龙：" + nearbyList.map(describeHerd).join("；");
+    }
+    function useRegion() {
+      v.herdKnown = true; v.herdScope = "region"; v.herdList = regionList.slice(0, 3);
+      v.herdCount = regionList.length;
+      var area = v.regionName ? v.regionName + "这一带" : "这一带";
+      v.herdLine = area + "现在有 " + regionList.length + " 群温和的草食龙：" + v.herdList.map(describeHerd).join("；");
+      if (nearbyList !== null) v.herdLine += "，它们不在你附近 60 格内";
+    }
+    function useNoneNearby() {
+      v.herdKnown = true; v.herdScope = "none"; v.herdCount = 0; v.herdLine = "附近 60 格内暂时没有温和的草食龙群";
+    }
+    function useNoneRegion() {
+      v.herdKnown = true; v.herdScope = "none"; v.herdCount = 0;
+      v.herdLine = (v.regionName ? v.regionName + "这一带" : "这一带") + "暂时没有温和的草食龙群";
+    }
+
+    if (explicitListProvided) {
+      if (nearbyList && nearbyList.length) useNearby();
+      else if (regionList && regionList.length) useRegion();
+      else if (explicitNearby !== null) useNoneNearby();
+      else useNoneRegion();
+    } else if (explicitLine) {
+      v.herdKnown = true; v.herdScope = "line";
+      v.herdLine = explicitLine;
+      v.herdCount = explicitCount !== null ? explicitCount : 0;
+    } else if (explicitCount !== null) {
+      v.herdKnown = true; v.herdScope = "count";
+      v.herdCount = explicitCount;
+      v.herdLine = explicitCount > 0 ? ("有 " + explicitCount + " 群温和的草食龙在这里生活") : "暂时没有温和的草食龙群在这里停留";
+    } else if (nearbyList && nearbyList.length) {
+      useNearby();
+    } else if (regionList && regionList.length) {
+      useRegion();
+    } else if (st) {
+      useNoneNearby();
+    } else {
+      v.herdKnown = false; v.herdScope = ""; v.herdCount = 0; v.herdLine = ""; v.herdList = [];
+    }
+  }
+
+  function getData() {
+    try {
+      if (typeof window !== "undefined" && window.DATA) return window.DATA;
+      if (typeof require === "function") return require("./data.js");
+    } catch (e) {}
+    return null;
+  }
+  function getCore() {
+    try {
+      if (typeof window !== "undefined" && window.SandboxCore) return window.SandboxCore;
+      if (typeof require === "function") return require("./sandbox-core.js");
+    } catch (e) {}
+    return null;
+  }
+  function normKey(k) { return String(k == null ? "" : k).trim().toLowerCase(); }
+  function normType(t) {
+    var s = String(t == null ? "" : t).trim().toLowerCase();
+    if (!s) return "what";
+    if (s === "whatif" || s === "what_if" || s === "what-if" || s === "what if") return "whatIf";
+    if (s === "what" || s === "why") return s;
+    return "";
+  }
+
+  var BY_KEY = {};
+  ENTRIES.forEach(function (e) {
+    e.keys.forEach(function (k) {
+      var nk = normKey(k);
+      if (!nk) return;
+      if (!BY_KEY[nk]) BY_KEY[nk] = [];
+      BY_KEY[nk].push(e);
+    });
+  });
+  var IDS = {};
+  ENTRIES.forEach(function (e) { IDS[e.id] = e; });
+
+  function collectKeys(context) {
+    var out = [], seen = {};
+    function add(v) {
+      if (typeof v !== "string") return;
+      var k = normKey(v);
+      if (k && !seen[k]) { seen[k] = 1; out.push(k); }
+    }
+    var ctx = context;
+    if (context && typeof context === "object") {
+      if (context.ctx && typeof context.ctx === "object") ctx = context.ctx;
+      if (Array.isArray(context.keys)) context.keys.forEach(add);
+      if (typeof context.key === "string") add(context.key);
+      ["id", "key", "topic", "name", "title", "speciesId", "species", "plan", "plantKind", "plant", "weather", "weatherType", "region", "regionId", "season", "seasonId", "herd", "role", "tag"].forEach(function (f) {
+        if (ctx && typeof ctx[f] === "string") add(ctx[f]);
+      });
+      if (ctx && typeof ctx.kind === "string") {
+        var ck = normKey(ctx.kind);
+        if (["species", "plant", "weather", "region", "eco", "system", "here"].indexOf(ck) === -1) add(ctx.kind);
+        if (ck === "here") add("here");
+      }
+      if (typeof context.q === "string") add(context.q);
+      if (context && typeof context === "object") {
+        if (context.plantSummary || context.plantSummaryByRegion || context.plant_summary) add("plantSummary");
+        if (Array.isArray(context.herds) || context.herdSummary) add("herdSummary");
+      }
+    } else if (typeof context === "string") {
+      add(context);
+    }
+    // 中文名/别名规范到 id/plan/type，覆盖 species name、plan、区域名、季节、天气、植物名
+    var extra = [];
+    var D = getData();
+    var raw = out.slice();
+    if (raw.indexOf("here") === -1 && raw.some(function (k) { return ["这里", "现在", "当前", "当前地区", "current", "current_region", "region_now", "now"].indexOf(k) !== -1; })) out.push("here");
+    if (out.indexOf("here") === -1 && out.some(function (k) { return k.indexOf("这里") !== -1 || k.indexOf("这儿") !== -1 || k === "现在" || k === "当前"; })) out.push("here");
+    raw.forEach(function (k) {
+      if (["sunny", "rain", "snow", "fog", "晴", "晴朗", "晴天", "雨", "下雨", "小雨", "雨天", "雪", "下雪", "雪天", "雾", "有雾", "起雾", "雾天"].indexOf(k) !== -1) {
+        var wt = { "晴": "sunny", "晴朗": "sunny", "晴天": "sunny", "雨": "rain", "下雨": "rain", "小雨": "rain", "雨天": "rain", "雪": "snow", "下雪": "snow", "雪天": "snow", "雾": "fog", "有雾": "fog", "起雾": "fog", "雾天": "fog" }[k];
+        if (wt) extra.push(wt);
+      }
+      var st = { "春": "spring", "春天": "spring", "夏": "summer", "夏天": "summer", "秋": "autumn", "秋天": "autumn", "冬": "winter", "冬天": "winter" }[k];
+      if (st) extra.push(st);
+      Object.keys(REGION_NAMES).forEach(function (rid) {
+        if (k === REGION_NAMES[rid] || (rid === "obsidian_volcano" && k === "火山") || (rid === "snow_peak" && k === "雪山") || (rid === "star_archipelago" && k === "群岛")) extra.push(rid);
+      });
+      if (k.indexOf("plant.") === 0 || k === "plant_summary" || k === "plantsummary" || k === "plant.summary") extra.push("plantSummary");
+      if (k.indexOf("herd.") === 0 || k === "herd_summary" || k === "herdsummary" || k === "herd.summary") extra.push("herdSummary");
+      if (D && D.SPECIES) {
+        Object.keys(D.SPECIES).forEach(function (sid) {
+          var sp = D.SPECIES[sid];
+          if (!sp) return;
+          if (k === sid || k === String(sp.name || "").toLowerCase() || k === String(sp.name || "")) {
+            extra.push(sid);
+            if (sp.plan) extra.push(sp.plan);
+          }
+        });
+      }
+    });
+    extra.forEach(add);
+    return out;
+  }
+
+  function isHereContext(context, keys) {
+    if (keys.indexOf("here") !== -1) return true;
+    if (context && typeof context === "object") {
+      if (context.here === true) return true;
+      var k = normKey(context.kind || context.type || "");
+      if (k === "here") return true;
+      if (typeof context.q === "string" && /这里|现在|当前/.test(context.q)) return true;
+    }
+    return false;
+  }
+
+  function fillTemplate(tpl, vals) {
+    return String(tpl).replace(/\{(\w+)\}/g, function (m, key) {
+      return vals[key] !== undefined && vals[key] !== null ? String(vals[key]) : "";
+    });
+  }
+  function hereValues(context, meta) {
+    var opts = {};
+    var st = null;
+    if (meta && typeof meta === "object") {
+      if (meta.state && typeof meta.state === "object") { st = meta.state; opts = Object.assign({}, meta); }
+      else if (meta.eco || meta.wilds || meta.seen || meta.px !== undefined || meta.pz !== undefined || meta.py !== undefined) { st = meta; opts = Object.assign({}, meta); }
+      else opts = Object.assign({}, meta);
+    }
+    if (context && typeof context === "object") {
+      if (context.state && typeof context.state === "object") st = context.state;
+      ["regionId", "region", "regionName", "seasonId", "seasonName", "season", "weatherType", "weather", "weatherName", "weatherByRegion",
+        "plantStage", "plant", "plantDesc", "planting", "plantSummary", "plantSummaryByRegion",
+        "herdCount", "herd", "herdLine", "herds", "nearbyHerds", "currentHerds", "regionHerds", "px", "pz"].forEach(function (f) {
+        if (context[f] !== undefined) opts[f] = context[f];
+      });
+    }
+    var core = getCore();
+    var sm = null;
+    if (st && core && typeof core.ecoSummary === "function") {
+      try { sm = core.ecoSummary(st); } catch (e) { sm = null; }
+    }
+
+    /* 季节 */
+    var sid = normSeasonId(opts.seasonId) || normSeasonId(opts.season) || normSeasonId(opts.seasonName);
+    if (!sid && opts.seasonIndex !== undefined && opts.seasonIndex !== null && opts.seasonIndex !== "") {
+      var siN = Number(opts.seasonIndex);
+      if (finNum(siN) && siN >= 0 && siN < 4) sid = ["spring", "summer", "autumn", "winter"][Math.floor(siN)];
+    }
+    if (!sid && sm && sm.clock) sid = normSeasonId(sm.clock.seasonId) || normSeasonId(sm.clock.seasonName);
+    var seasonKnown = !!sid;
+    var seasonName = seasonKnown ? SEASON_NAMES[sid] : "";
+
+    /* 区域 */
+    var rid = normRegionId(opts.regionId) || normRegionId(opts.region) || normRegionId(opts.regionName);
+    if (!rid && st && core && typeof core.zoneOf === "function") {
+      try { rid = normRegionId(core.zoneOf(numOr(st.px, 0), numOr(st.pz, 0))); } catch (e2) {}
+    }
+    var regionKnown = !!rid;
+    var regionName = regionKnown ? (REGION_NAMES[rid] || rid) : "";
+    if (regionKnown && core && core.REGIONS && core.REGIONS[rid] && core.REGIONS[rid].name) regionName = core.REGIONS[rid].name;
+
+    /* 天气：显式 meta > weatherByRegion > state.eco */
+    var wt = normWeatherId(opts.weatherType) || normWeatherId(opts.weather) || normWeatherId(opts.weatherName);
+    if (!wt && opts.weatherByRegion && rid && opts.weatherByRegion[rid]) wt = normWeatherId(opts.weatherByRegion[rid]);
+    if (!wt && sm && sm.weatherByRegion && rid && sm.weatherByRegion[rid]) wt = normWeatherId(sm.weatherByRegion[rid]);
+    if (!wt && st && st.eco && st.eco.weather && rid && st.eco.weather[rid]) wt = normWeatherId(st.eco.weather[rid]);
+    var weatherKnown = !!wt;
+
+    /* 植物：state 摘要为底，显式 summary / plantDesc / plant 覆盖 */
+    var ps = null;
+    if (sm && sm.plantSummaryByRegion && rid && sm.plantSummaryByRegion[rid]) ps = sm.plantSummaryByRegion[rid];
+    if (opts.plantSummaryByRegion && rid && opts.plantSummaryByRegion[rid] && typeof opts.plantSummaryByRegion[rid] === "object") ps = opts.plantSummaryByRegion[rid];
+    if (opts.plantSummary && typeof opts.plantSummary === "object") ps = opts.plantSummary;
+    else if (opts.planting && typeof opts.planting === "object") ps = opts.planting;
+    var plantKnown = false, plantDesc = "";
+    if (ps) {
+      var pl = plantLineFromSummary(ps);
+      if (pl) { plantDesc = pl; plantKnown = true; }
+    }
+    if (typeof opts.plantDesc === "string" && opts.plantDesc.trim()) {
+      plantDesc = cleanInline(opts.plantDesc);
+      plantKnown = true;
+    } else if ((typeof opts.plant === "string" || typeof opts.plant === "number") && String(opts.plant).trim() !== "") {
+      var pv = normKey(opts.plant);
+      var pMap = {
+        "萌芽": "刚刚萌芽，嫩芽又小又软", "生长": "正在生长，嫩芽和新叶越来越多", "茁壮": "长得很茁壮，枝叶越来越茂盛",
+        "开花结果": "正在开花结果", "凋零": "有些已经凋零，正在等待重新发芽",
+        "0": "刚刚萌芽", "1": "正在生长", "2": "长得很茁壮", "3": "正在开花结果", "4": "有些已经凋零"
+      };
+      plantDesc = pMap[pv] || pMap[String(opts.plant)] || cleanInline(opts.plant);
+      plantKnown = true;
+    } else if ((typeof opts.plantStage === "string" || typeof opts.plantStage === "number") && String(opts.plantStage).trim() !== "") {
+      var pv2 = normKey(opts.plantStage);
+      var pMap2 = {
+        "萌芽": "刚刚萌芽，嫩芽又小又软", "生长": "正在生长，嫩芽和新叶越来越多", "茁壮": "长得很茁壮，枝叶越来越茂盛",
+        "开花结果": "正在开花结果", "凋零": "有些已经凋零，正在等待重新发芽",
+        "0": "刚刚萌芽", "1": "正在生长", "2": "长得很茁壮", "3": "正在开花结果", "4": "有些已经凋零"
+      };
+      plantDesc = pMap2[pv2] || pMap2[String(opts.plantStage)] || cleanInline(opts.plantStage);
+      plantKnown = true;
+    }
+
+    var vals = {
+      regionId: rid || "", regionName: regionName || "",
+      seasonId: sid || "", seasonName: seasonName || "",
+      weatherLabel: weatherKnown ? WEATHER_LABELS[wt] : "",
+      weatherPhrase: weatherKnown ? WEATHER_PHRASES[wt] : "",
+      weatherType: wt || "",
+      plantDesc: plantDesc,
+      herdCount: 0, herdLine: "",
+      seasonClimate: sid ? SEASON_CLIMATE[sid] : "",
+      regionKnown: regionKnown, seasonKnown: seasonKnown, weatherKnown: weatherKnown, plantKnown: plantKnown,
+      herdKnown: false, herdScope: "", herdList: [], hasInfo: false
+    };
+
+    resolveHerds(vals, opts, st, sm, core);
+
+    vals.creatureSentence = hereCreatureSentence(vals);
+    vals.weatherSentence = hereWeatherSentence(vals);
+    vals.weatherMechanism = hereWeatherMechanism(vals);
+    vals.weatherContext = hereWeatherContext(vals);
+    vals.whatIfRisk = hereWhatIfRisk(vals);
+    vals.whatIfRecover = hereWhatIfRecover(vals);
+    vals.hasInfo = !!(st || regionKnown || seasonKnown || weatherKnown || plantKnown || vals.herdKnown);
+    return vals;
+  }
+
+  function hereCreatureSentence(v) {
+    var clauses = [];
+    if (v.plantKnown && v.plantDesc) clauses.push("这里的植物" + v.plantDesc);
+    else clauses.push("植物的情况我还没看到");
+    if (v.herdKnown && v.herdLine) clauses.push(v.herdLine);
+    else clauses.push("草食龙群的情况我还没看到");
+    return clauses.join("；");
+  }
+  function hereWeatherSentence(v) {
+    var sp = v.seasonKnown ? (SEASON_PROSE[v.seasonId] || v.seasonName) : "";
+    if (v.weatherKnown) {
+      var wp = WEATHER_PHRASES[v.weatherType] || "";
+      if (v.seasonKnown && v.regionKnown) return "现在是" + sp + "，" + v.regionName + wp;
+      if (v.seasonKnown) return "现在是" + sp + "，这里" + wp;
+      if (v.regionKnown) return v.regionName + wp;
+      return "现在这里" + wp;
+    }
+    if (v.seasonKnown && v.regionKnown) return "现在是" + sp + "，" + v.regionName + "现在的天气我还没看到";
+    if (v.seasonKnown) return "现在是" + sp + "，这里的天气我还没看到";
+    if (v.regionKnown) return v.regionName + "现在的天气我还没看到";
+    return "这里的天气我还没看到";
+  }
+  function hereWeatherMechanism(v) {
+    if (!v.weatherKnown) {
+      if (v.regionKnown) return "我还没看到" + v.regionName + "现在的天气，所以说不清是为什么";
+      return "我还没看到这里的天气，所以说不清是为什么";
+    }
+    if (v.weatherType === "snow") {
+      if (v.regionId === "snow_peak" || v.regionId === "highland" || v.regionId === "peak") return WEATHER_WHY.snow_high;
+      return WEATHER_WHY.snow;
+    }
+    return WEATHER_WHY[v.weatherType] || "天气会跟着季节、附近的水汽和地形变化";
+  }
+  function hereWeatherContext(v) {
+    var wt = v.weatherType;
+    var seasonProse = v.seasonKnown ? SEASON_PROSE[v.seasonId] : "";
+    if (!v.weatherKnown) {
+      if (v.seasonKnown && v.regionKnown) return "现在是" + seasonProse + "，" + v.regionName + "的天气会跟着季节和附近的水汽变化";
+      if (v.regionKnown) return v.regionName + "的天气会跟着季节和附近的水汽变化";
+      if (v.seasonKnown) return "现在是" + seasonProse + "，天气会跟着季节和附近的水汽变化";
+      return "天气会跟着季节和附近的水汽变化";
+    }
+    var traitMap = REGION_WEATHER_TRAITS[wt] || {};
+    var trait = (v.regionId && traitMap[v.regionId]) ? traitMap[v.regionId] : "";
+    if (wt === "snow") {
+      if (v.regionId === "snow_peak") {
+        if (v.seasonKnown) {
+          if (v.seasonId === "winter") return "现在是冬天，云顶雪山海拔高、气温又低，水汽很容易变成雪";
+          return "虽然现在是" + seasonProse + "，但云顶雪山海拔高、气温低，所以" + seasonProse + "也会下雪";
+        }
+        return "云顶雪山海拔高、气温低，水汽很容易凝成雪";
+      }
+      if (v.regionKnown) {
+        if (v.seasonKnown) {
+          var lead = (v.seasonId === "spring" || v.seasonId === "summer") ? ("虽然现在是" + seasonProse + "，但") : ("现在是" + seasonProse + "，");
+          return lead + v.regionName + "这时有冷空气经过，气温很低，水汽就凝成了雪";
+        }
+        return v.regionName + "这时有冷空气经过，气温很低，水汽就凝成了雪";
+      }
+      if (v.seasonKnown) {
+        if (v.seasonId === "spring" || v.seasonId === "summer") return "虽然现在是" + seasonProse + "，但这时有冷空气经过，气温很低，水汽就凝成了雪";
+        return "现在是" + seasonProse + "，气温很低，水汽就凝成了雪";
+      }
+      return "冷空气经过时，气温很低，水汽凝成了雪";
+    }
+    if (wt === "rain") {
+      var rainFallback = "水汽遇冷就变成了小雨";
+      if (v.regionKnown && v.seasonKnown) {
+        if (v.seasonId === "winter") return "现在是冬天，" + v.regionName + SEASON_RAIN_PREFIX.winter + "，落下来的是小雨；" + (trait || rainFallback);
+        return "现在是" + seasonProse + "，" + SEASON_RAIN_PREFIX[v.seasonId] + "，" + v.regionName + "正在下小雨；" + (trait || rainFallback);
+      }
+      if (v.regionKnown) return v.regionName + "正在下小雨；" + (trait || "暖湿水汽遇冷就变成了小雨");
+      if (v.seasonKnown) return "现在是" + seasonProse + "，" + SEASON_RAIN_PREFIX[v.seasonId] + "，暖湿水汽遇冷落下来就是小雨";
+      return "暖湿水汽升到空中遇冷，落下来就是小雨";
+    }
+    if (wt === "fog") {
+      var fogFallback = "水汽遇冷变成了小水滴，飘在空气里就是雾";
+      if (v.regionKnown && v.seasonKnown) return "现在是" + seasonProse + "，" + v.regionName + "有雾；" + SEASON_FOG_PREFIX[v.seasonId] + "，" + (trait || fogFallback);
+      if (v.regionKnown) return v.regionName + "有雾；" + (trait || fogFallback);
+      if (v.seasonKnown) return "现在是" + seasonProse + "，" + SEASON_FOG_PREFIX[v.seasonId] + "，靠近地面的水汽遇冷就成了雾";
+      return "靠近地面的水汽遇冷变成了小水滴，飘在空气里就是雾";
+    }
+    if (wt === "sunny") {
+      var sunnyFallback = "天空开阔，阳光照得很远";
+      if (v.regionKnown && v.seasonKnown) return "现在是" + seasonProse + "，" + v.regionName + "天气晴朗；" + SEASON_SUNNY_PREFIX[v.seasonId] + "，" + (trait || sunnyFallback);
+      if (v.regionKnown) return v.regionName + "天气晴朗；" + (trait || sunnyFallback);
+      if (v.seasonKnown) return "现在是" + seasonProse + "，" + SEASON_SUNNY_PREFIX[v.seasonId] + "，天空晴朗，阳光照得很远";
+      return "天空晴朗，阳光照得很远";
+    }
+    return "";
+  }
+  function hereWhatIfRisk(v) {
+    var lead = v.seasonKnown ? ("现在是" + (SEASON_PROSE[v.seasonId] || v.seasonName) + "，") : "";
+    var where = v.regionKnown ? v.regionName : "这里";
+    if (!v.weatherKnown) return lead + "如果" + where + "的天气突然变得很冷，或者食物变少，草食龙群可能会往植物更多的地方搬家";
+    if (v.weatherType === "snow") return lead + "如果" + where + "一直下雪、雪积得更厚，植物会被雪盖住、长得更慢";
+    if (v.weatherType === "rain") return lead + "如果" + where + "一直下着小雨、不停下来，泥土会吸饱水，植物会长得更快";
+    if (v.weatherType === "fog") return lead + "如果" + where + "一直有雾、散不开，远处会看不清，草食龙更容易迷路或靠近危险";
+    if (v.weatherType === "sunny") return lead + "如果" + where + "一直像现在这样晴朗干燥，泥土会变干，植物会长得慢一些";
+    return lead + "如果" + where + "的天气突然变了，植物和草食龙群都会跟着调整";
+  }
+  function hereWhatIfRecover(v) {
+    var base;
+    if (!v.weatherKnown) base = "等天气变得合适，植物又会重新长起来";
+    else if (v.weatherType === "snow") base = "等雪停了、天气没那么冷，雪慢慢化掉，植物又会重新长起来";
+    else if (v.weatherType === "rain") base = "等雨停了、泥土没那么湿，植物又会重新长起来";
+    else if (v.weatherType === "fog") base = "等雾慢慢散开，植物又会重新长起来";
+    else if (v.weatherType === "sunny") base = "等泥土重新湿润起来，植物又会重新长起来";
+    else base = "等天气变得合适，植物又会重新长起来";
+    if (v.herdKnown && v.herdCount > 0) return base + "，草食龙群也会跟着食物搬家";
+    if (v.herdKnown && v.herdCount === 0) return base + "，等植物长好后，草食龙群也许就会搬来";
+    return base + "，草食龙群也会跟着食物搬家";
+  }
+
+  function hereAnswer(type, context, meta) {
+    var vals = hereValues(context, meta);
+    if (!vals.hasInfo) {
+      return {
+        ok: true, id: "here_now",
+        text: "我现在还不知道你那里是什么季节和天气。等你在生态世界里看一看，再来问我这里现在是什么样吧。",
+        source: "template"
+      };
+    }
+    var tpl = HERE_TEMPLATES[type] || HERE_TEMPLATES.what;
+    return { ok: true, id: "here_now", text: fillTemplate(tpl, vals), source: "template" };
+  }
+
+  function askFor(context, type, meta) {
+    var qtype = normType(type);
+    if (!qtype) return { ok: false, text: FALLBACK };
+    if (!context && !meta) return { ok: false, text: FALLBACK };
+    var keys = collectKeys(context);
+    if (isHereContext(context, keys)) return hereAnswer(qtype, context, meta);
+    for (var i = 0; i < keys.length; i++) {
+      var list = BY_KEY[keys[i]];
+      if (!list) continue;
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].type === qtype) {
+          return { ok: true, text: list[j].answer, id: list[j].id, source: "entry" };
+        }
+      }
+    }
+    // 同一主题缺该问法时，回退到任意已有问法（仍返回相关问题答案）
+    for (var k = 0; k < keys.length; k++) {
+      var ls = BY_KEY[keys[k]];
+      if (ls && ls.length) return { ok: true, text: ls[0].answer, id: ls[0].id, source: "entry" };
+    }
+    return { ok: false, text: FALLBACK };
+  }
+
+  var API = {
+    ENTRIES: ENTRIES,
+    askFor: askFor,
+    HERE_TEMPLATES: HERE_TEMPLATES,
+    FALLBACK: FALLBACK
+  };
+  if (typeof window !== "undefined") window.AskData = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : this);
 
@@ -34863,6 +37199,7 @@
   var rafId = null, loopTimer = null, lastT = 0, uiTick = 0, bootSeq = 0;
   var nodeMeshes = {}, wildMeshes = {}, tamedMeshes = {}, eggMeshes = {}, buildMeshes = {};
   var lookoutMeshes = {}, chestMeshes = {}, chestVisKey = "", exploreAcc = 0, lastRegionId = null, lookoutTimer = null, manualExpandZone = null;
+  var plantGroup = null, plantSig = "", ecoAcc = 0, ecoSaveAcc = 0, lastEcoAtmoKey = "", ecoPanelOpen = false, askOverlayOpen = false, askState = null, askCtxIndex = 0, obsDraft = {}, obsNoteDraft = {}, obsExpandedTask = null, obsShowForestTasks = false;
   var playerObj = null, highlight = null, ghost = null;
   var buildMode = false, buildPiece = null, pausedUI = false;
   var stick = { active: false, x: 0, y: 0, mag: 0 };
@@ -34875,7 +37212,7 @@
   /* v164：生存危机（HP/累瘫/危字/地图 overlay） */
   var fallbackDownUntil = 0, hitShakeT = 0, lastDangerInfo = null;
   var mapOpen = false, mapReturnSheet = false, manualOpen = false;
-  var mapView = { zoom: 1, panX: 0, panY: 0, legendOpen: false, layers: { resources: true, ore: true, wild: true, danger: true, facility: true, landmark: true, event: true, safe: true, explore: true, chest: true, lookout: true } };
+  var mapView = { zoom: 1, panX: 0, panY: 0, legendOpen: false, layers: { resources: true, ore: true, wild: true, danger: true, facility: true, landmark: true, event: true, safe: true, explore: true, chest: true, lookout: true, eco: true } };
   var mapPointers = {}, mapDrag = null, mapPinch = null;
   var safeZoneMeshes = [], safeZoneKey = "", safeLabelEls = [], campMarker = null;
   var CAMP_MARK = { x: -2.2, z: -1.5 };
@@ -35684,6 +38021,586 @@
     });
     return best;
   }
+  /* ---------- v175：生态世界前端适配（时钟/天气/植物/兽群/观察/小问号） ---------- */
+  var SEASON_NAMES_FB = ["春", "夏", "秋", "冬"];
+  var SEASON_ICONS_FB = ["🌸", "☀️", "🍂", "❄️"];
+  var SEASON_IDS_FB = ["spring", "summer", "autumn", "winter"];
+  var ECO_GAME_DAY_MS_FB = 8 * 60 * 1000;
+  var ECO_FB_TASKS = [
+    { id: "obs_forest_season", region: "forest", title: "森林现在是什么季节？", concept: "季节变化会影响植物生长和动物的活动。", observeKey: "forest_season",
+      predict: { prompt: "先猜一猜：森林现在是什么季节？", opts: ["春天 · 万物萌发", "夏天 · 长得最旺", "秋天 · 叶子变黄", "冬天 · 慢慢休息"] },
+      explainPrompt: "你是从哪里看出季节的？", explainOptions: ["植物的新芽、绿叶或枯叶", "天气冷暖和雨雪", "动物的取食与迁徙"], note: "" },
+    { id: "obs_forest_plant", region: "forest", title: "森林里的植物长到哪一步了？", concept: "植物会经历萌芽→生长→茁壮→开花结果→凋零→再萌芽。", observeKey: "forest_plants",
+      predict: { prompt: "先猜一猜：现在的植物更像哪一种？", opts: ["刚冒小芽", "正在长高", "长得很茂盛", "开花或结果", "枯黄休息"] },
+      explainPrompt: "为什么植物会有这样的变化？", explainOptions: ["阳光和雨水变多或变少", "天气变冷变热", "季节在变化"], note: "" },
+    { id: "obs_forest_herd", region: "forest", title: "草食恐龙为什么成群？", concept: "群居能一起找食物、互相提醒危险、保护幼崽。", observeKey: "forest_herds",
+      predict: { prompt: "先猜一猜：草食龙为什么喜欢聚在一起？", opts: ["一起找吃的更安全", "互相放哨防肉食龙", "保护小幼崽", "只是碰巧走在一起"] },
+      explainPrompt: "你在附近看到了什么？", explainOptions: ["一群草食龙在一起吃植物", "有幼崽跟着大龙", "它们正一起往别处走"], note: "" },
+    { id: "obs_forest_weather", region: "forest", title: "今天的天气对植物有什么影响？", concept: "晴天帮助植物生长，雨水补水；太冷或太干会变慢。", observeKey: "forest_weather",
+      predict: { prompt: "先猜一猜：今天的天气会让植物怎样？", opts: ["开心地长高", "慢慢喝饱水", "被雪盖住休息", "看不见远处的路"] },
+      explainPrompt: "天气和植物有什么关系？", explainOptions: ["太阳给植物能量", "雨水给植物补水", "雾天阳光少，长得慢一点"], note: "" },
+    { id: "obs_forest_migrate", region: "forest", title: "兽群为什么要迁徙？", concept: "当食物变少或季节变化，草食群会沿安全路线去新的地方。", observeKey: "forest_migrate",
+      predict: { prompt: "先猜一猜：兽群什么时候会迁徙？", opts: ["原来的地方食物变少", "天气变得太冷或太干", "想去找更安全的地方", "只是随便走走"] },
+      explainPrompt: "你觉得它们要去哪里？", explainOptions: ["去植物更多的地方", "去更暖和的区域", "沿着安全走廊慢慢走"], note: "" },
+    { id: "obs_forest_eat", region: "forest", title: "植物被吃掉以后会怎样？", concept: "草食恐龙吃植物会让植物变少，但植物也会重新发芽长回来。", observeKey: "forest_eat",
+      predict: { prompt: "先猜一猜：一片草被吃掉后会怎样？", opts: ["永远没有了", "会再长出新芽", "会长成大树"] },
+      explainPrompt: "你观察到了什么？", explainOptions: ["被吃过的草丛变矮了", "过一阵子又冒出新芽", "动物吃完会慢慢走开"], note: "" }
+  ];
+  function ecoEnsureNow() {
+    if (!state) return null;
+    if (state.eco && typeof state.eco === "object") return state.eco;
+    var C = CORE();
+    if (C && typeof C.ensureEco === "function") {
+      try {
+        var r = C.ensureEco(state, nowMs());
+        var e = (r && r.eco && typeof r.eco === "object") ? r.eco : ((r && r.v) ? r : state.eco);
+        if (e && e !== state.eco) state.eco = e;
+        if (state.eco && typeof state.eco === "object") return state.eco;
+      } catch (e0) {}
+    }
+    state.eco = { v: 1, day: 0, timeMs: 0, seasonIndex: 0, year: 1, clockSpeed: 1, paused: false, lastTs: nowMs(), plants: [], herds: [], _fb: true };
+    return state.eco;
+  }
+  function ecoSpeedNow() { var e = ecoEnsureNow(); return e ? (Number(e.clockSpeed) || 1) : 1; }
+  function ecoPausedNow() { var e = ecoEnsureNow(); return !!(e && e.paused); }
+  function seasonOfIndex(i) { return { name: SEASON_NAMES_FB[((i % 4) + 4) % 4], icon: SEASON_ICONS_FB[((i % 4) + 4) % 4], id: SEASON_IDS_FB[((i % 4) + 4) % 4], index: ((i % 4) + 4) % 4 }; }
+  function fbClockCompute() {
+    var eco = ecoEnsureNow();
+    if (!eco) return { year: 1, seasonId: "spring", seasonName: "春", seasonIcon: "🌱", seasonIndex: 0, dayInSeason: 1, day: 0, timeOfDay: "上午", dayPhase: "白天", weatherSummary: "☀️ 晴", clockSpeed: 1, paused: false };
+    var total = (Number(eco.timeMs) || 0) + (Number(eco.day) || 0) * ECO_GAME_DAY_MS_FB;
+    var dayFloat = total / ECO_GAME_DAY_MS_FB;
+    var day = Math.floor(dayFloat);
+    var frac = dayFloat - day;
+    var sIdx = Math.floor(day / 5) % 4;
+    var season = seasonOfIndex(sIdx);
+    var tod = frac < 0.2 ? "夜晚" : frac < 0.35 ? "清晨" : frac < 0.62 ? "上午" : frac < 0.8 ? "下午" : frac < 0.9 ? "黄昏" : "夜晚";
+    var phase = frac < 0.2 ? "夜晚" : frac < 0.7 ? "白天" : "黄昏";
+    var tIdx = frac < 0.25 ? 0 : frac < 0.55 ? 1 : frac < 0.8 ? 2 : 3;
+    var wtype = ["sunny", "sunny", "rain", "fog"][(day + sIdx * 2 + (season.index === 3 ? 1 : 0)) % 4];
+    if (season.index === 3 && (day % 3 === 0)) wtype = "snow";
+    var wm = weatherTypeMeta(wtype);
+    eco.day = day; eco.seasonIndex = season.index; eco.year = Math.floor(day / 20) + 1;
+    return { year: Math.floor(day / 20) + 1, seasonId: season.id, seasonName: season.name, seasonIcon: season.icon, seasonIndex: season.index, day: day, dayInSeason: (day % 5) + 1, timeOfDay: tod, dayPhase: phase, dayPhaseIndex: tIdx, weatherSummary: wm.icon + " " + wm.name, weatherType: wtype, weatherByRegion: {}, clockSpeed: Number(eco.clockSpeed) || 1, paused: !!eco.paused, _fb: true };
+  }
+  function weatherTypeMeta(type) {
+    var t = String(type || "sunny").toLowerCase();
+    if (t === "rain" || t === "rainy") return { type: "rain", icon: "🌧️", name: "雨", cls: "rain" };
+    if (t === "snow" || t === "snowy") return { type: "snow", icon: "❄️", name: "雪", cls: "snow" };
+    if (t === "fog" || t === "foggy" || t === "mist") return { type: "fog", icon: "🌫️", name: "雾", cls: "fog" };
+    return { type: "sunny", icon: "☀️", name: "晴", cls: "sunny" };
+  }
+  function ecoClockView() {
+    var C = CORE(), raw = null;
+    if (C && typeof C.ecoClock === "function") { try { raw = C.ecoClock(state, nowMs()); } catch (e0) { raw = null; } }
+    if (!raw || typeof raw !== "object") raw = fbClockCompute();
+    var idx = raw.seasonIndex;
+    if (idx == null && raw.seasonId) { var si = SEASON_IDS_FB.indexOf(String(raw.seasonId).toLowerCase()); if (si >= 0) idx = si; }
+    if (idx == null && raw.seasonName) { var sj = SEASON_NAMES_FB.indexOf(String(raw.seasonName).replace(/季$/, "")); if (sj >= 0) idx = sj; }
+    if (idx == null) idx = 0;
+    var season = seasonOfIndex(Number(idx) || 0);
+    var sName = raw.seasonName || (raw.season ? String(raw.season).replace(/季$/, "") : season.name);
+    var sIcon = raw.seasonIcon || SEASON_ICONS_FB[SEASON_NAMES_FB.indexOf(sName)] || season.icon;
+    var wsum = raw.weatherSummary || "";
+    var wtype = raw.weatherType || "", wLabel = "", wIcon = "";
+    if (raw.weather && typeof raw.weather === "object") { wtype = raw.weather.type || wtype; wLabel = raw.weather.label || ""; wIcon = raw.weather.icon || ""; }
+    if (!wtype) {
+      if (/雪/.test(wsum)) wtype = "snow"; else if (/雨/.test(wsum)) wtype = "rain"; else if (/雾/.test(wsum)) wtype = "fog"; else wtype = "sunny";
+    }
+    var wm = weatherTypeMeta(wtype);
+    if (wLabel) wm.name = wLabel;
+    if (wIcon) wm.icon = wIcon;
+    var dInS;
+    if (raw.dayOfSeason != null && isFinite(raw.dayOfSeason)) dInS = Number(raw.dayOfSeason);
+    else if (raw._fb) dInS = raw.dayInSeason != null ? Number(raw.dayInSeason) : 1;
+    else if (raw.dayInSeason != null && isFinite(raw.dayInSeason)) dInS = Number(raw.dayInSeason) + 1;
+    else if (raw.day != null && isFinite(raw.day)) dInS = (Number(raw.day) % 5) + 1;
+    else dInS = 1;
+    var dayPhase = raw.dayPhase || raw.timeOfDay || "白天";
+    return {
+      raw: raw, year: raw.year != null ? raw.year : (Math.floor((Number(raw.day) || 0) / 20) + 1),
+      seasonId: raw.seasonId || season.id, seasonName: sName, seasonIcon: sIcon, seasonIndex: Number(idx) || 0,
+      day: raw.day != null ? raw.day : 0, dayInSeason: Math.max(1, dInS),
+      timeOfDay: raw.timeOfDay || dayPhase, dayPhase: dayPhase,
+      weatherType: wm.type, weatherIcon: wm.icon, weatherName: wm.name, weatherSummary: wm.icon + " " + wm.name,
+      clockSpeed: raw.clockSpeed != null ? Number(raw.clockSpeed) : ecoSpeedNow(),
+      paused: raw.paused != null ? !!raw.paused : ecoPausedNow(),
+      weatherByRegion: raw.weatherByRegion || (state && state.eco && (state.eco.weatherByRegion || state.eco.weather)) || {}
+    };
+  }
+  function regionWeatherNow(regionId) {
+    var cl = ecoClockView(), C = CORE();
+    var byR = cl.weatherByRegion || {};
+    var w = byR[regionId];
+    if (w == null && regionId && C && typeof C.ecoSummary === "function") {
+      try { var sm = C.ecoSummary(state, nowMs()); if (sm && sm.weatherByRegion && sm.weatherByRegion[regionId] != null) w = sm.weatherByRegion[regionId]; } catch (e) {}
+    }
+    if (w == null && state && state.eco) {
+      var ew = state.eco.weather || state.eco.weatherByRegion || {};
+      w = ew[regionId];
+    }
+    var wLabel0 = "", wIcon0 = "";
+    if (w && typeof w === "object") { wLabel0 = w.label || ""; wIcon0 = w.icon || ""; w = w.type || w.weather || w.cls; }
+    if (!w) {
+      // 区域气候保底
+      if (regionId === "snow_peak") w = "snow";
+      else if (regionId === "obsidian_volcano") w = "sunny";
+      else if (regionId === "star_archipelago") w = "rain";
+      else if (regionId === "lake" || regionId === "grove") w = "fog";
+      else w = cl.weatherType || "sunny";
+    }
+    var m = weatherTypeMeta(w);
+    if (wLabel0) m.name = wLabel0;
+    if (wIcon0) m.icon = wIcon0;
+    m.regionId = regionId;
+    return m;
+  }
+  function plantsNow() {
+    var C = CORE(), eco = ecoEnsureNow();
+    var arr = null;
+    if (eco && Array.isArray(eco.plants) && eco.plants.length) arr = eco.plants;
+    if (!arr && C && typeof C.ecoSummary === "function") {
+      try { var sm = C.ecoSummary(state, nowMs()); if (sm && Array.isArray(sm.plants) && sm.plants.length) arr = sm.plants; } catch (e) {}
+    }
+    if ((!arr || !arr.length) && eco && !C.ensureEco) arr = fbEnsurePlants(eco);
+    if (!arr) arr = [];
+    return arr.map(function (p) {
+      var stage = p.stage != null ? Number(p.stage) : 0;
+      if (p.stage == null && C && typeof C.plantStageOf === "function") { try { var pso = C.plantStageOf(p); stage = pso && typeof pso === "object" ? Number(pso.stage) : Number(pso); } catch (ePs) { stage = 0; } }
+      if (!isFinite(stage)) stage = 0; stage = Math.max(0, Math.min(4, Math.round(stage)));
+      return { id: p.id || p.key || "", region: p.region || p.regionId || p.zone || "", x: Number(p.x) || 0, z: Number(p.z) || 0,
+        kind: p.kind || p.type || "grass", biomass: p.biomass != null ? Number(p.biomass) : 50, stage: stage,
+        stageName: p.stageName || ["萌芽", "生长", "茁壮", "开花结果", "凋零"][stage], cyclePhase: p.cyclePhase || "", raw: p };
+    });
+  }
+  function fbEnsurePlants(eco) {
+    if (!eco) return [];
+    if (eco.plants && eco.plants.length) return eco.plants;
+    eco.plants = [];
+    var regs = regionsList();
+    regs.forEach(function (rg, ri) {
+      var baseAng = { forest: -135, peak: -90, highland: -45, badlands: 45, grove: 90, lake: 135, snow_peak: -135, obsidian_volcano: -45, star_archipelago: 45 }[rg.id] || 0;
+      var outer = rg.id === "snow_peak" || rg.id === "obsidian_volcano" || (rg.id === "lake");
+      var isl = rg.id === "star_archipelago" ? islandsList() : null;
+      var made = 0, guard = 0;
+      while (made < 7 && guard++ < 40) {
+        var a = (baseAng + (made - 3) * 8 + ((ri * 37) % 11)) * Math.PI / 180;
+        var rr = rg.id === "star_archipelago" ? 0 : (outer ? 96 + (made % 3) * 12 : 36 + (made % 4) * 8);
+        var x, z;
+        if (isl && isl.length) { var i0 = isl[made % isl.length]; var ia = made * 1.9; x = i0.x + Math.cos(ia) * (i0.r * 0.45); z = i0.z + Math.sin(ia) * (i0.r * 0.45); }
+        else { x = Math.cos(a) * rr; z = Math.sin(a) * rr; }
+        if (isFinite(x) && isFinite(z) && waterAtXY(x, z)) { rr -= 6; if (rr < 20) break; continue; }
+        eco.plants.push({ id: "fbp_" + rg.id + "_" + made, region: rg.id, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, kind: made % 3 === 0 ? "tree" : (made % 3 === 1 ? "bush" : "grass"), biomass: 45 + ((made * 13 + ri * 7) % 50), stage: 1 + ((made + ri) % 3), stageName: ["萌芽", "生长", "茁壮", "开花结果", "凋零"][1 + ((made + ri) % 3)] });
+        made++;
+      }
+    });
+    return eco.plants;
+  }
+  function regionPlantSummaryNow(regionId) {
+    var C = CORE();
+    if (C && typeof C.regionPlantSummary === "function") {
+      try { var r = C.regionPlantSummary(state, regionId); if (r && typeof r === "object") return normalizePlantSummary(r, regionId); } catch (e) {}
+    }
+    var ps = plantsNow().filter(function (p) { return !regionId || p.region === regionId; });
+    var stages = [0, 0, 0, 0, 0], sum = 0;
+    ps.forEach(function (p) { stages[p.stage] = (stages[p.stage] || 0) + 1; sum += p.biomass; });
+    var avg = ps.length ? Math.round(sum / ps.length) : 0;
+    var desc = !ps.length ? "这里暂时没有观测到植物" : (stages[4] > ps.length / 2 ? "多数植物正在凋零休息" : (stages[3] > 0 ? "有植物正在开花结果，长势很好" : (stages[2] > 0 ? "植物长得很茂盛" : (stages[1] > 0 ? "植物正在长高" : "植物刚冒出新芽"))));
+    return { regionId: regionId || "", total: ps.length, stages: stages, stageCounts: stages, avgBiomass: avg, avg: avg, desc: desc, descText: desc, summary: desc };
+  }
+  function normalizePlantSummary(r, regionId) {
+    var counts = null;
+    if (Array.isArray(r.stageCounts)) counts = r.stageCounts.slice();
+    else if (Array.isArray(r.coverage)) counts = r.coverage.slice();
+    else if (Array.isArray(r.stages)) {
+      if (r.stages.length && typeof r.stages[0] === "object") counts = r.stages.map(function (x) { return Number(x && x.count) || 0; });
+      else counts = r.stages.slice();
+    } else if (r.stages && typeof r.stages === "object") {
+      counts = [0, 0, 0, 0, 0];
+      Object.keys(r.stages).forEach(function (k) { var i = Number(k); if (i >= 0 && i < 5) counts[i] = Number(r.stages[k]) || 0; });
+    }
+    if (!counts) counts = [0, 0, 0, 0, 0];
+    counts = counts.map(function (n) { return Number(n) || 0; });
+    while (counts.length < 5) counts.push(0);
+    var avg = r.avgBiomass != null ? r.avgBiomass : (r.avg != null ? r.avg : (r.biomassAvg != null ? r.biomassAvg : 0));
+    var desc = r.description || r.desc || r.descText || r.summary || r.text || "";
+    var total = Number(r.total != null ? r.total : (r.count != null ? r.count : counts.reduce(function (a, b) { return a + b; }, 0)));
+    if (!desc) desc = total ? ("植物观察：" + counts.map(function (n, i) { return ["萌芽", "生长", "茁壮", "开花结果", "凋零"][i] + " " + n; }).join(" · ")) : "这里暂时没有观测到植物";
+    var dom = r.dominantStageName || ["萌芽", "生长", "茁壮", "开花结果", "凋零"][Number(r.dominantStage) || 0];
+    return Object.assign({}, r, { regionId: regionId || r.regionId || r.region || "", total: total, stages: counts, stageCounts: counts, avgBiomass: Number(avg) || 0, avg: Number(avg) || 0, dominantStageName: dom, desc: desc, descText: desc, summary: desc });
+  }
+  function herdsNow() {
+    var C = CORE(), eco = ecoEnsureNow(), arr = null;
+    if (C && typeof C.ecoSummary === "function") {
+      try { var sm = C.ecoSummary(state, nowMs()); if (sm && Array.isArray(sm.herds)) arr = sm.herds; } catch (e) {}
+    }
+    if (!arr && eco && Array.isArray(eco.herds) && eco.herds.length) arr = eco.herds;
+    if (!arr) arr = fbHerdsFromWilds();
+    return arr.map(function (h) {
+      var mem = h.members || h.wildIds || h.ids || [];
+      var count = h.count != null ? Number(h.count) : (Array.isArray(mem) ? mem.length : (Number(h.size) || 0));
+      var juv = h.juveniles != null ? Number(h.juveniles) : (h.juvenileCount != null ? Number(h.juvenileCount) : (Array.isArray(h.juvenilesList) ? h.juvenilesList.length : 0));
+      var speciesIds = h.speciesIds || h.species || (h.speciesId ? [h.speciesId] : []);
+      if (!Array.isArray(speciesIds)) speciesIds = [speciesIds];
+      return { id: h.id || h.herdId || "", region: h.region || h.homeRegion || h.regionId || "", speciesIds: speciesIds.filter(Boolean), name: h.name || "", count: count || 0, juveniles: juv || 0,
+        x: Number(h.x != null ? h.x : (mem && mem.x) || 0), z: Number(h.z != null ? h.z : (mem && mem.z) || 0), state: h.state || h.migrateState || "grazing", targetX: h.targetX != null ? Number(h.targetX) : null, targetZ: h.targetZ != null ? Number(h.targetZ) : null,
+        hunger: h.hunger != null ? Number(h.hunger) : 0, leaderId: h.leaderId || h.leader || "", raw: h };
+    });
+  }
+  function fbHerdsFromWilds() {
+    var groups = {}, order = [];
+    wildsList().forEach(function (w) {
+      if (!w || isDangerWild(w)) return;
+      var rg = regionOf(Number(w.x) || 0, Number(w.z) || 0);
+      var key = String(w.speciesId || w.plan || "wild") + "@" + rg;
+      if (!groups[key]) { groups[key] = { id: "fbh_" + key, region: rg, speciesIds: [w.speciesId], members: [], x: 0, z: 0, juveniles: 0, state: "grazing", hunger: 35 }; order.push(key); }
+      var g = groups[key];
+      g.members.push(w.id); g.x += Number(w.x) || 0; g.z += Number(w.z) || 0;
+      if (w.juvenile || w.baby || w.age === "juvenile") g.juveniles++;
+    });
+    return order.map(function (k) {
+      var g = groups[k]; g.count = g.members.length; g.x = g.x / Math.max(1, g.count); g.z = g.z / Math.max(1, g.count);
+      g.leaderId = g.members[0]; return g;
+    });
+  }
+  /* v175b：附近草食群统一数据源（≤60 格、按距离升序、最多 3 群；生态面板与小问号共用） */
+  var HERD_NEAR_MAX_DIST = 60, HERD_NEAR_MAX_COUNT = 3;
+  function normalizeNearHerdRow(h, px, pz) {
+    var raw = (h && h.raw && typeof h.raw === "object") ? h.raw : (h || {});
+    var mem = raw.members || raw.wildIds || raw.ids || [];
+    var speciesIds = (h && h.speciesIds) || raw.speciesIds || raw.species || (raw.speciesId ? [raw.speciesId] : []);
+    if (!Array.isArray(speciesIds)) speciesIds = [speciesIds];
+    var x = Number(h && h.x != null ? h.x : raw.x); if (!isFinite(x)) x = 0;
+    var z = Number(h && h.z != null ? h.z : raw.z); if (!isFinite(z)) z = 0;
+    var count = (h && h.count != null) ? Number(h.count) : (raw.count != null ? Number(raw.count) : (Array.isArray(mem) ? mem.length : 0));
+    var juv = (h && h.juveniles != null) ? Number(h.juveniles) : (raw.juveniles != null ? Number(raw.juveniles) : 0);
+    var d = (h && h.dist != null && isFinite(Number(h.dist))) ? Number(h.dist) : Math.hypot(x - px, z - pz);
+    var names = (h && h.speciesNames) || raw.speciesNames || [];
+    if (!Array.isArray(names) || !names.length) names = speciesIds.map(function (sid) { return obsSpeciesName(String(sid)); }).filter(Boolean);
+    var speciesArr = (h && h.species) || raw.species || speciesIds;
+    if (!Array.isArray(speciesArr)) speciesArr = [speciesArr];
+    return { id: (h && h.id) || raw.id || raw.herdId || "", region: (h && h.region) || raw.region || raw.homeRegion || raw.regionId || "",
+      speciesIds: speciesIds.filter(Boolean), species: speciesArr.slice(), speciesNames: names.slice(), count: count || 0, juveniles: juv || 0, x: x, z: z,
+      state: (h && h.state) || raw.state || raw.migrateState || "grazing", _d: d, dist: d };
+  }
+  function nearbyHerdsNow(maxDist, limit) {
+    if (!state) return [];
+    var maxD = Number(maxDist); if (!isFinite(maxD) || maxD <= 0) maxD = HERD_NEAR_MAX_DIST;
+    var lim = Number(limit); if (!isFinite(lim) || lim <= 0) lim = HERD_NEAR_MAX_COUNT;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var C = CORE(), raw = null;
+    if (C && typeof C.nearbyHerds === "function") {
+      try { raw = C.nearbyHerds(state, maxD, lim); } catch (e) { raw = null; }
+    }
+    var out = [];
+    if (Array.isArray(raw)) out = raw.map(function (h) { return normalizeNearHerdRow(h, px, pz); });
+    else out = herdsNow().map(function (h) { return normalizeNearHerdRow(h, px, pz); });
+    return out.filter(function (h) { return isFinite(h._d) && h._d <= maxD; }).sort(function (a, b) { return a._d - b._d; }).slice(0, lim);
+  }
+  function nearbyHerdsText(rows) {
+    if (!rows || !rows.length) return "附近 " + HERD_NEAR_MAX_DIST + " 格内没看到草食龙群";
+    return "附近 " + HERD_NEAR_MAX_DIST + " 格内有 " + rows.length + " 群：" + rows.map(function (h) {
+      var sp = h.speciesIds && h.speciesIds[0] ? obsSpeciesName(h.speciesIds[0]) : "草食龙";
+      var rgN = (regionById(h.region) || {}).name || h.region || "";
+      return sp + "群 " + Math.round(h._d) + " 格（" + herdStateLabel(h.state) + (rgN ? " · " + rgN : "") + "）";
+    }).join("；");
+  }
+  function ecoSummaryNow() {
+    var C = CORE(), cl = ecoClockView();
+    if (C && typeof C.ecoSummary === "function") {
+      try {
+        var sm = C.ecoSummary(state, nowMs());
+        if (sm && typeof sm === "object") {
+          return { ok: true, clock: cl, raw: sm, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherSummary: cl.weatherSummary,
+            weatherByRegion: sm.weatherByRegion || cl.weatherByRegion || {}, plantSummaryByRegion: sm.plantSummaryByRegion || sm.plantsByRegion || {}, herds: Array.isArray(sm.herds) ? herdsNow() : herdsNow(), events: sm.events || [], plants: plantsNow(), clockSpeed: cl.clockSpeed, paused: cl.paused };
+        }
+      } catch (e0) {}
+    }
+    return { ok: true, clock: cl, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherSummary: cl.weatherSummary,
+      weatherByRegion: (function () { var o = {}; regionsList().forEach(function (r) { o[r.id] = regionWeatherNow(r.id); }); return o; })(),
+      plantSummaryByRegion: (function () { var o = {}; regionsList().forEach(function (r) { o[r.id] = regionPlantSummaryNow(r.id); }); return o; })(),
+      herds: herdsNow(), events: [], plants: plantsNow(), clockSpeed: cl.clockSpeed, paused: cl.paused };
+  }
+  function observationTasksNow(regionId) {
+    var C = CORE(), arr = null;
+    if (C && typeof C.observationTasks === "function") { try { arr = C.observationTasks(regionId); } catch (e) {} }
+    if (!arr || !arr.length) { arr = ECO_FB_TASKS.filter(function (t) { return !regionId || t.region === regionId; }); }
+    return arr.map(function (t) {
+      var o = Object.assign({}, t);
+      if (!o.title) o.title = o.name || o.q || o.id;
+      if (!o.predict) o.predict = { prompt: o.predictPrompt || "先猜一猜会怎样？", opts: o.predictOpts || ["会变多", "会变少", "差不多"] };
+      if (!o.observeKey) o.observeKey = o.observe || o.key || "";
+      if (!o.explainPrompt) o.explainPrompt = o.explain || "你的发现是？";
+      return o;
+    });
+  }
+  function observationPilotRegion() {
+    var ts = observationTasksNow();
+    return (ts[0] && ts[0].region) || "forest";
+  }
+  function observationsMap() {
+    if (!state) return {};
+    state.seen = state.seen || {};
+    if (!state.seen.observations || typeof state.seen.observations !== "object" || Array.isArray(state.seen.observations)) state.seen.observations = {};
+    return state.seen.observations;
+  }
+  function observationTaskValue(task, cl) {
+    cl = cl || ecoClockView();
+    var key = String(task.observeKey || "");
+    var regM = /^plant\.([a-z_]+)\./.exec(key), whM = /^weather\.([a-z_]+)\./.exec(key), hdM = /^herd\.([a-z_]+)\.count$/.exec(key);
+    var reg = regM ? regM[1] : (whM ? whM[1] : (hdM && hdM[1] !== "migrating" && hdM[1] !== "grazing" ? hdM[1] : (task.region || "forest")));
+    var rg = regionById(reg) || { name: reg, icon: "🌿" };
+    if (key === "clock.seasonName" || (/season/.test(key) && !/^plant|^herd|^weather/.test(key))) return cl.seasonIcon + " " + cl.seasonName + "季 · 第 " + cl.dayInSeason + " 日 · " + cl.dayPhase;
+    if (whM || /^clock\.weather/.test(key) || /weather/.test(key)) { var w = regionWeatherNow(reg); return (rg.icon || "🌿") + " " + (rg.name || reg) + "：" + w.icon + " " + w.name; }
+    if (key === "herd.migrating.count" || (key.indexOf("herd.") === 0 && key.indexOf("migrating") >= 0)) {
+      var hm = herdsNow().filter(function (h) { return h.state === "migrating" || h.state === "migrate"; });
+      return "正在迁徙的草食群：" + hm.length + " 群" + (hm.length ? "（" + hm.map(function (h) { return h.count + " 只" + (h.juveniles ? "含幼崽 " + h.juveniles : ""); }).join("、") + "）" : "");
+    }
+    if (key === "herd.grazing.count" || (key.indexOf("herd.") === 0 && key.indexOf("grazing") >= 0)) {
+      var hg = herdsNow().filter(function (h) { return h.state === "grazing" || h.state === "eating" || h.state === "resting" || !h.state; });
+      return "正在取食/活动的草食群：" + hg.length + " 群 · 草食龙 " + hg.reduce(function (a, h) { return a + (h.count || 0); }, 0) + " 只";
+    }
+    if (hdM || key.indexOf("herd.") === 0) {
+      var nW = wildsList().filter(function (w) { return w && !isDangerWild(w) && regionOf(Number(w.x) || 0, Number(w.z) || 0) === reg; }).length;
+      return (rg.icon || "🦕") + " " + (rg.name || reg) + " 温和草食龙：" + nW + " 只";
+    }
+    if (regM) {
+      var ps0 = regionPlantSummaryNow(reg);
+      if (/\.dominantStageName$/.test(key)) return (rg.icon || "🌿") + " " + (rg.name || reg) + "：" + (ps0.dominantStageName || (ps0.desc || ""));
+      if (/\.avgBiomass$/.test(key)) return (rg.icon || "🌿") + " " + (rg.name || reg) + " 植物平均生物量：" + (ps0.avgBiomass || 0) + "%（" + (ps0.desc || "") + "）";
+      return (rg.icon || "🌿") + " " + (rg.name || reg) + "：" + (ps0.desc || "") + "（萌芽 " + (ps0.stages[0] || 0) + " · 生长 " + (ps0.stages[1] || 0) + " · 茁壮 " + (ps0.stages[2] || 0) + " · 开花结果 " + (ps0.stages[3] || 0) + " · 凋零 " + (ps0.stages[4] || 0) + "）";
+    }
+    if (/season/.test(key)) return cl.seasonIcon + " " + cl.seasonName + "季 · 第 " + cl.dayInSeason + " 日 · " + cl.dayPhase;
+    if (/plant|stage|grass|grow|bio/.test(key)) {
+      var ps = regionPlantSummaryNow(reg);
+      return rg.icon + " " + rg.name + "：" + ps.desc + "（萌芽 " + ps.stages[0] + " · 生长 " + ps.stages[1] + " · 茁壮 " + ps.stages[2] + " · 开花结果 " + ps.stages[3] + " · 凋零 " + ps.stages[4] + "）";
+    }
+    if (/herd|eat|migrat|group|juvenile/.test(key)) {
+      var hs = herdsNow().filter(function (h) { return h.region === reg; });
+      if (!hs.length) hs = herdsNow();
+      if (!hs.length) return "附近暂时没有看到草食龙群";
+      var stTxt = hs.map(function (h) { return (h.state === "migrating" ? "迁徙中" : (h.state === "grazing" ? "在取食" : "休息中")) + " " + h.count + " 只" + (h.juveniles ? "（幼崽 " + h.juveniles + "）" : ""); }).join("；");
+      return "草食群：" + hs.length + " 群 · " + stTxt;
+    }
+    return "看看周围：植物、天气、草食龙群在做什么？";
+  }
+  function recordObservationNow(taskId, payload) {
+    if (!state || !taskId) return { ok: false, reason: "bad_task" };
+    payload = payload || {};
+    var hasUserInput = (payload.predict !== undefined && payload.predict !== null && payload.predict !== "" && isFinite(Number(payload.predict))) ||
+      (payload.explain !== undefined && payload.explain !== null && payload.explain !== "" && isFinite(Number(payload.explain))) ||
+      String(payload.note == null ? "" : payload.note).trim().length > 0;
+    if (!hasUserInput) return { ok: false, reason: "need_input" };
+    var C = CORE();
+    if (C && typeof C.recordObservation === "function") {
+      var res = null;
+      try { res = C.recordObservation(state, taskId, payload); } catch (e) { res = null; }
+      if (res && res.ok !== false) {
+        if (res.first && res.xp > 0 && S && S.addXP) { try { S.addXP(res.xp); } catch (eXp) {} }
+        save(); return res;
+      }
+      if (res) return res;
+    }
+    observationsMap();
+    var prev = state.seen.observations[taskId] || null;
+    var rec = Object.assign({}, prev || {}, payload, { at: nowMs() });
+    rec.predict = payload.predict !== undefined ? payload.predict : (prev ? prev.predict : null);
+    var fbObs = payload.observed !== undefined ? payload.observed : (payload.observeValue !== undefined ? payload.observeValue : null);
+    if (fbObs == null) {
+      var taskDef = null; observationTasksNow().forEach(function (t) { if (String(t.id) === String(taskId)) taskDef = t; });
+      fbObs = taskDef ? observationTaskValue(taskDef, ecoClockView()) : "已观察";
+    }
+    rec.observed = fbObs;
+    rec.explain = payload.explain !== undefined ? payload.explain : (prev ? prev.explain : null);
+    rec.note = payload.note !== undefined ? String(payload.note || "").slice(0, 120) : (prev ? prev.note || "" : "");
+    rec.status = (rec.explain != null || rec.note || rec.observed) ? "done" : (prev ? prev.status || "started" : "started");
+    state.seen.observations[taskId] = rec;
+    save();
+    return { ok: true, first: !prev, done: rec.status === "done", xp: 0, observation: rec };
+  }
+  function observationSummaryNow() {
+    if (!state) return { ok: false, tasks: [], done: 0, total: 0, records: 0, recent: "", items: [] };
+    var C = CORE();
+    if (C && typeof C.observationSummary === "function") {
+      try {
+        var r = C.observationSummary(state);
+        if (r && typeof r === "object") {
+          var tasksR = Array.isArray(r.tasks) ? r.tasks : (Array.isArray(r.items) ? r.items : observationTasksNow());
+          var listR = tasksR.map(function (t) { return typeof t === "string" ? { id: t } : t; });
+          var obsR = observationsMap();
+          var totalR = r.total != null ? Number(r.total) : (listR.length || observationTasksNow().length);
+          var doneR = r.done != null && typeof r.done === "number" ? r.done : (r.doneCount != null ? Number(r.doneCount) : (r.completed != null ? Number(r.completed) : listR.filter(function (t) { var o = obsR[t.id]; return o && (o.status === "done" || o.status === "complete" || o.done); }).length));
+          var recordsR = r.records != null && typeof r.records === "number" ? r.records : (Array.isArray(r.records) ? r.records.length : (r.recordsCount != null ? Number(r.recordsCount) : (r.noteCount != null ? Number(r.noteCount) + Math.max(0, Object.keys(obsR).length - Number(r.noteCount || 0)) : Object.keys(obsR).length)));
+          var recentR = r.recent || r.last || "";
+          if (Array.isArray(recentR)) recentR = recentR[0] || "";
+          if (recentR && typeof recentR === "object") recentR = recentR.note || recentR.title || recentR.taskTitle || "";
+          if (!recentR) { var rr = Object.keys(obsR).map(function (k) { return obsR[k]; }).filter(function (o) { return o && (o.note || o.status === "done"); }); if (rr.length) recentR = rr[rr.length - 1].note || "完成了一次观察记录"; }
+          return { ok: true, tasks: listR, done: doneR, total: totalR || listR.length, records: recordsR, recent: recentR || "", raw: r };
+        }
+      } catch (e) {}
+    }
+    var tasks = observationTasksNow();
+    var obs = observationsMap();
+    var done = 0, records = 0, recent = "";
+    tasks.forEach(function (t) {
+      var o = obs[t.id];
+      if (o) { records++; if (o.status === "done" || o.explained || o.note) { done++; if (o.note) recent = String(o.note); } }
+    });
+    if (!recent) Object.keys(obs).forEach(function (k) { if (obs[k] && obs[k].note) recent = String(obs[k].note); });
+    return { ok: true, tasks: tasks, done: done, total: tasks.length, records: records, recent: recent };
+  }
+  function ecoSetSpeedNow(n) {
+    n = Number(n); if (!isFinite(n)) n = 1; n = Math.max(1, Math.min(4, n));
+    var C = CORE(), eco = ecoEnsureNow();
+    if (C && typeof C.setEcoSpeed === "function") { try { var r = C.setEcoSpeed(state, n); if (r && r.ok === false) return false; } catch (e) {} }
+    else if (eco) eco.clockSpeed = n;
+    if (eco) eco.clockSpeed = n;
+    save(); updateEcoHud(); return true;
+  }
+  function ecoSetPausedNow(b) {
+    b = !!b;
+    var C = CORE(), eco = ecoEnsureNow();
+    if (C && typeof C.setEcoPaused === "function") { try { var r = C.setEcoPaused(state, b); if (r && r.ok === false) return false; } catch (e) {} }
+    else if (eco) eco.paused = b;
+    if (eco) eco.paused = b;
+    save(); updateEcoHud(); return true;
+  }
+  function ecoTickNow(dt) {
+    if (!state) return;
+    var C = CORE(), eco = ecoEnsureNow(), now = nowMs();
+    if (C && typeof C.tickEco === "function") {
+      try { C.tickEco(state, now, Math.round((dt || 0.5) * 1000)); } catch (e) {}
+    } else if (eco && !eco.paused) {
+      var sp = Number(eco.clockSpeed) || 1;
+      eco.timeMs = (Number(eco.timeMs) || 0) + (dt || 0.5) * 1000 * sp;
+      var total = (Number(eco.timeMs) || 0) + (Number(eco.day) || 0) * ECO_GAME_DAY_MS_FB;
+      eco.day = Math.floor(total / ECO_GAME_DAY_MS_FB);
+      var day = eco.day, sIdx = Math.floor(day / 5) % 4, season = seasonOfIndex(sIdx);
+      var plants = eco.plants || [];
+      plants.forEach(function (p, pi) {
+        var speed = (sIdx === 3 ? 0.25 : (sIdx === 0 || sIdx === 1 ? 1 : 0.6));
+        var cyc = (total / 60000 + pi * 1.7) * speed;
+        p.stage = Math.floor(cyc) % 5;
+        p.biomass = Math.max(8, Math.min(100, Math.round(40 + 50 * Math.sin((p.stage + 1) / 6 * Math.PI) + ((pi * 7) % 12))));
+        p.stageName = ["萌芽", "生长", "茁壮", "开花结果", "凋零"][p.stage];
+      });
+    }
+  }
+  function currentEcoRegion() {
+    var id = state ? regionOf(Number(state.px) || 0, Number(state.pz) || 0) : "forest";
+    var rg = regionById(id) || { id: id, name: id, icon: "🌿" };
+    return { id: rg.id || id, name: rg.name || id, icon: rg.icon || "🌿" };
+  }
+  /* ---------- v175：植物 patch 3D / 天气氛围 / HUD 时间条 ---------- */
+  function ecoLeafPalette(stage, regionId, cl) {
+    var winter = cl && cl.seasonIndex === 3, autumn = cl && cl.seasonIndex === 2;
+    if (regionId === "snow_peak" || winter) return { leaf: 0xe6f1f8, leaf2: 0xc9dde8, dry: 0x9aa8a0, flower: 0xe8fbff };
+    if (stage >= 4) return { leaf: autumn ? 0xb88a3c : 0x9a7a4a, leaf2: autumn ? 0xd0a04a : 0xb08a56, dry: 0x8a6a3a, flower: 0xd9b36a };
+    if (autumn) return { leaf: 0xc79a3e, leaf2: 0xd9b34f, dry: 0xa87a3a, flower: 0xffb347 };
+    if (regionId === "obsidian_volcano") return { leaf: 0x4f7a55, leaf2: 0x3f6a48, dry: 0x5a4a3a, flower: 0xff9a4a };
+    if (regionId === "star_archipelago") return { leaf: 0x3fa86a, leaf2: 0x57bf7c, dry: 0x9a8a4a, flower: 0xff8fb0 };
+    return { leaf: 0x3f9e55, leaf2: 0x52b667, dry: 0x9a8a4a, flower: stage === 3 ? 0xff8fb0 : 0xffd166 };
+  }
+  function syncPlantMeshes(force) {
+    if (!view3d || !view3d.view || !window.G3D || !window.THREE || !state) return;
+    var G3D = window.G3D, T = window.THREE;
+    var plants = plantsNow();
+    var cl = ecoClockView();
+    var winter = cl.seasonIndex === 3;
+    var sig = plants.map(function (p) { return p.id + ":" + p.kind + ":" + p.stage + ":" + (p.biomass > 60 ? 1 : 0); }).join("|") + "|" + cl.seasonIndex;
+    if (!force && sig === plantSig) return;
+    plantSig = sig;
+    if (!plantGroup) { plantGroup = new T.Group(); view3d.view.scene.add(plantGroup); }
+    while (plantGroup.children.length) { try { plantGroup.remove(plantGroup.children[0]); } catch (e) {} }
+    if (!plants.length) return;
+    var b = G3D.batch(), tint = 0xdff0fb;
+    plants.forEach(function (p, pi) {
+      if (!isFinite(p.x) || !isFinite(p.z)) return;
+      var gy = groundY(p.x, p.z);
+      if (gy < -0.4) return;
+      var st = Math.max(0, Math.min(4, p.stage | 0));
+      var stageF = [0.32, 0.62, 0.92, 1.0, 0.5][st];
+      var pal = ecoLeafPalette(st, p.region, cl);
+      var bioK = 0.72 + Math.max(0, Math.min(100, p.biomass)) / 260;
+      var sc = stageF * bioK * (0.86 + ((pi * 17) % 23) / 70);
+      if (winter && p.region !== "snow_peak") sc *= 0.78;
+      if (p.kind === "tree") {
+        var trunkH = (1.0 + st * 0.22) * sc;
+        b.add(G3D.prim.cyl(0.11 + st * 0.025, 0.18 + st * 0.03, trunkH, 6), 0x7a5433, [p.x, gy + trunkH / 2, p.z]);
+        if (st === 0) {
+          b.add(G3D.prim.sph(0.18 * sc, 6, 4), pal.leaf, [p.x, gy + trunkH + 0.12, p.z]);
+        } else {
+          var folR = (0.42 + st * 0.12) * sc;
+          b.add(G3D.prim.sph(folR, 7, 5), pal.leaf, [p.x, gy + trunkH + folR * 0.5, p.z]);
+          b.add(G3D.prim.sph(folR * 0.78, 7, 5), pal.leaf2, [p.x + folR * 0.42, gy + trunkH + folR * 0.8, p.z + 0.08]);
+          b.add(G3D.prim.sph(folR * 0.7, 7, 5), pal.leaf2, [p.x - folR * 0.38, gy + trunkH + folR * 0.72, p.z - 0.1]);
+          if (st === 3) b.add(G3D.prim.sph(folR * 0.22, 5, 4), pal.flower, [p.x + folR * 0.35, gy + trunkH + folR * 1.15, p.z + 0.25]);
+          if (st === 4) b.add(G3D.prim.sph(folR * 0.2, 5, 4), pal.dry, [p.x - folR * 0.2, gy + trunkH + folR * 0.95, p.z + 0.2]);
+        }
+      } else if (p.kind === "bush") {
+        var br = (0.3 + st * 0.08) * sc;
+        b.add(G3D.prim.sph(br, 7, 5), pal.leaf, [p.x, gy + br * 0.75, p.z]);
+        b.add(G3D.prim.sph(br * 0.78, 6, 4), pal.leaf2, [p.x + br * 0.55, gy + br * 0.65, p.z + 0.1]);
+        b.add(G3D.prim.sph(br * 0.7, 6, 4), pal.leaf, [p.x - br * 0.5, gy + br * 0.6, p.z - 0.12]);
+        if (st === 3) {
+          b.add(G3D.prim.sph(br * 0.24, 5, 4), pal.flower, [p.x + br * 0.2, gy + br * 1.35, p.z + 0.15]);
+          b.add(G3D.prim.sph(br * 0.2, 5, 4), 0xffd166, [p.x - br * 0.35, gy + br * 1.2, p.z - 0.1]);
+        }
+      } else {
+        var gh = (0.28 + st * 0.12) * sc;
+        for (var gi = 0; gi < 3; gi++) {
+          var ox = (gi - 1) * 0.18, oz = (gi === 1 ? 0.1 : -0.08);
+          b.add(G3D.prim.cone(0.1 + st * 0.015, gh * (1 + (gi % 2) * 0.2), 5), gi === 1 ? pal.leaf2 : pal.leaf, [p.x + ox, gy + gh * 0.5, p.z + oz], [0.08 * (gi - 1), gi * 1.2, 0.1 * (gi - 1)]);
+        }
+        if (st === 3) b.add(G3D.prim.sph(0.075, 5, 4), pal.flower, [p.x, gy + gh + 0.05, p.z]);
+        if (st === 4) b.add(G3D.prim.sph(0.09, 5, 4), pal.dry, [p.x + 0.12, gy + gh * 0.7, p.z - 0.1]);
+      }
+    });
+    if (b.parts && b.parts.length) plantGroup.add(new T.Mesh(b.geometry(), G3D.vcMat));
+  }
+  function applyEcoAtmosphere(force) {
+    if (!state) return;
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var key = reg.id + ":" + w.type + ":" + cl.seasonIndex + ":" + cl.dayPhase;
+    if (!force && key === lastEcoAtmoKey) return;
+    lastEcoAtmoKey = key;
+    var night = /夜/.test(cl.dayPhase) || /夜晚/.test(cl.timeOfDay);
+    var dusk = /黄昏|傍晚/.test(cl.dayPhase) || /黄昏|傍晚/.test(cl.timeOfDay);
+    var fx = $("sbEnvFx"), veil = $("sbDayVeil");
+    if (fx) fx.className = "sb3d-envfx w-" + w.type + (cl.seasonIndex === 3 ? " s-winter" : "");
+    if (veil) veil.className = "sb3d-dayveil p-" + (night ? "night" : (dusk ? "dusk" : "day"));
+    if (view3d && view3d.view && view3d.view.scene) {
+      var scene = view3d.view.scene;
+      var fogHex = 0x9fd3ea, near = 90, far = 390;
+      if (night) { fogHex = 0x1e2b46; near = 55; far = 290; }
+      else if (dusk) { fogHex = 0xd99a72; near = 75; far = 320; }
+      else if (w.type === "rain") { fogHex = 0x8fa3b0; near = 70; far = 300; }
+      else if (w.type === "snow") { fogHex = 0xdfeaf2; near = 60; far = 260; }
+      else if (w.type === "fog") { fogHex = 0xc5d2d8; near = 40; far = 210; }
+      if (scene.fog) {
+        if (scene.fog.color && scene.fog.color.setHex) scene.fog.color.setHex(fogHex);
+        scene.fog.near = near; scene.fog.far = far;
+      }
+      if (scene.background && scene.background.isColor && scene.background.setHex) scene.background.setHex(night ? 0x14203a : (dusk ? 0xcf8a6a : (w.type === "rain" ? 0x7f96a6 : (w.type === "snow" ? 0xcfdfe8 : (w.type === "fog" ? 0xc2ced4 : 0x6fbce8)))));
+    }
+  }
+  function updateEcoHud() {
+    if (!state) return;
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var el = $("sbEcoBar");
+    if (el) {
+      var l1 = cl.seasonIcon + cl.seasonName + " · 第" + cl.dayInSeason + "日 · " + cl.dayPhase + " · " + w.icon + w.name;
+      var l2 = reg.icon + " " + reg.name;
+      var sig = l1 + "|" + l2;
+      if (el.getAttribute("data-eco-sig") !== sig) {
+        el.innerHTML = '<span class="ecobar-l1">' + esc(l1) + '</span> <span class="ecobar-l2">' + esc(l2) + "</span>";
+        el.setAttribute("data-eco-sig", sig);
+      }
+      el.setAttribute && el.setAttribute("aria-label", "生态时间 " + cl.seasonName + " 第" + cl.dayInSeason + "日 " + cl.dayPhase + " " + w.name + "，当前区域 " + reg.name + "，点击打开生态观察");
+    }
+    applyEcoAtmosphere();
+    if (view3d) syncPlantMeshes();
+  }
+
   function wildById(id) {
     if (id == null || !state) return null;
     var ws = wildsList();
@@ -37953,7 +40870,21 @@
       var x = Number(w.x) || 0, z = Number(w.z) || 0;
       m.position.set(x, groundY(x, z) + 0.02, z);
       m.userData.danger = isDangerWild(w);
-      wildAnim.push({ mesh: m, phase: (hashNum(w.id) % 100) / 17, wildId: w.id });
+      /* v175：幼崽略小、群 leader 略大并带金色小标记；凶龙保持 */
+      if (m.userData.baseScale == null) m.userData.baseScale = (m.scale && m.scale.x) || 1;
+      var juv = !!(w.juvenile || w.baby || w.isJuvenile || w.age === "juvenile" || w.juvenile === true);
+      var leader = !!(w.leader || w.isLeader || w.herdLeader || w.role === "leader");
+      var scMul = m.userData.danger ? 1 : (juv ? 0.72 : (leader ? 1.06 : 1));
+      if (m.scale) m.scale.setScalar(m.userData.baseScale * scMul);
+      if (leader && !m.userData.leaderMark && window.THREE && window.G3D) {
+        try {
+          var mm = new window.THREE.Mesh(window.G3D.prim.oct(0.2), new window.THREE.MeshBasicMaterial({ color: 0xffd166 }));
+          mm.position.set(0, 2.35, 0); mm.renderOrder = 3; m.add(mm); m.userData.leaderMark = mm;
+        } catch (eLm) {}
+      }
+      if (m.userData.leaderMark) m.userData.leaderMark.visible = leader;
+      m.userData.juvenile = juv; m.userData.leader = leader;
+      wildAnim.push({ mesh: m, phase: (hashNum(w.id) % 100) / 17, wildId: w.id, danger: m.userData.danger });
     });
     /* 已驯养恐龙 + 宝宝 */
     tamedAnim = [];
@@ -38003,6 +40934,7 @@
   function clearEntities() {
     clearMap(nodeMeshes); clearMap(wildMeshes); clearMap(tamedMeshes); clearMap(eggMeshes); clearMap(buildMeshes);
     clearMap(lookoutMeshes); clearMap(chestMeshes); chestVisKey = "";
+    if (plantGroup) { disposeObj(plantGroup); plantGroup = null; plantSig = ""; }
     safeZoneMeshes.forEach(function (m) { disposeObj(m); });
     safeZoneMeshes = []; safeZoneKey = "";
     if (campMarker) { disposeObj(campMarker); campMarker = null; }
@@ -38812,12 +41744,21 @@
         if (lastRegionId != null && curR !== lastRegionId) {
           var rgObj = regionById(curR);
           msg("🌍 进入 " + (rgObj ? ((rgObj.icon || "") + " " + rgObj.name) : curR) + " · 发现会记进探索手册");
+          updateEcoHud();
           if (mapOpen) drawBigMapOverlay();
         }
         lastRegionId = curR;
         updateTracker();
         updateMountHint();
         if (view3d) syncExploreMeshes();
+      }
+      ecoAcc += dt;
+      if (ecoAcc >= 1.0) {
+        ecoAcc = 0;
+        ecoTickNow(1);
+        updateEcoHud();
+        ecoSaveAcc++;
+        if (ecoSaveAcc >= 5) { ecoSaveAcc = 0; save(); }
       }
       exploreDiscovery();
       if (!pausedUI) stepCrisis(dt);
@@ -39029,16 +41970,25 @@
         var wx = Number(w.x) || 0, wz = Number(w.z) || 0;
         var dx = wx - o.mesh.position.x, dz = wz - o.mesh.position.z;
         var d2 = dx * dx + dz * dz;
-        if (d2 > 0.000004) {
+        if (d2 > 0.0025) {
           moving = true;
           var tyaw = Math.atan2(dx, dz);
           var cur = nearNum(o.mesh.rotation.y) ? o.mesh.rotation.y : tyaw;
           var diff = tyaw - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          o.mesh.rotation.y = cur + diff * Math.min(1, (dt || 0.016) * 8);
+          o.mesh.rotation.y = cur + diff * Math.min(1, (dt || 0.016) * 7);
         }
-        o.mesh.position.set(wx, groundY(wx, wz) + 0.02, wz);
+        var ty = groundY(wx, wz) + 0.02;
+        /* v175：兽群由生态核心按秒移动，前端插值平滑跟随避免瞬移（被追/远距才直接对齐） */
+        if (o.mesh.position.length() < 0.0001 || d2 > 18 * 18 || o.danger) {
+          o.mesh.position.set(wx, ty, wz);
+        } else {
+          var kk = Math.min(1, (dt || 0.016) * 4.2);
+          o.mesh.position.x += dx * kk;
+          o.mesh.position.z += dz * kk;
+          o.mesh.position.y += (ty - o.mesh.position.y) * kk;
+        }
       }
       window.G3D.animateDino(o.mesh, t + o.phase, moving, moving ? 0.9 : 0.45);
     });
@@ -39519,6 +42469,7 @@
     if (!state) return;
     updateTracker();
     updateMountHint();
+    updateEcoHud();
     var el = $("sbInv");
     if (el) {
       var ids = ["wood", "stone", "fiber", "berry", "plank", "ore"];
@@ -41070,6 +44021,15 @@
       ctx.lineWidth = 1.4; ctx.strokeStyle = "rgba(255,248,230,.92)"; ctx.stroke();
       if (isActive) { ctx.beginPath(); ctx.arc(wp[0], wp[1], W * 0.07, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,120,60,.8)"; ctx.stroke(); }
     });
+    /* v175：小地图生态点（附近草食群，不显示全部精确位置；过远不显示） */
+    try {
+      herdsNow().forEach(function (h) {
+        if (!inSpan(h.x, h.z)) return;
+        var hp0 = L(h.x, h.z), mig = h.state === "migrating" || h.state === "migrate";
+        ctx.beginPath(); ctx.arc(hp0[0], hp0[1], 4.5, 0, Math.PI * 2); ctx.fillStyle = mig ? "#3f8fd0" : "#2f9b72"; ctx.fill();
+        ctx.lineWidth = 1.3; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
+      });
+    } catch (eHm) {}
     /* 追踪目标方向箭头（在目标位置画一个小三角 + 从玩家指向目标的细线） */
     var tr = trackedNow();
     if (tr && inSpan(tr.x, tr.z)) {
@@ -41145,8 +44105,9 @@
       canvas: cv ? { width: cv.width || 640, height: cv.height || 640 } : null,
       hasOverlay: !!$("sbMapOverlay"), hasWebGL: !!view3d,
       zoomLevels: [1, 1.8, 2.8], draggable: true, pinchZoom: true, teleport: false,
-      legendOpen: !!mapView.legendOpen, legendCore: ["resources", "danger", "explore"], legendMoreCount: 8, legendTotal: 11,
-      detailZoom: mapView.zoom >= 1.5, hints: hintIdsNow(), hinted: hintIdsNow(),
+      legendOpen: !!mapView.legendOpen, legendCore: ["resources", "danger", "explore", "eco"], legendMoreCount: 8, legendTotal: 12,
+      detailZoom: mapView.zoom >= 1.5, hints: hintIdsNow(), hinted: hintIdsNow(), ecolayer: !!mapView.layers.eco,
+      eco: (function () { var cl = ecoClockView(), rg = currentEcoRegion(), w = regionWeatherNow(rg.id); return { seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, weather: w.icon + " " + w.name, weatherType: w.type, region: rg.id, plants: plantsNow().length, herds: herdsNow().length, layerOn: !!mapView.layers.eco }; })(),
       currentRegion: sm.currentZone || regionOf(Number(state && state.px) || 0, Number(state && state.pz) || 0),
       regions: regs,
       fog: { grid: 20, cells: Object.keys(ex).length, revealed: Object.keys(ex).length },
@@ -41406,8 +44367,59 @@
       ctx.strokeText("🎯 " + (tr.name || tr.id) + " · " + dist + "m", tp[0], tp[1] - 32);
       ctx.fillStyle = "#fff2a8"; ctx.fillText("🎯 " + (tr.name || tr.id) + " · " + dist + "m", tp[0], tp[1] - 32);
     }
-    /* 9 区名称置顶：加半透明底片，不被图标/迷雾遮住 */
+    /* v175：生态层——已探明格上的植物阶段点、草食群/幼崽/迁徙箭头、近期生态事件 */
+    if (layers.eco) {
+      var clM = ecoClockView(), sIdxM = clM.seasonIndex;
+      if (detailOn) {
+        var pStageCol = ["#9fe0a8", "#57b86a", "#1f7a47", "#ff8fb0", sIdxM === 3 ? "#eef7fc" : "#b08a56"];
+        plantsNow().forEach(function (p) {
+          if (!cellSeenAt(p.x, p.z)) return;
+          var pp = P(p.x, p.z);
+          ctx.beginPath(); ctx.arc(pp[0], pp[1], 5.2, 0, Math.PI * 2);
+          ctx.fillStyle = (p.region === "snow_peak" && p.stage < 4) ? "#e8f3fa" : pStageCol[p.stage] || "#57b86a";
+          ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(20,45,30,.55)"; ctx.stroke();
+        });
+      }
+      herdsNow().forEach(function (h) {
+        if (!cellSeenAt(h.x, h.z)) return;
+        var hp = P(h.x, h.z), migrating = h.state === "migrating" || h.state === "migrate";
+        if (migrating && h.targetX != null && h.targetZ != null) {
+          var dxh = h.targetX - h.x, dzh = h.targetZ - h.z, dl = Math.hypot(dxh, dzh) || 1;
+          var ex = hp[0] + dxh / dl * 30, ey = hp[1] + dzh / dl * 30;
+          ctx.beginPath(); ctx.moveTo(hp[0], hp[1]); ctx.lineTo(ex, ey); ctx.lineWidth = 3; ctx.strokeStyle = "#3f8fd0"; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - dxh / dl * 10 - dzh / dl * 6, ey - dzh / dl * 10 + dxh / dl * 6); ctx.lineTo(ex - dxh / dl * 10 + dzh / dl * 6, ey - dzh / dl * 10 - dxh / dl * 6); ctx.closePath(); ctx.fillStyle = "#3f8fd0"; ctx.fill();
+        }
+        ctx.beginPath(); ctx.arc(hp[0], hp[1], 15, 0, Math.PI * 2); ctx.fillStyle = migrating ? "rgba(225,241,255,.96)" : "rgba(232,250,236,.96)"; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = migrating ? "#3f8fd0" : "#2f8a58"; ctx.stroke();
+        ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
+        ctx.fillText("🦕", hp[0], hp[1] + 1);
+        var hLabel = "×" + (h.count || 0) + (h.juveniles ? " 🐣" + h.juveniles : "");
+        ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
+        ctx.strokeText(hLabel, hp[0], hp[1] + 27); ctx.fillStyle = migrating ? "#1f5a8f" : "#1e5a3a"; ctx.fillText(hLabel, hp[0], hp[1] + 27);
+      });
+      try {
+        var evs = ecoSummaryNow().events || [];
+        evs.forEach(function (ev) {
+          if (!ev) return;
+          var ex0 = ev.x != null ? Number(ev.x) : null, ez0 = ev.z != null ? Number(ev.z) : null;
+          if (ex0 == null || ez0 == null) {
+            var rg0 = regionById(ev.region || ev.regionId || ""); if (!rg0) return;
+            var angEv = ({ forest: -135, peak: -90, highland: -45, badlands: 45, grove: 90, lake: 135, snow_peak: -135, obsidian_volcano: -45, star_archipelago: 45 }[rg0.id] || 0) * Math.PI / 180;
+            ex0 = Math.cos(angEv) * (rg0.id === "snow_peak" || rg0.id === "obsidian_volcano" || rg0.id === "star_archipelago" ? 105 : 46);
+            ez0 = Math.sin(angEv) * (rg0.id === "snow_peak" || rg0.id === "obsidian_volcano" || rg0.id === "star_archipelago" ? 105 : 46);
+          }
+          if (!cellSeenAt(ex0, ez0)) return;
+          var epv = P(ex0, ez0);
+          ctx.beginPath(); ctx.arc(epv[0], epv[1], 14, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,236,.96)"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = "#e0ae55"; ctx.stroke();
+          ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
+          ctx.fillText(ev.icon || "✨", epv[0], epv[1] + 1);
+        });
+      } catch (eEv) {}
+    }
+    /* 9 区名称置顶：加半透明底片（两行：区名 + 季节/天气/植物粗略），不被图标/迷雾遮住 */
     var angMap = { forest: -135, peak: -90, highland: -45, badlands: 45, grove: 90, lake: 135, snow_peak: -135, obsidian_volcano: -45, star_archipelago: 45 };
+    var clLbl = ecoClockView();
     regionsList().forEach(function (rg) {
       var outer = rg.id === "snow_peak" || rg.id === "obsidian_volcano" || rg.id === "star_archipelago";
       var a = (angMap[rg.id] || 0) * Math.PI / 180, rr = R * (outer ? 0.8 : 0.37);
@@ -41417,11 +44429,25 @@
       var label = rg.name || rg.id;
       var tw = fs * label.length + 12;
       if (typeof ctx.measureText === "function") { try { var mt = ctx.measureText(label); if (mt && mt.width) tw = mt.width + 12; } catch (eMT) {} }
+      var ecoLine = "";
+      if (layers.eco) {
+        var wL = regionWeatherNow(rg.id), pL = regionPlantSummaryNow(rg.id);
+        var pIco = clLbl.seasonIndex === 3 ? "❄️" : ((pL.stages && pL.stages[4] > (pL.total || 0) / 2) ? "🍂" : ((pL.avgBiomass || 0) >= 55 ? "🌿" : "🌱"));
+        ecoLine = clLbl.seasonName + " " + wL.icon + " " + pIco;
+        var tw2 = 12 * ecoLine.length + 10;
+        if (tw2 > tw) tw = tw2;
+      }
       var lx = cx + Math.cos(a) * rr, ly = cy + Math.sin(a) * rr;
+      var bh = ecoLine ? fs * 1.36 + 15 : fs * 1.36;
       ctx.fillStyle = "rgba(14,26,40,.62)";
-      ctx.fillRect(lx - tw / 2, ly - fs * 0.68, tw, fs * 1.36);
+      ctx.fillRect(lx - tw / 2, ly - bh / 2, tw, bh);
       ctx.fillStyle = "#ffffff";
-      ctx.fillText(label, lx, ly + 1);
+      ctx.font = "bold " + fs + "px sans-serif";
+      ctx.fillText(label, lx, ly - (ecoLine ? 7 : -1));
+      if (ecoLine) {
+        ctx.font = "bold 12px sans-serif"; ctx.fillStyle = "#e8f4ff";
+        ctx.fillText(ecoLine, lx, ly + fs * 0.62 + 3);
+      }
     });
     drawPlayerMarker(ctx, cx, cy, R * 0.94, W, false);
     if (canClip) ctx.restore();
@@ -41485,7 +44511,7 @@
     el.className = "sb-map-overlay";
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-label", "全屏探索地图");
-    var legendCore = [["resources", "🌳资源"], ["danger", "🔥危险"], ["explore", "🌫️探索"]];
+    var legendCore = [["resources", "🌳资源"], ["danger", "🔥危险"], ["explore", "🌫️探索"], ["eco", "🌿生态"]];
     var legendMore = [["ore", "⛏️矿脉"], ["wild", "🦕野龙"], ["landmark", "✨地标"], ["chest", "🎁宝箱"], ["lookout", "🔭瞭望"], ["event", "🎪事件"], ["facility", "🪤设施"], ["safe", "🏕️安全"]];
     function layerBtn(x, extra) {
       return '<button type="button" class="sb-map-layer' + (extra ? " extra" : "") + (mapView.layers[x[0]] ? " on" : "") + '" data-layer="' + x[0] + '" aria-pressed="' + (mapView.layers[x[0]] ? "true" : "false") + '"' + (extra && !mapView.legendOpen ? " hidden" : "") + ">" + x[1] + "</button>";
@@ -41848,7 +44874,9 @@
     ["🏫", "随机事件与采集建造", "岛上偶尔出现随机事件，可做可不做，答对得经验和材料不发星；砍树采石采莓挖化石，工坊首次答题，建造小屋/农田，驯服野龙与牧场孵蛋。"],
     ["❤️", "安心圈、血条与勇气题", "人物有 100 生命；被凶龙抓 −20（皮甲/铁盔各减 4，最低 12），3 秒无敌并掉 1 个材料。血条在左上小地图下方，头顶出现暖橙「危」字时快跑回淡金安心圈；圈里每 2 秒 +5，背包点莓果 +15。生命归零只是累瘫 3 秒后回营地恢复到 60，不掉装备和星。没有倒计时、不会失败。"],
     ["⛏️", "矿脉 · 工作台 · 陷阱", "矿脉要拿石镐挖（石镐/铁盔/陷阱/驱龙灯在工坊「⭐高级配方」；先在右上「🏗️ 建造 → 🧰 设施」放工作台：木板2+石2，站在它 4 格内才能做）。设施里还能放绊索陷阱/萤光驱龙灯（场上合计最多 2 个）。"],
-    ["🗺️", "迷雾 · 瞭望 · 宝箱 · 探索手册 · 追踪", "小地图变成附近 52 格局部图；走路约每 20 格揭开一片迷雾。3 个瞭望点「🔭 望远镜」看 2 秒（可跳过）会标出附近 2 个「?」；8 个隐藏宝箱走近 12 格或望远镜提示后才出现，打开得 XP+材料（不发星、不重复）。点小地图打开全屏地图：三档缩放 1×/1.8×/2.8×、拖动/双指、± 和「回到我」，图例可折叠；地图里打开「📖 探索手册」，9 区集齐可「盖章领取」，也可点「🎯 追踪」让罗盘指路（不传送）。"]
+    ["🗺️", "迷雾 · 瞭望 · 宝箱 · 探索手册 · 追踪", "小地图变成附近 52 格局部图；走路约每 20 格揭开一片迷雾。3 个瞭望点「🔭 望远镜」看 2 秒（可跳过）会标出附近 2 个「?」；8 个隐藏宝箱走近 12 格或望远镜提示后才出现，打开得 XP+材料（不发星、不重复）。点小地图打开全屏地图：三档缩放 1×/1.8×/2.8×、拖动/双指、± 和「回到我」，图例可折叠；地图里打开「📖 探索手册」，9 区集齐可「盖章领取」，也可点「🎯 追踪」让罗盘指路（不传送）。"],
+    ["🕰️", "四季 · 植物 · 草食群", "大世界按真实时间走：1 游戏日约 8 分钟，5 日一季，四季和晴雨雪雾按区域变化。点左上生态时间条打开「🌿 生态观察」：看当前区植物阶段、草食龙群取食/迁徙，切换 1×/2×/4×/暂停；可做森林试点观察任务（先猜→观察→记录：预测、解释或发现至少填一项才能记录，不刷星、可跳过；人在别的区域时不会把森林题当本地题，可点开查看）。"],
+    ["❓", "问一问：是什么 / 为什么 / 会怎样", "大世界左上「❓ 问一问」按当前区域、天气、附近恐龙或植物给 2–3 句儿童语言小知识；点「🔊 听一听」才朗读（不自动播、不录音、不联网），没学会会诚实说还没学会。"]
   ];
   function showGuide() {
     openSheetHTML(
@@ -41889,6 +44917,7 @@
     updateDangerMark();
     updateModeUI();
     updateTarget();
+    try { ecoEnsureNow(); updateEcoHud(); if (view3d) syncPlantMeshes(true); applyEcoAtmosphere(true); } catch (eEco) {}
     miniAcc = 0;
     drawMiniMap();
     if (!guideSeen()) showGuide();
@@ -41907,6 +44936,7 @@
       view.innerHTML = '<div class="view sb3d-wrap"><div class="card sb-modal" style="margin:12px auto">沙盒岛存档读取失败，请刷新一下再试。</div></div>';
       return;
     }
+    try { var Cc0 = CORE(); if (Cc0 && typeof Cc0.applyOfflineEco === "function") Cc0.applyOfflineEco(state, nowMs()); } catch (eOffEco) {}
     bootSeq++;
     var seq = bootSeq;
     no3D = false;
@@ -41927,9 +44957,15 @@
         "</div>" +
         '<div class="sb3d-viewport" id="sbViewport">' +
           '<canvas id="sb3dCanvas"></canvas>' +
+          '<div class="sb3d-dayveil p-day" id="sbDayVeil" aria-hidden="true"></div>' +
+          '<div class="sb3d-envfx w-sunny" id="sbEnvFx" aria-hidden="true"></div>' +
           '<div class="sb3d-safelabels" id="sbSafeLabels"></div>' +
           '<canvas id="sbMiniMap" class="sb3d-minimap" width="168" height="168" role="button" tabindex="0" aria-label="点击打开全屏地图"></canvas>' +
           '<div class="sb3d-hp" id="sbHpBar" role="status" aria-label="生命值 100/100"><span class="sb-hp-ico" aria-hidden="true">❤️</span><div class="sb-hp-track"><i id="sbHpFill" class="sb-hp-fill"></i></div><span class="sb-hp-txt" id="sbHpTxt">100/100</span></div>' +
+          '<div class="sb3d-ecowrap">' +
+            '<button type="button" class="sb3d-ecobar" id="sbEcoBar" aria-label="生态时间与天气，点击打开生态观察"><span class="ecobar-l1">🌱 春 · 第1日 · 上午 · ☀️晴</span> <span class="ecobar-l2">🌲 森林</span></button>' +
+            '<button type="button" class="sb3d-askbtn" id="sbAskBtn" aria-label="问一问：这是什么、为什么">❓ 问一问</button>' +
+          "</div>" +
           '<div class="sb3d-danger" id="sbDangerMark" hidden aria-hidden="true">危</div>' +
           '<div class="sb3d-down" id="sbDownBanner" hidden role="status">😵 累瘫了…休息一下回营地</div>' +
           '<div class="sb3d-floats" id="sbFloatLayer" aria-hidden="true"></div>' +
@@ -41975,6 +45011,8 @@
       toggleBuild();
     });
     bind("sbAct", function () { if (window.SFX) SFX.click(); doInteract(); });
+    bind("sbEcoBar", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openEcoPanel(); });
+    bind("sbAskBtn", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openAsk("what"); });
     bind("sbJump", function () { requestJump(); });
     bindAltHold($("sbAltUp"), 1);
     bindAltHold($("sbAltDown"), -1);
@@ -41999,6 +45037,9 @@
   }
   function stopAll() {
     if (state && S && S.save) { try { S.save(); } catch (e0) {} }
+    try { closeAsk(true); } catch (eA) {}
+    try { closeEcoPanel(true); } catch (eE) {}
+    try { closeManualOverlay(); } catch (eMn) {}
     try { closeMapOverlay(true); } catch (eM) {}
     pausedUI = false;
     bootSeq++;
@@ -42059,6 +45100,466 @@
       if (!okMode) return { ok: false, reason: "bad_mode", mount: avatarMountInfo(), avatar: avatarStateInfo() };
     }
     return { ok: true, mount: avatarMountInfo(), avatar: avatarStateInfo() };
+  }
+
+  /* ---------- v175：生态观察面板 ---------- */
+  function obsRecDone(rec) {
+    if (!rec) return false;
+    if (rec.skipped === true) return rec.status === "done" || rec.status === "complete" || rec.status === "completed" || rec.done === true;
+    return !!(rec.status === "done" || rec.status === "complete" || rec.status === "completed" || rec.done || rec.explain != null || rec.explainAt || rec.note || rec.observed === true && rec.predict != null);
+  }
+  function obsRecSkipped(rec) { return !!(rec && rec.skipped === true && !obsRecDone(rec)); }
+  function obsDraftHasInput(draft, note) {
+    draft = draft || {};
+    if (draft.predict !== undefined && draft.predict !== null && isFinite(Number(draft.predict))) return true;
+    if (draft.explain !== undefined && draft.explain !== null && isFinite(Number(draft.explain))) return true;
+    return String(note == null ? "" : note).trim().length > 0;
+  }
+  function obsRecHasInput(rec) {
+    if (!rec) return false;
+    if (rec.predict !== undefined && rec.predict !== null) return true;
+    if (rec.explain !== undefined && rec.explain !== null) return true;
+    return String(rec.note || "").trim().length > 0;
+  }
+  function obsRecByTask(id) {
+    var m = observationsMap();
+    return m && m[id] ? m[id] : null;
+  }
+  function obsTaskById(id) {
+    var found = null;
+    observationTasksNow().forEach(function (t) { if (String(t.id) === String(id)) found = t; });
+    return found;
+  }
+  function skipObservationNow(taskId) {
+    if (!state || !taskId) return { ok: false, reason: "bad_task" };
+    var C = CORE();
+    if (C && typeof C.skipObservation === "function") {
+      var res = null;
+      try { res = C.skipObservation(state, taskId); } catch (e) { res = null; }
+      if (res && res.ok !== false) { save(); return res; }
+      if (res) return res;
+    }
+    observationsMap();
+    var prev = state.seen.observations[taskId] || null;
+    if (obsRecDone(prev)) return { ok: false, reason: "already_done" };
+    var rec = Object.assign({}, prev || {}, { skipped: true, skippedAt: nowMs() });
+    rec.status = "started";
+    delete rec.note; delete rec.explain; delete rec.predict; delete rec.observed;
+    state.seen.observations[taskId] = rec;
+    save();
+    return { ok: true, skipped: true, taskId: taskId, first: false, xp: 0, done: false };
+  }
+  function obsSpeciesName(id) {
+    var sp = (window.DATA && window.DATA.SPECIES && window.DATA.SPECIES[id]) || {};
+    return sp.name || id || "草食龙";
+  }
+  function herdStateLabel(st) {
+    if (st === "migrating" || st === "migrate") return "迁徙中";
+    if (st === "grazing" || st === "eating") return "在取食";
+    if (st === "resting") return "在休息";
+    return "在活动";
+  }
+  function obsTaskCardHTML(task, rec, cl) {
+    var id = String(task.id || "");
+    var open = obsExpandedTask === id;
+    var done = obsRecDone(rec);
+    var skipped = obsRecSkipped(rec);
+    var draft = obsDraft[id] || {};
+    var predSel = draft.predict !== undefined ? draft.predict : (rec && rec.predict != null && typeof rec.predict !== "object" ? rec.predict : null);
+    if (rec && rec.predict && typeof rec.predict === "object" && rec.predict.index != null) predSel = rec.predict.index;
+    var expSel = draft.explain !== undefined ? draft.explain : (rec && rec.explain != null && typeof rec.explain !== "object" ? rec.explain : null);
+    if (rec && rec.explain && typeof rec.explain === "object" && rec.explain.index != null) expSel = rec.explain.index;
+    var predOpts = (task.predict && (task.predict.opts || task.predict.options)) || [];
+    var expOpts = task.explainOptions || (task.explain && task.explain.opts) || [];
+    var noteVal = draft.note !== undefined ? draft.note : (obsNoteDraft[id] !== undefined ? obsNoteDraft[id] : (rec && rec.note ? String(rec.note) : ""));
+    var hasInput = obsDraftHasInput(draft, noteVal) || (done && obsRecHasInput(rec));
+    var title = task.title || task.name || id;
+    var body = "";
+    if (open) {
+      var pBtns = predOpts.map(function (o, i) {
+        var txt = typeof o === "string" ? o : (o.text || o.label || String(o));
+        return '<button type="button" class="sb-obs-opt' + (predSel === i ? " on" : "") + '" data-obs-predict="' + i + '" data-obs-task="' + esc(id) + '">' + esc(txt) + "</button>";
+      }).join("");
+      var eBtns = expOpts.map(function (o, i) {
+        var txt = typeof o === "string" ? o : (o.text || o.label || String(o));
+        return '<button type="button" class="sb-obs-opt' + (expSel === i ? " on" : "") + '" data-obs-explain="' + i + '" data-obs-task="' + esc(id) + '">' + esc(txt) + "</button>";
+      }).join("");
+      var obsVal = observationTaskValue(task, cl);
+      body = '<div class="sb-obs-body">' +
+        '<div class="obs-step"><b>① 先猜一猜（可以猜错，也可以跳过）</b>' +
+          '<div class="obs-prompt">' + esc((task.predict && task.predict.prompt) || "先猜一猜会怎样？") + "</div>" +
+          (pBtns ? '<div class="sb-obs-opts">' + pBtns + "</div>" : "") +
+        "</div>" +
+        '<div class="obs-step"><b>② 去观察（真实生态数据）</b>' +
+          '<div class="sb-obs-observe">👀 ' + esc(obsVal) + "</div>" +
+          '<div class="obs-hint">' + esc(task.observePrompt || task.observeHint || "可以先去世界或地图看看植物、天气、兽群，再回来记录。不强制，慢慢来。") + "</div>" +
+        "</div>" +
+        '<div class="obs-step"><b>③ 我的发现</b>' +
+          '<div class="obs-prompt">' + esc(task.explainPrompt || "你的发现是什么？") + "</div>" +
+          (eBtns ? '<div class="sb-obs-opts">' + eBtns + "</div>" : "") +
+          '<textarea class="sb-obs-note" data-obs-note="' + esc(id) + '" rows="2" maxlength="120" placeholder="写一句你的发现（预测、解释、发现至少填一项才能记录）">' + esc(noteVal) + "</textarea>" +
+        "</div>" +
+        '<div class="obs-actions"><button type="button" class="sb-obs-save' + (hasInput ? "" : " off") + '" data-obs-save="' + esc(id) + '" aria-disabled="' + (hasInput ? "false" : "true") + '">✅ 记录我的发现</button>' +
+          (done ? "" : (skipped ? '<span class="obs-skip-note">⏭️ 已跳过，想试时随时回来</span>' : '<button type="button" class="sb-obs-skip" data-obs-skip="' + esc(id) + '">⏭️ 先跳过</button>')) +
+          '<div class="obs-need" data-obs-need="' + esc(id) + '"' + (hasInput ? " hidden" : "") + '>先选一个预测、解释，或写一句发现，再记录～（也可以先跳过）</div>' +
+          '<span class="obs-concept">💡 ' + esc(task.concept || "") + "</span></div>" +
+      "</div>";
+    }
+    return '<div class="sb-obs-card' + (open ? " open" : "") + (done ? " done" : "") + (skipped ? " skipped" : "") + '" data-obs-card="' + esc(id) + '">' +
+      '<button type="button" class="sb-obs-toggle" data-obs-toggle="' + esc(id) + '" aria-expanded="' + (open ? "true" : "false") + '">' +
+        '<span class="obs-title">' + esc((done ? "✅ " : (skipped ? "⏭️ " : "🔎 ")) + title) + '</span>' +
+        '<span class="obs-status">' + (done ? "已完成" : (skipped ? "已跳过 · 可再做" : "去看看")) + '</span>' +
+        '<span class="obs-caret" aria-hidden="true">' + (open ? "▾" : "▸") + "</span>" +
+      "</button>" + body + "</div>";
+  }
+  function ecoPanelHTML() {
+    var C = CORE();
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var ps = regionPlantSummaryNow(reg.id);
+    var nearHerds = nearbyHerdsNow(HERD_NEAR_MAX_DIST, HERD_NEAR_MAX_COUNT);
+    var curReg = currentEcoRegion();
+    var pilot = observationPilotRegion();
+    var inPilot = curReg.id === pilot;
+    var showForestTasks = inPilot || !!obsShowForestTasks;
+    var tasks = observationTasksNow(pilot);
+    var obs = observationsMap();
+    var sm = observationSummaryNow();
+    var pilotRg = regionById(pilot) || { name: pilot, icon: "🌿" };
+    var paused = ecoPausedNow(), speed = ecoSpeedNow();
+    var stageChips = ["萌芽", "生长", "茁壮", "开花结果", "凋零"].map(function (nm, i) {
+      return '<span class="eco-stage-chip s' + i + '">' + nm + " " + (ps.stages[i] || 0) + "</span>";
+    }).join("");
+    var herdHtml = nearHerds.length ? nearHerds.map(function (h) {
+      var sp = h.speciesIds && h.speciesIds[0] ? obsSpeciesName(h.speciesIds[0]) : "草食龙";
+      var rgN = (regionById(h.region) || {}).name || h.region || "";
+      return '<div class="eco-herd-row"><span class="eh-ico">' + (h.state === "migrating" ? "🚶" : "🦕") + '</span><b>' + esc(sp) + '群 ×' + (h.count || 0) + '</b>' +
+        (h.juveniles ? '<span class="eh-juv">🐣 幼崽 ' + h.juveniles + "</span>" : "") +
+        '<span class="eh-state">' + esc(herdStateLabel(h.state)) + (rgN ? " · " + esc(rgN) : "") + " · " + Math.round(h._d) + "m</span></div>";
+    }).join("") : '<div class="sb-empty">附近 60 格内没看到草食群，去地图找找～</div>';
+    var cards = showForestTasks ? tasks.map(function (t) { return obsTaskCardHTML(t, obs[t.id], cl); }).join("") : "";
+    var obsSection = "";
+    if (inPilot) {
+      obsSection = '<div class="sb-eco-section-title">🔎 观察手册 · 森林观察任务 <small>完成 ' + (sm.done || 0) + "/" + (sm.total || tasks.length) + '</small></div>' +
+        '<div class="sb-eco-tasks">' + cards + "</div>";
+    } else if (showForestTasks) {
+      obsSection = '<div class="sb-eco-section-title">🔎 观察手册 <small>森林试点 完成 ' + (sm.done || 0) + "/" + (sm.total || tasks.length) + '</small></div>' +
+        '<div class="eco-obs-gate open" id="sbObsGate" data-obs-gate="preview"><div class="eco-gate-txt">🌲 以下是<b>森林的试点任务，不在你当前区域</b>（你现在在 ' + esc((curReg.icon || "🌿") + " " + curReg.name) + "）；当前区的季节/天气/植物/草群概览在上方。</div>" +
+          '<button type="button" class="eco-gate-btn" id="sbObsShowForest" data-obs-forest-toggle="close" aria-expanded="true">收起森林试点任务</button></div>' +
+        '<div class="sb-eco-tasks">' + cards + "</div>";
+    } else {
+      obsSection = '<div class="sb-eco-section-title">🔎 观察手册 <small>森林试点 完成 ' + (sm.done || 0) + "/" + (sm.total || tasks.length) + '</small></div>' +
+        '<div class="eco-obs-gate" id="sbObsGate" data-obs-gate="closed"><div class="eco-gate-txt">🌱 当前区域暂未开放观察任务（v175 试点在「森林」）；可先看本地季节/天气/植物/草群概览。</div>' +
+          '<button type="button" class="eco-gate-btn" id="sbObsShowForest" data-obs-forest-toggle="open" aria-expanded="false">查看森林试点任务</button></div>';
+    }
+    return '<div class="sb-eco-panel" role="dialog" aria-label="生态观察">' +
+      '<div class="sb-eco-head"><b>🌿 生态观察</b><span class="sb-eco-clock" id="sbEcoClock">' + esc(cl.seasonIcon + cl.seasonName + " · 第" + cl.dayInSeason + "日 · " + cl.dayPhase + " · " + w.icon + w.name + " · " + reg.icon + reg.name) + '</span><button type="button" id="sbEcoClose">关闭</button></div>' +
+      '<div class="sb-eco-now" id="sbEcoNow">' +
+        '<div class="eco-now-row"><span class="eco-chip season">' + esc(cl.seasonIcon + " " + cl.seasonName + "季") + '</span><span class="eco-chip">' + esc("第 " + cl.dayInSeason + " 日 · " + cl.dayPhase) + '</span><span class="eco-chip">' + esc(w.icon + " " + w.name) + '</span><span class="eco-chip">' + esc(reg.icon + " " + reg.name) + "</span></div>" +
+        '<div class="eco-speed" role="group" aria-label="生态时间速度">' +
+          '<button type="button" class="eco-speed-btn' + (paused ? " on" : "") + '" data-eco-speed="pause" aria-pressed="' + (paused ? "true" : "false") + '">' + (paused ? "▶ 继续" : "⏸ 暂停") + "</button>" +
+          '<button type="button" class="eco-speed-btn' + (!paused && speed === 1 ? " on" : "") + '" data-eco-speed="1" aria-pressed="' + (!paused && speed === 1 ? "true" : "false") + '">1×</button>' +
+          '<button type="button" class="eco-speed-btn' + (!paused && speed === 2 ? " on" : "") + '" data-eco-speed="2" aria-pressed="' + (!paused && speed === 2 ? "true" : "false") + '">2×</button>' +
+          '<button type="button" class="eco-speed-btn' + (!paused && speed === 4 ? " on" : "") + '" data-eco-speed="4" aria-pressed="' + (!paused && speed === 4 ? "true" : "false") + '">4×</button>' +
+        "</div>" +
+        '<div class="eco-plant-box"><div class="eco-box-title">🌱 ' + esc(reg.name) + '植物阶段 <small>平均生物量 ' + (ps.avgBiomass || 0) + '%</small></div>' +
+          '<div class="eco-stages">' + stageChips + "</div>" +
+          '<div class="eco-desc">' + esc(ps.desc || "") + "</div></div>" +
+        '<div class="eco-herds-box"><div class="eco-box-title">🦕 附近草食群（60格内） <small>' + nearHerds.length + ' 群</small></div>' + herdHtml + "</div>" +
+      "</div>" +
+      obsSection +
+      '<div class="sb-eco-foot">观察不强制、可跳过、不刷星；预测可以猜错，去看看再回来记下你的发现就好（预测、解释或写一句发现，至少填一项才能记录）。' + (sm.recent ? " 最近发现：" + esc(String(sm.recent).slice(0, 40)) : "") + "</div>" +
+    "</div>";
+  }
+  function renderEcoPanel() {
+    if (!ecoPanelOpen || !state) return;
+    var ov = $("sbEcoOverlay");
+    if (!ov) return;
+    ov.innerHTML = ecoPanelHTML();
+    var cb = ov.querySelector("#sbEcoClose"); if (cb) cb.addEventListener("click", closeEcoPanel);
+    var ft = ov.querySelector("[data-obs-forest-toggle]");
+    if (ft) ft.addEventListener("click", function () {
+      obsShowForestTasks = !obsShowForestTasks;
+      if (obsShowForestTasks) {
+        var ts0 = observationTasksNow(), ob0 = observationsMap(), picked = null;
+        if (obsExpandedTask && !obsRecDone(ob0[obsExpandedTask])) picked = obsExpandedTask;
+        if (!picked) { for (var i0 = 0; i0 < ts0.length; i0++) { if (!obsRecDone(ob0[ts0[i0].id])) { picked = ts0[i0].id; break; } } }
+        obsExpandedTask = picked || (ts0[0] && ts0[0].id) || null;
+      } else { obsExpandedTask = null; }
+      renderEcoPanel();
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-eco-speed]"), function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute("data-eco-speed");
+        if (v === "pause") ecoSetPausedNow(!ecoPausedNow());
+        else { ecoSetSpeedNow(Number(v)); ecoSetPausedNow(false); }
+        renderEcoPanel();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-toggle]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-obs-toggle");
+        obsExpandedTask = (obsExpandedTask === id) ? null : id;
+        renderEcoPanel();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-predict]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-obs-task"), idx = parseInt(b.getAttribute("data-obs-predict"), 10) || 0;
+        obsDraft[id] = obsDraft[id] || {};
+        obsDraft[id].predict = idx;
+        renderEcoPanel();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-explain]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-obs-task"), idx = parseInt(b.getAttribute("data-obs-explain"), 10) || 0;
+        obsDraft[id] = obsDraft[id] || {};
+        obsDraft[id].explain = idx;
+        renderEcoPanel();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-note]"), function (ta) {
+      var id = ta.getAttribute("data-obs-note");
+      if (obsNoteDraft[id] === undefined && ta.value) obsNoteDraft[id] = ta.value;
+      function syncNeed() {
+        obsNoteDraft[id] = ta.value;
+        var d0 = obsDraft[id] || {};
+        var has = obsDraftHasInput(d0, ta.value);
+        var sb0 = ov.querySelector('[data-obs-save="' + id + '"]');
+        if (sb0) { if (sb0.classList) { if (has) sb0.classList.remove("off"); else sb0.classList.add("off"); } sb0.setAttribute("aria-disabled", has ? "false" : "true"); }
+        var nd0 = ov.querySelector('[data-obs-need="' + id + '"]');
+        if (nd0) { nd0.hidden = has; if (nd0.classList) { if (has) nd0.classList.remove("show"); else nd0.classList.add("show"); } }
+      }
+      ta.addEventListener("input", syncNeed);
+      ta.addEventListener("change", syncNeed);
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-save]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-obs-save");
+        var task = obsTaskById(id);
+        var draft = obsDraft[id] || {};
+        var ta = ov.querySelector('[data-obs-note="' + id + '"]');
+        var note = ta ? String(ta.value || "").trim().slice(0, 120) : String(obsNoteDraft[id] || "").trim();
+        obsNoteDraft[id] = note;
+        var predOpts = (task && task.predict && (task.predict.opts || task.predict.options)) || [];
+        var expOpts = (task && (task.explainOptions || (task.explain && task.explain.opts))) || [];
+        var payload = {};
+        if (draft.predict !== undefined && draft.predict !== null && isFinite(Number(draft.predict))) {
+          var pi = Number(draft.predict) | 0;
+          if (pi >= 0 && (predOpts.length ? pi < predOpts.length : pi < 8)) payload.predict = pi;
+        }
+        if (draft.explain !== undefined && draft.explain !== null && isFinite(Number(draft.explain))) {
+          var ei = Number(draft.explain) | 0;
+          if (ei >= 0 && (expOpts.length ? ei < expOpts.length : ei < 8)) payload.explain = ei;
+        }
+        if (note) payload.note = note;
+        var hasNewInput = payload.predict !== undefined || payload.explain !== undefined || !!payload.note;
+        var prev = obsRecByTask(id);
+        var hasAnyInput = hasNewInput || obsRecHasInput(prev);
+        var needEl = ov.querySelector('[data-obs-need="' + id + '"]');
+        function showNeed() {
+          if (needEl) { needEl.hidden = false; if (needEl.classList) needEl.classList.add("show"); }
+          if (b.classList) b.classList.add("off");
+          b.setAttribute("aria-disabled", "true");
+          notify("先选一个预测、解释，或写一句发现，再记录～（也可以先跳过）");
+        }
+        if (!hasAnyInput) { showNeed(); return; }
+        if (!hasNewInput) { notify("这条观察已经记过啦；想补充可以写一句新发现～"); return; }
+        var res = null;
+        try { res = recordObservationNow(id, payload); } catch (eRec) { res = null; }
+        if (res && res.ok !== false) {
+          var xpTxt = res.xp > 0 ? (" +" + res.xp + " XP") : "";
+          notify("🌿 观察记录好啦！" + xpTxt + "（不发星）");
+          delete obsDraft[id]; delete obsNoteDraft[id];
+          if (res.done !== false) obsExpandedTask = null;
+          renderEcoPanel();
+          return;
+        }
+        if (res && res.reason === "need_input") { showNeed(); return; }
+        msg("🌿 这次没记上，再试一次吧");
+        renderEcoPanel();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-skip]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-obs-skip");
+        var res = null;
+        try { res = skipObservationNow(id); } catch (eSkip) { res = null; }
+        if (res && res.ok !== false) {
+          notify("⏭️ 先跳过这题啦：不算完成、不发奖励；想试的时候随时回来～");
+          delete obsDraft[id]; delete obsNoteDraft[id];
+          obsExpandedTask = null;
+        } else { notify("现在先跳过不了，稍后再试～"); }
+        renderEcoPanel();
+      });
+    });
+  }
+  function openEcoPanel() {
+    if (!state) return false;
+    closeEcoPanel(true);
+    var ov = document.createElement("div");
+    ov.id = "sbEcoOverlay"; ov.className = "sb-eco-overlay";
+    ov.addEventListener("click", function (e) { if (e && e.target === ov) closeEcoPanel(); });
+    document.body.appendChild(ov);
+    ecoPanelOpen = true;
+    var ts = observationTasksNow(), obs = observationsMap();
+    obsExpandedTask = null;
+    var curId0 = currentEcoRegion().id, canShow0 = curId0 === observationPilotRegion() || !!obsShowForestTasks;
+    if (canShow0) {
+      for (var i = 0; i < ts.length; i++) { if (!obsRecDone(obs[ts[i].id])) { obsExpandedTask = ts[i].id; break; } }
+      if (!obsExpandedTask && ts.length) obsExpandedTask = ts[0].id;
+    }
+    renderEcoPanel();
+    return true;
+  }
+  function closeEcoPanel(silent) {
+    var ov = $("sbEcoOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    ecoPanelOpen = false;
+    if (!silent) updateEcoHud();
+  }
+  function ecoInfoNow() {
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var sm = ecoSummaryNow(), obs = observationSummaryNow();
+    var pilot0 = observationPilotRegion(), inPilot0 = reg.id === pilot0;
+    var allTasks0 = observationTasksNow(pilot0), near0 = nearbyHerdsNow();
+    var shown0 = inPilot0 || !!obsShowForestTasks;
+    var barEl = $("sbEcoBar");
+    var barLines = [];
+    if (barEl && barEl.querySelectorAll) Array.prototype.forEach.call(barEl.querySelectorAll(".ecobar-l1,.ecobar-l2"), function (n) { barLines.push(n.textContent || ""); });
+    return { ok: true, clock: cl, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherSummary: w.icon + " " + w.name,
+      weather: w, weatherType: w.type, weatherIcon: w.icon, weatherName: w.name, region: reg, regionId: reg.id, regionName: reg.name, speed: ecoSpeedNow(), paused: ecoPausedNow(),
+      plants: plantsNow(), plantSummary: regionPlantSummaryNow(reg.id), plantSummaryByRegion: sm.plantSummaryByRegion || {},
+      herds: herdsNow(), nearbyHerds: near0, nearbyHerdCount: near0.length, nearbyHerdsText: nearbyHerdsText(near0), nearbyMaxDist: HERD_NEAR_MAX_DIST, nearbyMaxCount: HERD_NEAR_MAX_COUNT,
+      summary: sm, observation: obs, tasks: allTasks0, observations: observationsMap(), taskCount: allTasks0.length,
+      currentRegionId: reg.id, currentRegionName: reg.name, pilotRegion: pilot0, observationRegion: pilot0, observationInPilotRegion: inPilot0,
+      forestTasksVisible: shown0, observationGateShown: !inPilot0 && !obsShowForestTasks, showForestTasks: !!obsShowForestTasks, observationTasksShown: shown0 ? allTasks0.length : 0,
+      panelOpen: !!ecoPanelOpen, ecoBar: barEl ? { text: barEl.textContent || "", lines: barLines } : null,
+      eco: state ? state.eco : null, isV175Core: !!(CORE() && typeof CORE().ecoClock === "function") };
+  }
+  /* ---------- v175：小问号（本地 AskData；无自由输入/AI/麦克风） ---------- */
+  var ASK_FALLBACK_TEXT = "这个我还没学会，先记下来告诉大人吧～";
+  function askSpeciesContext() {
+    var t = currentTarget;
+    if (t && t.kind === "wild" && t.obj) {
+      var sid = t.obj.speciesId || t.obj.plan || "";
+      if (sid) return { kind: "species", id: sid, speciesId: sid, label: "🦕 " + obsSpeciesName(sid) + "（附近）", _target: "wild" };
+    }
+    if (t && t.kind === "node" && t.obj) {
+      var nt = t.obj.type || t.obj.kind || "";
+      if (nt === "tree" || nt === "berry") return { kind: "plant", id: nt === "berry" ? "bush" : "tree", plantKind: nt, label: (nt === "berry" ? "🫐 莓果丛" : "🌳 树") + "（附近）", _target: "plant" };
+    }
+    return null;
+  }
+  function askContextsNow() {
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var ps0 = regionPlantSummaryNow(reg.id), nearH0 = nearbyHerdsNow();
+    var plantDesc0 = String(ps0.desc || "").replace(/^植物[，,：:\s]*/, "").replace(/[。！？!?]+\s*$/, "");
+    var herdLine0 = nearbyHerdsText(nearH0);
+    var list = [];
+    var near = askSpeciesContext(); if (near) list.push(near);
+    list.push({ kind: "here", id: "here", here: true, regionId: reg.id, region: reg.id, regionName: reg.name, seasonId: cl.seasonId, seasonName: cl.seasonName,
+      weatherType: w.type, weather: w.type, plantSummary: ps0, nearbyHerds: nearH0, herdCount: nearH0.length, label: reg.icon + " " + reg.name + "（这里现在）" });
+    list.push({ kind: "weather", id: w.type, weatherType: w.type, label: w.icon + " " + w.name + "（天气）" });
+    list.push({ kind: "eco", id: "season", seasonId: cl.seasonId, label: "🌱 " + cl.seasonName + "季与生态" });
+    list.push({ kind: "plant", id: "grass", plantKind: "grass", label: "🌿 植物生长循环" });
+    list.push({ kind: "eco", id: "herds", keys: ["群居", "迁徙", "取食"], label: "🦕 草食龙群与迁徙" });
+    list.push({ kind: "region", id: reg.id, regionId: reg.id, label: reg.icon + " " + reg.name + "（区域）" });
+    return list;
+  }
+  function askMetaNow(base) {
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var ps = regionPlantSummaryNow(reg.id);
+    var nearH = nearbyHerdsNow(), allH = herdsNow();
+    var plantDesc = String(ps.desc || "").replace(/^植物[，,：:\s]*/, "").replace(/[。！？!?]+\s*$/, "");
+    var herdLine = nearbyHerdsText(nearH);
+    var m = Object.assign({}, base, {
+      state: state, region: reg.id, regionId: reg.id, regionName: reg.name, regionIcon: reg.icon,
+      season: cl.seasonName, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, seasonName: cl.seasonName,
+      dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay,
+      weather: w.type, weatherType: w.type, weatherName: w.name, weatherIcon: w.icon, weatherLabel: w.name, weatherByRegion: cl.weatherByRegion,
+      planting: ps, plantSummary: ps, plantStatus: ps.status || "", dominantStageName: ps.dominantStageName || "",
+      herds: allH, nearHerds: nearH, nearbyHerds: nearH, hereHerds: nearH, nearbyHerdCount: nearH.length,
+      herdCount: nearH.length, herdLine: herdLine, herdSummary: herdLine, nearbyHerdsText: herdLine,
+      nearbyMaxDist: HERD_NEAR_MAX_DIST, nearbyMaxCount: HERD_NEAR_MAX_COUNT,
+      askEco: { regionId: reg.id, regionName: reg.name, seasonId: cl.seasonId, seasonName: cl.seasonName, weatherType: w.type, weatherName: w.name,
+        plantSummary: ps, nearbyHerds: nearH, herdCount: nearH.length, herdLine: herdLine, maxDist: HERD_NEAR_MAX_DIST, maxCount: HERD_NEAR_MAX_COUNT }
+    });
+    delete m._default; delete m._target; delete m.label;
+    return m;
+  }
+  function askForNow(ctx, type) {
+    var meta = askMetaNow(ctx);
+    var AD = window.AskData, res = null;
+    if (AD && typeof AD.askFor === "function") {
+      try { res = AD.askFor(ctx, type, meta); } catch (e) { res = null; }
+      if (res && !res.text) { try { res = AD.askFor(ctx, type); } catch (e2) {} }
+    }
+    if (!res || !res.text) return { ok: false, text: ASK_FALLBACK_TEXT, id: "", source: "fallback", ctx: ctx, type: type, meta: meta };
+    return { ok: res.ok !== false, text: String(res.text).slice(0, 420), id: res.id || "", source: res.source || "ask-data", ctx: ctx, type: type, meta: meta };
+  }
+  function askTypeNow(type) {
+    var ctxs = askContextsNow();
+    if (askCtxIndex >= ctxs.length) askCtxIndex = 0;
+    var ctx = ctxs[askCtxIndex] || ctxs[0];
+    if (type === "next") { askCtxIndex = (askCtxIndex + 1) % ctxs.length; ctx = ctxs[askCtxIndex] || ctxs[0]; type = "what"; }
+    if (type !== "why" && type !== "whatIf" && type !== "what") type = "what";
+    var ans = askForNow(ctx, type);
+    askState = { open: true, type: type, text: ans.text, ok: !!ans.ok, id: ans.id || "", source: ans.source || "", context: ctx, ctxIndex: askCtxIndex, label: ctx.label || "" };
+    return askState;
+  }
+  function renderAskOverlay() {
+    if (!askState || !askState.open) return;
+    var ov = $("sbAskOverlay");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "sbAskOverlay"; ov.className = "sb-ask-overlay";
+      ov.addEventListener("click", function (e) { if (e && e.target === ov) closeAsk(); });
+      document.body.appendChild(ov);
+    }
+    var dirs = [["what", "是什么"], ["why", "为什么"], ["whatIf", "会怎样"], ["next", "换个问题"]];
+    var btns = dirs.map(function (d) {
+      return '<button type="button" class="sb-ask-dir' + (askState.type === d[0] ? " on" : "") + '" data-ask-type="' + d[0] + '">' + d[1] + "</button>";
+    }).join("");
+    ov.innerHTML = '<div class="sb-ask-panel" role="dialog" aria-label="问一问">' +
+      '<div class="sb-ask-head"><b>❓ 问一问</b><span class="sb-ask-ctx" id="sbAskCtx">' + esc(askState.label || "这里现在") + '</span><button type="button" id="sbAskClose">关闭</button></div>' +
+      '<div class="sb-ask-dirs">' + btns + "</div>" +
+      '<div class="sb-ask-answer" id="sbAskAnswer" role="status">' + esc(askState.text) + "</div>" +
+      '<div class="sb-ask-foot"><button type="button" class="sb-ask-speak" id="sbAskSpeak">🔊 听一听</button><span class="sb-ask-note">本地审校小知识 · 点了才朗读；不自动播、不联网、不录音。</span></div>' +
+      "</div>";
+    var cb = ov.querySelector("#sbAskClose"); if (cb) cb.addEventListener("click", closeAsk);
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-ask-type]"), function (b) {
+      b.addEventListener("click", function () { askTypeNow(b.getAttribute("data-ask-type")); renderAskOverlay(); });
+    });
+    var sp = ov.querySelector("#sbAskSpeak");
+    if (sp) sp.addEventListener("click", function () {
+      if (!askState) return;
+      if (!window.Speak || typeof window.Speak.speak !== "function") { notify("这台设备暂时不能朗读，看字幕也可以～"); return; }
+      try {
+        window.Speak.speak(askState.text, { onFail: function () { notify("没有声音？检查一下静音开关或系统中文语音包；看字幕也可以～"); } });
+      } catch (e) { notify("没有声音？检查一下静音开关或系统中文语音包；看字幕也可以～"); }
+    });
+  }
+  function openAsk(type) {
+    if (!state) return askInfoNow();
+    if ($("sbAskOverlay")) closeAsk(true);
+    askCtxIndex = 0;
+    askOverlayOpen = true;
+    askTypeNow(type || "what");
+    renderAskOverlay();
+    return askInfoNow();
+  }
+  function closeAsk(silent) {
+    try { if (window.Speak && typeof window.Speak.stop === "function") window.Speak.stop(); } catch (e) {}
+    var ov = $("sbAskOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    askOverlayOpen = false;
+    if (!silent) askState = null;
+    else askState = null;
+    return true;
+  }
+  function askInfoNow() {
+    var st = askState;
+    return { open: !!askOverlayOpen && !!$("sbAskOverlay"), type: st ? st.type : "", text: st ? st.text : "", ok: st ? !!st.ok : false, id: st ? st.id : "", source: st ? st.source : "",
+      context: st ? st.context : null, label: st ? st.label : "", answer: st ? st.text : "", overlay: !!$("sbAskOverlay"),
+      dirs: ["what", "why", "whatIf", "next"], hasSpeakBtn: !!$("sbAskSpeak"), askDataLoaded: !!(window.AskData && typeof window.AskData.askFor === "function") };
   }
 
   function flightInfoNow() {
@@ -42172,6 +45673,19 @@
       info.dom = { exists: !!el, hidden: el ? !!el.hidden : true, text: el ? el.textContent : "" };
       return info;
     },
+    _ecoInfo: function () { return ecoInfoNow(); },
+    _openEco: function () { openEcoPanel(); return ecoInfoNow(); },
+    _closeEco: function () { closeEcoPanel(); return ecoInfoNow(); },
+    _setEcoSpeed: function (n) { var ok = ecoSetSpeedNow(n); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, speed: ecoSpeedNow(), clock: ecoClockView() }; },
+    _setEcoPaused: function (b) { var ok = ecoSetPausedNow(b); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, paused: ecoPausedNow(), clock: ecoClockView() }; },
+    _observeRecord: function (taskId, payload) { var r = recordObservationNow(taskId, payload); if (ecoPanelOpen) renderEcoPanel(); updateHud(); return r; },
+    _observeSkip: function (taskId) { var r = skipObservationNow(taskId); if (ecoPanelOpen) renderEcoPanel(); updateHud(); return r; },
+    _observeShowForest: function (v) { obsShowForestTasks = (v === undefined) ? !obsShowForestTasks : !!v; if (ecoPanelOpen) renderEcoPanel(); return { ok: true, showForestTasks: !!obsShowForestTasks, info: ecoInfoNow() }; },
+    _askInfo: function () { return askInfoNow(); },
+    _ask: function (type) { if (!askOverlayOpen) return openAsk(type || "what"); askTypeNow(type || "what"); renderAskOverlay(); return askInfoNow(); },
+    _askClose: function () { closeAsk(); return askInfoNow(); },
+    _openPartner: function () { if (window.App && typeof window.App.openPartner === "function") { window.App.openPartner(); return { ok: true, tab: "partner", home: window.App._homeInfo ? window.App._homeInfo() : null }; } return { ok: false }; },
+    _homeInfo: function () { return (window.App && typeof window.App._homeInfo === "function") ? window.App._homeInfo() : null; },
     _mapState: function () { return mapStateNow(); },
     _openMap: function () { if (!state) return { open: false }; openMapOverlay(false); return mapStateNow(); },
     _closeMap: function () { closeMapOverlay(); return mapStateNow(); },
@@ -42311,7 +45825,7 @@
 
   var App = {
     go: function (tab) {
-      if (TABS.indexOf(tab) === -1) return;
+      if (TABS.indexOf(tab) === -1 && tab !== "partner") return;
       if (worldMode && !worldLaunching) { App.returnToWorld(); return; }
       curTab = tab;
       Battle.cleanup();
@@ -42324,6 +45838,7 @@
       if (window.Island && window.Island.exit) window.Island.exit();
       if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
       Dino.stopAll();
+      if (tab === "partner") { App.openPartner(); return; }
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
       document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
@@ -42336,6 +45851,27 @@
       fn();
       worldSyncChrome();
       window.scrollTo(0, 0);
+    },
+
+    /* ---------- v175：伙伴 / 我的恐龙（原恐龙成长中心迁入） ---------- */
+    openPartner: function () {
+      Battle.cleanup();
+      if (window.Command && window.Command.cleanup) window.Command.cleanup();
+      if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
+      if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
+      if (window.Sandbox && window.Sandbox.stop) window.Sandbox.stop();
+      if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
+      if (window.Dungeon && window.Dungeon.exit) window.Dungeon.exit();
+      if (window.Island && window.Island.exit) window.Island.exit();
+      if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
+      Dino.stopAll();
+      if (worldMode) { worldMode = false; worldAtWorld = false; worldOverlay = false; worldLaunching = false; worldSyncChrome(); }
+      curTab = "partner";
+      var bar = document.getElementById("tabbar");
+      if (bar && bar.querySelectorAll) bar.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === "home"); });
+      renderPartner();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return true;
     },
 
     /* ---------- v159：恐龙大世界（唯一世界入口） ---------- */
@@ -42415,6 +45951,8 @@
     },
 
     _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
+    _homeInfo: function () { return homeInfo(); },
+    _openPartner: function () { return App.openPartner(); },
 
     toast: function (msg) {
       var t = document.getElementById("toast");
@@ -42432,7 +45970,7 @@
       var icons = ["🥚", "🐣", "🦖", "🤖", "🌟"];
       document.getElementById("brandEmoji").textContent = a ? (icons[S.shownStage(a)] || "🦖") : "🥚";
       var sub = document.querySelector(".brand-text small");
-      if (sub) sub.textContent = "写实恐龙 · 认字阅读 · 成长进化" + (st.godMode ? " · 🧪调试" : "");
+      if (sub) sub.textContent = "冒险家 · 恐龙生态 · 探索成长" + (st.godMode ? " · 🧪调试" : "");
     },
 
     starBurst: function () {
@@ -42499,8 +46037,9 @@
       var close = function () {
         document.getElementById("overlayRoot").innerHTML = "";
         /* v153：只有当前真的停在首页才重画首页；在小岛/大吃小/沙盒等子页面时关掉进化卡不能把人踢回首页 */
-        var hv = document.querySelector ? document.querySelector("#view .home-v144") : null;
+        var hv = document.querySelector ? document.querySelector("#view .home-v175, #view .home-v144") : null;
         if (curTab === "home" && hv) renderHome();
+        else if (curTab === "partner") renderPartner();
       };
       var b = document.getElementById("evoOk");
       if (b) b.addEventListener("click", close);
@@ -42603,16 +46142,122 @@
     return "你今天" + worst.n + "的正确率是 <b>" + worstP + "%</b>，再练一小会儿，恐龙会更强大。";
   }
 
+  /* ---------- v175：冒险家主页 + 伙伴页 ---------- */
+  function explorerSvg() {
+    return '<div class="explorer-art" id="homeExplorer" aria-hidden="true">' +
+      '<svg viewBox="0 0 160 170" role="img" aria-label="小小探险家">' +
+        '<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>' +
+        '<ellipse cx="123" cy="112" rx="23" ry="31" fill="#8a5a34"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="#a97548"/>' +
+        '<path d="M64 148 Q80 143 96 148 L99 158 Q80 164 61 158 Z" fill="#5c3f2a"/>' +
+        '<rect x="63" y="108" width="13" height="37" rx="6" fill="#566a4b"/><rect x="84" y="108" width="13" height="37" rx="6" fill="#566a4b"/>' +
+        '<rect x="60" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/><rect x="81" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/>' +
+        '<path d="M56 86 Q80 76 104 86 L108 124 Q80 135 52 124 Z" fill="#f4e8d0"/>' +
+        '<path d="M62 86 L62 123 Q76 128 80 128 L80 82 Z" fill="#c8a26a"/><path d="M98 86 L98 123 Q88 127 80 128 L80 82 Z" fill="#c8a26a"/>' +
+        '<path d="M52 124 Q80 136 108 124 L106 132 Q80 143 54 132 Z" fill="#a9854f"/>' +
+        '<path d="M54 88 Q36 98 32 120" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="32" cy="122" r="8" fill="#f2c69d"/>' +
+        '<path d="M106 88 Q124 96 128 112" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="128" cy="114" r="8" fill="#f2c69d"/>' +
+        '<circle cx="80" cy="57" r="30" fill="#f2c69d"/><path d="M52 52 Q54 26 80 25 Q106 26 108 52 Q96 43 80 43 Q64 43 52 52 Z" fill="#4a3323"/>' +
+        '<circle cx="69" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="91" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="70.3" cy="56.7" r="1.2" fill="#fff"/><circle cx="92.3" cy="56.7" r="1.2" fill="#fff"/>' +
+        '<ellipse cx="62" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/><ellipse cx="98" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/>' +
+        '<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+        '<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="#e8782f"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="#e8782f"/><path d="M122 105 L130 107 L127 113 Z" fill="#c95f22"/>' +
+        '<ellipse cx="80" cy="38" rx="42" ry="11" fill="#5f7d48"/><path d="M54 37 Q56 11 80 10 Q104 11 106 37 Z" fill="#5f7d48"/><path d="M54 34 Q80 42 106 34 L105 40 Q80 48 55 40 Z" fill="#6b4a2c"/>' +
+      "</svg></div>";
+  }
+  function seasonMetaOf(name) {
+    var map = { "春": ["🌱", "spring"], "夏": ["☀️", "summer"], "秋": ["🍂", "autumn"], "冬": ["❄️", "winter"] };
+    return map[String(name || "春").replace(/季$/, "")] || ["🌱", "spring"];
+  }
+  function weatherMetaOf(type) {
+    var t = String(type || "sunny").toLowerCase();
+    if (t === "rain" || t === "rainy") return ["🌧️", "雨", "rain"];
+    if (t === "snow" || t === "snowy") return ["❄️", "雪", "snow"];
+    if (t === "fog" || t === "foggy") return ["🌫️", "雾", "fog"];
+    return ["☀️", "晴", "sunny"];
+  }
+  function homeInfo() {
+    var st = S.state || {};
+    var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+    var C = window.SandboxCore;
+    var eco = sb && sb.eco ? sb.eco : null, clock = null, sm = null;
+    if (sb && C) {
+      try { if (typeof C.ensureEco === "function") { var er = C.ensureEco(sb, Date.now()); var e2 = er && er.eco ? er.eco : (er && er.v ? er : sb.eco); if (e2 && e2 !== sb.eco) sb.eco = e2; eco = sb.eco || e2 || eco; } } catch (e0) {}
+      try { if (typeof C.applyOfflineEco === "function") C.applyOfflineEco(sb, Date.now()); } catch (eOff) {}
+      try { if (typeof C.ecoClock === "function") clock = C.ecoClock(sb, Date.now()); } catch (e1) {}
+      try { if (typeof C.explorationSummary === "function") sm = C.explorationSummary(sb); } catch (e2) {}
+    }
+    var seasons = ["春", "夏", "秋", "冬"];
+    var day = 0, timeMs = 0, seasonIndex = 0, dayInSeason = 1, dayPhase = "上午", weatherType = "sunny", regionId = "forest";
+    if (eco) {
+      if (isFinite(eco.day)) day = Number(eco.day);
+      else if (isFinite(eco.timeMs)) day = Math.floor(Number(eco.timeMs) / (8 * 60 * 1000));
+      timeMs = isFinite(eco.timeMs) ? Number(eco.timeMs) : 0;
+      if (isFinite(eco.seasonIndex)) seasonIndex = Number(eco.seasonIndex);
+    }
+    dayInSeason = (day % 5) + 1; seasonIndex = Math.floor(day / 5) % 4;
+    var seasonName = seasons[seasonIndex] || "春";
+    if (clock) {
+      var sRaw = clock.seasonName || clock.season || (clock.seasonId != null ? ({spring:"春",summer:"夏",autumn:"秋",winter:"冬"})[clock.seasonId] : "");
+      if (sRaw) seasonName = String(sRaw).replace(/季$/, "");
+      if (clock.dayOfSeason != null && isFinite(clock.dayOfSeason)) dayInSeason = Number(clock.dayOfSeason);
+      else if (clock.dayInSeason != null && isFinite(clock.dayInSeason)) dayInSeason = Number(clock.dayInSeason) + 1;
+      else if (clock.day != null && isFinite(clock.day)) dayInSeason = (Number(clock.day) % 5) + 1;
+      if (clock.dayPhase) dayPhase = String(clock.dayPhase);
+      else if (clock.timeOfDay) dayPhase = String(clock.timeOfDay);
+      if (clock.seasonIndex != null && isFinite(clock.seasonIndex)) seasonIndex = Number(clock.seasonIndex);
+      if (clock.regionId) regionId = clock.regionId;
+      if (clock.weather && typeof clock.weather === "object" && clock.weather.type) weatherType = clock.weather.type;
+    }
+    if (sb && C && typeof C.zoneOf === "function") { try { var z0 = C.zoneOf(Number(sb.px) || 0, Number(sb.pz) || 0); if (z0) regionId = z0; } catch (e3) {} }
+    if (weatherType === "sunny" && eco && eco.weather) {
+      var w = eco.weather[regionId] || eco.weather[Object.keys(eco.weather)[0]];
+      if (typeof w === "string") weatherType = w; else if (w && w.type) weatherType = w.type;
+    }
+    var wMeta = weatherMetaOf(weatherType), sMeta = seasonMetaOf(seasonName);
+    var regions = (C && C.REGIONS) || [];
+    var regObj = null;
+    for (var ri = 0; ri < regions.length; ri++) if (regions[ri].id === regionId) { regObj = regions[ri]; break; }
+    var regionName = regObj ? regObj.name : (regionId === "forest" ? "森林" : regionId);
+    var regionIcon = regObj ? (regObj.icon || "🌲") : "🌲";
+    var landAll = (C && C.LANDMARKS) || [];
+    var dm = (sb && sb.seen && sb.seen.landmarks) || {};
+    var lmFound = 0, recentName = "";
+    for (var li = 0; li < landAll.length; li++) if (dm[landAll[li].id]) { lmFound++; recentName = landAll[li].name || landAll[li].id; }
+    if (!landAll.length) Object.keys(dm).forEach(function (k) { if (dm[k]) lmFound++; });
+    var stamps = (sb && sb.seen && sb.seen.zoneStamps) || {};
+    var stampN = Object.keys(stamps).length;
+    if (sm && sm.zonesStamped != null) stampN = Math.max(stampN, sm.zonesStamped);
+    var chests = (sb && sb.seen && sb.seen.chests) || {};
+    var chestN = 0; Object.keys(chests).forEach(function (k) { if (chests[k] && chests[k].opened) chestN++; });
+    var pct = (sm && sm.pct != null) ? sm.pct : 0;
+    var tracked = null, tr = sb && sb.seen && sb.seen.tracked;
+    if (tr && tr.kind && tr.id != null) {
+      var defs = tr.kind === "landmark" ? ((C && C.LANDMARKS) || []) : (tr.kind === "chest" ? ((C && C.CHESTS) || []) : ((C && C.LOOKOUTS) || []));
+      var nm = tr.id, tx = null, tz = null;
+      for (var ti = 0; ti < defs.length; ti++) if (String(defs[ti].id) === String(tr.id)) { nm = defs[ti].name || nm; tx = defs[ti].x; tz = defs[ti].z; break; }
+      tracked = { kind: tr.kind, id: tr.id, name: nm, x: tx, z: tz };
+    }
+    var active = S.getActive ? S.getActive() : null;
+    var pSpec = active ? (D.SPECIES[active.id] || {}) : {};
+    return {
+      name: "小小探险家", seasonName: seasonName, seasonIcon: sMeta[0], seasonKey: sMeta[1], seasonIndex: seasonIndex,
+      day: day, dayInSeason: dayInSeason, year: clock && clock.year != null ? clock.year : (Math.floor(day / 20) + 1),
+      dayPhase: dayPhase, timeOfDay: (clock && clock.timeOfDay) || dayPhase, clockText: (clock && (clock.clockText || clock.timeText)) || "",
+      weatherType: wMeta[2], weatherIcon: wMeta[0], weatherName: wMeta[1], weatherSummary: wMeta[0] + " " + wMeta[1],
+      regionId: regionId, regionName: regionName, regionIcon: regionIcon,
+      explore: { pct: pct, landmarksFound: lmFound, landmarksTotal: landAll.length || 9, stamps: stampN, zonesTotal: (C && C.REGIONS) ? C.REGIONS.length : 9, chests: chestN, chestsTotal: (C && C.CHESTS) ? C.CHESTS.length : 8 },
+      tracked: tracked, recentFind: recentName,
+      partner: active ? { id: active.id, name: active.nick || pSpec.name || active.id, speciesName: pSpec.name || active.id, stageName: D.stageName ? D.stageName(active.stage || 0) : "" } : null
+    };
+  }
+
   function renderHome() {
     var st = S.state;
     var d = S.getActive();
-    var spec = D.SPECIES[d.id];
-    var stage = d.stage;
-    var childGrade = st.gradeLevel || 1;
-    var stageBadge = '<span class="stage-badge s' + stage + '">' + stageInfo(stage).icon + " " + stageInfo(stage).name + "</span>";
-    // 装备够多 → 战甲形态标记（外观确实变了）
+    var spec = D.SPECIES[d.id] || {};
+    var info = homeInfo();
     var eqCount = Object.keys(d.equip || {}).length;
-    /* v150：三组入口（3D 探险常驻，学本领/一起玩折叠；家长隐藏全部入口时整组不渲染） */
+    /* 经典玩法入口（v150 三组，保留全部旧 id；v175 移到探索家首屏下方，不再以恐龙为主角） */
     var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
       T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
       T("btnSandbox", "🏝️", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
@@ -42628,43 +46273,43 @@
       T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
       T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
       T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
-    var topRarity = 0;
-    Object.keys(d.equip || {}).forEach(function (slot) {
-      var it = D.gearById && D.gearById(d.equip[slot]);
-      if (it && it.tier > topRarity) topRarity = it.tier;
-    });
-    if (eqCount >= 2 || topRarity >= 3) {
-      stageBadge += ' <span class="stage-badge s3" style="border-color:#e8a25a;color:#b2530b">🛡 战甲形态</span>';
-    }
-
+    var ic = info.tracked ? ("🎯 追踪：" + esc(info.tracked.name) + " · 在「大世界」里看方向") : (info.recentFind ? ("✨ 最近发现：" + esc(info.recentFind)) : "✨ 还没有发现地标，去大世界逛逛吧");
+    var clockChip = info.seasonIcon + " " + info.seasonName + " · 第 " + info.dayInSeason + " 日 · " + info.dayPhase + " · " + info.weatherIcon + " " + info.weatherName;
     var view = document.getElementById("view");
     view.innerHTML =
-      '<div class="view home-v144">' +
-      '<div class="card home-hero" style="text-align:center">' +
-        '<div class="hero-kicker">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
-        '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
-        stageBadge +
-        growthRoad(stage, d.xp) +
-        '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
-        '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
-        renderTag() +
+      '<div class="view home-v175">' +
+      '<div class="card explorer-hero">' +
+        '<div class="explorer-top">' +
+          explorerSvg() +
+          '<div class="explorer-main">' +
+            '<div class="hero-kicker">我的冒险家</div>' +
+            '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
+            '<div class="explorer-role">恐龙世界的探索者 · 自由选择想去的方向</div>' +
+            '<div class="eco-chips" id="homeEcoClock" aria-label="当前季节与天气">' +
+              '<span class="eco-chip season">' + esc(clockChip) + '</span>' +
+              '<span class="eco-chip region">' + esc((info.regionIcon || "") + " " + info.regionName) + '</span>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
-
-      /* v159：唯一世界主入口，放在英雄卡下方最靠前；旧入口全部保留为经典模式 */
-      '<div class="card world-cta-card">' +
+        '<div class="explorer-progress" id="homeExploreInfo">' +
+          '<div class="ep-row"><span>🧭 大世界探索</span><b>' + (info.explore.pct || 0) + '%</b></div>' +
+          '<div class="ep-bar"><i style="width:' + Math.max(0, Math.min(100, info.explore.pct || 0)) + '%"></i></div>' +
+          '<div class="ep-sub">发现 ' + info.explore.landmarksFound + '/' + info.explore.landmarksTotal + ' 地标 · 区域印章 ' + info.explore.stamps + '/' + info.explore.zonesTotal + ' · 宝箱 ' + info.explore.chests + '/' + info.explore.chestsTotal + '</div>' +
+          '<div class="ep-target">' + ic + '</div>' +
+        '</div>' +
         '<button class="world-cta-btn" id="btnWorld" type="button" aria-label="🌍 进入大世界：一个世界，探索、建造和所有玩法">' +
           '<span class="wc-ico">🌍</span>' +
-          '<span class="wc-txt"><b>进入大世界</b><small>一个世界 · 探索 / 建造 / 所有玩法</small></span>' +
+          '<span class="wc-txt"><b>进入大世界</b><small>探索 9 区 · 观察生态 · 采集建造 · 玩法秘境</small></span>' +
           '<span class="wc-arrow">→</span>' +
         '</button>' +
+        '<div class="explorer-actions">' +
+          '<button class="btn ghost explorer-btn" id="btnPartner" type="button">🧑‍🤝‍🧑 伙伴 / 我的恐龙<small>成长 · 装扮 · 档案</small></button>' +
+          '<button class="btn ghost explorer-btn" id="btnClassic" type="button">📚 经典玩法<small>故事 · 数学 · 阅读 · 一起玩</small></button>' +
+        '</div>' +
       '</div>' +
-      '<div class="world-legacy-title">经典模式 · 备用入口</div>' +
 
-      // v93：讲台放在恐龙卡下面第一眼 —— 它是「输入 → 提炼 → 发现漏洞 → 再输入」这一圈的出口，
-      // 藏在第二组里就等于没有（常用功能要首页直达）
-      T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " +
-        (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
-      // v150：入口分三组——3D 探险常驻；学本领/一起玩折叠，首页不再是一长串 15 个方块
+      '<div class="world-legacy-title" id="classicPlay">经典玩法 · 学习与游戏</div>' +
+      T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " + (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
       '<div class="section-title">🎮 玩什么</div>' +
       (g3d ? '<div class="tile-group-title"><span class="tgt-main">3D 探险</span><span class="tgt-note">转着看 · 走着玩</span></div>' +
         '<div class="tile-grid">' + g3d + "</div>" : "") +
@@ -42674,7 +46319,6 @@
       (gFun ? '<details class="tile-fold">' +
         '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
         '<div class="tile-grid">' + gFun + "</div></details>" : "") +
-
       '<div class="section-title">🌱 今日成长</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="dash-grid">' +
@@ -42685,96 +46329,126 @@
         '<div class="mastery-list">' + domainRows() + "</div>" +
         '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
       "</div>" +
-
       '<div class="growth-feed">' + feedHTML() + "</div>" +
       "</div>";
 
     var worldBtn = view.querySelector("#btnWorld");
     if (worldBtn) worldBtn.addEventListener("click", function () { SFX.click(); App.openWorld(); });
+    var partnerBtn = view.querySelector("#btnPartner");
+    if (partnerBtn) partnerBtn.addEventListener("click", function () { SFX.click(); App.openPartner(); });
+    var classicBtn = view.querySelector("#btnClassic");
+    if (classicBtn) classicBtn.addEventListener("click", function () {
+      SFX.click();
+      var el = document.getElementById("classicPlay");
+      if (el && el.scrollIntoView) { try { el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { el.scrollIntoView(); } }
+    });
     var islBtn = view.querySelector("#btnIsland");
     if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
     var fwBtn2 = view.querySelector("#btnFoodWeb");
-    if (fwBtn2) fwBtn2.addEventListener("click", function () {
-      SFX.click();
-      if (window.FoodWeb) window.FoodWeb.render();
-    });
+    if (fwBtn2) fwBtn2.addEventListener("click", function () { SFX.click(); if (window.FoodWeb) window.FoodWeb.render(); });
     var egBtn = view.querySelector("#btnEatGame");
-    if (egBtn) egBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.EatGame) window.EatGame.list();
-    });
+    if (egBtn) egBtn.addEventListener("click", function () { SFX.click(); if (window.EatGame) window.EatGame.list(); });
     var tkBtn = view.querySelector("#btnTalk");
-    if (tkBtn) tkBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Express) window.Express.render();
-    });
+    if (tkBtn) tkBtn.addEventListener("click", function () { SFX.click(); if (window.Express) window.Express.render(); });
     var pkBtn = view.querySelector("#btnPlace");
-    if (pkBtn) pkBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Place) window.Place.render();
-    });
+    if (pkBtn) pkBtn.addEventListener("click", function () { SFX.click(); if (window.Place) window.Place.render(); });
     var stBtn = view.querySelector("#btnStory");
-    if (stBtn) stBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.StoryMath) window.StoryMath.render();
-    });
+    if (stBtn) stBtn.addEventListener("click", function () { SFX.click(); if (window.StoryMath) window.StoryMath.render(); });
     var cmBtn = view.querySelector("#btnCommand");
-    if (cmBtn) cmBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Command) window.Command.render();
-    });
+    if (cmBtn) cmBtn.addEventListener("click", function () { SFX.click(); if (window.Command) window.Command.render(); });
     var dtBtn = view.querySelector("#btnDetective");
-    if (dtBtn) dtBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Detective) window.Detective.render();
-    });
+    if (dtBtn) dtBtn.addEventListener("click", function () { SFX.click(); if (window.Detective) window.Detective.render(); });
     var nlBtn = view.querySelector("#btnNumLine");
-    if (nlBtn) nlBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.NumLine) window.NumLine.render();
-    });
+    if (nlBtn) nlBtn.addEventListener("click", function () { SFX.click(); if (window.NumLine) window.NumLine.render(); });
     var fsBtn = view.querySelector("#btnFossil");
-    if (fsBtn) fsBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Fossil) window.Fossil.render();
-    });
+    if (fsBtn) fsBtn.addEventListener("click", function () { SFX.click(); if (window.Fossil) window.Fossil.render(); });
     var olBtn = view.querySelector("#btnOlympic");
-    if (olBtn) olBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Olympic) window.Olympic.render();
-    });
+    if (olBtn) olBtn.addEventListener("click", function () { SFX.click(); if (window.Olympic) window.Olympic.render(); });
     var mzBtn = view.querySelector("#btnMaze");
-    if (mzBtn) mzBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.CodeMaze) window.CodeMaze.render();
-    });
+    if (mzBtn) mzBtn.addEventListener("click", function () { SFX.click(); if (window.CodeMaze) window.CodeMaze.render(); });
     var mpBtn = view.querySelector("#btnMonopoly");
-    if (mpBtn) mpBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Monopoly) window.Monopoly.render();
-    });
+    if (mpBtn) mpBtn.addEventListener("click", function () { SFX.click(); if (window.Monopoly) window.Monopoly.render(); });
     var gkBtn = view.querySelector("#btnGomoku");
-    if (gkBtn) gkBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Gomoku) window.Gomoku.render();
-    });
+    if (gkBtn) gkBtn.addEventListener("click", function () { SFX.click(); if (window.Gomoku) window.Gomoku.render(); });
     var sbBtn = view.querySelector("#btnSandbox");
-    if (sbBtn) sbBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Sandbox) window.Sandbox.render();
-    });
+    if (sbBtn) sbBtn.addEventListener("click", function () { SFX.click(); if (window.Sandbox) window.Sandbox.render(); });
     var wbBtn = view.querySelector("#btnWardrobe");
-    if (wbBtn) wbBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe();
+    if (wbBtn) wbBtn.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
+    view.querySelectorAll("[data-go]").forEach(function (b) {
+      b.addEventListener("click", function () { SFX.click(); App.go(b.getAttribute("data-go")); });
     });
-    var profBtn = view.querySelector("#btnProfile");
-    if (profBtn) profBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "home" });
-    });
+    App.refreshHeader();
+  }
 
-    // 五部位互动 + 抚摸（快速连点 = 开心跳跃 + 爱心）
+  function renderPartner() {
+    var st = S.state;
+    var d = S.getActive();
+    var spec = D.SPECIES[d.id] || {};
+    var stage = d.stage || 0;
+    var stageBadge = '<span class="stage-badge s' + stage + '">' + stageInfo(stage).icon + " " + stageInfo(stage).name + "</span>";
+    var eqCount = Object.keys(d.equip || {}).length;
+    var topRarity = 0;
+    Object.keys(d.equip || {}).forEach(function (slot) {
+      var it = D.gearById && D.gearById(d.equip[slot]);
+      if (it && it.tier > topRarity) topRarity = it.tier;
+    });
+    if (eqCount >= 2 || topRarity >= 3) stageBadge += ' <span class="stage-badge s3" style="border-color:#e8a25a;color:#b2530b">🛡 战甲形态</span>';
+    var dinos = (st.dinos && st.dinos.length) ? st.dinos : [d];
+    var rows = dinos.map(function (x) {
+      var sp = D.SPECIES[x.id] || {};
+      var active = x.id === d.id;
+      var stg = stageInfo(x.stage || 0);
+      return '<div class="partner-row' + (active ? " on" : "") + '"><span class="pr-ico">' + (stg.icon || "🦖") + '</span>' +
+        '<div class="pr-info"><b>' + esc(x.nick || sp.name || x.id) + '</b><small>' + esc(sp.name || x.id) + " · " + esc(stg.name) + " · " + (x.xp || 0) + ' XP</small></div>' +
+        (active ? '<span class="pr-now">当前同行</span>' : '<button type="button" class="btn ghost sm pr-use" data-partner-id="' + esc(x.id) + '">选为同行</button>') + "</div>";
+    }).join("");
+    var view = document.getElementById("view");
+    view.innerHTML =
+      '<div class="view partner-v175">' +
+      '<div class="card partner-head">' +
+        '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">← 回首页</button><h2>🧑‍🤝‍🧑 伙伴 / 我的恐龙</h2></div>' +
+        '<div class="sub">这里是你和恐龙伙伴的成长中心：抚摸、喂养、进化与属性都在这里。「同行伙伴」只在进入战斗/地下城时使用，首页不再摆恐龙数值。</div>' +
+      '</div>' +
+      '<div class="card home-hero partner-hero" style="text-align:center">' +
+        '<div class="hero-kicker">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
+        '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
+        stageBadge +
+        growthRoad(stage, d.xp) +
+        '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
+        '<div class="partner-hero-actions">' +
+          '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
+          '<button class="btn ghost sm" id="btnPartnerWardrobe" style="margin-top:8px">🧰 装扮（已穿 ' + eqCount + " / 7 件）</button>" +
+        "</div>" +
+        renderTag() +
+      "</div>" +
+      '<div class="card partner-team">' +
+        '<div class="section-title" style="margin-top:0">🐾 同行伙伴</div>' +
+        '<div class="sub" style="text-align:left">进入战斗 / 地下城 / 经典副本时，会用这里的当前同行伙伴。点下面可以把其他恐龙换为同行。</div>' +
+        '<div class="partner-list">' + rows + "</div>" +
+      "</div>" +
+      '<div class="card partner-quick">' +
+        '<button class="btn ghost block" id="btnPartnerWorld">🌍 去大世界</button>' +
+      "</div>" +
+      "</div>";
+    var back = view.querySelector("#btnPartnerBack");
+    if (back) back.addEventListener("click", function () { SFX.click(); App.go("home"); });
+    var profBtn = view.querySelector("#btnProfile");
+    if (profBtn) profBtn.addEventListener("click", function () { SFX.click(); if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "partner" }); });
+    var wb = view.querySelector("#btnPartnerWardrobe");
+    if (wb) wb.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
+    var pworld = view.querySelector("#btnPartnerWorld");
+    if (pworld) pworld.addEventListener("click", function () { SFX.click(); App.openWorld(); });
+    view.querySelectorAll("[data-partner-id]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        SFX.click();
+        var id = b.getAttribute("data-partner-id");
+        if (S.setActiveDino) S.setActiveDino(id);
+        App.refreshHeader();
+        App.toast("🐾 已设为同行伙伴！");
+        renderPartner();
+      });
+    });
+    // 伙伴页保留抚摸/部位互动（原首页互动迁到这里）
     var box = view.querySelector("#homeDino");
     var lastTap = 0;
     var homeMount = Dino.mount(box, {
@@ -42782,10 +46456,7 @@
       onPart: function (part) {
         var now = Date.now();
         var msgs = { head: "嗷呜～", body: "咚咚！", tail: "啪！", legs: "咚！咚！", arms: "咔嚓！", egg: "笃笃笃…" };
-        if (stage === 0) {
-          App.toast("🥚 蛋里传来声音：再答对几道题，我就要破壳啦！");
-          return;
-        }
+        if (stage === 0) { App.toast("🥚 蛋里传来声音：再答对几道题，我就要破壳啦！"); return; }
         if (now - lastTap < 400) {
           var praise = ["好开心！", "再摸一下～", "嘻嘻！", "最喜欢你啦！", "摸摸头，真乖～"];
           App.toast(praise[D.rnd(0, praise.length - 1)]);
@@ -42799,13 +46470,6 @@
       }
     });
     updateRenderTag();
-
-    view.querySelectorAll("[data-go]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        SFX.click();
-        App.go(b.getAttribute("data-go"));
-      });
-    });
     App.refreshHeader();
   }
 

@@ -68,7 +68,7 @@
 
   var App = {
     go: function (tab) {
-      if (TABS.indexOf(tab) === -1) return;
+      if (TABS.indexOf(tab) === -1 && tab !== "partner") return;
       if (worldMode && !worldLaunching) { App.returnToWorld(); return; }
       curTab = tab;
       Battle.cleanup();
@@ -81,6 +81,7 @@
       if (window.Island && window.Island.exit) window.Island.exit();
       if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
       Dino.stopAll();
+      if (tab === "partner") { App.openPartner(); return; }
       // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
       var tabForBar = tab === "library" ? "academy" : tab;
       document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
@@ -93,6 +94,27 @@
       fn();
       worldSyncChrome();
       window.scrollTo(0, 0);
+    },
+
+    /* ---------- v175：伙伴 / 我的恐龙（原恐龙成长中心迁入） ---------- */
+    openPartner: function () {
+      Battle.cleanup();
+      if (window.Command && window.Command.cleanup) window.Command.cleanup();
+      if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
+      if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
+      if (window.Sandbox && window.Sandbox.stop) window.Sandbox.stop();
+      if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
+      if (window.Dungeon && window.Dungeon.exit) window.Dungeon.exit();
+      if (window.Island && window.Island.exit) window.Island.exit();
+      if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
+      Dino.stopAll();
+      if (worldMode) { worldMode = false; worldAtWorld = false; worldOverlay = false; worldLaunching = false; worldSyncChrome(); }
+      curTab = "partner";
+      var bar = document.getElementById("tabbar");
+      if (bar && bar.querySelectorAll) bar.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === "home"); });
+      renderPartner();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return true;
     },
 
     /* ---------- v159：恐龙大世界（唯一世界入口） ---------- */
@@ -172,6 +194,8 @@
     },
 
     _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
+    _homeInfo: function () { return homeInfo(); },
+    _openPartner: function () { return App.openPartner(); },
 
     toast: function (msg) {
       var t = document.getElementById("toast");
@@ -189,7 +213,7 @@
       var icons = ["🥚", "🐣", "🦖", "🤖", "🌟"];
       document.getElementById("brandEmoji").textContent = a ? (icons[S.shownStage(a)] || "🦖") : "🥚";
       var sub = document.querySelector(".brand-text small");
-      if (sub) sub.textContent = "写实恐龙 · 认字阅读 · 成长进化" + (st.godMode ? " · 🧪调试" : "");
+      if (sub) sub.textContent = "冒险家 · 恐龙生态 · 探索成长" + (st.godMode ? " · 🧪调试" : "");
     },
 
     starBurst: function () {
@@ -256,8 +280,9 @@
       var close = function () {
         document.getElementById("overlayRoot").innerHTML = "";
         /* v153：只有当前真的停在首页才重画首页；在小岛/大吃小/沙盒等子页面时关掉进化卡不能把人踢回首页 */
-        var hv = document.querySelector ? document.querySelector("#view .home-v144") : null;
+        var hv = document.querySelector ? document.querySelector("#view .home-v175, #view .home-v144") : null;
         if (curTab === "home" && hv) renderHome();
+        else if (curTab === "partner") renderPartner();
       };
       var b = document.getElementById("evoOk");
       if (b) b.addEventListener("click", close);
@@ -360,16 +385,122 @@
     return "你今天" + worst.n + "的正确率是 <b>" + worstP + "%</b>，再练一小会儿，恐龙会更强大。";
   }
 
+  /* ---------- v175：冒险家主页 + 伙伴页 ---------- */
+  function explorerSvg() {
+    return '<div class="explorer-art" id="homeExplorer" aria-hidden="true">' +
+      '<svg viewBox="0 0 160 170" role="img" aria-label="小小探险家">' +
+        '<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>' +
+        '<ellipse cx="123" cy="112" rx="23" ry="31" fill="#8a5a34"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="#a97548"/>' +
+        '<path d="M64 148 Q80 143 96 148 L99 158 Q80 164 61 158 Z" fill="#5c3f2a"/>' +
+        '<rect x="63" y="108" width="13" height="37" rx="6" fill="#566a4b"/><rect x="84" y="108" width="13" height="37" rx="6" fill="#566a4b"/>' +
+        '<rect x="60" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/><rect x="81" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/>' +
+        '<path d="M56 86 Q80 76 104 86 L108 124 Q80 135 52 124 Z" fill="#f4e8d0"/>' +
+        '<path d="M62 86 L62 123 Q76 128 80 128 L80 82 Z" fill="#c8a26a"/><path d="M98 86 L98 123 Q88 127 80 128 L80 82 Z" fill="#c8a26a"/>' +
+        '<path d="M52 124 Q80 136 108 124 L106 132 Q80 143 54 132 Z" fill="#a9854f"/>' +
+        '<path d="M54 88 Q36 98 32 120" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="32" cy="122" r="8" fill="#f2c69d"/>' +
+        '<path d="M106 88 Q124 96 128 112" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="128" cy="114" r="8" fill="#f2c69d"/>' +
+        '<circle cx="80" cy="57" r="30" fill="#f2c69d"/><path d="M52 52 Q54 26 80 25 Q106 26 108 52 Q96 43 80 43 Q64 43 52 52 Z" fill="#4a3323"/>' +
+        '<circle cx="69" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="91" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="70.3" cy="56.7" r="1.2" fill="#fff"/><circle cx="92.3" cy="56.7" r="1.2" fill="#fff"/>' +
+        '<ellipse cx="62" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/><ellipse cx="98" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/>' +
+        '<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+        '<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="#e8782f"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="#e8782f"/><path d="M122 105 L130 107 L127 113 Z" fill="#c95f22"/>' +
+        '<ellipse cx="80" cy="38" rx="42" ry="11" fill="#5f7d48"/><path d="M54 37 Q56 11 80 10 Q104 11 106 37 Z" fill="#5f7d48"/><path d="M54 34 Q80 42 106 34 L105 40 Q80 48 55 40 Z" fill="#6b4a2c"/>' +
+      "</svg></div>";
+  }
+  function seasonMetaOf(name) {
+    var map = { "春": ["🌱", "spring"], "夏": ["☀️", "summer"], "秋": ["🍂", "autumn"], "冬": ["❄️", "winter"] };
+    return map[String(name || "春").replace(/季$/, "")] || ["🌱", "spring"];
+  }
+  function weatherMetaOf(type) {
+    var t = String(type || "sunny").toLowerCase();
+    if (t === "rain" || t === "rainy") return ["🌧️", "雨", "rain"];
+    if (t === "snow" || t === "snowy") return ["❄️", "雪", "snow"];
+    if (t === "fog" || t === "foggy") return ["🌫️", "雾", "fog"];
+    return ["☀️", "晴", "sunny"];
+  }
+  function homeInfo() {
+    var st = S.state || {};
+    var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+    var C = window.SandboxCore;
+    var eco = sb && sb.eco ? sb.eco : null, clock = null, sm = null;
+    if (sb && C) {
+      try { if (typeof C.ensureEco === "function") { var er = C.ensureEco(sb, Date.now()); var e2 = er && er.eco ? er.eco : (er && er.v ? er : sb.eco); if (e2 && e2 !== sb.eco) sb.eco = e2; eco = sb.eco || e2 || eco; } } catch (e0) {}
+      try { if (typeof C.applyOfflineEco === "function") C.applyOfflineEco(sb, Date.now()); } catch (eOff) {}
+      try { if (typeof C.ecoClock === "function") clock = C.ecoClock(sb, Date.now()); } catch (e1) {}
+      try { if (typeof C.explorationSummary === "function") sm = C.explorationSummary(sb); } catch (e2) {}
+    }
+    var seasons = ["春", "夏", "秋", "冬"];
+    var day = 0, timeMs = 0, seasonIndex = 0, dayInSeason = 1, dayPhase = "上午", weatherType = "sunny", regionId = "forest";
+    if (eco) {
+      if (isFinite(eco.day)) day = Number(eco.day);
+      else if (isFinite(eco.timeMs)) day = Math.floor(Number(eco.timeMs) / (8 * 60 * 1000));
+      timeMs = isFinite(eco.timeMs) ? Number(eco.timeMs) : 0;
+      if (isFinite(eco.seasonIndex)) seasonIndex = Number(eco.seasonIndex);
+    }
+    dayInSeason = (day % 5) + 1; seasonIndex = Math.floor(day / 5) % 4;
+    var seasonName = seasons[seasonIndex] || "春";
+    if (clock) {
+      var sRaw = clock.seasonName || clock.season || (clock.seasonId != null ? ({spring:"春",summer:"夏",autumn:"秋",winter:"冬"})[clock.seasonId] : "");
+      if (sRaw) seasonName = String(sRaw).replace(/季$/, "");
+      if (clock.dayOfSeason != null && isFinite(clock.dayOfSeason)) dayInSeason = Number(clock.dayOfSeason);
+      else if (clock.dayInSeason != null && isFinite(clock.dayInSeason)) dayInSeason = Number(clock.dayInSeason) + 1;
+      else if (clock.day != null && isFinite(clock.day)) dayInSeason = (Number(clock.day) % 5) + 1;
+      if (clock.dayPhase) dayPhase = String(clock.dayPhase);
+      else if (clock.timeOfDay) dayPhase = String(clock.timeOfDay);
+      if (clock.seasonIndex != null && isFinite(clock.seasonIndex)) seasonIndex = Number(clock.seasonIndex);
+      if (clock.regionId) regionId = clock.regionId;
+      if (clock.weather && typeof clock.weather === "object" && clock.weather.type) weatherType = clock.weather.type;
+    }
+    if (sb && C && typeof C.zoneOf === "function") { try { var z0 = C.zoneOf(Number(sb.px) || 0, Number(sb.pz) || 0); if (z0) regionId = z0; } catch (e3) {} }
+    if (weatherType === "sunny" && eco && eco.weather) {
+      var w = eco.weather[regionId] || eco.weather[Object.keys(eco.weather)[0]];
+      if (typeof w === "string") weatherType = w; else if (w && w.type) weatherType = w.type;
+    }
+    var wMeta = weatherMetaOf(weatherType), sMeta = seasonMetaOf(seasonName);
+    var regions = (C && C.REGIONS) || [];
+    var regObj = null;
+    for (var ri = 0; ri < regions.length; ri++) if (regions[ri].id === regionId) { regObj = regions[ri]; break; }
+    var regionName = regObj ? regObj.name : (regionId === "forest" ? "森林" : regionId);
+    var regionIcon = regObj ? (regObj.icon || "🌲") : "🌲";
+    var landAll = (C && C.LANDMARKS) || [];
+    var dm = (sb && sb.seen && sb.seen.landmarks) || {};
+    var lmFound = 0, recentName = "";
+    for (var li = 0; li < landAll.length; li++) if (dm[landAll[li].id]) { lmFound++; recentName = landAll[li].name || landAll[li].id; }
+    if (!landAll.length) Object.keys(dm).forEach(function (k) { if (dm[k]) lmFound++; });
+    var stamps = (sb && sb.seen && sb.seen.zoneStamps) || {};
+    var stampN = Object.keys(stamps).length;
+    if (sm && sm.zonesStamped != null) stampN = Math.max(stampN, sm.zonesStamped);
+    var chests = (sb && sb.seen && sb.seen.chests) || {};
+    var chestN = 0; Object.keys(chests).forEach(function (k) { if (chests[k] && chests[k].opened) chestN++; });
+    var pct = (sm && sm.pct != null) ? sm.pct : 0;
+    var tracked = null, tr = sb && sb.seen && sb.seen.tracked;
+    if (tr && tr.kind && tr.id != null) {
+      var defs = tr.kind === "landmark" ? ((C && C.LANDMARKS) || []) : (tr.kind === "chest" ? ((C && C.CHESTS) || []) : ((C && C.LOOKOUTS) || []));
+      var nm = tr.id, tx = null, tz = null;
+      for (var ti = 0; ti < defs.length; ti++) if (String(defs[ti].id) === String(tr.id)) { nm = defs[ti].name || nm; tx = defs[ti].x; tz = defs[ti].z; break; }
+      tracked = { kind: tr.kind, id: tr.id, name: nm, x: tx, z: tz };
+    }
+    var active = S.getActive ? S.getActive() : null;
+    var pSpec = active ? (D.SPECIES[active.id] || {}) : {};
+    return {
+      name: "小小探险家", seasonName: seasonName, seasonIcon: sMeta[0], seasonKey: sMeta[1], seasonIndex: seasonIndex,
+      day: day, dayInSeason: dayInSeason, year: clock && clock.year != null ? clock.year : (Math.floor(day / 20) + 1),
+      dayPhase: dayPhase, timeOfDay: (clock && clock.timeOfDay) || dayPhase, clockText: (clock && (clock.clockText || clock.timeText)) || "",
+      weatherType: wMeta[2], weatherIcon: wMeta[0], weatherName: wMeta[1], weatherSummary: wMeta[0] + " " + wMeta[1],
+      regionId: regionId, regionName: regionName, regionIcon: regionIcon,
+      explore: { pct: pct, landmarksFound: lmFound, landmarksTotal: landAll.length || 9, stamps: stampN, zonesTotal: (C && C.REGIONS) ? C.REGIONS.length : 9, chests: chestN, chestsTotal: (C && C.CHESTS) ? C.CHESTS.length : 8 },
+      tracked: tracked, recentFind: recentName,
+      partner: active ? { id: active.id, name: active.nick || pSpec.name || active.id, speciesName: pSpec.name || active.id, stageName: D.stageName ? D.stageName(active.stage || 0) : "" } : null
+    };
+  }
+
   function renderHome() {
     var st = S.state;
     var d = S.getActive();
-    var spec = D.SPECIES[d.id];
-    var stage = d.stage;
-    var childGrade = st.gradeLevel || 1;
-    var stageBadge = '<span class="stage-badge s' + stage + '">' + stageInfo(stage).icon + " " + stageInfo(stage).name + "</span>";
-    // 装备够多 → 战甲形态标记（外观确实变了）
+    var spec = D.SPECIES[d.id] || {};
+    var info = homeInfo();
     var eqCount = Object.keys(d.equip || {}).length;
-    /* v150：三组入口（3D 探险常驻，学本领/一起玩折叠；家长隐藏全部入口时整组不渲染） */
+    /* 经典玩法入口（v150 三组，保留全部旧 id；v175 移到探索家首屏下方，不再以恐龙为主角） */
     var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
       T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
       T("btnSandbox", "🏝️", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
@@ -385,43 +516,43 @@
       T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
       T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
       T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
-    var topRarity = 0;
-    Object.keys(d.equip || {}).forEach(function (slot) {
-      var it = D.gearById && D.gearById(d.equip[slot]);
-      if (it && it.tier > topRarity) topRarity = it.tier;
-    });
-    if (eqCount >= 2 || topRarity >= 3) {
-      stageBadge += ' <span class="stage-badge s3" style="border-color:#e8a25a;color:#b2530b">🛡 战甲形态</span>';
-    }
-
+    var ic = info.tracked ? ("🎯 追踪：" + esc(info.tracked.name) + " · 在「大世界」里看方向") : (info.recentFind ? ("✨ 最近发现：" + esc(info.recentFind)) : "✨ 还没有发现地标，去大世界逛逛吧");
+    var clockChip = info.seasonIcon + " " + info.seasonName + " · 第 " + info.dayInSeason + " 日 · " + info.dayPhase + " · " + info.weatherIcon + " " + info.weatherName;
     var view = document.getElementById("view");
     view.innerHTML =
-      '<div class="view home-v144">' +
-      '<div class="card home-hero" style="text-align:center">' +
-        '<div class="hero-kicker">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
-        '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
-        stageBadge +
-        growthRoad(stage, d.xp) +
-        '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
-        '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
-        renderTag() +
+      '<div class="view home-v175">' +
+      '<div class="card explorer-hero">' +
+        '<div class="explorer-top">' +
+          explorerSvg() +
+          '<div class="explorer-main">' +
+            '<div class="hero-kicker">我的冒险家</div>' +
+            '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
+            '<div class="explorer-role">恐龙世界的探索者 · 自由选择想去的方向</div>' +
+            '<div class="eco-chips" id="homeEcoClock" aria-label="当前季节与天气">' +
+              '<span class="eco-chip season">' + esc(clockChip) + '</span>' +
+              '<span class="eco-chip region">' + esc((info.regionIcon || "") + " " + info.regionName) + '</span>' +
+            '</div>' +
+          '</div>' +
         '</div>' +
-
-      /* v159：唯一世界主入口，放在英雄卡下方最靠前；旧入口全部保留为经典模式 */
-      '<div class="card world-cta-card">' +
+        '<div class="explorer-progress" id="homeExploreInfo">' +
+          '<div class="ep-row"><span>🧭 大世界探索</span><b>' + (info.explore.pct || 0) + '%</b></div>' +
+          '<div class="ep-bar"><i style="width:' + Math.max(0, Math.min(100, info.explore.pct || 0)) + '%"></i></div>' +
+          '<div class="ep-sub">发现 ' + info.explore.landmarksFound + '/' + info.explore.landmarksTotal + ' 地标 · 区域印章 ' + info.explore.stamps + '/' + info.explore.zonesTotal + ' · 宝箱 ' + info.explore.chests + '/' + info.explore.chestsTotal + '</div>' +
+          '<div class="ep-target">' + ic + '</div>' +
+        '</div>' +
         '<button class="world-cta-btn" id="btnWorld" type="button" aria-label="🌍 进入大世界：一个世界，探索、建造和所有玩法">' +
           '<span class="wc-ico">🌍</span>' +
-          '<span class="wc-txt"><b>进入大世界</b><small>一个世界 · 探索 / 建造 / 所有玩法</small></span>' +
+          '<span class="wc-txt"><b>进入大世界</b><small>探索 9 区 · 观察生态 · 采集建造 · 玩法秘境</small></span>' +
           '<span class="wc-arrow">→</span>' +
         '</button>' +
+        '<div class="explorer-actions">' +
+          '<button class="btn ghost explorer-btn" id="btnPartner" type="button">🧑‍🤝‍🧑 伙伴 / 我的恐龙<small>成长 · 装扮 · 档案</small></button>' +
+          '<button class="btn ghost explorer-btn" id="btnClassic" type="button">📚 经典玩法<small>故事 · 数学 · 阅读 · 一起玩</small></button>' +
+        '</div>' +
       '</div>' +
-      '<div class="world-legacy-title">经典模式 · 备用入口</div>' +
 
-      // v93：讲台放在恐龙卡下面第一眼 —— 它是「输入 → 提炼 → 发现漏洞 → 再输入」这一圈的出口，
-      // 藏在第二组里就等于没有（常用功能要首页直达）
-      T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " +
-        (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
-      // v150：入口分三组——3D 探险常驻；学本领/一起玩折叠，首页不再是一长串 15 个方块
+      '<div class="world-legacy-title" id="classicPlay">经典玩法 · 学习与游戏</div>' +
+      T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " + (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
       '<div class="section-title">🎮 玩什么</div>' +
       (g3d ? '<div class="tile-group-title"><span class="tgt-main">3D 探险</span><span class="tgt-note">转着看 · 走着玩</span></div>' +
         '<div class="tile-grid">' + g3d + "</div>" : "") +
@@ -431,7 +562,6 @@
       (gFun ? '<details class="tile-fold">' +
         '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
         '<div class="tile-grid">' + gFun + "</div></details>" : "") +
-
       '<div class="section-title">🌱 今日成长</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="dash-grid">' +
@@ -442,96 +572,126 @@
         '<div class="mastery-list">' + domainRows() + "</div>" +
         '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
       "</div>" +
-
       '<div class="growth-feed">' + feedHTML() + "</div>" +
       "</div>";
 
     var worldBtn = view.querySelector("#btnWorld");
     if (worldBtn) worldBtn.addEventListener("click", function () { SFX.click(); App.openWorld(); });
+    var partnerBtn = view.querySelector("#btnPartner");
+    if (partnerBtn) partnerBtn.addEventListener("click", function () { SFX.click(); App.openPartner(); });
+    var classicBtn = view.querySelector("#btnClassic");
+    if (classicBtn) classicBtn.addEventListener("click", function () {
+      SFX.click();
+      var el = document.getElementById("classicPlay");
+      if (el && el.scrollIntoView) { try { el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { el.scrollIntoView(); } }
+    });
     var islBtn = view.querySelector("#btnIsland");
     if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
     var fwBtn2 = view.querySelector("#btnFoodWeb");
-    if (fwBtn2) fwBtn2.addEventListener("click", function () {
-      SFX.click();
-      if (window.FoodWeb) window.FoodWeb.render();
-    });
+    if (fwBtn2) fwBtn2.addEventListener("click", function () { SFX.click(); if (window.FoodWeb) window.FoodWeb.render(); });
     var egBtn = view.querySelector("#btnEatGame");
-    if (egBtn) egBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.EatGame) window.EatGame.list();
-    });
+    if (egBtn) egBtn.addEventListener("click", function () { SFX.click(); if (window.EatGame) window.EatGame.list(); });
     var tkBtn = view.querySelector("#btnTalk");
-    if (tkBtn) tkBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Express) window.Express.render();
-    });
+    if (tkBtn) tkBtn.addEventListener("click", function () { SFX.click(); if (window.Express) window.Express.render(); });
     var pkBtn = view.querySelector("#btnPlace");
-    if (pkBtn) pkBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Place) window.Place.render();
-    });
+    if (pkBtn) pkBtn.addEventListener("click", function () { SFX.click(); if (window.Place) window.Place.render(); });
     var stBtn = view.querySelector("#btnStory");
-    if (stBtn) stBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.StoryMath) window.StoryMath.render();
-    });
+    if (stBtn) stBtn.addEventListener("click", function () { SFX.click(); if (window.StoryMath) window.StoryMath.render(); });
     var cmBtn = view.querySelector("#btnCommand");
-    if (cmBtn) cmBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Command) window.Command.render();
-    });
+    if (cmBtn) cmBtn.addEventListener("click", function () { SFX.click(); if (window.Command) window.Command.render(); });
     var dtBtn = view.querySelector("#btnDetective");
-    if (dtBtn) dtBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Detective) window.Detective.render();
-    });
+    if (dtBtn) dtBtn.addEventListener("click", function () { SFX.click(); if (window.Detective) window.Detective.render(); });
     var nlBtn = view.querySelector("#btnNumLine");
-    if (nlBtn) nlBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.NumLine) window.NumLine.render();
-    });
+    if (nlBtn) nlBtn.addEventListener("click", function () { SFX.click(); if (window.NumLine) window.NumLine.render(); });
     var fsBtn = view.querySelector("#btnFossil");
-    if (fsBtn) fsBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Fossil) window.Fossil.render();
-    });
+    if (fsBtn) fsBtn.addEventListener("click", function () { SFX.click(); if (window.Fossil) window.Fossil.render(); });
     var olBtn = view.querySelector("#btnOlympic");
-    if (olBtn) olBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Olympic) window.Olympic.render();
-    });
+    if (olBtn) olBtn.addEventListener("click", function () { SFX.click(); if (window.Olympic) window.Olympic.render(); });
     var mzBtn = view.querySelector("#btnMaze");
-    if (mzBtn) mzBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.CodeMaze) window.CodeMaze.render();
-    });
+    if (mzBtn) mzBtn.addEventListener("click", function () { SFX.click(); if (window.CodeMaze) window.CodeMaze.render(); });
     var mpBtn = view.querySelector("#btnMonopoly");
-    if (mpBtn) mpBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Monopoly) window.Monopoly.render();
-    });
+    if (mpBtn) mpBtn.addEventListener("click", function () { SFX.click(); if (window.Monopoly) window.Monopoly.render(); });
     var gkBtn = view.querySelector("#btnGomoku");
-    if (gkBtn) gkBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Gomoku) window.Gomoku.render();
-    });
+    if (gkBtn) gkBtn.addEventListener("click", function () { SFX.click(); if (window.Gomoku) window.Gomoku.render(); });
     var sbBtn = view.querySelector("#btnSandbox");
-    if (sbBtn) sbBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Sandbox) window.Sandbox.render();
-    });
+    if (sbBtn) sbBtn.addEventListener("click", function () { SFX.click(); if (window.Sandbox) window.Sandbox.render(); });
     var wbBtn = view.querySelector("#btnWardrobe");
-    if (wbBtn) wbBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe();
+    if (wbBtn) wbBtn.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
+    view.querySelectorAll("[data-go]").forEach(function (b) {
+      b.addEventListener("click", function () { SFX.click(); App.go(b.getAttribute("data-go")); });
     });
-    var profBtn = view.querySelector("#btnProfile");
-    if (profBtn) profBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "home" });
-    });
+    App.refreshHeader();
+  }
 
-    // 五部位互动 + 抚摸（快速连点 = 开心跳跃 + 爱心）
+  function renderPartner() {
+    var st = S.state;
+    var d = S.getActive();
+    var spec = D.SPECIES[d.id] || {};
+    var stage = d.stage || 0;
+    var stageBadge = '<span class="stage-badge s' + stage + '">' + stageInfo(stage).icon + " " + stageInfo(stage).name + "</span>";
+    var eqCount = Object.keys(d.equip || {}).length;
+    var topRarity = 0;
+    Object.keys(d.equip || {}).forEach(function (slot) {
+      var it = D.gearById && D.gearById(d.equip[slot]);
+      if (it && it.tier > topRarity) topRarity = it.tier;
+    });
+    if (eqCount >= 2 || topRarity >= 3) stageBadge += ' <span class="stage-badge s3" style="border-color:#e8a25a;color:#b2530b">🛡 战甲形态</span>';
+    var dinos = (st.dinos && st.dinos.length) ? st.dinos : [d];
+    var rows = dinos.map(function (x) {
+      var sp = D.SPECIES[x.id] || {};
+      var active = x.id === d.id;
+      var stg = stageInfo(x.stage || 0);
+      return '<div class="partner-row' + (active ? " on" : "") + '"><span class="pr-ico">' + (stg.icon || "🦖") + '</span>' +
+        '<div class="pr-info"><b>' + esc(x.nick || sp.name || x.id) + '</b><small>' + esc(sp.name || x.id) + " · " + esc(stg.name) + " · " + (x.xp || 0) + ' XP</small></div>' +
+        (active ? '<span class="pr-now">当前同行</span>' : '<button type="button" class="btn ghost sm pr-use" data-partner-id="' + esc(x.id) + '">选为同行</button>') + "</div>";
+    }).join("");
+    var view = document.getElementById("view");
+    view.innerHTML =
+      '<div class="view partner-v175">' +
+      '<div class="card partner-head">' +
+        '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">← 回首页</button><h2>🧑‍🤝‍🧑 伙伴 / 我的恐龙</h2></div>' +
+        '<div class="sub">这里是你和恐龙伙伴的成长中心：抚摸、喂养、进化与属性都在这里。「同行伙伴」只在进入战斗/地下城时使用，首页不再摆恐龙数值。</div>' +
+      '</div>' +
+      '<div class="card home-hero partner-hero" style="text-align:center">' +
+        '<div class="hero-kicker">我的伙伴 · ' + (d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span> · " + esc(spec.name) : esc(spec.name)) + " · " + esc(D.TIERS[d.tier].name) + "</div>" +
+        '<div class="hit-target" id="homeDino" style="max-width:190px;margin:0 auto"></div>' +
+        stageBadge +
+        growthRoad(stage, d.xp) +
+        '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
+        '<div class="partner-hero-actions">' +
+          '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
+          '<button class="btn ghost sm" id="btnPartnerWardrobe" style="margin-top:8px">🧰 装扮（已穿 ' + eqCount + " / 7 件）</button>" +
+        "</div>" +
+        renderTag() +
+      "</div>" +
+      '<div class="card partner-team">' +
+        '<div class="section-title" style="margin-top:0">🐾 同行伙伴</div>' +
+        '<div class="sub" style="text-align:left">进入战斗 / 地下城 / 经典副本时，会用这里的当前同行伙伴。点下面可以把其他恐龙换为同行。</div>' +
+        '<div class="partner-list">' + rows + "</div>" +
+      "</div>" +
+      '<div class="card partner-quick">' +
+        '<button class="btn ghost block" id="btnPartnerWorld">🌍 去大世界</button>' +
+      "</div>" +
+      "</div>";
+    var back = view.querySelector("#btnPartnerBack");
+    if (back) back.addEventListener("click", function () { SFX.click(); App.go("home"); });
+    var profBtn = view.querySelector("#btnProfile");
+    if (profBtn) profBtn.addEventListener("click", function () { SFX.click(); if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "partner" }); });
+    var wb = view.querySelector("#btnPartnerWardrobe");
+    if (wb) wb.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
+    var pworld = view.querySelector("#btnPartnerWorld");
+    if (pworld) pworld.addEventListener("click", function () { SFX.click(); App.openWorld(); });
+    view.querySelectorAll("[data-partner-id]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        SFX.click();
+        var id = b.getAttribute("data-partner-id");
+        if (S.setActiveDino) S.setActiveDino(id);
+        App.refreshHeader();
+        App.toast("🐾 已设为同行伙伴！");
+        renderPartner();
+      });
+    });
+    // 伙伴页保留抚摸/部位互动（原首页互动迁到这里）
     var box = view.querySelector("#homeDino");
     var lastTap = 0;
     var homeMount = Dino.mount(box, {
@@ -539,10 +699,7 @@
       onPart: function (part) {
         var now = Date.now();
         var msgs = { head: "嗷呜～", body: "咚咚！", tail: "啪！", legs: "咚！咚！", arms: "咔嚓！", egg: "笃笃笃…" };
-        if (stage === 0) {
-          App.toast("🥚 蛋里传来声音：再答对几道题，我就要破壳啦！");
-          return;
-        }
+        if (stage === 0) { App.toast("🥚 蛋里传来声音：再答对几道题，我就要破壳啦！"); return; }
         if (now - lastTap < 400) {
           var praise = ["好开心！", "再摸一下～", "嘻嘻！", "最喜欢你啦！", "摸摸头，真乖～"];
           App.toast(praise[D.rnd(0, praise.length - 1)]);
@@ -556,13 +713,6 @@
       }
     });
     updateRenderTag();
-
-    view.querySelectorAll("[data-go]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        SFX.click();
-        App.go(b.getAttribute("data-go"));
-      });
-    });
     App.refreshHeader();
   }
 

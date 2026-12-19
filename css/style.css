@@ -4076,3 +4076,213 @@ body.world-subgame .cm-view .cm-actions{bottom:calc(10px + env(safe-area-inset-b
 /* v174b：地图容器去掉实体边框改用内阴影，避免 canvas 100% 宽高各差 1px 边框导致 2px 椭圆 */
 .sb-map-canvas-wrap{border:0!important;box-shadow:inset 0 0 0 1px #cfe0f5}
 .sb-map-canvas-wrap canvas{aspect-ratio:1/1}
+
+/* ===== v175：冒险家主页 / 伙伴页 / 生态观察 / 小问号 / 天气氛围 ===== */
+.home-v175 .explorer-hero{position:relative;overflow:hidden;background:linear-gradient(160deg,#fff8e8 0%,#eef7e6 55%,#e8f2fb 100%);border:1.5px solid #e0d3b4;text-align:left}
+.home-v175 .explorer-hero::before{content:"";position:absolute;right:-20px;top:-24px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(255,224,140,.5),rgba(255,224,140,0) 70%);pointer-events:none}
+.explorer-top{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+.explorer-art{flex:0 0 112px;width:112px;height:120px;display:flex;align-items:flex-end;justify-content:center}
+.explorer-art svg{width:100%;height:100%;display:block;animation:explorerBob 3.4s ease-in-out infinite;filter:drop-shadow(0 4px 6px rgba(60,45,20,.14))}
+@keyframes explorerBob{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-4px) rotate(.6deg)}}
+.explorer-main{flex:1;min-width:0}
+.explorer-main .hero-kicker{margin-bottom:2px}
+.explorer-name{font-size:21px;line-height:1.2;margin:0 0 2px;color:#22313e;letter-spacing:.5px}
+.explorer-role{font-size:12px;color:#5f5140;line-height:1.4}
+.explorer-main .eco-chips{margin-top:6px}
+.eco-chips{display:flex;flex-wrap:wrap;gap:4px}
+.eco-chip{display:inline-flex;align-items:center;font-size:12px;font-weight:800;background:#eef6ff;border:1px solid #b9d4ef;border-radius:999px;padding:2px 8px;color:#173f75;line-height:1.35;white-space:nowrap}
+.eco-chip.season{background:#eef9f0;border-color:#a9d8bd;color:#1a5a3a}
+.explorer-progress{margin:8px 0 6px;background:rgba(255,253,248,.86);border:1px solid #e4dccb;border-radius:13px;padding:7px 9px;position:relative;z-index:1}
+.ep-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:900;color:#33434f}
+.ep-row b{color:#1e6b43;font-size:14px}
+.ep-bar{height:8px;background:#e8dfca;border-radius:999px;overflow:hidden;margin:4px 0}
+.ep-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#57c784,#1f7a47);transition:width .3s ease}
+.ep-sub{font-size:12px;font-weight:800;color:#4a5a65;line-height:1.45}
+.ep-target{font-size:12px;font-weight:700;color:#6b5a3a;line-height:1.45;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.explorer-hero .world-cta-btn{width:100%;min-height:52px;margin:4px 0 6px;position:relative;z-index:1}
+.explorer-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:relative;z-index:1}
+.explorer-btn{min-height:54px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:13px!important;font-weight:900;line-height:1.25!important;padding:6px 8px!important;white-space:normal!important;text-align:center}
+.explorer-btn small{display:block;font-size:12px;font-weight:700;color:#5f5140;line-height:1.3}
+.home-v175 .world-legacy-title{margin-top:12px}
+@media (max-width:400px){
+  .explorer-top{gap:8px}
+  .explorer-art{flex-basis:88px;width:88px;height:96px}
+  .explorer-name{font-size:18px}
+  .explorer-role{font-size:12px}
+  .eco-chip{font-size:12px;padding:2px 6px}
+  .explorer-btn{min-height:52px!important;font-size:12px!important;padding:5px 5px!important}
+  .explorer-btn small{font-size:12px}
+  .explorer-hero{padding:9px 10px}
+}
+/* 伙伴页 */
+.partner-head-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.partner-head-row h2{margin:0;font-size:19px;color:#22313e;line-height:1.25}
+.partner-head .sub{text-align:left;margin-top:4px}
+.partner-hero-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:4px}
+.partner-hero-actions .btn{min-height:44px}
+.partner-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.partner-row{display:flex;align-items:center;gap:8px;border:1px solid #e4ddcd;border-radius:12px;padding:6px 8px;background:#fffdf8}
+.partner-row.on{border-color:#8cc9a2;background:#f2fbf6}
+.pr-ico{font-size:24px;line-height:1;flex:0 0 auto}
+.pr-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pr-info b{font-size:13.5px;color:#22313e;line-height:1.3}
+.pr-info small{font-size:12px;color:#5f5140;line-height:1.35}
+.pr-now{font-size:12px;font-weight:900;color:#1e6b43;white-space:nowrap;flex:0 0 auto}
+.pr-use{min-height:44px!important;font-size:12px!important;padding:4px 9px!important;flex:0 0 auto}
+.partner-quick{margin-top:8px}
+.partner-quick .btn{min-height:44px}
+@media (max-width:400px){
+  .partner-head-row h2{font-size:17px}
+  .pr-info b{font-size:13px}
+}
+/* 大世界生态 HUD / 小问号 */
+.sb3d-ecowrap{position:absolute;left:8px;top:150px;z-index:11;display:flex;align-items:center;gap:5px;max-width:calc(100% - 98px);pointer-events:none}
+.sb3d-ecobar,.sb3d-askbtn{pointer-events:auto;min-height:44px;font-family:inherit;font-size:12px;font-weight:900;line-height:1.2;cursor:pointer;touch-action:manipulation}
+.sb3d-ecobar{max-width:206px;padding:3px 9px;border-radius:999px;border:1.5px solid rgba(255,250,238,.86);background:rgba(34,50,38,.8);color:#f4ffe9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(20,35,20,.24)}
+.sb3d-ecobar:active{transform:scale(.97)}
+.sb3d-askbtn{min-width:44px;padding:3px 9px;border-radius:999px;border:1.5px solid #e0ae55;background:#fff4d6;color:#6a4210;white-space:nowrap;box-shadow:0 2px 8px rgba(60,45,10,.2)}
+.sb3d-askbtn:active{transform:scale(.96)}
+@media (max-width:400px){
+  .sb3d-ecowrap{left:8px;top:146px;gap:4px;max-width:calc(100% - 94px)}
+  .sb3d-ecobar{max-width:186px;padding:3px 7px;font-size:12px}
+  .sb3d-askbtn{padding:3px 7px;font-size:12px}
+}
+/* 追踪/坐骑提示与顶部提示错开 */
+.sb3d-tracker{top:auto;bottom:38px}
+.sb3d-mounthint{top:44px;bottom:auto}
+@media (max-width:400px){.sb3d-tracker{bottom:34px}.sb3d-mounthint{top:42px;bottom:auto}}
+/* 天气与昼夜轻量氛围 */
+.sb3d-dayveil{position:absolute;inset:0;z-index:3;pointer-events:none;transition:background .6s ease}
+.sb3d-dayveil.p-day{background:transparent}
+.sb3d-dayveil.p-dusk{background:linear-gradient(180deg,rgba(255,170,90,.15),rgba(120,70,100,.12))}
+.sb3d-dayveil.p-night{background:linear-gradient(180deg,rgba(12,22,48,.42),rgba(20,30,60,.24))}
+.sb3d-envfx{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.sb3d-envfx.w-rain::before{content:"";position:absolute;inset:-25%;background:repeating-linear-gradient(105deg,rgba(210,235,255,0) 0 15px,rgba(210,235,255,.36) 15px 17px,rgba(210,235,255,0) 17px 32px);animation:sbRain .7s linear infinite;opacity:.55}
+.sb3d-envfx.w-snow::before,.sb3d-envfx.w-snow::after{content:"";position:absolute;inset:-25%;background-image:radial-gradient(circle,rgba(255,255,255,.95) 1.7px,rgba(255,255,255,0) 2.4px);background-size:42px 42px;animation:sbSnow 7s linear infinite;opacity:.78}
+.sb3d-envfx.w-snow::after{background-size:62px 62px;opacity:.55;animation-duration:11s;animation-direction:reverse}
+.sb3d-envfx.w-fog{background:linear-gradient(180deg,rgba(220,230,235,.28),rgba(220,230,235,.1))}
+.sb3d-envfx.w-sunny::after{content:"";position:absolute;right:-18%;top:-22%;width:62%;height:70%;background:radial-gradient(circle,rgba(255,246,196,.28),rgba(255,246,196,0) 68%);pointer-events:none}
+.sb3d-envfx.s-winter{filter:saturate(.9)}
+@keyframes sbRain{0%{background-position:0 0}100%{background-position:-120px 340px}}
+@keyframes sbSnow{0%{background-position:0 0}100%{background-position:70px 420px}}
+/* 生态观察面板 */
+.sb-eco-overlay{position:fixed;inset:0;z-index:140;background:rgba(18,34,28,.6);display:flex;align-items:center;justify-content:center;padding:10px;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sb-eco-panel{width:92vw;max-width:560px;max-height:86vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fffdf8;border:1px solid #d8cfba;border-radius:18px;box-shadow:0 12px 36px rgba(20,30,20,.4);padding:8px;display:flex;flex-direction:column;gap:6px}
+.sb-eco-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:0 0 auto}
+.sb-eco-head b{font-size:16px;color:#22313e;white-space:nowrap}
+.sb-eco-clock{flex:1;min-width:120px;font-size:12px;font-weight:800;color:#1e6b43;line-height:1.35}
+#sbEcoClose{min-height:44px;padding:4px 12px;border-radius:11px;border:1px solid #d8d0be;background:#fff;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;flex:0 0 auto}
+.sb-eco-now{background:#f7f3e9;border:1px solid #e4dccb;border-radius:13px;padding:7px 8px;display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.eco-now-row{display:flex;flex-wrap:wrap;gap:4px}
+.eco-speed{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.eco-speed-btn{min-height:44px;min-width:44px;padding:3px 9px;border-radius:11px;border:1.5px solid #d8cfba;background:#fffdf8;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;touch-action:manipulation}
+.eco-speed-btn.on{background:#e8f6ee;border-color:#8cc9a2;color:#1e6b43}
+.eco-speed-btn:active{transform:scale(.97)}
+.eco-box-title{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:900;color:#22313e;line-height:1.35}
+.eco-box-title small{font-size:12px;font-weight:800;color:#5f5140}
+.eco-stages{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.eco-stage-chip{font-size:12px;font-weight:800;padding:2px 7px;border-radius:999px;background:#e8f6ee;color:#1e6b43;line-height:1.35;white-space:nowrap}
+.eco-stage-chip.s4{background:#f3e8dc;color:#7a4a0b}
+.eco-stage-chip.s3{background:#ffeff5;color:#9a3a5f}
+.eco-desc{font-size:12px;color:#57666f;line-height:1.45;margin-top:2px}
+.eco-herd-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;line-height:1.4;padding:3px 0;border-top:1px dashed #e3dac7}
+.eco-herd-row:first-of-type{border-top:0}
+.eco-herd-row b{color:#22313e;font-size:12.5px}
+.eh-juv{font-size:12px;font-weight:800;color:#9a5700;background:#fff2c8;border-radius:999px;padding:1px 6px}
+.eh-state{font-size:12px;color:#57666f;font-weight:700}
+.sb-eco-section-title{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:900;color:#22313e;line-height:1.35;margin-top:2px}
+.sb-eco-section-title small{font-size:12px;color:#1e6b43;font-weight:900}
+.sb-eco-tasks{display:flex;flex-direction:column;gap:5px}
+.sb-obs-card{border:1px solid #e3dac7;border-radius:12px;background:#fff;overflow:hidden;flex:0 0 auto}
+.sb-obs-card.done{border-color:#a9d8bd;background:#f8fdf9}
+.sb-obs-card.open{border-color:#8cc9a2}
+.sb-obs-toggle{width:100%;min-height:44px;display:flex;align-items:center;gap:6px;padding:5px 8px;border:0;background:transparent;font-family:inherit;font-size:13px;font-weight:900;color:#22313e;text-align:left;cursor:pointer;line-height:1.35;touch-action:manipulation}
+.obs-title{flex:1;min-width:0}
+.obs-status{font-size:12px;font-weight:900;color:#1e6b43;white-space:nowrap;flex:0 0 auto}
+.sb-obs-card:not(.done) .obs-status{color:#8a5a12}
+.obs-caret{font-size:14px;color:#5f5140;flex:0 0 auto;width:14px;text-align:center}
+.sb-obs-body{padding:5px 8px 9px;border-top:1px dashed #e3dac7;display:flex;flex-direction:column;gap:7px}
+.obs-step{font-size:12.5px;color:#33434f;line-height:1.45}
+.obs-step>b{display:block;font-size:12.5px;color:#22313e;margin-bottom:2px}
+.obs-prompt{font-weight:800;color:#22313e;line-height:1.4}
+.obs-hint{font-size:12px;color:#5f5140;line-height:1.4;margin-top:3px}
+.sb-obs-opts{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.sb-obs-opt{min-height:44px;padding:4px 8px;border-radius:11px;border:1.5px solid #d8cfba;background:#fffdf8;font-family:inherit;font-size:12px;font-weight:800;color:#33434f;cursor:pointer;text-align:left;line-height:1.3;touch-action:manipulation}
+.sb-obs-opt.on{background:#e8f6ee;border-color:#8cc9a2;color:#1e6b43}
+.sb-obs-observe{font-size:12.5px;font-weight:800;color:#1a5a3a;background:#eef9f2;border:1px solid #b8dfc8;border-radius:10px;padding:5px 7px;line-height:1.45}
+.sb-obs-note{width:100%;box-sizing:border-box;border:1.5px solid #d8cfba;border-radius:10px;padding:6px 8px;font-family:inherit;font-size:12.5px;color:#22313e;resize:vertical;margin-top:4px;min-height:46px;line-height:1.4}
+.obs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.sb-obs-save{min-height:44px;padding:4px 12px;border-radius:11px;border:1.5px solid #17663a;background:#1f7a47;color:#fff;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.sb-obs-save:active{transform:scale(.97)}
+.obs-concept{flex:1;min-width:150px;font-size:12px;color:#57666f;line-height:1.4}
+.sb-eco-foot{font-size:12px;color:#57666f;line-height:1.45;flex:0 0 auto}
+/* 小问号 */
+.sb-ask-overlay{position:fixed;inset:0;z-index:145;background:rgba(18,34,28,.55);display:flex;align-items:center;justify-content:center;padding:10px;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sb-ask-panel{width:92vw;max-width:460px;max-height:82vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fffdf8;border:1px solid #d8cfba;border-radius:18px;box-shadow:0 12px 36px rgba(20,30,20,.4);padding:10px;display:flex;flex-direction:column;gap:8px}
+.sb-ask-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sb-ask-head b{font-size:16px;color:#22313e;white-space:nowrap}
+.sb-ask-ctx{flex:1;min-width:110px;font-size:12.5px;font-weight:800;color:#1e6b43;line-height:1.35}
+#sbAskClose{min-height:44px;padding:4px 12px;border-radius:11px;border:1px solid #d8d0be;background:#fff;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;flex:0 0 auto}
+.sb-ask-dirs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.sb-ask-dir{min-height:44px;padding:4px 2px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;font-family:inherit;font-size:12px;font-weight:900;color:#33434f;cursor:pointer;line-height:1.25;text-align:center;touch-action:manipulation}
+.sb-ask-dir.on{background:#e8f6ee;border-color:#8cc9a2;color:#1e6b43}
+.sb-ask-dir:active{transform:scale(.96)}
+.sb-ask-answer{background:#f4f9ef;border:1.5px solid #b8d9be;border-radius:12px;padding:10px;font-size:14px;line-height:1.65;color:#22313e;font-weight:700;min-height:76px}
+.sb-ask-foot{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.sb-ask-speak{min-height:44px;padding:4px 12px;border-radius:12px;border:1.5px solid #17663a;background:#1f7a47;color:#fff;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;flex:0 0 auto;touch-action:manipulation}
+.sb-ask-speak:active{transform:scale(.97)}
+.sb-ask-note{flex:1;min-width:140px;font-size:12px;color:#5f5140;line-height:1.35}
+@media (max-width:400px){
+  .sb-eco-panel{padding:7px}
+  .sb-eco-head b{font-size:15px}
+  .sb-ask-panel{padding:8px}
+  .sb-ask-dirs{gap:4px}
+  .sb-ask-answer{font-size:13.5px;padding:8px}
+}
+@media (prefers-reduced-motion: reduce){
+  .explorer-art svg{animation:none}
+  .sb3d-envfx::before,.sb3d-envfx::after{animation:none!important}
+  .sb3d-dayveil{transition:none}
+}
+
+.world-cta-btn{font-size:12px}
+
+/* ===== v175b：追踪条不压操作键 / 生态时间条两行完整区域 / 观察任务需输入·可跳过·按当前区域 / 附近草群 ===== */
+/* 追踪条移到顶部中央安全区：小地图/血条/生态条下方，坐骑提示下方，右侧按钮左侧，避开底部摇杆/跳/互动/升降键 */
+/* 宽屏：追踪条放在底部操作键上方安全区（bottom:138 高于跳/互动/升降键，左右不碰摇杆/侧键/血条/生态条） */
+.sb3d-tracker{top:auto!important;bottom:138px!important;left:calc(50% + 20px);transform:translateX(-50%);max-width:calc(100% - 172px);z-index:12}
+.sb3d-alert:not([hidden]) ~ .sb3d-tracker{top:auto!important;bottom:138px!important}
+.sb3d-alert:not([hidden]) ~ .sb3d-hint{top:56px}
+#sbJump .ico,#sbJump .txt{pointer-events:none}
+/* 窄屏（≤400，375×667 视口高约 327）：追踪条放顶部中央安全区，避开生态条与底部操作键 */
+@media (max-width:400px){
+  .sb3d-tracker{top:68px!important;bottom:auto!important;left:calc(50% + 20px);max-width:calc(100% - 164px);font-size:12px;padding:2px 8px}
+  .sb3d-alert:not([hidden]) ~ .sb3d-tracker{top:96px!important;bottom:auto!important}
+}
+/* 生态时间条：两行，第一行季节/第几日/昼夜/天气，第二行完整当前区域（不用省略号） */
+.sb3d-ecowrap{align-items:flex-start}
+.sb3d-ecobar{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;max-width:214px;min-height:44px;padding:2px 10px;border-radius:14px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;text-align:left}
+.ecobar-l1,.ecobar-l2{display:block;white-space:normal;word-break:keep-all}
+.ecobar-l1{font-weight:900}
+.ecobar-l2{font-weight:800;color:#d8f3c8}
+@media (max-width:400px){
+  .sb3d-ecowrap{left:8px;top:156px;gap:5px;max-width:calc(100% - 16px);align-items:flex-start}
+  .sb3d-ecobar{flex:1 1 auto;min-width:0;max-width:none;padding:2px 9px;font-size:12px}
+  .sb3d-askbtn{flex:0 0 auto;padding:3px 8px;font-size:12px}
+}
+/* 观察任务：选项按钮≥44×44、跳过按钮、零输入提示、跳过/完成状态 */
+.sb-obs-opt{min-width:44px}
+.sb-obs-save.off{background:#9db9a8;border-color:#8aa596;color:#f4fff8}
+.sb-obs-skip{min-height:44px;min-width:44px;padding:4px 12px;border-radius:11px;border:1.5px solid #c9b78f;background:#fff8e8;color:#6a4a12;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.sb-obs-skip:active{transform:scale(.97)}
+.sb-obs-card.skipped{border-color:#dcc79a;background:#fffcf4}
+.sb-obs-card.skipped .obs-status{color:#8a5a12}
+.obs-need{flex:1 1 100%;font-size:12px;font-weight:800;color:#8a4a12;background:#fff4dc;border:1px solid #ecc98c;border-radius:9px;padding:3px 7px;line-height:1.35}
+.obs-need[hidden]{display:none!important}
+.obs-skip-note{font-size:12px;color:#6a5a3a;font-weight:800}
+/* 观察手册区域匹配：非试点区提示 + 可选查看森林试点任务 */
+.eco-obs-gate{background:#f4f8ee;border:1px solid #cfdec3;border-radius:12px;padding:7px 8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.eco-obs-gate.open{background:#fffaf0;border-color:#e8d3a8}
+.eco-gate-txt{font-size:12.5px;font-weight:800;color:#33434f;line-height:1.5}
+.eco-gate-btn{min-height:44px;min-width:44px;padding:5px 12px;border-radius:11px;border:1.5px solid #8cc9a2;background:#e8f6ee;color:#1e6b43;font-family:inherit;font-size:12.5px;font-weight:900;cursor:pointer;touch-action:manipulation}
+.eco-gate-btn:active{transform:scale(.97)}
