@@ -5586,3 +5586,18 @@ body.world-subgame .pf-view.pf-play #pfShip{bottom:calc(10px + env(safe-area-ins
 .sb-craft-confirm-lines .sb-mkt-rec-line b{font-size:12.5px;font-weight:900;color:#8A4400;line-height:1.45;overflow-wrap:anywhere}
 .sb-mkt-confirm-items{font-size:12px;font-weight:800;color:var(--ink2);line-height:1.45;text-align:center}
 .sb-craft-confirm .sb-mkt-note{font-size:12px;text-align:left}
+
+
+/* ================= v179：3D 黏土打样 · 伙伴页/顶栏原型精灵替换 ================= */
+.brand-emoji.brand-emoji-clay{background:#FFF4E4;border-color:#EBD6B8;padding:2px;overflow:hidden}
+.brand-emoji .clay-brand-art{width:30px;height:30px;display:block;object-fit:contain}
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-card{background:#FFF4E4!important;border-color:#EBD6B8!important;box-shadow:0 8px 22px rgba(120,80,30,.16)!important}
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-flip{transform:none!important}
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-img{object-fit:contain!important;height:100%!important;filter:none!important;z-index:2}
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-fog,
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-vignette,
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-stagelight{display:none!important}
+
+/* ================= v179d：顶部提示避让 ================= */
+.sb3d-viewport .sb3d-mounthint.sb-hint-suppressed,
+.sb3d-viewport .sb3d-tracker.sb-hint-suppressed{display:none!important}

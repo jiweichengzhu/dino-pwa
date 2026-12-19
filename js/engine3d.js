@@ -27,8 +27,35 @@
 
   /* ---------- 材质 ---------- */
   var vcMat = new T.MeshLambertMaterial({ vertexColors: true });
+  /* v179：沙盒专用黏土哑光材质（MeshStandardMaterial，roughness 0.80–0.88 / metalness 0）；
+     其它页面默认仍用 vcMat（Lambert），只有显式传 clay:true 的沙盒对象切换，避免全局风格回退。 */
+  var CLAY = {
+    roughness: 0.84, metalness: 0, normalScale: 0.42, warmColor: 0xFFE3C2, warmMix: 0.30,
+    desat: 0.32, eyeRoughness: 0.25,
+    /* 规格建议 key 2.0–2.4 / rim 1.2–1.4 / hemi 0.55 / exposure 1.05；实测 ACES 下整屏发白，
+       改为 NoToneMapping + 实测不过曝的 1.10 / 0.70 / 0.42 / 1.00（v179b 白天冷轮廓从 0.55 提到 0.70，颜色更接近奶油黏土原色）。 */
+    keyColor: 0xFFE3C2, keyIntensity: 1.10, rimColor: 0x9FCBFF, rimIntensity: 0.70,
+    hemiIntensity: 0.42, exposure: 1.00,
+    prototypes: {
+      tyranno: { plan: "ther", name: "霸王龙", body: 0x858449, belly: 0xefe0b8, accent: 0xb07a4c, horn: 0xf2e4c8 },
+      pteranodon: { plan: "pter", name: "无齿翼龙", body: 0x8e7c99, belly: 0xe7d2c6, accent: 0xe8785a, horn: 0xf3c9a5 }
+    }
+  };
+  var clayMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: CLAY.roughness, metalness: CLAY.metalness });
+  clayMat.__clay = true;
+  var claySkinMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: CLAY.roughness, metalness: CLAY.metalness, skinning: true });
+  claySkinMat.__clay = true;
+  var clayEyeMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: CLAY.eyeRoughness, metalness: 0 });
+  clayEyeMat.__clay = true;
+  var clayGlossVC = new T.MeshStandardMaterial({ vertexColors: true, roughness: CLAY.eyeRoughness, metalness: 0 });
+  clayGlossVC.__clay = true;
   var blobMat = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   G3D.vcMat = vcMat;
+  G3D.clayMat = clayMat;
+  G3D.claySkinMat = claySkinMat;
+  G3D.clayEyeMat = clayEyeMat;
+  G3D.clayGlossVC = clayGlossVC;
+  G3D.CLAY = CLAY;
   var basicCache = {};
   function basicMat(hex) {
     if (!basicCache[hex]) basicCache[hex] = new T.MeshBasicMaterial({ color: hex });
@@ -78,7 +105,13 @@
   }
 
   /* 把若干 {g:模板, c:颜色, p, r, s, tint} 或 {geo:已带色几何, p, r, s} 合成为一个带顶点色的 BufferGeometry */
-  function merge(parts) {
+  function merge(parts, mopts) {
+    var linearCol = !!(mopts && mopts.linear);
+    function toCol(hex) {
+      var c = new T.Color(hex);
+      if (linearCol && c.convertSRGBToLinear) c.convertSRGBToLinear();
+      return c;
+    }
     var pos = [], nor = [], colr = [];
     for (var i = 0; i < parts.length; i++) {
       var part = parts[i];
@@ -102,7 +135,7 @@
       applyTRS(g, part.p, part.r, part.s);
       /* v148：保留模板的平滑法线，不再在非索引态重算成硬块面 */
       var pa = g.attributes.position.array, na = g.attributes.normal.array;
-      var c = new T.Color(part.c != null ? part.c : 0xffffff);
+      var c = toCol(part.c != null ? part.c : 0xffffff);
       var tint = part.tint == null ? 1 : part.tint;
       var cr = Math.min(1, c.r * tint), cg = Math.min(1, c.g * tint), cb = Math.min(1, c.b * tint);
       for (var k = 0; k < pa.length; k += 3) {
@@ -137,11 +170,12 @@
   };
 
   /* ---------- 静态批处理 ---------- */
-  function Batch() { this.parts = []; }
+  function Batch(linear) { this.parts = []; this.linear = !!linear; }
   Batch.prototype.add = function (g, c, p, r, s, tint) { this.parts.push({ g: g, c: c, p: p, r: r, s: s, tint: tint }); return this; };
   Batch.prototype.addGeo = function (geo, p, r, s, tint) { this.parts.push({ geo: geo, p: p, r: r, s: s, tint: tint }); return this; };
-  Batch.prototype.geometry = function () { return merge(this.parts); };
-  G3D.batch = function () { return new Batch(); };
+  Batch.prototype.geometry = function () { return merge(this.parts, this.linear ? { linear: true } : null); };
+  G3D.batch = function () { return new Batch(false); };
+  G3D.batchLinear = function () { return new Batch(true); };
 
   /* ---------- 视图：渲染器 + 场景 + 相机 ---------- */
   G3D.create = function (canvas, opts) {
@@ -158,25 +192,42 @@
     if (!probe) return null;
     var renderer;
     try {
-      renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: "high-performance" });
+      renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: !!opts.alpha, powerPreference: "high-performance" });
     } catch (e) { return null; }
     if (!renderer) return null;
     renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, opts.maxDpr || 1.5));
     /* v148：sRGB 输出让黏土配色更通透（旧版线性输出偏灰发闷） */
     if (T.sRGBEncoding != null && "outputEncoding" in renderer) renderer.outputEncoding = T.sRGBEncoding;
     var scene = new T.Scene();
-    scene.background = new T.Color(opts.sky != null ? opts.sky : 0x9fd8ff);
+    if (opts.alpha && opts.sky == null) { scene.background = null; try { renderer.setClearColor(0x000000, 0); } catch (eClr) {} }
+    else scene.background = new T.Color(opts.sky != null ? opts.sky : 0x9fd8ff);
     if (opts.fog) scene.fog = new T.Fog(opts.fog.color, opts.fog.near, opts.fog.far);
     var camera = new T.PerspectiveCamera(opts.fov || 55, 1, 0.1, 900);
-    scene.add(new T.HemisphereLight(0xffffff, 0x5f7a4a, opts.hemi != null ? opts.hemi : 0.9));
-    var sun = new T.DirectionalLight(0xfff1d0, opts.sun != null ? opts.sun : 0.95);
+    var hemi = new T.HemisphereLight(opts.hemiSky != null ? opts.hemiSky : 0xffffff, opts.hemiGround != null ? opts.hemiGround : 0x5f7a4a, opts.hemi != null ? opts.hemi : 0.9);
+    scene.add(hemi);
+    var sun = new T.DirectionalLight(opts.sunColor != null ? opts.sunColor : 0xfff1d0, opts.sun != null ? opts.sun : 0.95);
     var sp = opts.sunPos || [55, 90, 35];
     sun.position.set(sp[0], sp[1], sp[2]);
     scene.add(sun);
     scene.add(sun.target);
+    /* v179：可选冷轮廓光 + 色调映射曝光（只在传参的页面启用，默认页面灯光不变） */
+    var rim = null;
+    if (opts.rimColor != null) {
+      rim = new T.DirectionalLight(opts.rimColor, opts.rimIntensity != null ? opts.rimIntensity : 1.2);
+      var rp = opts.rimPos || [-45, 35, -55];
+      rim.position.set(rp[0], rp[1], rp[2]);
+      scene.add(rim);
+      scene.add(rim.target);
+    }
+    if (opts.exposure != null && renderer) {
+      if (opts.toneMapping != null) renderer.toneMapping = opts.toneMapping;
+      else if (T.ACESFilmicToneMapping != null) renderer.toneMapping = T.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = opts.exposure;
+    }
     var tmpV = new T.Vector3();
     var view = {
       renderer: renderer, scene: scene, camera: camera, canvas: canvas,
+      lights: { hemi: hemi, key: sun, rim: rim },
       width: 360, height: 300,
       resize: function (w, h) {
         w = Math.max(1, Math.round(w || 360)); h = Math.max(1, Math.round(h || 300));
@@ -365,6 +416,29 @@
   function mixHex(a, b, t) {
     return new T.Color(a).lerp(new T.Color(b), t).getHex();
   }
+  /* v179：黏土原型配色（霸王龙暖赭绿+奶油腹；无齿翼龙暖紫灰+珊瑚翼膜）；
+     其它物种保留各自 hue 色板，避免同骨架物种变成一个色。 */
+  function clayPaletteFor(plan, seed, hue) {
+    var sid = String(seed == null ? "" : seed);
+    var protos = CLAY.prototypes;
+    for (var k in protos) {
+      if (!Object.prototype.hasOwnProperty.call(protos, k)) continue;
+      if (sid === k || sid.indexOf(k) === 0) {
+        var pp = protos[k];
+        return { body: pp.body, belly: pp.belly, accent: pp.accent, horn: pp.horn, clayProto: k };
+      }
+    }
+    var pal = paletteFor(plan, seed, hue);
+    /* 非原型物种：只把饱和度略收一点更像哑光黏土，不改变物种主色相 */
+    function mute(hex, f) {
+      var c = new T.Color(hex), hsl = {};
+      c.getHSL(hsl);
+      c.setHSL(hsl.h, clamp(hsl.s * f, 0, 1), hsl.l);
+      return c.getHex();
+    }
+    return { body: mute(pal.body, 0.88), belly: mute(pal.belly, 0.84), accent: mute(pal.accent, 0.88), horn: pal.horn, clayProto: null };
+  }
+  G3D.clayPaletteFor = clayPaletteFor;
   function addSeg(parts, ax, ay, az, bx, by, bz, rA, rB, color, seg) {
     var dx = bx - ax, dy = by - ay, dz = bz - az;
     var len = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -614,7 +688,230 @@
       horn: pal.horn
     };
   }
-  function rigMaterial(pal, m) {
+  var clayTexCache = {};
+  function clayLinHex(hex) {
+    var c = new T.Color(hex);
+    if (c.convertSRGBToLinear) c.convertSRGBToLinear();
+    return c;
+  }
+  function clayCanvasTexture(map) {
+    try {
+      var img = map && map.image;
+      if (!img || !root.document || !root.document.createElement) return null;
+      var key = String(map.uuid || map.id || "m") + "|clay";
+      if (clayTexCache[key]) return clayTexCache[key];
+      var w = img.width || img.videoWidth || 512, h = img.height || img.videoHeight || 512;
+      var max = 256, sw = Math.min(w, max), sh = Math.min(h, max);
+      var cv = root.document.createElement("canvas"); cv.width = sw; cv.height = sh;
+      var ctx = cv.getContext("2d"); if (!ctx) return null;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      /* 先用较粗分辨率重采样一次，压掉写实高频细节（黏土玩具表面更干净） */
+      var cv2 = root.document.createElement("canvas"); cv2.width = sw; cv2.height = sh;
+      var ctx2 = cv2.getContext("2d");
+      if (ctx2) {
+        ctx2.imageSmoothingEnabled = true; ctx2.imageSmoothingQuality = "high";
+        ctx2.drawImage(img, 0, 0, sw, sh);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(cv2, 0, 0, sw, sh);
+      } else ctx.drawImage(img, 0, 0, sw, sh);
+      try {
+        var imd = ctx.getImageData(0, 0, sw, sh), d = imd.data;
+        var wr = 1.07, wg = 0.99, wb = 0.84; /* 暖调约 30%：红暖提亮、蓝紫压低 */
+        for (var i = 0; i < d.length; i += 4) {
+          var r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+          var lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          r = r + (lum - r) * CLAY.desat; g = g + (lum - g) * CLAY.desat; b = b + (lum - b) * CLAY.desat;
+          r *= wr; g *= wg; b *= wb;
+          d[i] = Math.max(0, Math.min(255, Math.round(r * 255)));
+          d[i + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
+          d[i + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+        }
+        ctx.putImageData(imd, 0, 0);
+      } catch (ePix) {}
+      var tex = new T.CanvasTexture(cv);
+      tex.flipY = map.flipY != null ? map.flipY : false;
+      if (T.sRGBEncoding != null) tex.encoding = T.sRGBEncoding;
+      tex.wrapS = map.wrapS; tex.wrapT = map.wrapT;
+      tex.needsUpdate = true;
+      clayTexCache[key] = tex;
+      return tex;
+    } catch (e) { return null; }
+  }
+  /* v179b：对复制出的 GLB 几何做“同位置顶点法线平均”，不增删顶点、不影响 skinIndex/skinWeight/UV，仅平滑着色让黏土更圆润 */
+  function smoothClayGeometryNormals(geo) {
+    try {
+      var pos = geo.attributes.position, nor = geo.attributes.normal;
+      if (!pos) return;
+      if (!nor) { geo.computeVertexNormals(); nor = geo.attributes.normal; }
+      var n = pos.count;
+      if (!n) return;
+      var minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, minz = 1e9, maxz = -1e9;
+      for (var i = 0; i < n; i++) {
+        var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (x < minx) minx = x; if (x > maxx) maxx = x;
+        if (y < miny) miny = y; if (y > maxy) maxy = y;
+        if (z < minz) minz = z; if (z > maxz) maxz = z;
+      }
+      var maxDim = Math.max(maxx - minx, maxy - miny, maxz - minz) || 1;
+      var eps = Math.max(1e-7, maxDim * 0.0016);
+      var bins = {}, keys = new Array(n);
+      for (var a = 0; a < n; a++) {
+        var k = Math.round(pos.getX(a) / eps) + "," + Math.round(pos.getY(a) / eps) + "," + Math.round(pos.getZ(a) / eps);
+        keys[a] = k;
+        var b = bins[k] || (bins[k] = { x: 0, y: 0, z: 0, n: 0 });
+        b.x += nor.getX(a); b.y += nor.getY(a); b.z += nor.getZ(a); b.n++;
+      }
+      var out = new Float32Array(n * 3);
+      for (var c = 0; c < n; c++) {
+        var v = bins[keys[c]];
+        var len = Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z) || 1;
+        out[c * 3] = v.x / len; out[c * 3 + 1] = v.y / len; out[c * 3 + 2] = v.z / len;
+      }
+      geo.setAttribute("normal", new T.Float32BufferAttribute(out, 3));
+    } catch (e) {}
+  }
+  /* v179：翼龙单材质贴图改按顶点位置/骨骼权重上黏土顶点色（暖紫灰身体 + 珊瑚翼膜渐变 + 奶油喙） */
+  function applyClayPterColors(mesh, pal) {
+    try {
+      var geo = mesh.geometry;
+      if (!geo || !geo.attributes || !geo.attributes.position) return false;
+      var si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+      if (!si || !sw || !mesh.skeleton || !mesh.skeleton.bones || !mesh.skeleton.bones.length) return false;
+      var g = geo.clone(), pos = g.attributes.position, count = pos.count;
+      smoothClayGeometryNormals(g);
+      var colors = new Float32Array(count * 3);
+      var bones = mesh.skeleton.bones;
+      var lin = function (h) { var c = new T.Color(h); if (c.convertSRGBToLinear) c.convertSRGBToLinear(); return c; };
+      var cBody = lin(pal.body), cAccent = lin(pal.accent), cHorn = lin(pal.horn), cEye = lin(0x241d2b);
+      var cBelly = lin(pal.belly);
+      var cWing = lin(pal.accent), cWingTip = lin(pal.accent).lerp(lin(0xffb08f), 0.5);
+      var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+      for (var xi = 0; xi < count; xi++) {
+        var xv = pos.getX(xi), zv = pos.getZ(xi);
+        if (xv < minX) minX = xv; if (xv > maxX) maxX = xv;
+        if (zv < minZ) minZ = zv; if (zv > maxZ) maxZ = zv;
+      }
+      var spanX = Math.max(0.0001, Math.max(Math.abs(minX), Math.abs(maxX)));
+      var zSpan = Math.max(0.0001, maxZ - minZ);
+      for (var i = 0; i < count; i++) {
+        var best = -1, bw = -1;
+        var ws = [sw.getX(i), sw.getY(i), sw.getZ(i), sw.getW(i)];
+        var js = [si.getX(i), si.getY(i), si.getZ(i), si.getW(i)];
+        for (var k = 0; k < 4; k++) { if (ws[k] > bw) { bw = ws[k]; best = js[k]; } }
+        var bone = bones[best];
+        var bn = normBoneName(bone && bone.name);
+        var ax = Math.abs(pos.getX(i));
+        var wz = pos.getZ(i);
+        var col;
+        if (/eye/.test(bn)) col = cEye;
+        else if (ax > spanX * 0.025) {
+          /* 翼膜：从翼根到翼尖做柔和珊瑚渐变（避免硬边/三角纸片感） */
+          var wingT = clamp((ax - spanX * 0.24) / (spanX * 0.22), 0, 1);
+          var tipT = clamp((ax - spanX * 0.30) / (spanX * 0.70), 0, 1);
+          var wingCol = cWing.clone().lerp(cWingTip, tipT * 0.62);
+          col = cBody.clone().lerp(wingCol, wingT);
+        }
+        else if (wz > minZ + zSpan * 0.84 && ax < spanX * 0.32) col = cHorn;
+        else if (/mouth|beak|jaw/.test(bn)) col = cHorn;
+        else if (/ear|crest/.test(bn)) col = cAccent;
+        else if (wz > minZ + zSpan * 0.66 && ax < spanX * 0.32) col = cBody.clone().lerp(cBelly, 0.35);
+        else col = cBody;
+        colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+      }
+      g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+      g.__owned = true;
+      mesh.geometry = g;
+      return true;
+    } catch (e) { return false; }
+  }
+  /* v179b：霸王龙按材质语义 + 位置分区上顶点色（奶油腹扩到前胸/腹部，正面可辨），并平滑法线 */
+  function applyClayTherColors(mesh, pal, opts) {
+    try {
+      var geo = mesh.geometry;
+      if (!geo || !geo.attributes || !geo.attributes.position) return false;
+      var mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      var mname = String((mats[0] && mats[0].name) || "");
+      var g = geo.clone(), pos = g.attributes.position, count = pos.count;
+      smoothClayGeometryNormals(g);
+      mesh.updateMatrixWorld && mesh.matrixWorld;
+      var lin = function (h) { var c = new T.Color(h); if (c.convertSRGBToLinear) c.convertSRGBToLinear(); return c; };
+      var cBody = lin(pal.body), cBelly = lin(pal.belly), cAccent = lin(pal.accent), cHorn = lin(pal.horn), cClaw = lin(0x3b3028);
+      var base = cBody;
+      if (/^lightyellow$/i.test(mname)) base = cHorn;
+      else if (/^lightgreen$/i.test(mname)) base = cBelly;
+      else if (/^red$/i.test(mname)) base = cAccent;
+      else if (/^black$/i.test(mname)) base = cClaw;
+      var colors = new Float32Array(count * 3);
+      var v = new T.Vector3();
+      var isGreen = /^green$/i.test(mname);
+      var dimsH = opts && opts._dims ? opts._dims.h : 1.85;
+      var dimsD = opts && opts._dims ? opts._dims.d : 3.8;
+      var dimsW = opts && opts._dims ? opts._dims.w : 0.98;
+      for (var i = 0; i < count; i++) {
+        var col = base;
+        if (isGreen) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+          var y = v.y, z = v.z, ax = Math.abs(v.x);
+          /* 下腹/腹部（含胸部下方到腹底；不把整条后腿染白） */
+          var lowBelly = (z > -dimsD * 0.09 && z < dimsD * 0.29 && y > dimsH * 0.35 && y < dimsH * 0.52);
+          /* 前胸中央：正面可见奶油腹 */
+          var frontChest = (z > dimsD * 0.055 && z < dimsD * 0.30 && y > dimsH * 0.27 && y < dimsH * 0.74 && ax < dimsW * 0.35);
+          /* 颈部下方浅奶油过渡 */
+          var throat = (z > dimsD * 0.20 && z < dimsD * 0.40 && y > dimsH * 0.30 && y < dimsH * 0.64 && ax < dimsW * 0.22);
+          if (lowBelly || frontChest || throat) col = cBelly;
+        }
+        colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
+      }
+      g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+      g.__owned = true;
+      mesh.geometry = g;
+      return true;
+    } catch (e) { return false; }
+  }
+  function rigMaterial(pal, m, opts, mesh, plan) {
+    var clay = !!(opts && opts.clay);
+    if (clay) {
+      var nm;
+      if (plan === "ther" && m && !m.map) {
+        var mn = String(m.name || "");
+        var tcol;
+        if (/^black$/i.test(mn)) tcol = 0x3b3028;
+        else if (/^lightyellow$/i.test(mn)) tcol = pal.horn;
+        else if (/^lightgreen$/i.test(mn)) tcol = pal.belly;
+        else if (/^red$/i.test(mn)) tcol = pal.accent;
+        else if (/^green$/i.test(mn)) tcol = pal.body;
+        else tcol = pal.body;
+        nm = new T.MeshStandardMaterial({ color: clayLinHex(tcol), roughness: CLAY.roughness, metalness: CLAY.metalness });
+        nm.skinning = true;
+        nm.__owned = true;
+        return nm;
+      }
+      if (m && m.map) {
+        var ctex = clayCanvasTexture(m.map);
+        nm = new T.MeshStandardMaterial({
+          map: ctex || m.map, color: clayLinHex(ctex ? mixHex(0xffffff, pal.body, 0.30) : mixHex(0xffffff, pal.body, 0.55)),
+          roughness: CLAY.roughness, metalness: CLAY.metalness
+        });
+      } else {
+        var c = (m && m.color) || new T.Color(0x888888);
+        var mx = Math.max(c.r, c.g, c.b);
+        var isEye = false, col;
+        var mname = String((m && m.name) || "");
+        if (/eye/i.test(mname)) { col = 0x241d22; isEye = true; }
+        else if (mx < 0.025) col = 0x342b26;
+        else if (/black/i.test(mname)) col = 0x3b3028;
+        else if (/red/i.test(mname)) col = pal.accent;
+        else if (c.r > c.g * 1.7 && c.r > c.b * 1.7) col = pal.accent;
+        else if (mx > 0.30) col = pal.belly;
+        else if (mx > 0.09) col = pal.accent;
+        else col = pal.body;
+        nm = new T.MeshStandardMaterial({ color: clayLinHex(col), roughness: isEye ? CLAY.eyeRoughness : CLAY.roughness, metalness: CLAY.metalness });
+        if (isEye) nm.__clayEye = true;
+      }
+      nm.skinning = true;
+      nm.__owned = true;
+      return nm;
+    }
     var nm;
     if (m && m.map) {
       /* v150：Gobkit 贴图保留，同时把物种 hue 染色从 0.34 提到 0.55（同 plan 不同物种看得出） */
@@ -687,10 +984,20 @@
     model.position.set(-(box.min.x + box.max.x) * 0.5 * k, -box.min.y * k, 0);
     holder.scale.set(sx, sy, sz);
     wrap.add(holder);
+    model.updateMatrixWorld(true);
+    var clayDims = { w: size.x * k, h: def.h, d: size.z * k };
     model.traverse(function (o) {
       if (!o.isMesh) return;
-      if (Array.isArray(o.material)) o.material = o.material.map(function (m) { return rigMaterial(palUse, m); });
-      else o.material = rigMaterial(palUse, o.material);
+      if (opts.clay && plan === "pter" && applyClayPterColors(o, palUse)) {
+        o.material = claySkinMat;
+        return;
+      }
+      if (opts.clay && plan === "ther" && applyClayTherColors(o, palUse, { _dims: clayDims })) {
+        o.material = claySkinMat;
+        return;
+      }
+      if (Array.isArray(o.material)) o.material = o.material.map(function (m) { return rigMaterial(palUse, m, opts, o, plan); });
+      else o.material = rigMaterial(palUse, o.material, opts, o, plan);
     });
     var mixer = new T.AnimationMixer(model);
     var actions = {};
@@ -776,7 +1083,7 @@
     if (plan === "saur" && neckB) neckB.scale.multiplyScalar(0.9 + 0.12 * clamp(P.neckLen || 1, 0.75, 1.55));
     var dims = { w: size.x * k * sx, h: def.h * sy, d: size.z * k * sz };
     var rig = {
-      model: model, holder: holder, wrap: wrap, mixer: mixer, actions: actions,
+      model: model, holder: holder, wrap: wrap, mixer: mixer, actions: actions, clay: !!opts.clay, plan: plan, pal: palUse,
       current: actions.idle ? "idle" : "", currentAction: actions.idle || null,
       animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
       dims: dims, k: k, sx: sx, sy: sy, sz: sz, stage: stage, plan: plan,
@@ -836,20 +1143,22 @@
     if (u._gearSlots) buildRigGear(rootObj, rig);
     updateRigGear(rootObj);
     buildRigDecor(rootObj, rig, plan, opts, pal);
+    if (opts.clay) { try { addClayRigEyes(rootObj, rig, plan, pal, opts); } catch (eEyes) {} }
     markNoCull(rootObj);
     return rig;
   }
   function buildRigGear(rootObj, rig) {
     var u = rootObj.userData, slots = u._gearSlots || {};
     var grp = new T.Group(), any = false;
+    var gearMat = rig && rig.clay ? clayMat : vcMat;
     rig.gearSlots = {};
     for (var slot in slots) {
       if (!slots[slot] || !slots[slot].length) continue;
       var nm = MODEL_GEAR_NOMINAL[slot] || [0, 0, 0];
-      var geo = merge(slots[slot]);
+      var geo = merge(slots[slot], rig && rig.clay ? { linear: true } : null);
       geo.translate(-nm[0], -nm[1], -nm[2]);
       var sg = new T.Group();
-      sg.add(new T.Mesh(geo, vcMat));
+      sg.add(new T.Mesh(geo, gearMat));
       sg.scale.setScalar(rig.gearScale);
       grp.add(sg);
       rig.gearSlots[slot] = sg;
@@ -914,8 +1223,77 @@
     var anchor = new T.Object3D();
     anchor.position.copy(local);
     anchor.quaternion.copy(boneQ.invert().multiply(wrapQ));
+    if (rig && rig.clay) {
+      /* 黏土模式：反除骨骼缩放，避免 GLB 骨骼 36× 缩放把附加特征放大成巨片 */
+      var bs = new T.Vector3(), rs = new T.Vector3();
+      bone.getWorldScale(bs); rootObj.getWorldScale(rs);
+      anchor.scale.set((rs.x || 1) / (bs.x || 1), (rs.y || 1) / (bs.y || 1), (rs.z || 1) / (bs.z || 1));
+    }
     bone.add(anchor);
     return anchor;
+  }
+  /* v179：GLB 黏土恐龙的大眼高光（每只眼 2 个白点，roughness 0.25）。
+     不重绑骨骼：挂到 Head 骨的锚点并反除骨骼缩放（避免 36× 骨骼把小球放大成巨物）。 */
+  function rigClayAnchor(rootObj, rig, bone, restPos) {
+    if (!bone) return null;
+    rootObj.updateMatrixWorld(true);
+    var w = new T.Vector3(restPos.x, restPos.y, restPos.z);
+    rig.wrap.localToWorld(w);
+    var local = w.clone().applyMatrix4(new T.Matrix4().copy(bone.matrixWorld).invert());
+    var wrapQ = new T.Quaternion(), boneQ = new T.Quaternion();
+    rig.wrap.getWorldQuaternion(wrapQ); bone.getWorldQuaternion(boneQ);
+    var ws = new T.Vector3(); bone.getWorldScale(ws);
+    var anchor = new T.Object3D();
+    anchor.position.copy(local);
+    anchor.quaternion.copy(boneQ.invert().multiply(wrapQ));
+    anchor.scale.set(1 / (ws.x || 1), 1 / (ws.y || 1), 1 / (ws.z || 1));
+    bone.add(anchor);
+    return anchor;
+  }
+  function addClayRigEyes(rootObj, rig, plan, pal, opts) {
+    if (!rig || !rig.dims) return;
+    var dims = rig.dims;
+    if (plan !== "pter" && plan !== "ther") return;
+    var headBone = rig.boneList && rig.boneList.head;
+    var headPos = headBone ? boneWrapPos(rig, headBone) : new T.Vector3(0, dims.h * 0.82, dims.d * 0.2);
+    if (!headPos) headPos = new T.Vector3(0, dims.h * 0.82, dims.d * 0.2);
+    var eyes = [];
+    for (var side = -1; side <= 1; side += 2) {
+      var ec;
+      if (plan === "ther") {
+        /* Trex GLB 无独立眼睛材质：头骨前侧挂暗色圆眼 + 2 白点高光 */
+        ec = new T.Vector3(
+          headPos.x + side * dims.w * 0.185,
+          headPos.y + dims.h * 0.062,
+          headPos.z + dims.d * 0.062
+        );
+      } else {
+        /* 翼龙：按蒙皮后头部比例定位（眼骨 rest 位置在绑定姿态下偏移，不直接使用） */
+        ec = new T.Vector3(
+          headPos.x + side * dims.h * 0.150,
+          headPos.y + dims.h * 0.220,
+          headPos.z + dims.d * 0.272
+        );
+      }
+      eyes.push({ center: ec, side: side, addDark: true });
+    }
+    var rs = new T.Vector3(); rootObj.getWorldScale(rs);
+    var rsy = Math.max(0.05, Math.abs(rs.y) || 1);
+    var anchor = rigClayAnchor(rootObj, rig, headBone, headPos);
+    if (!anchor) { anchor = new T.Group(); rootObj.add(anchor); }
+    var rEye = Math.max(0.02, dims.h * rsy * (plan === "ther" ? 0.024 : 0.034));
+    var parts = [];
+    eyes.forEach(function (e) {
+      var rel = new T.Vector3(e.center.x - headPos.x, e.center.y - headPos.y, e.center.z - headPos.z).multiplyScalar(rsy);
+      parts.push({ g: prim.sph(1, 10, 8), c: 0x241d22, p: [rel.x, rel.y, rel.z], s: [rEye * 0.9, rEye * 1.05, rEye * 0.7] });
+      var bx = rel.x, by = rel.y, bz = rel.z + rEye * 0.62;
+      parts.push({ g: prim.sph(1, 8, 6), c: 0xffffff, p: [bx - rEye * 0.28, by + rEye * 0.30, bz], s: [rEye * 0.40, rEye * 0.40, rEye * 0.22] });
+      parts.push({ g: prim.sph(1, 6, 5), c: 0xffffff, p: [bx + rEye * 0.10, by + rEye * 0.02, bz + rEye * 0.06], s: [rEye * 0.19, rEye * 0.19, rEye * 0.12] });
+    });
+    var geo = merge(parts, { linear: true });
+    var mesh = new T.Mesh(geo, clayGlossVC);
+    anchor.add(mesh);
+    if (rig.decor) rig.decor.clayEyes = mesh; else rig.clayEyes = mesh;
   }
   function buildRigDecor(rootObj, rig, plan, opts, pal) {
     if (!rig) return;
@@ -926,13 +1304,16 @@
     var dims = rig.dims, bl = rig.boneList || {};
     var grp = new T.Group();
     rootObj.add(grp);
+    var decorMat = (opts.clay && rig.clay) ? clayMat : vcMat;
     var dec = { root: grp, pins: [], anchors: [] };
+    /* v179b：黏土原型霸王龙/翼龙不要悬浮背刺/头饰等多余部件；直接清空 decor（眼睛高光单独挂） */
+    if (opts.clay && (plan === "ther" || plan === "pter")) { rig.decor = dec; return; }
     var accC = pal.accent, hornC = pal.horn, bodyC = pal.body, bellyC = pal.belly;
     var darkC = mixHex(accC, 0x24160f, 0.5);
     var hr = Math.min(dims.h * 0.22, Math.max(0.16, dims.w * 0.42));
     function addPin(parts, t, yOff) {
       if (!parts || !parts.length) return;
-      var m = new T.Mesh(merge(parts), vcMat);
+      var m = new T.Mesh(merge(parts, decorMat === clayMat ? { linear: true } : null), decorMat);
       grp.add(m);
       dec.pins.push({ mesh: m, t: t, yOff: (yOff || 0) + dims.h * 0.018 });
     }
@@ -940,7 +1321,7 @@
       if (!bone || !parts || !parts.length) return;
       var anchor = rigBoneAnchor(rootObj, rig, bone, restPos);
       if (!anchor) return;
-      var m = new T.Mesh(merge(parts), vcMat);
+      var m = new T.Mesh(merge(parts, decorMat === clayMat ? { linear: true } : null), decorMat);
       anchor.add(m);
       dec.anchors.push({ anchor: anchor, mesh: m });
     }
@@ -2120,9 +2501,108 @@
     return root;
   }
 
+  /* ===== v179：小探险家黏土模型（从 sandbox 迁移到 G3D，沙盒与预览页/伙伴页打样共用同一套代码）
+   * 9 部件比例与骨架分组完全沿用 v160：hat/head/eyes/scarf/vest/backpack/arms/legs/boots。
+   * 黏土配色：奶油帽 + 卡其背心 + 橙围巾 + 棕背包；眼睛与 2 个白点高光用 roughness 0.25 的光泽材质。 */
+  G3D.clayExplorer = function (opts) {
+    opts = opts || {};
+    if (!T) return null;
+    var root = new T.Group();
+    var rig = new T.Group(); root.add(rig);
+    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, HAT = 0xf0dfc0, HAT2 = 0xe4cfa9, BAND = 0x8a6a45,
+        SHIRT = 0xf6ecd8, VEST = 0xc9a46e, VEST2 = 0xa9854f, SCARF = 0xe8782f, SCARF2 = 0xc95f22,
+        SHORTS = 0x566a4b, BOOT = 0x5c3f2a, SOLE = 0x3d2a1c, PACK = 0x8a5a34, PACK2 = 0x6d4527,
+        EYE = 0x1c1a1a, WHITE = 0xffffff, BLUSH = 0xf0a58f;
+    var HIP = 0.42;
+    var mVC = clayMat || vcMat;
+    var NB = function () { return (G3D.batchLinear ? G3D.batchLinear() : G3D.batch()); };
+    function partMesh(batch) { return new T.Mesh(batch.geometry(), mVC); }
+    function makeLeg(side) {
+      var g = new T.Group();
+      var b = NB();
+      b.add(G3D.prim.sph(1, 8, 6), SHORTS, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
+      b.add(G3D.prim.cyl(0.045, 0.052, 0.19, 8), SKIN, [0, -0.21, 0]);
+      b.add(G3D.prim.cyl(0.056, 0.058, 0.055, 8), WHITE, [0, -0.31, 0]);
+      b.add(G3D.prim.sph(1, 8, 6), BOOT, [0, -0.365, 0.025], null, [0.07, 0.058, 0.112]);
+      b.add(G3D.prim.box(0.125, 0.035, 0.2), SOLE, [0, -0.402, 0.035]);
+      g.add(partMesh(b));
+      g.position.set(side * 0.096, HIP, 0);
+      rig.add(g);
+      return g;
+    }
+    var legL = makeLeg(1), legR = makeLeg(-1);
+    var body = new T.Group();
+    body.position.set(0, HIP, 0);
+    rig.add(body);
+    var bb = NB();
+    bb.add(G3D.prim.sph(1, 10, 7), SHORTS, [0, 0.05, 0], null, [0.185, 0.10, 0.13]);
+    bb.add(G3D.prim.sph(1, 10, 7), SHIRT, [0, 0.25, 0], null, [0.205, 0.22, 0.14]);
+    bb.add(G3D.prim.box(0.33, 0.28, 0.055), VEST, [0, 0.265, -0.125]);
+    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [0.115, 0.27, 0.105]);
+    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [-0.115, 0.27, 0.105]);
+    bb.add(G3D.prim.box(0.36, 0.035, 0.075), VEST2, [0, 0.13, 0.06]);
+    bb.add(G3D.prim.box(0.07, 0.055, 0.03), 0xf0c965, [0, 0.13, 0.115]);
+    bb.add(G3D.prim.sph(1, 8, 6), PACK, [0, 0.28, -0.19], null, [0.135, 0.16, 0.075]);
+    bb.add(G3D.prim.sph(1, 8, 6), PACK2, [0, 0.37, -0.185], null, [0.11, 0.06, 0.06]);
+    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [0.105, 0.30, 0.108]);
+    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [-0.105, 0.30, 0.108]);
+    bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), SCARF, [0, 0.44, 0]);
+    bb.add(G3D.prim.sph(0.05, 7, 5), SCARF, [0.11, 0.43, -0.07]);
+    body.add(partMesh(bb));
+    var scarfTail1 = new T.Group(); scarfTail1.position.set(0.12, 0.43, -0.09);
+    var sb1 = NB();
+    sb1.add(G3D.prim.box(0.075, 0.25, 0.035), SCARF, [0, -0.125, -0.02]);
+    sb1.add(G3D.prim.box(0.06, 0.06, 0.03), SCARF2, [0, -0.25, -0.02]);
+    scarfTail1.add(partMesh(sb1)); body.add(scarfTail1);
+    var scarfTail2 = new T.Group(); scarfTail2.position.set(0.04, 0.43, -0.10); scarfTail2.rotation.z = -0.25;
+    var sb2 = NB();
+    sb2.add(G3D.prim.box(0.065, 0.20, 0.03), SCARF2, [0, -0.10, -0.03]);
+    scarfTail2.add(partMesh(sb2)); body.add(scarfTail2);
+    function makeArm(side) {
+      var g = new T.Group();
+      var b = NB();
+      b.add(G3D.prim.sph(1, 8, 6), SHIRT, [0, -0.03, 0], null, [0.075, 0.09, 0.08]);
+      b.add(G3D.prim.cyl(0.042, 0.05, 0.2, 8), SKIN, [0, -0.19, 0]);
+      b.add(G3D.prim.sph(0.055, 8, 6), SKIN2, [0, -0.31, 0.01]);
+      g.add(partMesh(b));
+      g.position.set(side * 0.22, 0.37, 0);
+      body.add(g);
+      return g;
+    }
+    var armL = makeArm(1), armR = makeArm(-1);
+    var head = new T.Group(); head.position.set(0, 0.52, 0); body.add(head);
+    var hb = NB();
+    hb.add(G3D.prim.sph(0.185, 12, 9), SKIN, [0, 0, 0], null, [0.95, 1.0, 0.92]);
+    hb.add(G3D.prim.sph(0.045, 7, 5), SKIN2, [0.18, -0.01, 0]);
+    hb.add(G3D.prim.sph(0.045, 7, 5), SKIN2, [-0.18, -0.01, 0]);
+    hb.add(G3D.prim.sph(0.022, 6, 4), SKIN2, [0, 0.005, 0.175]);
+    hb.add(G3D.prim.sph(0.032, 6, 4), BLUSH, [0.115, -0.035, 0.145], null, [1, 0.6, 0.35]);
+    hb.add(G3D.prim.sph(0.032, 6, 4), BLUSH, [-0.115, -0.035, 0.145], null, [1, 0.6, 0.35]);
+    hb.add(G3D.prim.box(0.05, 0.012, 0.02), 0x9a5648, [0, -0.07, 0.172]);
+    hb.add(G3D.prim.sph(0.19, 12, 8), HAIR, [0, 0.05, -0.035], null, [0.98, 0.88, 0.95]);
+    hb.add(G3D.prim.sph(1, 14, 8), HAIR, [0, 0.118, 0.038], null, [0.172, 0.04, 0.108]);
+    hb.add(G3D.prim.cyl(0.285, 0.285, 0.032, 16), HAT2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
+    hb.add(G3D.prim.cyl(0.172, 0.19, 0.05, 14), BAND, [0, 0.188, 0]);
+    hb.add(G3D.prim.cyl(0.155, 0.185, 0.15, 14), HAT, [0, 0.275, 0]);
+    hb.add(G3D.prim.sph(1, 10, 6), HAT, [0, 0.352, 0], null, [0.15, 0.035, 0.15]);
+    hb.add(G3D.prim.sph(0.035, 6, 4), 0xf0c965, [0.135, 0.26, 0.105]);
+    head.add(partMesh(hb));
+    /* 大眼 + 每只眼 2 个白点高光（独立 roughness 0.25 光泽材质，仅 +1 draw call） */
+    var eyeParts = [];
+    for (var es = -1; es <= 1; es += 2) {
+      eyeParts.push({ g: G3D.prim.sph(0.032, 8, 6), c: EYE, p: [es * 0.07, 0.035, 0.158] });
+      eyeParts.push({ g: G3D.prim.sph(0.0105, 6, 5), c: WHITE, p: [es * 0.07 - 0.011, 0.049, 0.186] });
+      eyeParts.push({ g: G3D.prim.sph(0.0055, 5, 4), c: WHITE, p: [es * 0.07 - 0.001, 0.036, 0.188] });
+    }
+    head.add(new T.Mesh(merge(eyeParts, { linear: true }), clayGlossVC));
+    root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2 }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true };
+    markNoCull(root);
+    return root;
+  };
+
   G3D.dino = function (plan, opts) {
     opts = opts || {};
-    var pal = opts.pal || paletteFor(plan, opts.seed, opts.hue);
+    var pal = opts.pal || (opts.clay ? clayPaletteFor(plan, opts.seed, opts.hue) : paletteFor(plan, opts.seed, opts.hue));
     var s = opts.scale || 1;
     var stage = Math.max(0, Math.min(4, opts.stage == null ? 2 : (opts.stage | 0)));
     var sp = speciesInfo(opts.seed);
@@ -2142,6 +2622,8 @@
     var root = new T.Group();
     var inner = new T.Group();
     root.add(inner);
+    var modelMat = opts.clay ? clayMat : vcMat;
+    var clayMergeOpts = opts.clay ? { linear: true } : null;
 
     var bodyC = pal.body, bellyC = pal.belly, accC = pal.accent, hornC = pal.horn;
     var darkC = mixHex(accC, 0x24160f, 0.55);
@@ -2271,7 +2753,7 @@
     var gearList = gearPack.gearList, gearSlots = gearPack.gearSlots, auraHex = gearPack.auraHex;
     var gBody = gearPack.gBody, gHead = gearPack.gHead, gTail = gearPack.gTail;
     for (var bi = 0; bi < gBody.length; bi++) bp.push(gBody[bi]);
-    var bodyMesh = new T.Mesh(merge(bp), vcMat);
+    var bodyMesh = new T.Mesh(merge(bp, clayMergeOpts), modelMat);
     inner.add(bodyMesh);
 
     /* ---------- 头部（本地坐标：原点=头心，+z 朝前） ---------- */
@@ -2290,6 +2772,8 @@
       hp.push({ g: prim.sph(0.095, 10, 8), c: 0xffffff, p: [es * 0.2, 0.09, 0.32], s: [0.72, 1, 0.6] });
       hp.push({ g: prim.sph(0.06, 9, 7), c: 0x1a1418, p: [es * 0.195, 0.085, 0.365], s: [0.8, 1, 0.55] });
       hp.push({ g: prim.sph(0.022, 6, 5), c: 0xffffff, p: [es * 0.18, 0.115, 0.39] });
+      /* v179：第二颗小高光点（大眼更通透；4 部件黏土风） */
+      hp.push({ g: prim.sph(0.011, 5, 4), c: 0xffffff, p: [es * 0.192, 0.1, 0.392] });
       hp.push({ g: prim.sph(0.05, 7, 5), c: blushC, p: [es * 0.295, -0.03, 0.23], s: [0.8, 0.55, 0.35] });
     }
     var carn = (plan === "ther" || plan === "rapt" || plan === "spin");
@@ -2360,7 +2844,7 @@
       hp.push({ g: prim.sph(0.36, 10, 8), c: accC, p: [0, 0.3, -0.04], s: [0.55, 0.42, 0.8] });
     }
     for (var hi = 0; hi < gHead.length; hi++) hp.push(gHead[hi]);
-    var headMesh = new T.Mesh(merge(hp), vcMat);
+    var headMesh = new T.Mesh(merge(hp, clayMergeOpts), modelMat);
     headMesh.position.set(0, headY, headZ);
     var hs = (isSaur ? 0.86 : 1) * headScaleP;
     if (stage === 1) hs *= 1.24;
@@ -2415,7 +2899,7 @@
     var tailGroup = new T.Group();
     tailGroup.position.set(0, 1.01, -0.62);
     if (stage === 1) tailGroup.scale.setScalar(0.72);
-    tailGroup.add(new T.Mesh(merge(tp), vcMat));
+    tailGroup.add(new T.Mesh(merge(tp, clayMergeOpts), modelMat));
     inner.add(tailGroup);
 
     /* ---------- 腿（大腿 + 小腿 + 脚掌 + 三只爪；腿高读物种参数） ---------- */
@@ -2446,7 +2930,7 @@
       legPos = [[0.32, 0.77, 0.44], [-0.32, 0.77, 0.44], [0.32, 0.77, -0.44], [-0.32, 0.77, -0.44]];
     }
     var legs = legPos.map(function (p) {
-      var lg = new T.Mesh(legGeo, vcMat);
+      var lg = new T.Mesh(legGeo, modelMat);
       lg.position.set(p[0], p[1] * legScale, p[2]);
       lg.scale.y = legScale;
       inner.add(lg);
@@ -2462,8 +2946,8 @@
         { g: prim.sph(1, 10, 6), c: accC, p: [0.5, 0.02, -0.16], s: [0.38, 0.025, 0.28], r: [0.05, 0.25, 0.08] },
         { g: prim.sph(1, 10, 6), c: accC, p: [0.82, 0.1, -0.3], s: [0.27, 0.022, 0.2], r: [0.05, 0.55, 0.16] },
         { g: prim.sph(1, 9, 5), c: bellyC, p: [0.9, 0.18, -0.46], s: [0.18, 0.02, 0.13], r: [0.05, 0.8, 0.22] }
-      ]);
-      var wr = new T.Mesh(wingGeo, vcMat), wl = new T.Mesh(wingGeo, vcMat);
+      ], clayMergeOpts);
+      var wr = new T.Mesh(wingGeo, modelMat), wl = new T.Mesh(wingGeo, modelMat);
       var grpR = new T.Group(); grpR.position.set(0.34, 1.18, 0.02); grpR.scale.setScalar(wingSpan); grpR.add(wr);
       var grpL = new T.Group(); grpL.position.set(-0.34, 1.18, 0.02); grpL.scale.set(-wingSpan, wingSpan, wingSpan); grpL.add(wl);
       inner.add(grpR); inner.add(grpL);
