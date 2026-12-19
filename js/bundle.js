@@ -31243,7 +31243,7 @@
     var gp = sum.goalProgress || { active: false };
     var led = (Array.isArray(sum.ledger) ? sum.ledger : []);
     var recent = (Array.isArray(sum.recentLedger) && sum.recentLedger.length) ? sum.recentLedger : led.slice(-3).reverse();
-    var typeIcon = { buy: "🛒", sell: "💰", order: "📦", income: "✨" };
+    var typeIcon = { buy: "🛒", sell: "💰", order: "📦", income: "✨", process: "🧺", craft: "🧺", give: "❤️", gift: "❤️", caravan: "🐫", upgrade: "🏪", prediction: "📈", rep: "🏅" };
     function itemsTxt(items) {
       if (!items) return "";
       if (typeof items === "string") return items;
@@ -31256,9 +31256,43 @@
       var d = Number(e.delta) || 0;
       return '<div class="pe-row parent-mkt-led" data-mkt-ledger-type="' + esc(String(e.type || "")) + '">' + (typeIcon[e.type] || "🧾") + " " + esc(e.title || "交易") + ' · <b>' + (d > 0 ? "+" : "") + d + ' 🐚</b> · 余额 ' + (Number(e.balance) || 0) + ' 🐚</div>';
     }).join("");
+    var repInfoV = sum.reputation || {};
+    var stallLvV = Number(sum.stallLv) || 1;
+    var giveV = sum.giving || {};
+    var predV = sum.predictions || {};
+    var cvV = sum.caravan || {};
+    var procV = sum.processed || {};
+    /* v178c：未结算预测绝不显示实际涨跌/原因/对错（即使数据里带有这些字段） */
+    var predLastV = (predV.lastResult && predV.lastResult.resolved) ? predV.lastResult : null;
+    var predWaitV = null;
+    if (!predLastV && Array.isArray(predV.history)) {
+      for (var pvi = 0; pvi < predV.history.length; pvi++) {
+        if (predV.history[pvi] && !predV.history[pvi].resolved) { predWaitV = predV.history[pvi]; break; }
+      }
+    }
+    var predRowHtml = "";
+    var waitIsNewer = !!(predWaitV && (!predLastV || (Number(predWaitV.day) || 0) >= (Number(predLastV.day) || 0)));
+    if (waitIsNewer) {
+      predRowHtml = '<div class="pe-row parent-pred-last wait" data-pred-resolved="0">最近预测：' + esc((predWaitV.icon || "📦") + " " + (predWaitV.itemName || "")) + ' · 你猜 ' + esc(predWaitV.guessLabel || predWaitV.guess || "") + ' · 等明天揭晓</div>';
+    } else if (predLastV) {
+      predRowHtml = '<div class="pe-row parent-pred-last" data-pred-resolved="1">最近预测：' + esc((predLastV.icon || "📦") + " " + (predLastV.itemName || "")) + ' · 你猜 ' + esc(predLastV.guessLabel || predLastV.guess || "") + ' / 实际 ' + esc(predLastV.actualLabel || predLastV.actualTrend || "") + ' · ' + (predLastV.correct ? "猜对" : "没猜对") + (predLastV.reason ? (" · " + esc(predLastV.reason)) : "") + '</div>';
+    }
+    var v178Html = '<div class="parent-v178-box" id="parentMarketV178">' +
+      '<div class="parent-v178-grid">' +
+        '<div class="parent-v178-cell" data-parent-market="reputation"><span>🏅 信誉徽章</span><b>' + esc(repInfoV.levelName || "新面孔") + ' · ' + (Number(repInfoV.points) || 0) + ' 点</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="stallLv"><span>🏪 摊位等级</span><b>Lv' + stallLvV + '</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="giving"><span>❤️ 给予（自愿）</span><b>' + (Number(giveV.count) || 0) + ' 次 · ' + (Number(giveV.coins) || 0) + ' 🐚' + ((Number(giveV.totalItems) || 0) > 0 ? (' · 物品 ' + Number(giveV.totalItems) + ' 份') : '') + (((Number(giveV.cardsCount) || (giveV.cards && giveV.cards.length) || 0) > 0) ? (' · ' + (Number(giveV.cardsCount) || (giveV.cards && giveV.cards.length)) + ' 张感谢卡') : '') + '</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="predictions"><span>📈 预测记录</span><b>' + (Number(predV.total) || 0) + ' 次 · 猜对 ' + (Number(predV.correct) || 0) + ' 次</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="caravan"><span>🐫 商队交易</span><b>' + (Number(cvV.trades) || 0) + ' 次 · ' + (Number(cvV.income) || 0) + ' 🐚' + ((Number(cvV.rare) || 0) > 0 ? (' · 稀有货 ' + Number(cvV.rare) + ' 件') : '') + '</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="processed"><span>🧺 加工记录</span><b>' + (Number(procV.count) || 0) + ' 次 · 花 ' + (Number(procV.spent) || 0) + ' 🐚' + ((Number(procV.soldCount) || 0) > 0 ? (' · 卖出 ' + Number(procV.soldCount) + ' 份') : '') + '</b></div>' +
+      '</div>' +
+      predRowHtml +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">给予完全自愿、无奖励；预测只用于回看思考，不给贝壳币。信誉只来自完成订单和预测猜对，不排名、不衰减、无惩罚；不评价孩子“财商”，也不催捐。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:3px">信誉解锁：5 分老熟人（商队/稀有货 + 摊位 Lv2）· 12 分好伙伴（摊位 Lv3 + 商队收购 +10%）· 24 分小镇之友（小镇纪念钟 50🐚）。</div>' +
+    '</div>';
     var cats = sum.byCategory && typeof sum.byCategory === "object" ? sum.byCategory : {};
     var catKeys = Object.keys(cats);
-    var catText = catKeys.map(function (k) { var nm = { buy: "买入", sell: "卖出", order: "订单", income: "收入" }[k] || k; return nm + " " + ((cats[k] && cats[k].count) || 0) + " 笔"; }).join(" · ");
+    var catText = catKeys.map(function (k) { var nm = { buy: "买入", sell: "卖出", order: "订单", income: "收入", process: "加工", craft: "加工", give: "给予", gift: "给予", caravan: "商队", upgrade: "摊位升级", prediction: "预测" }[k] || k; return nm + " " + ((cats[k] && cats[k].count) || 0) + " 笔"; }).join(" · ");
     return '<div class="card" id="parentMarketCard">' +
       '<div class="section-title" style="margin-top:0">' + ic("box", "🐚") + ' 营地集市（真实统计）</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">🐚 贝壳币和 ⭐ 星币完全分开：靠正向行为与真实买卖获得，不充值、不抽盲盒、不赌博、不借贷、不发星。</div>' +
@@ -31276,8 +31310,9 @@
       '<div class="parent-eco-events" id="parentMarketLedger">' +
         (rows || '<div class="pe-row">还没有交易记录；进入大世界的营地集市，用初始 20 贝壳币试试买卖吧。</div>') +
       '</div>' +
+      v178Html +
       (catText ? '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">品类记录：' + esc(catText) + '</div>' : "") +
-      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：这里只展示真实余额、收支、订单与账本；不排名、不比较孩子、不夸大“财商”，也不催孩子花钱。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：这里只展示真实余额、收支、订单、给予、预测与账本；不排名、不比较孩子、不夸大“财商”，也不催孩子花钱。</div>' +
     '</div>';
   }
 
@@ -32330,7 +32365,10 @@
     { id: "pickaxe", name: "石镐", icon: "⛏️", desc: "挖矿脉时每次获得 2 矿石（需工作台打造）", kind: "tool" },
     { id: "ironhelm", name: "铁盔", icon: "🪖", desc: "受击伤害 -4（与皮甲叠加，最低 12；需工作台打造）", kind: "gear" },
     { id: "trap_snare", name: "绊索陷阱", icon: "🪤", desc: "放在凶龙路上，踩中停 5 秒后安静 8 秒；一次性，不伤害恐龙", kind: "item" },
-    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", desc: "凶龙靠近 3 格触发，吓退 12 格内所有凶龙 10 秒；一次性", kind: "item" }
+    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", desc: "凶龙靠近 3 格触发，吓退 12 格内所有凶龙 10 秒；一次性", kind: "item" },
+    { id: "dried_berry", name: "莓果干", icon: "🍇", desc: "工坊加工成品：2 份莓果 + 1 🐚 做成 1 份；可卖给集市、交订单或送礼。", kind: "processed" },
+    { id: "feed", name: "饲料", icon: "🌾", desc: "工坊加工成品：2 捆纤维 + 1 份莓果 + 1 🐚 做成 1 袋；可卖给集市、交订单或送礼。", kind: "processed" },
+    { id: "wood_decor", name: "木饰", icon: "🪵", desc: "工坊加工成品：1 块木板 + 1 捆纤维 + 2 🐚 做成 1 件；可卖给集市、交订单或送礼。", kind: "processed" }
   ];
   ITEMS.forEach(function (it) { ITEMS[it.id] = it; });
 
@@ -32345,7 +32383,11 @@
     { id: "pickaxe", name: "石镐", icon: "⛏️", kind: "tool", station: "workbench", cost: { wood: 2, stone: 2 }, desc: "挖矿：每次获得 2 矿石，冷却 60 秒（需靠近工作台打造）" },
     { id: "ironhelm", name: "铁盔", icon: "🪖", kind: "gear", station: "workbench", cost: { ore: 3, plank: 1 }, desc: "受击伤害 -4，与皮甲叠加（最低 12；需靠近工作台打造）" },
     { id: "trap_snare", name: "绊索陷阱", icon: "🪤", kind: "item", station: "workbench", cost: { wood: 2, fiber: 3 }, desc: "产出 1 个绊索陷阱到背包，可在建造栏放置" },
-    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", kind: "item", station: "workbench", cost: { stone: 2, plank: 1, berry: 2 }, desc: "产出 1 个萤光驱龙灯到背包，可在建造栏放置" }
+    { id: "repel_lamp", name: "萤光驱龙灯", icon: "🏮", kind: "item", station: "workbench", cost: { stone: 2, plank: 1, berry: 2 }, desc: "产出 1 个萤光驱龙灯到背包，可在建造栏放置" },
+    /* v178 经济二期：工坊「加工」组（不需工作台）；cost.coins 从市场贝壳币扣 */
+    { id: "dried_berry", name: "莓果干", icon: "🍇", kind: "item", group: "process", station: null, cost: { berry: 2, coins: 1 }, desc: "2 份莓果 + 1 🐚 加工成 1 份莓果干（固定卖价 8 🐚，也可交订单或送礼）" },
+    { id: "feed", name: "饲料", icon: "🌾", kind: "item", group: "process", station: null, cost: { fiber: 2, berry: 1, coins: 1 }, desc: "2 捆纤维 + 1 份莓果 + 1 🐚 加工成 1 袋饲料（固定卖价 9 🐚，也可交订单或送礼）" },
+    { id: "wood_decor", name: "木饰", icon: "🪵", kind: "item", group: "process", station: null, cost: { plank: 1, fiber: 1, coins: 2 }, desc: "1 块木板 + 1 捆纤维 + 2 🐚 加工成 1 件木饰（固定卖价 11 🐚，也可交订单或送礼）" }
   ];
   RECIPES.forEach(function (r) { RECIPES[r.id] = r; });
 
@@ -32543,7 +32585,7 @@
     return prefix + (max + 1);
   }
   function costPhrase(cost) {
-    return Object.keys(cost || {}).map(function (k) {
+    return Object.keys(cost || {}).filter(function (k) { return k !== "coins"; }).map(function (k) {
       var it = ITEMS[k] || { name: k };
       return cost[k] + " 个" + it.name;
     }).join("、");
@@ -32857,6 +32899,106 @@
       danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0, holdUntil: 0
     };
   }
+  /* ---------- v178a：野龙落点避水（初始生成与旧档修复共用） ---------- */
+  function wildInWaterOrOut(w) {
+    if (!w || typeof w !== "object") return true;
+    var x = fin(w.x) ? w.x : NaN, z = fin(w.z) ? w.z : NaN;
+    if (!fin(x) || !fin(z)) return true;
+    if (Math.abs(x) > WORLD_LIMIT - 1 || Math.abs(z) > WORLD_LIMIT - 1) return true;
+    if (waterAt(x, z) || !isLandAt(x, z)) return true;
+    return false;
+  }
+  function wildLandSpotOk(x, z) {
+    if (!fin(x) || !fin(z)) return false;
+    if (Math.abs(x) > WORLD_LIMIT - 1 || Math.abs(z) > WORLD_LIMIT - 1) return false;
+    if (waterAt(x, z) || !isLandAt(x, z)) return false;
+    if (Math.hypot(x, z) < 13) return false;
+    for (var bi = 0; bi < WORLD_BUILDINGS.length; bi++) {
+      if (Math.hypot(x - WORLD_BUILDINGS[bi].x, z - WORLD_BUILDINGS[bi].z) < WORLD_BUILDINGS[bi].r + 1.5) return false;
+    }
+    for (var li = 0; li < LANDMARKS.length; li++) {
+      if (Math.hypot(x - LANDMARKS[li].x, z - LANDMARKS[li].z) < LANDMARKS[li].r + 1) return false;
+    }
+    return true;
+  }
+  function nearestLegalLandForWild(cx, cz, opts) {
+    opts = opts || {};
+    var state = opts.state || null;
+    var wilds = Array.isArray(opts.wilds) ? opts.wilds : [];
+    var selfId = opts.selfId || "";
+    var preferZone = opts.preferZone || "";
+    var maxRing = fin(opts.maxRing) ? opts.maxRing : 48;
+    function candidateOk(x, z, spacing) {
+      if (!wildLandSpotOk(x, z)) return false;
+      if (state && inSafeZone(state, x, z)) return false;
+      if (state && Array.isArray(state.buildings)) {
+        for (var bi = 0; bi < state.buildings.length; bi++) {
+          var b = state.buildings[bi];
+          if (b && fin(b.x) && fin(b.z) && Math.hypot(x - b.x, z - b.z) < 4.5) return false;
+        }
+      }
+      for (var wi = 0; wi < wilds.length; wi++) {
+        var o = wilds[wi];
+        if (!o || o.id === selfId || !fin(o.x) || !fin(o.z)) continue;
+        if (Math.hypot(x - o.x, z - o.z) < spacing) return false;
+      }
+      return true;
+    }
+    function ringSearch(requireZone, spacing) {
+      for (var r = 0.5; r <= maxRing + 1e-9; r += 0.5) {
+        for (var k = 0; k < 24; k++) {
+          var a = k * Math.PI / 12;
+          var x = round1(cx + Math.cos(a) * r);
+          var z = round1(cz + Math.sin(a) * r);
+          if (requireZone && zoneOf(x, z) !== preferZone) continue;
+          if (candidateOk(x, z, spacing)) return { x: x, z: z };
+        }
+      }
+      return null;
+    }
+    var spot = ringSearch(!!preferZone, 3.0);
+    if (!spot) spot = ringSearch(false, 3.0);
+    if (!spot) spot = ringSearch(false, 1.5);
+    if (!spot) spot = ringSearch(false, 0);
+    if (spot) return spot;
+    for (var rad = 14; rad <= 132; rad += 2) {
+      for (var deg = 0; deg < 360; deg += 5) {
+        var a2 = deg * Math.PI / 180;
+        var x2 = round1(Math.cos(a2) * rad), z2 = round1(Math.sin(a2) * rad);
+        if (candidateOk(x2, z2, 0)) return { x: x2, z: z2 };
+      }
+    }
+    return null;
+  }
+  function relocateWildToLand(w, opts) {
+    if (!w || typeof w !== "object") return false;
+    var o = opts || {};
+    var x0 = fin(w.x) ? w.x : 0, z0 = fin(w.z) ? w.z : 0;
+    var spot = nearestLegalLandForWild(x0, z0, {
+      selfId: w.id, wilds: o.wilds || [], state: o.state || null,
+      preferZone: zoneOf(x0, z0) || "", maxRing: fin(o.maxRing) ? o.maxRing : 48
+    });
+    if (!spot) return false;
+    var homeBad = !fin(w.homeX) || !fin(w.homeZ) || wildInWaterOrOut({ x: w.homeX, z: w.homeZ });
+    w.x = spot.x; w.z = spot.z;
+    if (homeBad || o.homeAlways === true) { w.homeX = spot.x; w.homeZ = spot.z; }
+    if (fin(w.territoryX) && fin(w.territoryZ) && wildInWaterOrOut({ x: w.territoryX, z: w.territoryZ })) {
+      w.territoryX = spot.x; w.territoryZ = spot.z;
+    }
+    return true;
+  }
+  /* 旧档/异常状态自愈：只修在水里/越界的温和龙，凶龙保持既有行为 */
+  function ensureWildsOnLand(state) {
+    if (!state || !Array.isArray(state.wilds)) return 0;
+    var moved = 0;
+    state.wilds.forEach(function (w) {
+      if (!w || typeof w !== "object") return;
+      if (isDangerousWild(w)) return;
+      if (!wildInWaterOrOut(w)) return;
+      if (relocateWildToLand(w, { state: state, wilds: state.wilds })) moved++;
+    });
+    return moved;
+  }
   /* v160：14 只 = 7 种×2；2 只凶猛（raptor/dilopho 按种子）+ 4 个陆行温和种 + 翼龙/棘龙各一对（按扇区） */
   function genWilds(seed) {
     var spMap = D.SPECIES || {};
@@ -32914,11 +33056,18 @@
       var sp = spMap[sid] || {};
       var x = round1(Math.cos(ang) * rad), z = round1(Math.sin(ang) * rad);
       seq++;
-      wilds.push({
+      var w = {
         id: "wild_" + seq, speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
         x: x, z: z, homeX: x, homeZ: z, tameGot: 0,
         danger: !!danger, scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0, holdUntil: 0
-      });
+      };
+      /* v178a：若抽到的扇区点位落在水里（如星光湖内），挪到最近合法陆地点；合法点位完全保持原坐标 */
+      if (wildInWaterOrOut(w)) {
+        if (relocateWildToLand(w, { wilds: wilds })) {
+          w.homeX = w.x; w.homeZ = w.z;
+        }
+      }
+      wilds.push(w);
     }
     if (dangerSid) {
       for (var d = 0; d < 2; d++) {
@@ -33144,7 +33293,7 @@
   }
 
   /* ---------- 状态创建 / 自愈 ---------- */
-  var INV_KEYS = ["wood", "stone", "fiber", "berry", "plank", "ore", "trap_snare", "repel_lamp"];
+  var INV_KEYS = ["wood", "stone", "fiber", "berry", "plank", "ore", "trap_snare", "repel_lamp", "dried_berry", "feed", "wood_decor"];
   var TOOL_KEYS = ["axe", "spear", "pickaxe"];
   var GEAR_KEYS = ["hat", "vest", "boots", "ironhelm"];
   var STAT_KEYS = ["gathered", "crafted", "built", "tamed", "harvested", "bred", "fossil", "planted"];
@@ -33671,9 +33820,18 @@
   }
 
   /* ---------- 合成 ---------- */
+  function marketCoinsOf(state) {
+    return (state && state.market && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+  }
+  function getMarketCoreAPI() {
+    try { if (typeof window !== "undefined" && window.MarketCore) return window.MarketCore; } catch (e) {}
+    try { if (typeof require === "function") return require("./market-core.js"); } catch (e2) {}
+    return null;
+  }
   function missingFor(state, cost) {
     var miss = {};
     Object.keys(cost || {}).forEach(function (k) {
+      if (k === "coins") return;
       var have = (state.inv && state.inv[k]) || 0;
       if (have < cost[k]) miss[k] = cost[k] - have;
     });
@@ -33704,27 +33862,67 @@
     if (r.station === "workbench" && !nearWorkbench(state)) {
       return { ok: false, can: false, reason: "need_workbench", recipeId: recipeId, recipe: r };
     }
+    var coinCost = int(r.cost && r.cost.coins, 0, 0);
     var miss = missingFor(state, r.cost);
+    if (coinCost > 0) {
+      var haveCoins = marketCoinsOf(state);
+      if (!state.market || haveCoins < coinCost) {
+        return {
+          ok: false, can: false, reason: "need_coins", recipeId: recipeId, recipe: r,
+          coinCost: coinCost, needCoins: coinCost, haveCoins: haveCoins,
+          missingCoins: Math.max(0, coinCost - haveCoins), missing: miss, cost: r.cost
+        };
+      }
+    }
     if (Object.keys(miss).length) return { ok: false, can: false, reason: "missing", missing: miss, cost: r.cost, recipeId: recipeId, recipe: r };
-    return { ok: true, can: true, missing: {}, cost: r.cost, recipeId: recipeId, recipe: r };
+    var okRes = { ok: true, can: true, missing: {}, cost: r.cost, recipeId: recipeId, recipe: r };
+    if (coinCost > 0) { okRes.coinCost = coinCost; okRes.coins = marketCoinsOf(state); }
+    return okRes;
   }
 
-  function applyCraft(state, recipeId) {
+  function applyCraft(state, recipeId, now) {
     if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
     var chk = canCraft(state, recipeId);
     if (!chk.ok) return chk;
     var r = RECIPES[recipeId];
-    Object.keys(r.cost).forEach(function (k) { state.inv[k] = (state.inv[k] || 0) - r.cost[k]; });
+    var coinCost = int(r.cost && r.cost.coins, 0, 0);
+    Object.keys(r.cost).forEach(function (k) {
+      if (k === "coins") return;
+      state.inv[k] = (state.inv[k] || 0) - r.cost[k];
+    });
+    if (coinCost > 0) {
+      state.market.coins = Math.max(0, Math.floor(state.market.coins) - coinCost);
+    }
     if (r.kind === "tool") state.tools[recipeId] = true;
     else if (r.kind === "gear") state.gear[recipeId] = true;
     else state.inv[recipeId] = (state.inv[recipeId] || 0) + 1;
     var first = !state.seen.crafted[recipeId];
     state.seen.crafted[recipeId] = true;
     state.stats.crafted++;
-    return {
+    var res = {
       ok: true, recipeId: recipeId, recipe: r, item: r, cost: r.cost,
       firstTime: first, inv: state.inv, tools: state.tools, gear: state.gear
     };
+    if (coinCost > 0) {
+      res.coinCost = coinCost;
+      res.coins = state.market.coins;
+      var mc = getMarketCoreAPI();
+      var rec = null;
+      if (mc && typeof mc.recordProcessing === "function") {
+        try {
+          var ing = {};
+          Object.keys(r.cost).forEach(function (k) { if (k !== "coins") ing[k] = r.cost[k]; });
+          rec = mc.recordProcessing(state, {
+            recipeId: recipeId, outputId: recipeId, qty: 1, coinCost: coinCost,
+            ingredients: ing, now: fin(now) ? now : Date.now()
+          });
+        } catch (e) { rec = null; }
+      }
+      res.processing = rec;
+      if (rec && rec.entry) res.entry = rec.entry;
+      res.coins = state.market.coins;
+    }
+    return res;
   }
 
   /* ---------- 建造 ---------- */
@@ -34000,7 +34198,7 @@
     var r = RECIPES[recipeId];
     if (!r) return { ok: false, reason: "bad_recipe", recipeId: recipeId };
     grade = int(grade, 1, 1);
-    var keys = Object.keys(r.cost);
+    var keys = Object.keys(r.cost).filter(function (k) { return k !== "coins"; });
     var mat = keys[0];
     var need = r.cost[mat];
     var have = state.inv[mat] || 0;
@@ -35321,7 +35519,19 @@
       var x2 = round1(cx + Math.cos(a) * rr), z2 = round1(cz + Math.sin(a) * rr);
       if (ecoAnimalSpotOk(state, x2, z2, "")) return { x: x2, z: z2 };
     }
-    return { x: round1(cx), z: round1(cz) };
+    /* v178a：兜底也绝不把幼崽生在水中/界外，找最近的合法陆地 */
+    for (var r3 = 3; r3 <= 12; r3 += 1) {
+      for (var deg3 = 0; deg3 < 360; deg3 += 30) {
+        var a3 = deg3 * Math.PI / 180;
+        var x3 = round1(cx + Math.cos(a3) * r3), z3 = round1(cz + Math.sin(a3) * r3);
+        if (ecoAnimalSpotOk(state, x3, z3, "")) return { x: x3, z: z3 };
+      }
+    }
+    var safeSpot = nearestLegalLandForWild(fin(cx) ? cx : 0, fin(cz) ? cz : 0, {
+      state: state, wilds: state.wilds || [], preferZone: zoneOf(cx, cz) || ""
+    });
+    if (safeSpot) return safeSpot;
+    return { x: round1(fin(cx) ? cx : 0), z: round1(fin(cz) ? cz : 0) };
   }
 
   function ecoStrHash(str) {
@@ -37381,6 +37591,7 @@
       };
       ecoEnsureWildFields(state);
       ecoSyncSeq(state);
+      ensureWildsOnLand(state);
       refreshWeather(state, true);
       generateEcoPlants(state);
       ensureEcoHerds(state, true);
@@ -37451,6 +37662,7 @@
     if (!fin(eco.nextCompeteAtMs) || eco.nextCompeteAtMs < 0) eco.nextCompeteAtMs = Math.round(0.45 * GAME_DAY_MS);
     if (eco.herdsInit === undefined) eco.herdsInit = (Array.isArray(eco.herds) && eco.herds.length > 0);
     var ecoLegacyInit = !eco.herdsInit;
+    ensureWildsOnLand(state);
     ensureEcoHerds(state, ecoLegacyInit);
     if (ecoLegacyInit) eco.herdsInit = true;
     return eco;
@@ -37906,6 +38118,7 @@
 
   var API = {
     ITEMS: ITEMS, RECIPES: RECIPES, PIECES: PIECES, NODE_DEFS: NODE_DEFS, STORIES: STORIES,
+    INV_KEYS: INV_KEYS,
     LANDMARKS: LANDMARKS, LANDMARK_IDS: LANDMARK_IDS,
     WORLD_BUILDINGS: WORLD_BUILDINGS, WORLD_BUILDING_IDS: WORLD_BUILDING_IDS,
     SECRET_REALMS: SECRET_REALMS, WORLD_EVENTS: WORLD_EVENTS, WORLD_EVENT_IDS: WORLD_EVENT_IDS,
@@ -37985,6 +38198,23 @@
   var SELL_MARGIN = 0.7;
   var STALL_DISCOUNT = 0.85;
   var STALL_DEAL_LIMIT = 3;
+  var PROCESSED_SELL_LIMIT = 3;
+  var CARAVAN_PERIOD = 3;
+  var CARAVAN_REP_REQ = 5;
+  var CARAVAN_SELL_LIMIT = 3;
+  var CARAVAN_MARKUP = 1.3;
+  var CARAVAN_LV3_BONUS = 0.10;
+  var PREDICTION_MAX = 10;
+  var GIVE_COINS_MIN = 1, GIVE_COINS_MAX = 20, GIVE_ITEMS_MAX = 5, GIVE_CARDS_MAX = 20;
+  var TOWN_BELL_REP_REQ = 24, TOWN_BELL_PRICE = 50;
+  var STALL_LEVELS = [
+    { lv: 1, name: "朴素小摊", dealKinds: 1, dealLimit: 3, caravanBonus: 0, cost: 0, rep: 0,
+      effects: "每日特价 1 种×3 件" },
+    { lv: 2, name: "彩旗小摊", dealKinds: 2, dealLimit: 4, caravanBonus: 0, cost: 40, rep: 5,
+      effects: "每日特价 2 种×4 件；挂上彩旗灯串" },
+    { lv: 3, name: "灯串大摊", dealKinds: 3, dealLimit: 5, caravanBonus: CARAVAN_LV3_BONUS, cost: 90, rep: 12,
+      effects: "每日特价 3 种×5 件；商队收购 +10%；新招牌" }
+  ];
   var GAME_DAY_MS = 8 * 60 * 1000;
   var DAYS_PER_SEASON = 5;
   var SEASON_IDS = ["spring", "summer", "autumn", "winter"];
@@ -38012,6 +38242,24 @@
   };
   var EARN_TITLES = { discover: "发现新地标", zoneStamp: "区域探索盖章", observe: "完成生态观察" };
   var WEATHER_LABELS = { sunny: "晴朗", rain: "小雨", fog: "有雾", snow: "下雪" };
+  var GIVE_CARDS = [
+    { id: "thanks_1", icon: "💛", title: "谢谢你的分享", text: "你把心意送给了小镇，大家心里暖暖的。" },
+    { id: "thanks_2", icon: "🌼", title: "你真好", text: "分享不是必须的，你的这份心意很珍贵。" },
+    { id: "thanks_3", icon: "🕊️", title: "小镇记住你", text: "收到的礼物会用在营地和集市，谢谢你的慷慨。" },
+    { id: "thanks_4", icon: "🍀", title: "给予的快乐", text: "能把自己有的分给别人，是一件很了不起的事。" },
+    { id: "thanks_5", icon: "🌻", title: "温暖的冒险家", text: "谢谢你让小镇多了一点温暖。" }
+  ];
+  var PROCESS_RECIPES = {
+    dried_berry: { outputId: "dried_berry", items: { berry: 2 }, coins: 1 },
+    feed: { outputId: "feed", items: { fiber: 2, berry: 1 }, coins: 1 },
+    wood_decor: { outputId: "wood_decor", items: { plank: 1, fiber: 1 }, coins: 2 }
+  };
+  var REPUTATION_TIERS = [
+    { level: 1, name: "新面孔", min: 0, nextAt: 5, nextName: "老熟人" },
+    { level: 2, name: "老熟人", min: 5, nextAt: 12, nextName: "好伙伴" },
+    { level: 3, name: "好伙伴", min: 12, nextAt: 24, nextName: "小镇之友" },
+    { level: 4, name: "小镇之友", min: 24, nextAt: null, nextName: null }
+  ];
 
   /* ---------- 商品目录 ---------- */
   var ITEMS = {}, ITEM_LIST = [], ITEM_IDS = [], MATERIAL_IDS = [], DECOR_IDS = [], SHOP_IDS = [];
@@ -38045,6 +38293,65 @@
   defItem("bunting", "小彩旗", "🚩", 10, "decor", { fixedPrice: true, price: 10, sellable: false, maxOwn: 1, stockBase: 1, desc: "营地小装饰：买下后可以展示，不增加数值。" });
   defItem("flowerpot", "小花盆", "🪴", 14, "decor", { fixedPrice: true, price: 14, sellable: false, maxOwn: 1, stockBase: 1, desc: "营地小装饰：买下后可以展示，不增加数值。" });
 
+  /* ---------- v178：成品（工坊加工，不可买入）、商队稀有货、纪念装饰 ---------- */
+  var PROCESSED_IDS = [], PROCESSED_LIST = [];
+  var RARE_DECOR_IDS = [], TOWN_DECOR_IDS = [], ALL_DECOR_IDS = DECOR_IDS.slice();
+  var ALL_ITEM_IDS = ITEM_IDS.slice(), ALL_ITEM_LIST = ITEM_LIST.slice();
+  function defSpecialItem(id, name, icon, base, kind, opts) {
+    opts = opts || {};
+    var it = {
+      id: id, name: name, icon: icon, base: base, kind: kind,
+      buyable: opts.buyable === true,
+      sellable: opts.sellable === true,
+      fixedPrice: opts.fixedPrice === true,
+      price: opts.price !== undefined ? Math.max(1, Math.floor(opts.price)) : null,
+      sellPrice: opts.sellPrice !== undefined ? Math.max(1, Math.floor(opts.sellPrice)) : null,
+      maxOwn: opts.maxOwn !== undefined ? opts.maxOwn : 1,
+      stockBase: opts.stockBase !== undefined ? opts.stockBase : 0,
+      stockVary: 0,
+      unit: opts.unit || "个",
+      desc: opts.desc || "",
+      recipe: opts.recipe || null,
+      group: opts.group || "",
+      rarity: opts.rarity || "",
+      legacy: false
+    };
+    ITEMS[id] = it;
+    if (kind === "processed") { PROCESSED_IDS.push(id); PROCESSED_LIST.push(it); }
+    if (opts.rare) { RARE_DECOR_IDS.push(id); }
+    if (opts.town) { TOWN_DECOR_IDS.push(id); }
+    if (kind === "decor") ALL_DECOR_IDS.push(id);
+    ALL_ITEM_IDS.push(id); ALL_ITEM_LIST.push(it);
+    return it;
+  }
+  defSpecialItem("dried_berry", "莓果干", "🍇", 12, "processed", {
+    sellable: true, sellPrice: 8, maxOwn: MAX_STACK, unit: "份", group: "process",
+    recipe: { items: { berry: 2 }, coins: 1 },
+    desc: "工坊加工成品：2 份莓果 + 1 🐚 做成 1 份莓果干；固定卖价 8 🐚，也可交订单或送礼。"
+  });
+  defSpecialItem("feed", "饲料", "🌾", 13, "processed", {
+    sellable: true, sellPrice: 9, maxOwn: MAX_STACK, unit: "袋", group: "process",
+    recipe: { items: { fiber: 2, berry: 1 }, coins: 1 },
+    desc: "工坊加工成品：2 捆纤维 + 1 份莓果 + 1 🐚 做成 1 袋饲料；固定卖价 9 🐚，也可交订单或送礼。"
+  });
+  defSpecialItem("wood_decor", "木饰", "🪵", 16, "processed", {
+    sellable: true, sellPrice: 11, maxOwn: MAX_STACK, unit: "件", group: "process",
+    recipe: { items: { plank: 1, fiber: 1 }, coins: 2 },
+    desc: "工坊加工成品：1 块木板 + 1 捆纤维 + 2 🐚 做成 1 件木饰；固定卖价 11 🐚，也可交订单或送礼。"
+  });
+  defSpecialItem("star_lamp", "星砂灯", "✨", 35, "decor", {
+    fixedPrice: true, price: 35, sellable: false, maxOwn: 1, rare: true, rarity: "rare",
+    desc: "商队稀有货：星砂做的小灯，暖黄暖黄的；一次性装饰，不可转卖。"
+  });
+  defSpecialItem("caravan_flag", "小商队旗", "🚩", 25, "decor", {
+    fixedPrice: true, price: 25, sellable: false, maxOwn: 1, rare: true, rarity: "rare",
+    desc: "商队稀有货：绣着小骆驼的小旗子；一次性装饰，不可转卖。"
+  });
+  defSpecialItem("town_bell", "小镇纪念钟", "🔔", 50, "decor", {
+    fixedPrice: true, price: 50, sellable: false, maxOwn: 1, town: true, rarity: "memorial",
+    desc: "小镇之友纪念装饰：集齐 24 点信誉后可花 50 🐚 买下，挂在营地；一次性，不可转卖。"
+  });
+
   var ITEM_ALIASES = {
     wood: "wood", "木头": "wood", "木料": "wood", "木": "wood",
     stone: "stone", "石头": "stone", "石": "stone",
@@ -38055,7 +38362,13 @@
     backpack: "backpack", "探险背包": "backpack", "背包": "backpack",
     windchime: "windchime", "decor_windchime": "windchime", "wind_chime": "windchime", "风铃": "windchime", "小风铃": "windchime",
     bunting: "bunting", "decor_bunting": "bunting", "彩旗": "bunting", "小彩旗": "bunting",
-    flowerpot: "flowerpot", "decor_flowerpot": "flowerpot", "flower_pot": "flowerpot", "花盆": "flowerpot", "小花盆": "flowerpot"
+    flowerpot: "flowerpot", "decor_flowerpot": "flowerpot", "flower_pot": "flowerpot", "花盆": "flowerpot", "小花盆": "flowerpot",
+    dried_berry: "dried_berry", "driedberry": "dried_berry", "莓果干": "dried_berry", "果干": "dried_berry",
+    feed: "feed", "饲料": "feed",
+    wood_decor: "wood_decor", "wooddecor": "wood_decor", "木饰": "wood_decor", "木挂饰": "wood_decor",
+    star_lamp: "star_lamp", "starsandlamp": "star_lamp", "star_sand_lamp": "star_lamp", "星砂灯": "star_lamp",
+    caravan_flag: "caravan_flag", "caravanflag": "caravan_flag", "caravan_banner": "caravan_flag", "小商队旗": "caravan_flag", "商队旗": "caravan_flag",
+    town_bell: "town_bell", "townbell": "town_bell", "小镇纪念钟": "town_bell", "纪念钟": "town_bell", "小镇钟": "town_bell"
   };
   var NON_SELLABLE_KEYS = {
     axe: 1, spear: 1, pickaxe: 1, hat: 1, vest: 1, boots: 1, ironhelm: 1,
@@ -38244,6 +38557,20 @@
   function unitPrices(itemId, ctx) {
     var it = ITEMS[itemId];
     if (!it) return null;
+    if (it.kind === "processed") {
+      var pr = PROCESS_RECIPES[itemId];
+      var refCost = pr ? pr.coins : 0;
+      if (pr) {
+        Object.keys(pr.items).forEach(function (k) {
+          var ing = unitPrices(k, ctx);
+          refCost += (ing && fin(ing.buy) ? ing.buy : 0) * pr.items[k];
+        });
+      }
+      return {
+        base: it.base, mod: 1, buy: refCost, sell: it.sellPrice, sellable: true, buyable: false,
+        reason: "加工成品固定卖价 " + it.sellPrice + " 🐚（在集市买齐原料现做约要 " + refCost + " 🐚）"
+      };
+    }
     if (it.fixedPrice) {
       return { base: it.base, mod: 1, buy: it.price, sell: 0, sellable: false, reason: "一次性商品，价格固定" };
     }
@@ -38263,36 +38590,6 @@
     if (deal >= up.buy) deal = up.buy - 1;
     if (deal < 1) deal = 1;
     return { basePrice: up.buy, dealPrice: deal, mod: up.mod };
-  }
-  function stallDealFor(ctx) {
-    var rng = mulberry32(hash32(String(ctx.seed) + "|stall|" + ctx.day) || 1);
-    var itemId = MATERIAL_IDS[Math.floor(rng() * MATERIAL_IDS.length) % MATERIAL_IDS.length];
-    var it = ITEMS[itemId];
-    var sp = stallPriceFor(itemId, ctx);
-    return {
-      itemId: itemId, name: it.name, icon: it.icon, base: it.base, unit: it.unit,
-      basePrice: sp.basePrice, dealPrice: sp.dealPrice, discount: STALL_DISCOUNT,
-      limit: STALL_DEAL_LIMIT, left: STALL_DEAL_LIMIT, day: ctx.day
-    };
-  }
-  function ensureStallDeal(m, ctx) {
-    var sd = m.stallDeal;
-    var valid = isObj(sd) && sd.day === ctx.day && MATERIAL_IDS.indexOf(sd.itemId) !== -1;
-    if (!valid) {
-      sd = stallDealFor(ctx);
-      m.stallDeal = sd;
-    } else {
-      var it = ITEMS[sd.itemId];
-      var sp = stallPriceFor(sd.itemId, ctx);
-      sd.name = it.name; sd.icon = it.icon; sd.base = it.base; sd.unit = it.unit;
-      sd.basePrice = sp.basePrice; sd.dealPrice = sp.dealPrice; sd.discount = STALL_DISCOUNT;
-      sd.limit = STALL_DEAL_LIMIT; sd.day = ctx.day;
-      var rawLeft = fin(sd.left) ? Math.floor(sd.left) : (fin(m.dealLeft) ? Math.floor(m.dealLeft) : STALL_DEAL_LIMIT);
-      sd.left = Math.max(0, Math.min(STALL_DEAL_LIMIT, rawLeft));
-    }
-    m.dealLeft = sd.left;
-    m.dealDay = sd.day;
-    return sd;
   }
   /* 订单诚实成本字段：当前正常买入价/卖出价与利润文案（可正可负，不再宣称不会亏本） */
   function orderProfitFields(itemId, qty, reward, ctx) {
@@ -38322,6 +38619,7 @@
   function decorateOrderCopy(o, ctx) {
     if (!isObj(o)) return null;
     var out = copyObj(o);
+    if (isObj(out.ingredients)) out.ingredients = copyObj(out.ingredients);
     return applyOrderProfit(out, ctx);
   }
 
@@ -38354,8 +38652,9 @@
   function emptyTotals() {
     return {
       income: 0, spend: 0, earned: 0, orderIncome: 0, sellIncome: 0, buySpend: 0,
+      processSpend: 0, giftSpend: 0, upgradeSpend: 0, caravanIncome: 0, processedIncome: 0,
       ordersDone: 0, ordersCancelled: 0,
-      counts: { buy: 0, sell: 0, order: 0, income: 0 },
+      counts: { buy: 0, sell: 0, order: 0, income: 0, process: 0, give: 0, upgrade: 0, caravan: 0 },
       items: {}
     };
   }
@@ -38368,6 +38667,10 @@
   }
   function replayLedgerTotals(m) {
     var t = emptyTotals();
+    function stat(k) {
+      if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
+      return t.items[k];
+    }
     (m.ledger || []).forEach(function (e) {
       if (!isObj(e)) return;
       var delta = fin(e.delta) ? Math.floor(e.delta) : 0;
@@ -38376,26 +38679,35 @@
       if (e.type === "buy") {
         t.spend += -delta; t.buySpend += -delta; t.counts.buy++;
         keys.forEach(function (k) {
-          if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
-          t.items[k].bought += Math.max(0, Math.floor(Number(items[k]) || 0));
-          t.items[k].buySpend += -delta;
+          stat(k).bought += Math.max(0, Math.floor(Number(items[k]) || 0));
+          stat(k).buySpend += -delta;
         });
       } else if (e.type === "sell") {
         t.income += delta; t.sellIncome += delta; t.counts.sell++;
         keys.forEach(function (k) {
-          if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
-          t.items[k].sold += Math.max(0, Math.floor(Number(items[k]) || 0));
-          t.items[k].sellIncome += delta;
+          stat(k).sold += Math.max(0, Math.floor(Number(items[k]) || 0));
+          stat(k).sellIncome += delta;
+          if (ITEMS[k] && ITEMS[k].kind === "processed") t.processedIncome += delta;
         });
       } else if (e.type === "order") {
         t.income += delta; t.orderIncome += delta; t.ordersDone++; t.counts.order++;
         keys.forEach(function (k) {
-          if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
-          t.items[k].ordered += Math.max(0, Math.floor(Number(items[k]) || 0));
-          t.items[k].orderIncome += delta;
+          stat(k).ordered += Math.max(0, Math.floor(Number(items[k]) || 0));
+          stat(k).orderIncome += delta;
         });
       } else if (e.type === "income") {
         t.income += delta; t.earned += delta; t.counts.income++;
+      } else if (e.type === "process") {
+        var ps = Math.max(0, -delta);
+        t.spend += ps; t.processSpend += ps; t.counts.process++;
+      } else if (e.type === "give") {
+        var gs = Math.max(0, -delta);
+        t.spend += gs; t.giftSpend += gs; t.counts.give++;
+      } else if (e.type === "upgrade") {
+        var us = Math.max(0, -delta);
+        t.spend += us; t.upgradeSpend += us; t.counts.upgrade++;
+      } else if (e.type === "caravan") {
+        t.income += delta; t.caravanIncome += delta; t.counts.caravan++;
       }
     });
     m.totals = t;
@@ -38410,13 +38722,17 @@
     out.orderIncome = Math.max(0, intOr(t.orderIncome, 0));
     out.sellIncome = Math.max(0, intOr(t.sellIncome, 0));
     out.buySpend = Math.max(0, intOr(t.buySpend, 0));
+    out.processSpend = Math.max(0, intOr(t.processSpend, 0));
+    out.giftSpend = Math.max(0, intOr(t.giftSpend, 0));
+    out.upgradeSpend = Math.max(0, intOr(t.upgradeSpend, 0));
+    out.caravanIncome = Math.max(0, intOr(t.caravanIncome, 0));
+    out.processedIncome = Math.max(0, intOr(t.processedIncome, 0));
     out.ordersDone = Math.max(0, intOr(t.ordersDone, 0));
     out.ordersCancelled = Math.max(0, intOr(t.ordersCancelled, 0));
     if (isObj(t.counts)) {
-      out.counts.buy = Math.max(0, intOr(t.counts.buy, 0));
-      out.counts.sell = Math.max(0, intOr(t.counts.sell, 0));
-      out.counts.order = Math.max(0, intOr(t.counts.order, 0));
-      out.counts.income = Math.max(0, intOr(t.counts.income, 0));
+      ["buy", "sell", "order", "income", "process", "give", "upgrade", "caravan"].forEach(function (ck) {
+        out.counts[ck] = Math.max(0, intOr(t.counts[ck], 0));
+      });
     }
     if (isObj(t.items)) {
       Object.keys(t.items).forEach(function (k) {
@@ -38436,6 +38752,7 @@
   }
   function addSellTotals(m, id, qty, total) {
     m.totals.income += total; m.totals.sellIncome += total; m.totals.counts.sell++;
+    if (ITEMS[id] && ITEMS[id].kind === "processed") m.totals.processedIncome = (m.totals.processedIncome || 0) + total;
     var st = itemStatOf(m, id); st.sold += qty; st.sellIncome += total;
   }
   function addOrderTotals(m, id, qty, total) {
@@ -38445,10 +38762,25 @@
   function addEarnTotals(m, amount) {
     m.totals.income += amount; m.totals.earned += amount; m.totals.counts.income++;
   }
+  function addProcessTotals(m, cost, qty) {
+    m.totals.spend += cost; m.totals.processSpend += cost; m.totals.counts.process++;
+  }
+  function addGiveTotals(m, coins) {
+    m.totals.spend += coins; m.totals.giftSpend += coins; m.totals.counts.give++;
+  }
+  function addUpgradeTotals(m, cost) {
+    m.totals.spend += cost; m.totals.upgradeSpend += cost; m.totals.counts.upgrade++;
+  }
+  function addCaravanTotals(m, total) {
+    m.totals.income += total; m.totals.caravanIncome += total; m.totals.counts.caravan++;
+  }
   function copyTotals(m) {
     var out = emptyTotals();
     out.income = m.totals.income; out.spend = m.totals.spend; out.earned = m.totals.earned;
     out.orderIncome = m.totals.orderIncome; out.sellIncome = m.totals.sellIncome; out.buySpend = m.totals.buySpend;
+    out.processSpend = m.totals.processSpend || 0; out.giftSpend = m.totals.giftSpend || 0;
+    out.upgradeSpend = m.totals.upgradeSpend || 0; out.caravanIncome = m.totals.caravanIncome || 0;
+    out.processedIncome = m.totals.processedIncome || 0;
     out.ordersDone = m.totals.ordersDone; out.ordersCancelled = m.totals.ordersCancelled;
     out.counts = copyObj(m.totals.counts);
     out.items = {};
@@ -38466,7 +38798,7 @@
   }
   function normalizeLedgerEntry(e, idx) {
     if (!isObj(e)) return null;
-    var type = ["buy", "sell", "order", "income"].indexOf(e.type) !== -1 ? e.type : null;
+    var type = ["buy", "sell", "order", "income", "process", "give", "upgrade", "caravan"].indexOf(e.type) !== -1 ? e.type : null;
     if (!type) return null;
     var delta = fin(e.delta) ? Math.floor(e.delta) : null;
     if (delta === null) return null;
@@ -38545,21 +38877,25 @@
   var ORDER_REQUESTERS = [
     { name: "阿木爷爷", icon: "👴", lines: {
       wood: ["修篱笆", "做小木凳"], stone: ["垒花坛", "垫桌脚"], fiber: ["编草绳", "扎扫帚"],
-      berry: ["熬果酱", "做野果干"], ore: ["打小铁锤", "磨小刀"], plank: ["修桥", "钉木牌"] } },
+      berry: ["熬果酱", "做野果干"], ore: ["打小铁锤", "磨小刀"], plank: ["修桥", "钉木牌"],
+      dried_berry: ["晒莓果干", "做果干零食"], feed: ["备过冬饲料", "喂小恐龙"], wood_decor: ["做小挂饰", "装点小屋"] } },
     { name: "麦芽阿姨", icon: "👩", lines: {
       wood: ["搭晾衣架", "做小货架"], stone: ["压腌菜石", "垒小灶台"], fiber: ["织小毯子", "编草篮"],
-      berry: ["做莓果酱", "烤莓果派"], ore: ["磨小刀", "做小铃铛"], plank: ["做小货架", "修窗框"] } },
+      berry: ["做莓果酱", "烤莓果派"], ore: ["磨小刀", "做小铃铛"], plank: ["做小货架", "修窗框"],
+      dried_berry: ["烤莓果干派", "做果干拼盘"], feed: ["做营养饲料", "喂小动物"], wood_decor: ["钉小装饰", "装点窗台"] } },
     { name: "石头叔", icon: "🧑‍🌾", lines: {
       wood: ["做推车把", "竖木桩"], stone: ["垒石灶", "铺小路"], fiber: ["扎扫帚", "编草垫"],
-      berry: ["做野果干", "酿果饮"], ore: ["炼小铁钉", "做门轴"], plank: ["修仓门", "铺木板桥"] } },
+      berry: ["做野果干", "酿果饮"], ore: ["炼小铁钉", "做门轴"], plank: ["修仓门", "铺木板桥"],
+      dried_berry: ["晒果干", "做干粮"], feed: ["拌草料", "备饲料"], wood_decor: ["做小木牌", "装点货架"] } },
     { name: "小满", icon: "🧒", lines: {
       wood: ["做小木剑", "搭小木架"], stone: ["画石头画", "搭小石塔"], fiber: ["做风筝线", "编小蝴蝶"],
-      berry: ["喂小恐龙", "做莓果串"], ore: ["收亮石头", "做小矿石瓶"], plank: ["搭树屋", "做小木牌"] } }
+      berry: ["喂小恐龙", "做莓果串"], ore: ["收亮石头", "做小矿石瓶"], plank: ["搭树屋", "做小木牌"],
+      dried_berry: ["做小零食", "分给小伙伴"], feed: ["照顾小恐龙", "喂小坐骑"], wood_decor: ["送给妈妈", "挂在小屋"] } }
   ];
   function normalizeOrder(o) {
     if (!isObj(o)) return null;
     var itemId = resolveItemId(o.itemId || o.item || "");
-    if (MATERIAL_IDS.indexOf(itemId) === -1) return null;
+    if (MATERIAL_IDS.indexOf(itemId) === -1 && PROCESSED_IDS.indexOf(itemId) === -1) return null;
     if (!positiveInt(o.qty) || !positiveInt(o.reward)) return null;
     var id = (typeof o.id === "string" && o.id.trim()) ? o.id.trim() : "";
     if (!id) return null;
@@ -38583,16 +38919,32 @@
     var m = state.market;
     m.orderSeq = (isInt(m.orderSeq) && m.orderSeq >= 0 ? m.orderSeq : 0) + 1;
     var rng = mulberry32(hash32(ctx.seed + "|order|" + ctx.day + "|" + m.orderSeq) || 1);
-    var itemId = MATERIAL_IDS[Math.floor(rng() * MATERIAL_IDS.length) % MATERIAL_IDS.length];
-    var qty = 1 + Math.floor(rng() * 5);
-    var req = ORDER_REQUESTERS[Math.floor(rng() * ORDER_REQUESTERS.length) % ORDER_REQUESTERS.length];
-    var lines = req.lines[itemId] && req.lines[itemId].length ? req.lines[itemId] : ["帮个忙"];
-    var story = lines[Math.floor(rng() * lines.length) % lines.length];
-    var it = ITEMS[itemId];
-    var up = unitPrices(itemId, ctx);
-    var bonus = 4 + Math.floor(rng() * 5);
-    var reward = Math.ceil(up.sell * qty) + bonus;
-    if (reward <= up.sell * qty) reward = up.sell * qty + 1;
+    /* v178：成品订单从第 2 个游戏日起来到补单池，每 3 张新单出现 1 张；初始 3 张与 day0 订单保持 v177 完全一致 */
+    var useProcessed = PROCESSED_IDS.length > 0 && ctx.day >= 1 && m.orderSeq > ORDER_SLOTS && (((m.orderSeq - ORDER_SLOTS) % 3) === 0);
+    var itemId, qty, req, lines, story, it, up, bonus, reward;
+    if (useProcessed) {
+      itemId = PROCESSED_IDS[Math.floor(rng() * PROCESSED_IDS.length) % PROCESSED_IDS.length];
+      qty = 1 + Math.floor(rng() * 3);
+      req = ORDER_REQUESTERS[Math.floor(rng() * ORDER_REQUESTERS.length) % ORDER_REQUESTERS.length];
+      lines = req.lines[itemId] && req.lines[itemId].length ? req.lines[itemId] : ["帮个忙"];
+      story = lines[Math.floor(rng() * lines.length) % lines.length];
+      it = ITEMS[itemId];
+      up = unitPrices(itemId, ctx);
+      bonus = 4 + Math.floor(rng() * 5);
+      reward = Math.ceil(up.sell * qty) + bonus;
+      if (reward <= up.sell * qty) reward = up.sell * qty + 1;
+    } else {
+      itemId = MATERIAL_IDS[Math.floor(rng() * MATERIAL_IDS.length) % MATERIAL_IDS.length];
+      qty = 1 + Math.floor(rng() * 5);
+      req = ORDER_REQUESTERS[Math.floor(rng() * ORDER_REQUESTERS.length) % ORDER_REQUESTERS.length];
+      lines = req.lines[itemId] && req.lines[itemId].length ? req.lines[itemId] : ["帮个忙"];
+      story = lines[Math.floor(rng() * lines.length) % lines.length];
+      it = ITEMS[itemId];
+      up = unitPrices(itemId, ctx);
+      bonus = 4 + Math.floor(rng() * 5);
+      reward = Math.ceil(up.sell * qty) + bonus;
+      if (reward <= up.sell * qty) reward = up.sell * qty + 1;
+    }
     var seq = m.orderSeq;
     var order = {
       id: "order_" + seq, seq: seq, day: ctx.day, createdAtDay: ctx.day,
@@ -38602,6 +38954,11 @@
       qty: qty, reward: reward, bonus: bonus,
       desc: req.name + "：要 " + qty + " " + it.unit + it.name + story + " → " + reward + " 币"
     };
+    if (useProcessed) {
+      order.processed = true;
+      order.ingredients = copyObj(PROCESS_RECIPES[itemId].items);
+      order.craftCoins = PROCESS_RECIPES[itemId].coins;
+    }
     return applyOrderProfit(order, ctx);
   }
   function fillOrdersInternal(state, ctx, now) {
@@ -38624,8 +38981,920 @@
     return added;
   }
 
+  /* ---------- v178：加工成品 / 给予箱 / 信誉 / 预测 / 商队 / 摊位升级 ---------- */
+  var GUESS_LABELS = { up: "涨", down: "跌", stable: "稳" };
+  var PREDICTION_IDS = MATERIAL_IDS.concat(PROCESSED_IDS);
+
+  function ensureProcessedStats(m) {
+    if (!isObj(m.processedStats)) m.processedStats = {};
+    var ps = m.processedStats;
+    if (!isObj(ps.crafted)) ps.crafted = {};
+    if (!isObj(ps.sold)) ps.sold = {};
+    PROCESSED_IDS.forEach(function (id) {
+      ps.crafted[id] = Math.max(0, intOr(ps.crafted[id], 0));
+      ps.sold[id] = Math.max(0, intOr(ps.sold[id], 0));
+    });
+    ps.craftedCount = Math.max(0, intOr(ps.craftedCount, 0));
+    ps.craftedCoins = Math.max(0, intOr(ps.craftedCoins, 0));
+    ps.soldCount = Math.max(0, intOr(ps.soldCount, 0));
+    ps.income = Math.max(0, intOr(ps.income, 0));
+    return ps;
+  }
+  function ensureProcessedDay(m, ctx) {
+    if (!isObj(m.sellLimits)) m.sellLimits = {};
+    PROCESSED_IDS.forEach(function (id) {
+      if (!positiveInt(m.sellLimits[id])) m.sellLimits[id] = PROCESSED_SELL_LIMIT;
+    });
+    if (!isObj(m.processedSold)) m.processedSold = {};
+    if (!isInt(m.processedDay)) m.processedDay = -1;
+    if (m.processedDay !== ctx.day) {
+      m.processedDay = ctx.day;
+      PROCESSED_IDS.forEach(function (id) { m.processedSold[id] = 0; });
+    } else {
+      PROCESSED_IDS.forEach(function (id) {
+        m.processedSold[id] = Math.max(0, intOr(m.processedSold[id], 0, 0, m.sellLimits[id]));
+      });
+    }
+    ensureProcessedStats(m);
+    return m.processedSold;
+  }
+  function processedEntryFor(state, m, id, ctx) {
+    var it = ITEMS[id];
+    var up = unitPrices(id, ctx);
+    var held = heldOf(state, m, id);
+    var limit = (m.sellLimits && positiveInt(m.sellLimits[id])) ? m.sellLimits[id] : PROCESSED_SELL_LIMIT;
+    var sold = (m.processedSold && fin(m.processedSold[id])) ? Math.max(0, Math.floor(m.processedSold[id])) : 0;
+    var remaining = Math.max(0, limit - sold);
+    var canSell = !!it.sellable && held > 0 && remaining > 0;
+    var sellBlock = "";
+    if (!it.sellable) sellBlock = "不可卖回";
+    else if (remaining <= 0) sellBlock = "今天集市已收满 " + limit + " 份，明天再来";
+    else if (held < 1) sellBlock = "没有可卖的成品";
+    var buyBlock = "加工成品，不能直接买，请在工坊「加工」制作";
+    return {
+      id: id, name: it.name, icon: it.icon, base: it.base, kind: it.kind, unit: it.unit, desc: it.desc,
+      mod: 1, buy: up.buy, sell: up.sell, reason: up.reason, priceReason: up.reason,
+      stock: 0, held: held, owned: false, maxOwn: it.maxOwn,
+      buyable: false, sellable: true, canBuy: false, canSell: canSell,
+      buyBlock: buyBlock, buyDisabledReason: buyBlock, sellBlock: sellBlock,
+      processed: true, dailyLimit: limit, soldToday: sold, remainingToday: remaining,
+      recipe: it.recipe ? { items: copyObj(it.recipe.items), coins: it.recipe.coins } : null
+    };
+  }
+
+  /* 信誉徽章 */
+  function ensureReputation(m) {
+    var r = m.reputation;
+    if (typeof r === "number" && fin(r)) r = { points: Math.max(0, Math.floor(r)) };
+    if (!isObj(r)) r = {};
+    var out = {
+      points: Math.max(0, intOr(r.points, 0)),
+      fromOrders: Math.max(0, intOr(r.fromOrders, 0)),
+      fromPredictions: Math.max(0, intOr(r.fromPredictions, 0)),
+      lastPredictAwardDay: isInt(r.lastPredictAwardDay) ? r.lastPredictAwardDay : -1
+    };
+    m.reputation = out;
+    return out;
+  }
+  function reputationTierFor(points) {
+    var p = Math.max(0, Math.floor(points || 0));
+    var tier = REPUTATION_TIERS[0];
+    for (var i = 0; i < REPUTATION_TIERS.length; i++) if (p >= REPUTATION_TIERS[i].min) tier = REPUTATION_TIERS[i];
+    return tier;
+  }
+  function buildReputationInfo(state, m) {
+    var r = ensureReputation(m);
+    var tier = reputationTierFor(r.points);
+    var nextAt = tier.nextAt;
+    var min = tier.min;
+    var progress = 1, pct = 100, toNext = 0;
+    if (nextAt != null) {
+      var span = nextAt - min;
+      progress = span > 0 ? Math.max(0, Math.min(1, (r.points - min) / span)) : 0;
+      progress = Math.round(progress * 1000) / 1000;
+      pct = Math.max(0, Math.min(100, Math.floor((r.points - min) / span * 100)));
+      toNext = Math.max(0, nextAt - r.points);
+    }
+    var ownedBell = !!(m.decor && m.decor.town_bell);
+    var bellUnlocked = r.points >= TOWN_BELL_REP_REQ;
+    var bellIt = ITEMS.town_bell;
+    var bellBlock = "";
+    if (ownedBell) bellBlock = "已拥有纪念钟";
+    else if (!bellUnlocked) bellBlock = "需要达到「小镇之友」（信誉 " + TOWN_BELL_REP_REQ + "），还差 " + Math.max(0, TOWN_BELL_REP_REQ - r.points);
+    else if (m.coins < TOWN_BELL_PRICE) bellBlock = "贝壳币不够，还差 " + (TOWN_BELL_PRICE - m.coins) + " 🐚";
+    var townBell = {
+      id: "town_bell", name: bellIt.name, icon: bellIt.icon, price: TOWN_BELL_PRICE,
+      requiredRep: TOWN_BELL_REP_REQ, owned: ownedBell, unlocked: bellUnlocked,
+      canBuy: bellUnlocked && !ownedBell && m.coins >= TOWN_BELL_PRICE,
+      block: bellBlock, desc: bellIt.desc
+    };
+    return {
+      ok: true, points: r.points, level: tier.level, levelName: tier.name,
+      minPoints: min, nextAt: nextAt, nextName: tier.nextName, toNext: toNext,
+      progress: progress, pct: pct,
+      fromOrders: r.fromOrders, fromPredictions: r.fromPredictions,
+      lastPredictAwardDay: r.lastPredictAwardDay,
+      unlocks: {
+        caravan: r.points >= CARAVAN_REP_REQ,
+        rareGoods: r.points >= CARAVAN_REP_REQ,
+        stallLv2: r.points >= 5,
+        stallLv3: r.points >= 12,
+        townBell: bellUnlocked,
+        memorial: bellUnlocked,
+        rare: r.points >= CARAVAN_REP_REQ,
+        stallUpgrade2: r.points >= 5,
+        stallUpgrade3: r.points >= 12
+      },
+      townBell: townBell,
+      tiers: REPUTATION_TIERS.map(function (t) { return { level: t.level, name: t.name, min: t.min, nextAt: t.nextAt }; })
+    };
+  }
+  function reputationInfo(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    return buildReputationInfo(state, m);
+  }
+
+  function addReputationPoint(m, count, source) {
+    var r = ensureReputation(m);
+    var n = Math.max(0, Math.floor(count || 0));
+    if (!n) return r;
+    r.points += n;
+    if (source === "order") r.fromOrders += n;
+    else if (source === "prediction") r.fromPredictions += n;
+    return r;
+  }
+
+  /* 给予箱 / 感谢卡 */
+  function ensureGiving(m) {
+    if (!isObj(m.giving)) m.giving = { count: 0, coins: 0, items: {}, cards: [] };
+    var g = m.giving;
+    g.count = Math.max(0, intOr(g.count, 0));
+    g.coins = Math.max(0, intOr(g.coins, 0));
+    if (!isObj(g.items) || Array.isArray(g.items)) g.items = {};
+    var cleanItems = {};
+    Object.keys(g.items).forEach(function (k) {
+      var id = resolveItemId(k) || k;
+      if (MATERIAL_IDS.indexOf(id) === -1 && PROCESSED_IDS.indexOf(id) === -1) return;
+      var n = Math.max(0, intOr(g.items[k], 0));
+      if (n > 0) cleanItems[id] = (cleanItems[id] || 0) + n;
+    });
+    g.items = cleanItems;
+    if (!Array.isArray(g.cards)) g.cards = [];
+    var cards = [];
+    g.cards.forEach(function (c) {
+      if (typeof c === "string" && c) { cards.push({ id: "thanks_legacy", icon: "💛", title: "谢谢", text: c, kind: "", detail: "", day: 0, at: 0 }); return; }
+      if (!isObj(c)) return;
+      cards.push({
+        id: typeof c.id === "string" ? c.id : "thanks", icon: typeof c.icon === "string" ? c.icon : "💛",
+        title: typeof c.title === "string" ? c.title : "谢谢", text: typeof c.text === "string" ? c.text : "",
+        kind: c.kind === "coins" ? "coins" : (c.kind === "item" ? "item" : ""),
+        detail: typeof c.detail === "string" ? c.detail : "",
+        day: fin(c.day) ? Math.floor(c.day) : 0, at: fin(c.at) ? Math.floor(c.at) : 0
+      });
+    });
+    if (cards.length > GIVE_CARDS_MAX) cards = cards.slice(-GIVE_CARDS_MAX);
+    g.cards = cards;
+    return g;
+  }
+  function copyCard(c) {
+    if (!isObj(c)) return null;
+    return {
+      id: c.id, icon: c.icon, title: c.title, text: c.text,
+      kind: c.kind || "", detail: c.detail || "",
+      day: fin(c.day) ? c.day : 0, at: fin(c.at) ? c.at : 0
+    };
+  }
+  function copyGiving(g) {
+    if (!isObj(g)) return { count: 0, coins: 0, items: {}, cards: [] };
+    return { count: g.count || 0, coins: g.coins || 0, items: copyObj(g.items || {}), cards: (g.cards || []).map(copyCard) };
+  }
+  function givingSummary(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var g = ensureGiving(m);
+    var totalItems = 0;
+    Object.keys(g.items).forEach(function (k) { totalItems += g.items[k]; });
+    return {
+      ok: true, count: g.count, coins: g.coins, items: copyObj(g.items),
+      cards: g.cards.map(copyCard), cardsCount: g.cards.length,
+      totalItems: totalItems, hasGiven: g.count > 0,
+      limits: { coinsMin: GIVE_COINS_MIN, coinsMax: GIVE_COINS_MAX, itemsMax: GIVE_ITEMS_MAX, cardsMax: GIVE_CARDS_MAX }
+    };
+  }
+  function give(state, payload, now) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (!validState(state)) return { ok: false, reason: "bad_state", card: null };
+    if (!isObj(payload)) return { ok: false, reason: "bad_payload", card: null };
+    var typeHint = (payload.type || payload.kind) === "coins" ? "coins" : ((payload.type || payload.kind) === "item" ? "item" : "");
+    var coinVal = payload.coins !== undefined && payload.coins !== null ? payload.coins : (typeHint === "coins" ? (payload.amount !== undefined ? payload.amount : payload.qty) : undefined);
+    var hasCoins = coinVal !== undefined && coinVal !== null;
+    var rawItem = (payload.itemId !== undefined && payload.itemId !== null && payload.itemId !== "") ? payload.itemId
+      : (payload.item !== undefined && payload.item !== null && payload.item !== "" ? payload.item
+        : (payload.id !== undefined && payload.id !== null && payload.id !== "" ? payload.id : undefined));
+    if (typeHint === "coins" && (rawItem === undefined || rawItem === null || rawItem === "")) {
+      /* {type:"coins", amount:5} 形式：不把 id 当物品 */
+    }
+    var hasItem = rawItem !== undefined && rawItem !== null && rawItem !== "";
+    if (typeHint === "coins" && hasItem && payload.itemId === undefined && payload.item === undefined && payload.qty === coinVal) {
+      hasItem = false;
+      rawItem = undefined;
+    }
+    if (hasCoins === hasItem) return { ok: false, reason: "bad_payload", card: null, message: "每次送 1 样：贝壳币或材料/成品" };
+    var id = "", coins = 0, qty = 0;
+    if (hasCoins) {
+      if (!positiveInt(coinVal) || coinVal < GIVE_COINS_MIN || coinVal > GIVE_COINS_MAX) {
+        return { ok: false, reason: "bad_amount", card: null, min: GIVE_COINS_MIN, max: GIVE_COINS_MAX, balance: baseBalance };
+      }
+      coins = Math.floor(coinVal);
+    } else {
+      id = resolveItemId(rawItem);
+      if (!id) {
+        var rawKey = typeof rawItem === "string" ? rawItem.trim().toLowerCase() : "";
+        if (NON_SELLABLE_KEYS[rawKey]) return { ok: false, reason: "not_givable", itemId: rawKey, card: null, message: "只能送材料或成品", balance: baseBalance };
+        return { ok: false, reason: "bad_item", itemId: rawItem, card: null, balance: baseBalance };
+      }
+      if (MATERIAL_IDS.indexOf(id) === -1 && PROCESSED_IDS.indexOf(id) === -1) {
+        return { ok: false, reason: "not_givable", itemId: id, card: null, message: "只能送材料或成品", balance: baseBalance };
+      }
+      if (!positiveInt(payload.qty) || payload.qty < 1 || payload.qty > GIVE_ITEMS_MAX) {
+        return { ok: false, reason: "bad_qty", itemId: id, qty: payload.qty, min: 1, max: GIVE_ITEMS_MAX, card: null, balance: baseBalance };
+      }
+      qty = Math.floor(payload.qty);
+    }
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", card: null };
+    var before = m.coins;
+    if (hasCoins && before < coins) {
+      return { ok: false, reason: "not_enough_coins", need: coins, have: before, shortage: coins - before, card: null, balance: before };
+    }
+    var have = 0;
+    if (hasItem) {
+      have = heldOf(state, m, id);
+      if (have < qty) {
+        return { ok: false, reason: "not_enough_items", itemId: id, have: have, need: qty, shortage: qty - have, card: null, balance: before };
+      }
+    }
+    var g = ensureGiving(m);
+    var ctx = todayAndTomorrow(state, now, null);
+    var cardBase = GIVE_CARDS[g.count % GIVE_CARDS.length];
+    var it = hasItem ? ITEMS[id] : null;
+    var kind, detail;
+    if (hasCoins) { kind = "coins"; detail = coins + " 🐚"; }
+    else { kind = "item"; detail = it.name + " ×" + qty; }
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var card = { id: cardBase.id, icon: cardBase.icon, title: cardBase.title, text: cardBase.text, kind: kind, detail: detail, day: ctx.day, at: at };
+    var entry = null;
+    if (hasCoins) {
+      m.coins = before - coins;
+      g.coins += coins;
+      addGiveTotals(m, coins);
+    } else {
+      state.inv[id] = have - qty;
+      g.items[id] = (g.items[id] || 0) + qty;
+    }
+    g.count++;
+    g.cards.push(copyCard(card));
+    if (g.cards.length > GIVE_CARDS_MAX) g.cards.splice(0, g.cards.length - GIVE_CARDS_MAX);
+    if (hasCoins) {
+      entry = makeLedgerEntry(state, m, "give", "送给给予箱：" + coins + " 🐚", {}, -coins, m.coins, now, ctx.day);
+    }
+    var receipt = {
+      id: "rcpt_" + (hasCoins ? m.seq : (m.seq + 1)), kind: "give", card: copyCard(card), total: hasCoins ? coins : 0,
+      itemId: hasItem ? id : "", qty: hasItem ? qty : 0, items: hasCoins ? {} : itemsObj(id, qty),
+      balanceBefore: before, balanceAfter: m.coins, entry: entry || null, day: ctx.day, at: at
+    };
+    return { ok: true, card: copyCard(card), giving: copyGiving(g), balance: m.coins, receipt: receipt, entry: entry || null };
+  }
+
+  /* 价格预测记录 */
+  function ensurePredictions(m) {
+    if (!Array.isArray(m.predictions)) m.predictions = [];
+    if (!isInt(m.predSeq) || m.predSeq < 0) m.predSeq = 0;
+    var arr = [];
+    m.predictions.forEach(function (p) {
+      if (!isObj(p)) return;
+      var id = resolveItemId(p.itemId || "");
+      if (!id || PREDICTION_IDS.indexOf(id) === -1) return;
+      var guess = (p.guess === "up" || p.guess === "down" || p.guess === "stable") ? p.guess : "";
+      if (!guess) return;
+      var day = Math.max(0, intOr(p.day, 0));
+      var actual = (p.actualTrend === "up" || p.actualTrend === "down" || p.actualTrend === "stable") ? p.actualTrend : "";
+      var seq = Math.max(0, intOr(p.seq, arr.length + 1, 1));
+      var pid = (typeof p.id === "string" && p.id) ? p.id : ("pred_" + seq);
+      var pm = /^pred_(\d+)$/.exec(pid);
+      if (pm) m.predSeq = Math.max(m.predSeq, parseInt(pm[1], 10));
+      seq = Math.max(seq, arr.length + 1);
+      arr.push({
+        id: pid, seq: seq, day: day, itemId: id, itemName: ITEMS[id].name, itemIcon: ITEMS[id].icon,
+        guess: guess, guessLabel: GUESS_LABELS[guess],
+        actualTrend: actual, actual: actual, actualLabel: actual ? GUESS_LABELS[actual] : "",
+        reason: typeof p.reason === "string" ? p.reason : "",
+        resolved: !!p.resolved,
+        correct: p.resolved ? !!p.correct : null,
+        resolvedDay: fin(p.resolvedDay) ? Math.floor(p.resolvedDay) : null,
+        resolvedAt: fin(p.resolvedAt) ? Math.floor(p.resolvedAt) : 0,
+        createdAt: fin(p.createdAt) ? Math.floor(p.createdAt) : 0,
+        repAwarded: !!p.repAwarded
+      });
+    });
+    if (arr.length > PREDICTION_MAX) arr = arr.slice(arr.length - PREDICTION_MAX);
+    m.predictions = arr;
+    if (!isObj(m.predictionTotals)) {
+      var tc = 0, tr = 0, tt = arr.length;
+      arr.forEach(function (p) { if (p.resolved) { tr++; if (p.correct) tc++; } });
+      m.predictionTotals = { made: tt, resolved: tr, correct: tc };
+    } else {
+      m.predictionTotals.made = Math.max(0, intOr(m.predictionTotals.made, arr.length));
+      m.predictionTotals.resolved = Math.max(0, intOr(m.predictionTotals.resolved, 0));
+      m.predictionTotals.correct = Math.max(0, intOr(m.predictionTotals.correct, 0));
+      if (m.predictionTotals.resolved < arr.filter(function (p) { return p.resolved; }).length) {
+        m.predictionTotals.resolved = arr.filter(function (p) { return p.resolved; }).length;
+      }
+    }
+    return arr;
+  }
+  function copyPrediction(p) {
+    if (!isObj(p)) return null;
+    return copyObj(p);
+  }
+  function normalizeGuess(g) {
+    if (typeof g !== "string") return "";
+    var s = g.trim().toLowerCase();
+    if (s === "up" || s === "涨" || s === "上涨" || s === "升" || s === "↑") return "up";
+    if (s === "down" || s === "跌" || s === "下跌" || s === "降" || s === "↓") return "down";
+    if (s === "stable" || s === "稳" || s === "平稳" || s === "平" || s === "不变") return "stable";
+    return "";
+  }
+  function buildForecastForDay(state, day) {
+    var d = Math.max(0, Math.floor(day || 0));
+    var fake = {
+      seed: marketSeed(state), px: state.px, pz: state.pz, region: state.region, regionId: state.regionId,
+      eco: { timeMs: d * GAME_DAY_MS, day: d, seasonIndex: Math.floor(d / DAYS_PER_SEASON) % SEASON_IDS.length, weather: {} }
+    };
+    var ctx = todayAndTomorrow(fake, null, null);
+    return buildForecast(fake, ctx);
+  }
+  function settlePredictionsInternal(state, m, ctx, now) {
+    ensurePredictions(m);
+    var rep = ensureReputation(m);
+    var resolved = [], gained = 0;
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    m.predictions.forEach(function (p) {
+      if (!p || p.resolved) return;
+      if (p.day >= ctx.day) return;
+      if (p.actualTrend !== "up" && p.actualTrend !== "down" && p.actualTrend !== "stable") {
+        var fc = buildForecastForDay(state, p.day);
+        var ent = fc && fc[p.itemId];
+        p.actualTrend = ent ? ent.trend : "stable";
+        p.reason = ent ? ent.reason : p.reason;
+      }
+      p.actual = p.actualTrend;
+      p.actualLabel = GUESS_LABELS[p.actualTrend] || p.actualTrend;
+      p.resolved = true;
+      p.resolvedDay = ctx.day;
+      p.resolvedAt = at;
+      p.correct = (p.guess === p.actualTrend);
+      p.repAwarded = false;
+      if (isObj(m.predictionTotals)) {
+        m.predictionTotals.resolved = (m.predictionTotals.resolved || 0) + 1;
+        if (p.correct) m.predictionTotals.correct = (m.predictionTotals.correct || 0) + 1;
+      }
+      if (p.correct && rep.lastPredictAwardDay !== ctx.day) {
+        rep.lastPredictAwardDay = ctx.day;
+        rep.points += 1;
+        rep.fromPredictions += 1;
+        p.repAwarded = true;
+        gained++;
+      }
+      resolved.push(copyPrediction(p));
+    });
+    return { resolved: resolved, gained: gained };
+  }
+  function buildPredictionInfo(state, m, ctx, now) {
+    var list = (m.predictions || []).map(copyPrediction);
+    var today = null;
+    for (var i = list.length - 1; i >= 0; i--) if (list[i].day === ctx.day) { today = list[i]; break; }
+    var pending = list.filter(function (p) { return !p.resolved; });
+    var resolved = list.filter(function (p) { return p.resolved; });
+    var tot = isObj(m.predictionTotals) ? m.predictionTotals : null;
+    var totalMade = tot ? Math.max(tot.made || 0, list.length) : list.length;
+    var totalResolved = tot ? Math.max(tot.resolved || 0, resolved.length) : resolved.length;
+    var correct = tot ? Math.max(tot.correct || 0, resolved.filter(function (p) { return p.correct; }).length) : resolved.filter(function (p) { return p.correct; }).length;
+    var lastResult = null;
+    for (var j = resolved.length - 1; j >= 0; j--) if (resolved[j].resolvedDay === ctx.day) { lastResult = resolved[j]; break; }
+    if (!lastResult && resolved.length) lastResult = resolved[resolved.length - 1];
+    return {
+      ok: true, day: ctx.day, today: today, todayPrediction: today,
+      predictedToday: !!today, canPredictToday: !today, canPredict: !today,
+      pending: pending, resolvedList: resolved, history: list, recent: list.slice(-5), lastResult: lastResult,
+      stats: {
+        total: totalMade, resolved: totalResolved, correct: correct, pending: pending.length,
+        historyCount: list.length,
+        accuracy: totalResolved ? Math.round(correct / totalResolved * 100) : 0,
+        accuracyRatio: totalResolved ? Math.round(correct / totalResolved * 100) / 100 : 0
+      },
+      items: PREDICTION_IDS.slice(), maxHistory: PREDICTION_MAX
+    };
+  }
+  function predictionInfo(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var ctx = todayAndTomorrow(state, now, null);
+    return buildPredictionInfo(state, m, ctx, now);
+  }
+  function makePrediction(state, itemId, guess, now) {
+    if (!validState(state)) return { ok: false, reason: "bad_state", prediction: null };
+    var id = resolveItemId(itemId);
+    if (!id) return { ok: false, reason: "bad_item", itemId: itemId, prediction: null, allowed: PREDICTION_IDS.slice() };
+    if (PREDICTION_IDS.indexOf(id) === -1) return { ok: false, reason: "not_predictable", itemId: id, prediction: null, allowed: PREDICTION_IDS.slice() };
+    var g = normalizeGuess(guess);
+    if (!g) return { ok: false, reason: "bad_guess", guess: guess, prediction: null, allowedGuesses: ["up", "down", "stable"] };
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", prediction: null };
+    var ctx = todayAndTomorrow(state, now, null);
+    var existing = null;
+    for (var i = 0; i < m.predictions.length; i++) if (m.predictions[i] && m.predictions[i].day === ctx.day) { existing = m.predictions[i]; break; }
+    if (existing) return { ok: false, reason: "already_predicted", day: ctx.day, prediction: copyPrediction(existing), balance: m.coins };
+    var fc = buildForecast(state, ctx);
+    var ent = fc[id];
+    if (!ent) return { ok: false, reason: "bad_item", itemId: id, prediction: null };
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    m.predSeq = (isInt(m.predSeq) && m.predSeq >= 0 ? m.predSeq : 0) + 1;
+    var p = {
+      id: "pred_" + m.predSeq, seq: m.predSeq, day: ctx.day, itemId: id, itemName: ITEMS[id].name, itemIcon: ITEMS[id].icon,
+      guess: g, guessLabel: GUESS_LABELS[g],
+      actualTrend: ent.trend, actual: ent.trend, actualLabel: GUESS_LABELS[ent.trend], reason: ent.reason,
+      resolved: false, correct: null, resolvedDay: null, resolvedAt: 0, createdAt: at, repAwarded: false
+    };
+    m.predictions.push(p);
+    if (m.predictions.length > PREDICTION_MAX) m.predictions.splice(0, m.predictions.length - PREDICTION_MAX);
+    if (isObj(m.predictionTotals)) m.predictionTotals.made = (m.predictionTotals.made || 0) + 1;
+    return {
+      ok: true, prediction: copyPrediction(p), day: ctx.day, itemId: id, guess: g,
+      guessLabel: GUESS_LABELS[g], balance: m.coins, items: PREDICTION_IDS.slice()
+    };
+  }
+  function resolvePredictions(state, now) {
+    if (!validState(state)) return { ok: false, reason: "bad_state", resolved: [], reputationGained: 0 };
+    var m = ensureMarket(state, now, { skipSettle: true });
+    if (!m) return { ok: false, reason: "bad_state", resolved: [], reputationGained: 0 };
+    var ctx = todayAndTomorrow(state, now, null);
+    ensurePredictions(m);
+    var res = settlePredictionsInternal(state, m, ctx, now);
+    return {
+      ok: true, day: ctx.day, count: res.resolved.length, resolved: res.resolved, results: res.resolved,
+      correctCount: res.resolved.filter(function (p) { return p.correct; }).length,
+      reputationGained: res.gained, reputationPoints: ensureReputation(m).points,
+      balance: m.coins, predictionInfo: buildPredictionInfo(state, m, ctx, now)
+    };
+  }
+
+  /* 商队 */
+  function emptyCaravanTotals() {
+    var t = { salesCount: 0, salesQty: 0, income: 0, items: {}, rareCount: 0, rareSpend: 0, rareBought: {} };
+    PROCESSED_IDS.forEach(function (id) { t.items[id] = 0; });
+    RARE_DECOR_IDS.forEach(function (id) { t.rareBought[id] = 0; });
+    return t;
+  }
+  function ensureCaravanTotals(m) {
+    if (!isObj(m.caravanTotals)) m.caravanTotals = emptyCaravanTotals();
+    var t = m.caravanTotals;
+    t.salesCount = Math.max(0, intOr(t.salesCount, 0));
+    t.salesQty = Math.max(0, intOr(t.salesQty, 0));
+    t.income = Math.max(0, intOr(t.income, 0));
+    t.rareCount = Math.max(0, intOr(t.rareCount, 0));
+    t.rareSpend = Math.max(0, intOr(t.rareSpend, 0));
+    if (!isObj(t.items)) t.items = {};
+    if (!isObj(t.rareBought)) t.rareBought = {};
+    PROCESSED_IDS.forEach(function (id) { t.items[id] = Math.max(0, intOr(t.items[id], 0)); });
+    RARE_DECOR_IDS.forEach(function (id) { t.rareBought[id] = Math.max(0, intOr(t.rareBought[id], 0)); });
+    return t;
+  }
+  function copyCaravanTotals(m) {
+    var t = ensureCaravanTotals(m);
+    return {
+      salesCount: t.salesCount, salesQty: t.salesQty, income: t.income,
+      items: copyObj(t.items), rareCount: t.rareCount, rareSpend: t.rareSpend, rareBought: copyObj(t.rareBought)
+    };
+  }
+  function ensureCaravanDay(m, ctx) {
+    if (!isObj(m.caravanSold)) m.caravanSold = {};
+    if (!isInt(m.caravanDay)) m.caravanDay = -1;
+    if (m.caravanDay !== ctx.day) {
+      m.caravanDay = ctx.day;
+      PROCESSED_IDS.forEach(function (id) { m.caravanSold[id] = 0; });
+    } else {
+      PROCESSED_IDS.forEach(function (id) { m.caravanSold[id] = Math.max(0, intOr(m.caravanSold[id], 0)); });
+    }
+    ensureCaravanTotals(m);
+    return m.caravanSold;
+  }
+  function isCaravanDay(day) {
+    var d = Math.max(0, Math.floor(fin(day) ? day : 0));
+    return (d % CARAVAN_PERIOD) === 0;
+  }
+  function nextCaravanDay(day) {
+    var d = Math.max(0, Math.floor(fin(day) ? day : 0));
+    if (d % CARAVAN_PERIOD === 0) return d + CARAVAN_PERIOD;
+    return d + (CARAVAN_PERIOD - (d % CARAVAN_PERIOD));
+  }
+  function caravanPlanIds(ctx) {
+    var rng = mulberry32(hash32(String(ctx.seed) + "|caravan|" + ctx.day) || 1);
+    var count = 1 + (rng() < 0.5 ? 1 : 0);
+    if (count > PROCESSED_IDS.length) count = PROCESSED_IDS.length;
+    var pool = PROCESSED_IDS.slice();
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var idx = Math.floor(rng() * pool.length) % pool.length;
+      out.push(pool.splice(idx, 1)[0]);
+    }
+    return out;
+  }
+  function caravanPriceInfo(m, itemId, ctx) {
+    var it = ITEMS[itemId];
+    var baseSell = it.sellPrice || 0;
+    var bonus = (m.stallLv >= 3) ? CARAVAN_LV3_BONUS : 0;
+    var unitPrice = Math.ceil(baseSell * CARAVAN_MARKUP * (1 + bonus) - 1e-12);
+    return { baseSell: baseSell, bonus: bonus, unitPrice: unitPrice, multiplier: Math.round(CARAVAN_MARKUP * (1 + bonus) * 1000) / 1000 };
+  }
+  function buildCaravanInfo(state, m, ctx) {
+    ensureCaravanDay(m, ctx);
+    var day = ctx.day;
+    var active = isCaravanDay(day);
+    var nextDay = nextCaravanDay(day);
+    var repPts = ensureReputation(m).points;
+    var unlocked = repPts >= CARAVAN_REP_REQ;
+    var plan = caravanPlanIds(ctx);
+    var soldMap = m.caravanSold || {};
+    var sellItems = plan.map(function (id) {
+      var it = ITEMS[id];
+      var pr = caravanPriceInfo(m, id, ctx);
+      var limit = CARAVAN_SELL_LIMIT;
+      var sold = Math.max(0, intOr(soldMap[id], 0, 0, limit));
+      var remaining = Math.max(0, limit - sold);
+      var held = heldOf(state, m, id);
+      var canSell = active && unlocked && remaining > 0 && held > 0;
+      var block = "";
+      if (!active) block = "商队今天没来（第 " + nextDay + " 天再来）";
+      else if (!unlocked) block = "需要达到「老熟人」（信誉 " + CARAVAN_REP_REQ + "），还差 " + Math.max(0, CARAVAN_REP_REQ - repPts);
+      else if (remaining <= 0) block = "今天这种成品已收满 " + limit + " 份，明天再来";
+      else if (held < 1) block = "背包里没有这种成品";
+      return {
+        id: id, itemId: id, name: it.name, icon: it.icon, unit: it.unit,
+        baseSell: pr.baseSell, unitPrice: pr.unitPrice, basePrice: pr.unitPrice,
+        bonus: pr.bonus, multiplier: pr.multiplier,
+        limit: limit, soldToday: sold, remainingToday: remaining, held: held,
+        canSell: canSell, block: block
+      };
+    });
+    var buyItems = RARE_DECOR_IDS.map(function (id) {
+      var it = ITEMS[id];
+      var price = it.price;
+      var owned = !!(m.decor && m.decor[id]);
+      var canBuy = active && unlocked && !owned && m.coins >= price;
+      var block = "";
+      if (owned) block = "已拥有";
+      else if (!active) block = "商队今天没来（第 " + nextDay + " 天再来）";
+      else if (!unlocked) block = "需要达到「老熟人」（信誉 " + CARAVAN_REP_REQ + "），还差 " + Math.max(0, CARAVAN_REP_REQ - repPts);
+      else if (m.coins < price) block = "贝壳币不够，还差 " + (price - m.coins) + " 🐚";
+      return {
+        itemId: id, id: id, name: it.name, icon: it.icon, price: price, unitPrice: price,
+        owned: owned, canBuy: canBuy, block: block, desc: it.desc
+      };
+    });
+    return {
+      ok: true, day: day, active: active, isActive: active, isCaravanDay: active,
+      periodDays: CARAVAN_PERIOD, nextDay: nextDay, daysUntil: nextDay - day, daysLeft: active ? 1 : (nextDay - day),
+      location: "营地摊位旁", requiredRep: CARAVAN_REP_REQ, haveRep: repPts, unlocked: unlocked,
+      lockReason: unlocked ? "" : ("需要达到「老熟人」（信誉 " + CARAVAN_REP_REQ + "），还差 " + Math.max(0, CARAVAN_REP_REQ - repPts)),
+      stallLv: m.stallLv, bonus: m.stallLv >= 3 ? CARAVAN_LV3_BONUS : 0,
+      sellItems: sellItems, sellList: sellItems, wanted: plan.slice(),
+      buyItems: buyItems, buyList: buyItems, rareItems: buyItems,
+      sold: copyObj(soldMap), limit: CARAVAN_SELL_LIMIT, totals: copyCaravanTotals(m)
+    };
+  }
+  function caravanInfo(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var ctx = todayAndTomorrow(state, now, null);
+    return buildCaravanInfo(state, m, ctx);
+  }
+  function sellToCaravan(state, itemId, qty, now) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var id = resolveItemId(itemId);
+    if (!id) return { ok: false, reason: "bad_item", itemId: itemId, receipt: null, balance: baseBalance };
+    if (!positiveInt(qty)) return { ok: false, reason: "bad_qty", itemId: id, qty: qty, receipt: null, balance: baseBalance };
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var ctx = todayAndTomorrow(state, now, null);
+    ensureCaravanDay(m, ctx);
+    if (!isCaravanDay(ctx.day)) {
+      return { ok: false, reason: "caravan_closed", active: false, day: ctx.day, nextDay: nextCaravanDay(ctx.day), itemId: id, qty: qty, receipt: null, balance: m.coins };
+    }
+    var repPts = ensureReputation(m).points;
+    if (repPts < CARAVAN_REP_REQ) {
+      return { ok: false, reason: "rep_locked", needRep: CARAVAN_REP_REQ, haveRep: repPts, missingRep: CARAVAN_REP_REQ - repPts, itemId: id, qty: qty, receipt: null, balance: m.coins };
+    }
+    var it = ITEMS[id];
+    var plan = caravanPlanIds(ctx);
+    if (it.kind !== "processed" || plan.indexOf(id) === -1) {
+      return { ok: false, reason: "not_wanted", itemId: id, qty: qty, wanted: plan.slice(), receipt: null, balance: m.coins };
+    }
+    var limit = CARAVAN_SELL_LIMIT;
+    var sold = Math.max(0, intOr(m.caravanSold[id], 0, 0, limit));
+    var remaining = Math.max(0, limit - sold);
+    if (qty > remaining) {
+      return { ok: false, reason: "daily_limit", itemId: id, qty: qty, limit: limit, sold: sold, remaining: remaining, message: "今天商队已经收满 " + limit + " 份这种成品，明天或下次再来", receipt: null, balance: m.coins };
+    }
+    var have = heldOf(state, m, id);
+    if (have < qty) {
+      return { ok: false, reason: "not_enough_items", itemId: id, have: have, need: qty, shortage: qty - have, receipt: null, balance: m.coins };
+    }
+    var pr = caravanPriceInfo(m, id, ctx);
+    var before = m.coins;
+    var total = pr.unitPrice * qty;
+    state.inv[id] = have - qty;
+    m.coins = before + total;
+    m.caravanSold[id] = sold + qty;
+    addCaravanTotals(m, total);
+    var ct = ensureCaravanTotals(m);
+    ct.salesCount += 1; ct.salesQty += qty; ct.income += total; ct.items[id] += qty;
+    var title = "商队收购：" + it.name + " ×" + qty + "（每" + it.unit + " " + pr.unitPrice + " 🐚）";
+    var entry = makeLedgerEntry(state, m, "caravan", title, itemsObj(id, qty), total, m.coins, now, ctx.day);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "caravan", itemId: id, itemName: it.name, qty: qty, items: itemsObj(id, qty),
+      total: total, unitPrice: pr.unitPrice, baseSell: pr.baseSell, bonus: pr.bonus, multiplier: pr.multiplier,
+      limit: limit, soldToday: sold + qty, remainingToday: remaining - qty,
+      balanceBefore: before, balanceAfter: m.coins, entry: entry, day: ctx.day, at: at,
+      priceReason: "商队收购：" + it.name + " 卖价 " + pr.baseSell + " ×" + CARAVAN_MARKUP + (pr.bonus ? " ×(1+" + pr.bonus + ")" : "") + " → 每" + it.unit + " " + pr.unitPrice + " 🐚"
+    };
+    return {
+      ok: true, receipt: receipt, balance: m.coins, itemId: id, qty: qty, total: total,
+      unitPrice: pr.unitPrice, baseSell: pr.baseSell, bonus: pr.bonus,
+      soldToday: sold + qty, remainingToday: remaining - qty, entry: entry
+    };
+  }
+  function buyCaravanRare(state, itemId, now) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var id = resolveItemId(itemId);
+    if (!id) return { ok: false, reason: "bad_item", itemId: itemId, receipt: null, balance: baseBalance };
+    if (RARE_DECOR_IDS.indexOf(id) === -1) {
+      return { ok: false, reason: (ITEMS[id] ? "not_rare" : "bad_item"), itemId: id, receipt: null, balance: baseBalance };
+    }
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var ctx = todayAndTomorrow(state, now, null);
+    ensureCaravanDay(m, ctx);
+    if (!isCaravanDay(ctx.day)) {
+      return { ok: false, reason: "caravan_closed", active: false, day: ctx.day, nextDay: nextCaravanDay(ctx.day), itemId: id, receipt: null, balance: m.coins };
+    }
+    var repPts = ensureReputation(m).points;
+    if (repPts < CARAVAN_REP_REQ) {
+      return { ok: false, reason: "rep_locked", needRep: CARAVAN_REP_REQ, haveRep: repPts, missingRep: CARAVAN_REP_REQ - repPts, itemId: id, receipt: null, balance: m.coins };
+    }
+    if (m.decor && m.decor[id]) return { ok: false, reason: "already_owned", itemId: id, receipt: null, balance: m.coins };
+    var it = ITEMS[id];
+    var price = it.price;
+    var before = m.coins;
+    if (before < price) {
+      return { ok: false, reason: "not_enough_coins", itemId: id, total: price, shortage: price - before, receipt: null, balance: before };
+    }
+    m.coins = before - price;
+    m.decor[id] = true;
+    addBuyTotals(m, id, 1, price);
+    var ct = ensureCaravanTotals(m);
+    ct.rareCount += 1; ct.rareSpend += price; ct.rareBought[id] += 1;
+    var title = "商队购买：" + it.name + " ×1";
+    var entry = makeLedgerEntry(state, m, "buy", title, itemsObj(id, 1), -price, m.coins, now, ctx.day);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "caravan_buy", viaCaravan: true, itemId: id, itemName: it.name, qty: 1, items: itemsObj(id, 1),
+      total: price, unitPrice: price, balanceBefore: before, balanceAfter: m.coins,
+      entry: entry, day: ctx.day, at: at, priceReason: "商队稀有货（需老熟人信誉，不可转卖）"
+    };
+    return { ok: true, receipt: receipt, balance: m.coins, itemId: id, owned: true, price: price, entry: entry };
+  }
+
+  /* 摊位升级 / 多特价位 */
+  function stallLimitForLv(lv) { return lv === 2 ? 4 : (lv === 3 ? 5 : 3); }
+  /* v178b：加工套利安全校验——按“该组合里在特价的原料用特价、其余用正常买价”计算，
+     三种成品用集市买齐原料+配方币再卖的成本必须至少比卖价贵 1 🐚（严格亏本）。 */
+  function stallComboSafe(ctx, itemIds) {
+    var dealPrices = {};
+    for (var i = 0; i < itemIds.length; i++) {
+      var id = itemIds[i];
+      if (!ITEMS[id]) return false;
+      dealPrices[id] = stallPriceFor(id, ctx).dealPrice;
+    }
+    for (var pi = 0; pi < PROCESSED_IDS.length; pi++) {
+      var pid = PROCESSED_IDS[pi];
+      var rec = PROCESS_RECIPES[pid];
+      if (!rec) continue;
+      var cost = rec.coins;
+      var keys = Object.keys(rec.items);
+      for (var ki = 0; ki < keys.length; ki++) {
+        var ing = keys[ki];
+        var unit = (dealPrices[ing] !== undefined) ? dealPrices[ing] : unitPrices(ing, ctx).buy;
+        cost += unit * rec.items[ing];
+      }
+      if (cost < ITEMS[pid].sellPrice + 1) return false;
+    }
+    return true;
+  }
+  function genStallDeals(ctx, lv) {
+    var n = lv === 2 ? 2 : (lv === 3 ? 3 : 1);
+    var limit = stallLimitForLv(lv);
+    var rng = mulberry32(hash32(String(ctx.seed) + "|stall|" + ctx.day) || 1);
+    var pool = MATERIAL_IDS.slice();
+    var candidates = [];
+    for (var c = 0; c < n; c++) {
+      var idx = Math.floor(rng() * pool.length) % pool.length;
+      candidates.push(pool.splice(idx, 1)[0]);
+    }
+    var chosen = [];
+    for (var i = 0; i < n; i++) {
+      var cand = candidates[i];
+      var proposed = null;
+      if (chosen.indexOf(cand) === -1 && stallComboSafe(ctx, chosen.concat([cand]))) proposed = cand;
+      if (!proposed) {
+        /* 安全替换：按 seed+day+slot 确定性旋转顺序选一个不破坏加工防套利的材料（wood/stone/ore/plank 恒安全） */
+        var start = hash32(String(ctx.seed) + "|stallfix|" + ctx.day + "|" + i) % MATERIAL_IDS.length;
+        for (var k = 0; k < MATERIAL_IDS.length; k++) {
+          var rid = MATERIAL_IDS[(start + k) % MATERIAL_IDS.length];
+          if (chosen.indexOf(rid) !== -1) continue;
+          if (stallComboSafe(ctx, chosen.concat([rid]))) { proposed = rid; break; }
+        }
+      }
+      if (!proposed) {
+        for (var f = 0; f < MATERIAL_IDS.length; f++) {
+          var fid = MATERIAL_IDS[f];
+          if (chosen.indexOf(fid) !== -1) continue;
+          if (stallComboSafe(ctx, chosen.concat([fid]))) { proposed = fid; break; }
+        }
+      }
+      if (!proposed) proposed = MATERIAL_IDS[chosen.length % MATERIAL_IDS.length];
+      chosen.push(proposed);
+    }
+    var out = [];
+    for (var j = 0; j < chosen.length; j++) {
+      var itemId = chosen[j];
+      var it = ITEMS[itemId];
+      var sp = stallPriceFor(itemId, ctx);
+      out.push({
+        itemId: itemId, name: it.name, icon: it.icon, base: it.base, unit: it.unit,
+        basePrice: sp.basePrice, dealPrice: sp.dealPrice, discount: STALL_DISCOUNT,
+        limit: limit, left: limit, day: ctx.day, slot: j
+      });
+    }
+    return out;
+  }
+  function ensureStallDeals(m, ctx) {
+    var lv = (m.stallLv === 2 || m.stallLv === 3) ? m.stallLv : 1;
+    m.stallLv = lv;
+    var exp = genStallDeals(ctx, lv);
+    var dealsValidFlag = isObj(m.stallDeal) && m.stallDeal.day === ctx.day && Array.isArray(m.stallDeals) &&
+      m.stallDeals.length === exp.length;
+    if (dealsValidFlag) {
+      for (var i = 0; i < exp.length; i++) {
+        var d = m.stallDeals[i];
+        if (!isObj(d) || d.day !== ctx.day || d.itemId !== exp[i].itemId || !fin(d.left)) { dealsValidFlag = false; break; }
+      }
+    }
+    var deals;
+    if (dealsValidFlag) {
+      deals = exp.map(function (e, i) {
+        var cur = m.stallDeals[i];
+        var out = copyObj(e);
+        out.left = Math.max(0, Math.min(e.limit, Math.floor(cur.left)));
+        return out;
+      });
+    } else {
+      deals = exp;
+      /* v177 旧档只有 stallDeal 单对象：同日同商品保留已用额度，否则重置为满额 */
+      if (!Array.isArray(m.stallDeals) && isObj(m.stallDeal) && m.stallDeal.day === ctx.day && m.stallDeal.itemId === exp[0].itemId && fin(m.stallDeal.left)) {
+        deals[0].left = Math.max(0, Math.min(deals[0].limit, Math.floor(m.stallDeal.left)));
+      }
+    }
+    m.stallDeals = deals;
+    m.stallDeal = deals[0];
+    m.dealLeft = deals[0].left;
+    m.dealDay = deals[0].day;
+    return deals;
+  }
+  function buildStallUpgradeInfo(m, ctx) {
+    var lv = (m.stallLv === 2 || m.stallLv === 3) ? m.stallLv : 1;
+    var cur = STALL_LEVELS[lv - 1];
+    var next = STALL_LEVELS[lv] || null;
+    var repPts = ensureReputation(m).points;
+    var nextCost = next ? next.cost : 0;
+    var nextRep = next ? next.rep : 0;
+    var missingCoins = next ? Math.max(0, nextCost - m.coins) : 0;
+    var missingRep = next ? Math.max(0, nextRep - repPts) : 0;
+    var canUpgrade = !!next && missingCoins === 0 && missingRep === 0;
+    var block = "";
+    if (!next) block = "已升到最高级";
+    else if (missingRep > 0) block = "需要达到「" + reputationTierFor(nextRep).name + "」（信誉 " + nextRep + "），还差 " + missingRep;
+    else if (missingCoins > 0) block = "贝壳币不够，还差 " + missingCoins + " 🐚";
+    return {
+      ok: true, stallLv: lv, lv: lv, currentLv: lv, levelName: cur.name, maxLv: 3,
+      nextLv: next ? next.lv : null, nextName: next ? next.name : "",
+      nextCost: nextCost, nextRep: nextRep, cost: nextCost, needRep: nextRep, requiredRep: nextRep,
+      haveCoins: m.coins, haveRep: repPts, missingCoins: missingCoins, missingRep: missingRep,
+      canUpgrade: canUpgrade, canUpgradeStall: canUpgrade, block: block, reason: block,
+      dealKinds: cur.dealKinds, dealLimit: cur.dealLimit, caravanBonus: cur.caravanBonus,
+      effects: cur.effects, levels: STALL_LEVELS.map(function (x) { return copyObj(x); })
+    };
+  }
+  function stallUpgradeInfo(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var ctx = todayAndTomorrow(state, now, null);
+    return buildStallUpgradeInfo(m, ctx);
+  }
+  function upgradeStall(state, now) {
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null };
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null };
+    var ctx = todayAndTomorrow(state, now, null);
+    var lv = (m.stallLv === 2 || m.stallLv === 3) ? m.stallLv : 1;
+    if (lv >= 3) return { ok: false, reason: "max_level", stallLv: lv, balance: m.coins, receipt: null };
+    var target = lv + 1;
+    var levelDef = STALL_LEVELS[target - 1];
+    var cost = levelDef.cost;
+    var needRep = levelDef.rep;
+    var repPts = ensureReputation(m).points;
+    if (repPts < needRep) {
+      return {
+        ok: false, reason: "rep_locked", targetLv: target, needRep: needRep, haveRep: repPts, missingRep: needRep - repPts,
+        cost: cost, stallLv: lv, balance: m.coins, receipt: null
+      };
+    }
+    if (m.coins < cost) {
+      return {
+        ok: false, reason: "not_enough_coins", targetLv: target, cost: cost, shortage: cost - m.coins,
+        needRep: needRep, haveRep: repPts, stallLv: lv, balance: m.coins, receipt: null
+      };
+    }
+    var before = m.coins;
+    m.coins = before - cost;
+    m.stallLv = target;
+    addUpgradeTotals(m, cost);
+    var title = "升级营地摊位到 Lv" + target + "（" + levelDef.name + "）";
+    var entry = makeLedgerEntry(state, m, "upgrade", title, {}, -cost, m.coins, now, ctx.day);
+    ensureStallDeals(m, ctx);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "upgrade", targetLv: target, levelName: levelDef.name,
+      total: cost, cost: cost, balanceBefore: before, balanceAfter: m.coins,
+      entry: entry, day: ctx.day, at: at
+    };
+    return {
+      ok: true, stallLv: target, targetLv: target, levelName: levelDef.name, cost: cost,
+      balance: m.coins, receipt: receipt, entry: entry,
+      stallDeals: m.stallDeals.map(copyObj), stallDeal: copyObj(m.stallDeal),
+      stallUpgrade: buildStallUpgradeInfo(m, ctx)
+    };
+  }
+
+  /* 加工记账钩子：sandbox-core.applyCraft 扣完 cost.coins 后调用；这里只记账/统计，不重复扣币 */
+  function recordProcessing(state, info) {
+    if (!validState(state)) return { ok: false, reason: "bad_state" };
+    if (!isObj(info)) return { ok: false, reason: "bad_payload" };
+    var outputId = resolveItemId(info.outputId || info.recipeId || "");
+    if (!outputId || PROCESSED_IDS.indexOf(outputId) === -1) return { ok: false, reason: "bad_recipe" };
+    var qty = positiveInt(info.qty) ? Math.floor(info.qty) : 1;
+    var coinCost = fin(info.coinCost) ? Math.max(0, Math.floor(info.coinCost)) : (PROCESS_RECIPES[outputId] ? PROCESS_RECIPES[outputId].coins : 0);
+    var now = fin(info.now) ? info.now : 0;
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state" };
+    var ctx = todayAndTomorrow(state, now, null);
+    ensureProcessedDay(m, ctx);
+    var ps = ensureProcessedStats(m);
+    ps.crafted[outputId] = (ps.crafted[outputId] || 0) + qty;
+    ps.craftedCount += qty;
+    ps.craftedCoins += coinCost;
+    addProcessTotals(m, coinCost, qty);
+    var it = ITEMS[outputId];
+    var title = "加工 " + it.name + " ×" + qty + "（花费 " + coinCost + " 🐚）";
+    var entry = makeLedgerEntry(state, m, "process", title, itemsObj(outputId, qty), -coinCost, m.coins, now, ctx.day);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    return {
+      ok: true, type: "process", outputId: outputId, qty: qty, coinCost: coinCost,
+      balance: m.coins, entry: copyEntry(entry), at: at,
+      processedEntry: copyEntry(entry)
+    };
+  }
   /* ---------- 市场初始化 / 归一 ---------- */
-  function ensureMarket(state, now) {
+  function ensureMarket(state, now, opts) {
     if (!validState(state)) return null;
     var fresh = false;
     var m = state.market;
@@ -38658,7 +39927,15 @@
     var g = normalizeGoalStored(m.goal);
     m.goal = g;
     if (!Array.isArray(m.orders)) m.orders = [];
+    m.stallLv = (m.stallLv === 2 || m.stallLv === 3) ? m.stallLv : 1;
+    ensureReputation(m);
+    ensureGiving(m);
+    ensurePredictions(m);
+    ensureCaravanTotals(m);
+    ensureProcessedStats(m);
     var ctx = todayAndTomorrow(state, now, null);
+    ensureProcessedDay(m, ctx);
+    ensureCaravanDay(m, ctx);
     if (!isInt(m.stockDay)) m.stockDay = -1;
     if (m.stockDay !== ctx.day || !stockComplete(m.stock)) {
       m.stock = stockForDay(ctx.seed, ctx.day);
@@ -38666,9 +39943,10 @@
     } else {
       ITEM_IDS.forEach(function (id) { m.stock[id] = Math.max(0, intOr(m.stock[id], 0)); });
     }
-    ensureStallDeal(m, ctx);
+    ensureStallDeals(m, ctx);
     fillOrdersInternal(state, ctx, now);
     m.orders.forEach(function (o) { if (isObj(o)) applyOrderProfit(o, ctx); });
+    if (!opts || opts.skipSettle !== true) settlePredictionsInternal(state, m, ctx, now);
     return m;
   }
 
@@ -38698,6 +39976,11 @@
         canBuy: canBuy, canSell: canSell,
         buyBlock: buyBlock, buyDisabledReason: buyBlock, sellBlock: sellBlock
       };
+    });
+    /* v178：成品价格（不可买只可卖）作为非枚举属性挂在价格表上，保持 v177 的 10 个可买商品枚举口径 */
+    PROCESSED_IDS.forEach(function (id) {
+      var pe = processedEntryFor(state, m, id, ctx);
+      try { Object.defineProperty(out, id, { value: pe, enumerable: false, configurable: true }); } catch (e) { out[id] = pe; }
     });
     Object.keys(ITEM_ALIASES).forEach(function (alias) {
       var canon = ITEM_ALIASES[alias];
@@ -38730,6 +40013,31 @@
     var it = ITEMS[id];
     var up = unitPrices(id, ctx);
     var before = m.coins;
+    if (id === "town_bell") {
+      if (m.decor && m.decor.town_bell) return { ok: false, reason: "already_owned", itemId: id, receipt: null, balance: before, viaStall: false };
+      var repPtsB = ensureReputation(m).points;
+      if (repPtsB < TOWN_BELL_REP_REQ) {
+        return {
+          ok: false, reason: "rep_locked", itemId: id, needRep: TOWN_BELL_REP_REQ, haveRep: repPtsB,
+          missingRep: TOWN_BELL_REP_REQ - repPtsB, receipt: null, balance: before, viaStall: false
+        };
+      }
+      var bellPrice = it.price || TOWN_BELL_PRICE;
+      if (before < bellPrice) {
+        return { ok: false, reason: "not_enough_coins", itemId: id, total: bellPrice, shortage: bellPrice - before, receipt: null, balance: before, viaStall: false };
+      }
+      m.coins = before - bellPrice;
+      m.decor.town_bell = true;
+      addBuyTotals(m, id, 1, bellPrice);
+      var bellEntry = makeLedgerEntry(state, m, "buy", "买入 " + it.name + " ×1", itemsObj(id, 1), -bellPrice, m.coins, now, ctx.day);
+      var bellAt = fin(now) ? Math.floor(now) : Date.now();
+      var bellReceipt = {
+        id: "rcpt_" + m.seq, kind: "buy", itemId: id, itemName: it.name, qty: 1, items: itemsObj(id, 1),
+        total: bellPrice, unitPrice: bellPrice, balanceBefore: before, balanceAfter: m.coins,
+        entry: bellEntry, day: ctx.day, at: bellAt, priceReason: "小镇之友纪念装饰（不可转卖）", memorial: true
+      };
+      return { ok: true, receipt: bellReceipt, balance: m.coins, itemId: id, qty: 1, total: bellPrice, entry: bellEntry, memorial: true };
+    }
     if (!it.buyable) return { ok: false, reason: "not_buyable", itemId: id, receipt: null, balance: before, viaStall: viaStall };
     var owned = heldOf(state, m, id) > 0;
     if (it.kind !== "material") {
@@ -38740,11 +40048,16 @@
     }
     var stock = stockOf(m, id);
     if (stock < qty) return { ok: false, reason: "out_of_stock", itemId: id, stock: stock, shortage: qty - stock, receipt: null, balance: before, viaStall: viaStall };
-    var sd = m.stallDeal;
-    if (!isObj(sd) || sd.day !== ctx.day) sd = ensureStallDeal(m, ctx);
-    /* 特价只在“从摊位买 + 是今日特价商品 + 数量不超过剩余特价额度”时生效；超量则整单按正常价且不扣特价额度 */
-    var dealEligible = viaStall && isObj(sd) && sd.day === ctx.day && sd.itemId === id && it.kind === "material" && sd.left > 0 && qty <= sd.left;
-    var unitPrice = dealEligible ? sd.dealPrice : up.buy;
+    /* 特价只在“从摊位买 + 是今日某个特价商品 + 数量不超过该特价剩余额度”时生效；超量则整单按正常价且不扣特价额度 */
+    var matchedDeal = null;
+    if (viaStall && it.kind === "material" && Array.isArray(m.stallDeals)) {
+      for (var di = 0; di < m.stallDeals.length; di++) {
+        var dd = m.stallDeals[di];
+        if (dd && dd.day === ctx.day && dd.itemId === id && dd.left > 0 && qty <= dd.left) { matchedDeal = dd; break; }
+      }
+    }
+    var dealEligible = !!matchedDeal;
+    var unitPrice = dealEligible ? matchedDeal.dealPrice : up.buy;
     var total = unitPrice * qty;
     if (before < total) {
       return {
@@ -38764,8 +40077,9 @@
       m.decor[id] = true;
     }
     if (dealEligible) {
-      sd.left = Math.max(0, sd.left - qty);
-      m.dealLeft = sd.left;
+      matchedDeal.left = Math.max(0, matchedDeal.left - qty);
+      if (m.stallDeal === matchedDeal) m.dealLeft = matchedDeal.left;
+      else m.dealLeft = m.stallDeal ? m.stallDeal.left : matchedDeal.left;
     }
     addBuyTotals(m, id, qty, total);
     var originalUnit = up.buy;
@@ -38781,13 +40095,16 @@
       id: "rcpt_" + m.seq, kind: "buy", itemId: id, itemName: it.name, qty: qty, items: itemsObj(id, qty),
       total: total, unitPrice: unitPrice, originalUnit: originalUnit,
       viaStall: viaStall, dealApplied: dealEligible, saved: saved,
+      dealSlot: matchedDeal ? matchedDeal.slot : -1, dealItemId: matchedDeal ? matchedDeal.itemId : "",
+      dealLeftAfter: matchedDeal ? matchedDeal.left : null,
       balanceBefore: before, balanceAfter: m.coins,
       entry: entry, day: ctx.day, at: at, priceReason: priceReason
     };
     return {
       ok: true, receipt: receipt, balance: m.coins, itemId: id, qty: qty, total: total,
       unitPrice: unitPrice, originalUnit: originalUnit, viaStall: viaStall, dealApplied: dealEligible, saved: saved,
-      dealLeft: m.stallDeal.left, entry: entry
+      dealLeft: matchedDeal ? matchedDeal.left : m.stallDeal.left,
+      firstDealLeft: m.stallDeal.left, entry: entry
     };
   }
   function sell(state, itemId, qty, now, region) {
@@ -38806,12 +40123,33 @@
     if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
     var ctx = todayAndTomorrow(state, now, region);
     var up = unitPrices(id, ctx);
+    var isProcessed = it.kind === "processed";
+    var limit = 0, soldToday = 0, remaining = 0;
+    if (isProcessed) {
+      ensureProcessedDay(m, ctx);
+      limit = (positiveInt(m.sellLimits[id]) ? m.sellLimits[id] : PROCESSED_SELL_LIMIT);
+      soldToday = Math.max(0, intOr(m.processedSold[id], 0, 0, limit));
+      remaining = Math.max(0, limit - soldToday);
+      if (qty > remaining) {
+        return {
+          ok: false, reason: "daily_limit", itemId: id, qty: qty, limit: limit, sold: soldToday, remaining: remaining,
+          message: "今天集市已经收满 " + limit + " 份" + it.name + "，明天再来", receipt: null, balance: m.coins
+        };
+      }
+    }
     var have = heldOf(state, m, id);
     if (have < qty) return { ok: false, reason: "not_enough_items", itemId: id, have: have, need: qty, shortage: qty - have, receipt: null, balance: m.coins };
     var before = m.coins;
     var total = up.sell * qty;
     state.inv[id] = have - qty;
     m.coins = before + total;
+    if (isProcessed) {
+      m.processedSold[id] = soldToday + qty;
+      var ps = ensureProcessedStats(m);
+      ps.sold[id] = (ps.sold[id] || 0) + qty;
+      ps.soldCount += qty;
+      ps.income += total;
+    }
     addSellTotals(m, id, qty, total);
     var entry = makeLedgerEntry(state, m, "sell", "卖出 " + it.name + " ×" + qty, itemsObj(id, qty), total, m.coins, now, ctx.day);
     var at = fin(now) ? Math.floor(now) : Date.now();
@@ -38820,7 +40158,21 @@
       total: total, unitPrice: up.sell, balanceBefore: before, balanceAfter: m.coins,
       entry: entry, day: ctx.day, at: at, priceReason: up.reason
     };
-    return { ok: true, receipt: receipt, balance: m.coins, itemId: id, qty: qty, total: total, entry: entry };
+    if (isProcessed) {
+      receipt.processed = true;
+      receipt.dailyLimit = limit;
+      receipt.soldToday = m.processedSold[id];
+      receipt.remainingToday = Math.max(0, limit - m.processedSold[id]);
+      receipt.priceReason = "加工成品固定卖价 " + up.sell + " 🐚；今天还剩 " + receipt.remainingToday + " 份收购名额";
+    }
+    var sellOut = { ok: true, receipt: receipt, balance: m.coins, itemId: id, qty: qty, total: total, unitPrice: up.sell, entry: entry };
+    if (isProcessed) {
+      sellOut.processed = true;
+      sellOut.dailyLimit = limit;
+      sellOut.soldToday = m.processedSold[id];
+      sellOut.remainingToday = Math.max(0, limit - m.processedSold[id]);
+    }
+    return sellOut;
   }
 
   /* ---------- 镇民订单 ---------- */
@@ -38848,6 +40200,7 @@
     state.inv[order.itemId] = have - order.qty;
     m.coins = before + order.reward;
     addOrderTotals(m, order.itemId, order.qty, order.reward);
+    addReputationPoint(m, 1, "order");
     var entry = makeLedgerEntry(state, m, "order", "交付订单：" + order.title, itemsObj(order.itemId, order.qty), order.reward, m.coins, now, ctx.day);
     m.orders.splice(idx, 1);
     var added = fillOrdersInternal(state, ctx, now);
@@ -38861,7 +40214,8 @@
       ok: true, receipt: receipt, order: decorateOrderCopy(order, ctx), balance: m.coins,
       orders: m.orders.map(function (o) { return decorateOrderCopy(o, ctx); }),
       newOrder: added.length ? decorateOrderCopy(added[0], ctx) : null,
-      added: added.map(function (o) { return decorateOrderCopy(o, ctx); })
+      added: added.map(function (o) { return decorateOrderCopy(o, ctx); }),
+      reputationGained: 1, reputationPoints: ensureReputation(m).points
     };
   }
   function cancelOrder(state, orderId, now, region) {
@@ -39032,6 +40386,25 @@
         tomorrow: { buy: tomUp.buy, sell: tomUp.sell, mod: tomUp.mod, reason: tomUp.reason }
       };
     });
+    /* v178：成品行情（非枚举属性，保持旧 10 商品枚举口径兼容 v177） */
+    PROCESSED_IDS.forEach(function (id) {
+      var it = ITEMS[id];
+      var todayUp = unitPrices(id, ctx);
+      var tomUp = unitPrices(id, tomCtx);
+      var trend = "stable";
+      if (tomUp.buy > todayUp.buy) trend = "up";
+      else if (tomUp.buy < todayUp.buy) trend = "down";
+      var reason;
+      if (trend === "stable") reason = seasonChanged ? ("明天入" + ctx.tomorrow.seasonName + "，卖价固定、加工成本平稳") : "卖价固定，明天加工成本平稳";
+      else if (trend === "up") reason = (seasonChanged ? "明天入" + ctx.tomorrow.seasonName + "，" : "") + "原料更贵，做" + it.name + "成本高一些（卖价不变）";
+      else reason = (seasonChanged ? "明天入" + ctx.tomorrow.seasonName + "，" : "") + "原料便宜些，做" + it.name + "成本低一些（卖价不变）";
+      var pe = {
+        id: id, name: it.name, icon: it.icon, trend: trend, direction: trend, reason: reason, processed: true,
+        today: { buy: todayUp.buy, sell: todayUp.sell, mod: 1, reason: todayUp.reason },
+        tomorrow: { buy: tomUp.buy, sell: tomUp.sell, mod: 1, reason: tomUp.reason }
+      };
+      try { Object.defineProperty(out, id, { value: pe, enumerable: false, configurable: true }); } catch (e) { out[id] = pe; }
+    });
     function hidden(k, v) {
       try { Object.defineProperty(out, k, { value: v, enumerable: false, configurable: true }); } catch (e) { out[k] = v; }
     }
@@ -39134,12 +40507,26 @@
     var categoryStats = {
       earned: earnedCat, income: earnedCat,
       orders: orderCat, order: orderCat,
-      sell: sellCat, buy: buyCat
+      sell: sellCat, buy: buyCat,
+      caravan: { count: counts.caravan || 0, total: t.caravanIncome || 0 },
+      process: { count: counts.process || 0, total: t.processSpend || 0 },
+      giving: { count: counts.give || 0, total: t.giftSpend || 0 },
+      upgrade: { count: counts.upgrade || 0, total: t.upgradeSpend || 0 }
     };
+    var g = ensureGiving(m);
+    var gTotalItems = 0;
+    Object.keys(g.items).forEach(function (k) { gTotalItems += g.items[k]; });
+    var ps = ensureProcessedStats(m);
+    var repInfo = buildReputationInfo(state, m);
+    var predInfo = buildPredictionInfo(state, m, ctx, now);
+    var stallInfo = buildStallUpgradeInfo(m, ctx);
+    var caravanTotals = copyCaravanTotals(m);
     return {
       ok: true, currency: CURRENCY, balance: m.coins, coins: m.coins,
       totalIncome: t.income, totalSpent: t.spend, net: t.income - t.spend,
       earnedTotal: t.earned, orderIncome: t.orderIncome, sellIncome: t.sellIncome, buySpend: t.buySpend,
+      processSpend: t.processSpend || 0, giftSpend: t.giftSpend || 0, upgradeSpend: t.upgradeSpend || 0,
+      caravanIncome: t.caravanIncome || 0, processedIncome: t.processedIncome || 0,
       ordersCompleted: t.ordersDone, ordersDone: t.ordersDone, ordersCancelled: t.ordersCancelled,
       ordersOpen: m.orders.length, ledgerCount: m.ledger.length,
       recentLedger: recent, recent: recent,
@@ -39148,6 +40535,41 @@
       categoryStats: categoryStats, itemStats: itemStats,
       backpackLv: m.backpackLv, decorCount: Object.keys(m.decor || {}).length,
       earnedKeys: Object.keys(m.earned || {}).length,
+      giving: {
+        count: g.count, coins: g.coins, items: copyObj(g.items),
+        totalItems: gTotalItems, cardsCount: g.cards.length
+      },
+      predictions: {
+        n: predInfo.stats.total, total: predInfo.stats.total, resolved: predInfo.stats.resolved, correct: predInfo.stats.correct,
+        pending: predInfo.stats.pending, accuracy: predInfo.stats.accuracy,
+        recent: predInfo.history.slice(-3).map(copyPrediction), lastResult: copyPrediction(predInfo.lastResult)
+      },
+      reputation: {
+        points: repInfo.points, level: repInfo.level, levelName: repInfo.levelName,
+        nextAt: repInfo.nextAt, nextName: repInfo.nextName, progress: repInfo.progress, pct: repInfo.pct,
+        fromOrders: repInfo.fromOrders, fromPredictions: repInfo.fromPredictions,
+        unlocks: copyObj(repInfo.unlocks), townBellOwned: repInfo.townBell.owned
+      },
+      stallLv: m.stallLv,
+      stallName: stallInfo.levelName,
+      stallUpgrade: {
+        stallLv: stallInfo.stallLv, nextLv: stallInfo.nextLv, nextName: stallInfo.nextName,
+        nextCost: stallInfo.nextCost, nextRep: stallInfo.nextRep,
+        missingCoins: stallInfo.missingCoins, missingRep: stallInfo.missingRep,
+        canUpgrade: stallInfo.canUpgrade, block: stallInfo.block
+      },
+      caravan: {
+        salesCount: caravanTotals.salesCount, salesQty: caravanTotals.salesQty, income: caravanTotals.income,
+        items: copyObj(caravanTotals.items), rareCount: caravanTotals.rareCount,
+        rareSpend: caravanTotals.rareSpend, rareBought: copyObj(caravanTotals.rareBought),
+        activeToday: isCaravanDay(ctx.day), day: ctx.day
+      },
+      processed: {
+        crafted: copyObj(ps.crafted), sold: copyObj(ps.sold),
+        craftedCount: ps.craftedCount, craftedCoins: ps.craftedCoins,
+        soldCount: ps.soldCount, income: ps.income, processedIncome: t.processedIncome || 0,
+        soldToday: copyObj(m.processedSold), limits: copyObj(m.sellLimits), processedDay: m.processedDay
+      },
       day: ctx.day, seasonId: ctx.seasonId, seasonName: ctx.seasonName, regionId: ctx.regionId
     };
   }
@@ -39174,6 +40596,33 @@
       earnedCopy[k] = isObj(ev) ? copyObj(ev) : ev;
     });
     var stallDeal = isObj(m.stallDeal) ? copyObj(m.stallDeal) : null;
+    var stallDealsCopy = (Array.isArray(m.stallDeals) ? m.stallDeals : []).map(copyObj);
+    var processed = PROCESSED_IDS.map(function (id) { return processedEntryFor(state, m, id, ctx); });
+    var processedById = {};
+    processed.forEach(function (pe) { processedById[pe.id] = processedEntryFor(state, m, pe.id, ctx); });
+    var gCopy = copyGiving(ensureGiving(m));
+    var gTotalItems = 0;
+    Object.keys(gCopy.items).forEach(function (k) { gTotalItems += gCopy.items[k]; });
+    var givingSum = {
+      ok: true, count: gCopy.count, coins: gCopy.coins, items: copyObj(gCopy.items),
+      cards: gCopy.cards.map(copyCard), cardsCount: gCopy.cards.length,
+      totalItems: gTotalItems, hasGiven: gCopy.count > 0
+    };
+    var repInfo = buildReputationInfo(state, m);
+    var repRaw = copyObj(ensureReputation(m));
+    var caravan = buildCaravanInfo(state, m, ctx);
+    var predInfo = buildPredictionInfo(state, m, ctx, now);
+    var predictionsCopy = (m.predictions || []).map(copyPrediction);
+    var stallUpgrade = buildStallUpgradeInfo(m, ctx);
+    var psSnap = ensureProcessedStats(m);
+    var ctSnap = copyCaravanTotals(m);
+    var processedLimits = {
+      processed: copyObj(m.sellLimits), processedSold: copyObj(m.processedSold),
+      processedDay: m.processedDay, processedRemaining: {}
+    };
+    PROCESSED_IDS.forEach(function (id) {
+      processedLimits.processedRemaining[id] = Math.max(0, (m.sellLimits[id] || PROCESSED_SELL_LIMIT) - (m.processedSold[id] || 0));
+    });
     return {
       ok: true, v: m.v, currency: CURRENCY,
       day: ctx.day, seasonIndex: ctx.seasonIndex, seasonId: ctx.seasonId, seasonName: ctx.seasonName,
@@ -39196,16 +40645,56 @@
       totals: copyTotals(m), orderSlots: ORDER_SLOTS,
       catalog: ITEM_LIST.map(function (it) {
         return { id: it.id, name: it.name, icon: it.icon, base: it.base, kind: it.kind, unit: it.unit, desc: it.desc, sellable: !!it.sellable, buyable: !!it.buyable, maxOwn: it.maxOwn };
-      })
+      }),
+      /* v178 经济二期 */
+      processed: processed,
+      processedById: processedById,
+      processedStats: {
+        crafted: copyObj(psSnap.crafted), sold: copyObj(psSnap.sold),
+        craftedCount: psSnap.craftedCount, craftedCoins: psSnap.craftedCoins,
+        soldCount: psSnap.soldCount, income: psSnap.income,
+        soldToday: copyObj(m.processedSold), limits: copyObj(m.sellLimits), processedDay: m.processedDay
+      },
+      limits: processedLimits,
+      processedLimits: processedLimits,
+      sellLimits: copyObj(m.sellLimits),
+      processedSold: copyObj(m.processedSold),
+      processedDay: m.processedDay,
+      giving: gCopy,
+      givingSummary: givingSum,
+      reputation: repInfo,
+      reputationRaw: repRaw,
+      caravan: caravan,
+      rareItems: caravan.buyItems,
+      predictions: predictionsCopy,
+      predictionTotals: copyObj(ensurePredictions(m) && m.predictionTotals ? m.predictionTotals : {}),
+      predictionInfo: predInfo,
+      stallLv: m.stallLv,
+      stallDeals: stallDealsCopy,
+      stallUpgrade: stallUpgrade,
+      townBell: copyObj(repInfo.townBell)
     };
   }
+
+  function buyTownBell(state, now) { return buy(state, "town_bell", 1, now); }
 
   var API = {
     MARKET_V: MARKET_V, START_COINS: START_COINS, CURRENCY: CURRENCY,
     ORDER_SLOTS: ORDER_SLOTS, LEDGER_MAX: LEDGER_MAX, MAX_STACK: MAX_STACK,
     BUY_MARKUP: BUY_MARKUP, SELL_MARGIN: SELL_MARGIN,
     STALL_DISCOUNT: STALL_DISCOUNT, STALL_DEAL_LIMIT: STALL_DEAL_LIMIT,
+    PROCESSED_SELL_LIMIT: PROCESSED_SELL_LIMIT, CARAVAN_PERIOD: CARAVAN_PERIOD,
+    CARAVAN_REP_REQ: CARAVAN_REP_REQ, CARAVAN_SELL_LIMIT: CARAVAN_SELL_LIMIT,
+    CARAVAN_MARKUP: CARAVAN_MARKUP, CARAVAN_LV3_BONUS: CARAVAN_LV3_BONUS,
+    PREDICTION_MAX: PREDICTION_MAX, PREDICTION_IDS: PREDICTION_IDS,
+    GIVE_CARDS: GIVE_CARDS, GIVE_COINS_MIN: GIVE_COINS_MIN, GIVE_COINS_MAX: GIVE_COINS_MAX,
+    GIVE_ITEMS_MAX: GIVE_ITEMS_MAX, GIVE_CARDS_MAX: GIVE_CARDS_MAX,
+    TOWN_BELL_REP_REQ: TOWN_BELL_REP_REQ, TOWN_BELL_PRICE: TOWN_BELL_PRICE,
+    STALL_LEVELS: STALL_LEVELS, PROCESS_RECIPES: PROCESS_RECIPES,
     ITEMS: ITEMS, ITEM_LIST: ITEM_LIST, ITEM_IDS: ITEM_IDS, MATERIAL_IDS: MATERIAL_IDS,
+    PROCESSED_IDS: PROCESSED_IDS, PROCESSED_LIST: PROCESSED_LIST,
+    ALL_ITEM_IDS: ALL_ITEM_IDS, ALL_ITEM_LIST: ALL_ITEM_LIST,
+    ALL_DECOR_IDS: ALL_DECOR_IDS, RARE_DECOR_IDS: RARE_DECOR_IDS, TOWN_DECOR_IDS: TOWN_DECOR_IDS,
     DECOR_IDS: DECOR_IDS, SHOP_IDS: SHOP_IDS, ITEM_ALIASES: ITEM_ALIASES,
     EARN_TABLE: EARN_TABLE, SEASONS: SEASON_IDS.map(function (id) { return { id: id, name: SEASON_NAMES[id], prose: SEASON_PROSE[id], icon: SEASON_ICONS[id] }; }),
     REGION_NAMES: REGION_NAMES,
@@ -39213,6 +40702,13 @@
     deliverOrder: deliverOrder, cancelOrder: cancelOrder, refillOrders: refillOrders,
     setGoal: setGoal, goalProgress: goalProgress, forecast: forecast, earnOnce: earnOnce,
     parentMarketSummary: parentMarketSummary, marketSnapshot: marketSnapshot,
+    recordProcessing: recordProcessing,
+    give: give, givingSummary: givingSummary,
+    reputationInfo: reputationInfo,
+    caravanInfo: caravanInfo, sellToCaravan: sellToCaravan, buyCaravanRare: buyCaravanRare,
+    makePrediction: makePrediction, resolvePredictions: resolvePredictions, predictionInfo: predictionInfo,
+    stallUpgradeInfo: stallUpgradeInfo, upgradeStall: upgradeStall,
+    buyTownBell: buyTownBell,
     resolveItemId: resolveItemId
   };
   if (typeof window !== "undefined") window.MarketCore = API;
@@ -40296,6 +41792,19 @@
   var plantGroup = null, plantSig = "", ecoAcc = 0, ecoSaveAcc = 0, lastEcoAtmoKey = "", ecoPanelOpen = false, askOverlayOpen = false, askState = null, askCtxIndex = 0, obsDraft = {}, obsNoteDraft = {}, obsExpandedTask = null, obsShowForestTasks = false, obsViewRegion = null;
   var remainsMeshes = {}, remainsSig = "", ecoEntitySig = "", herdStateById = {}, ecoEventSeen = null, lastEcoToastAt = 0;
   var marketStallPoint = null, marketStallGroup = null, mktOpen = false, mktTab = "buy", mktAtStall = false, mktQty = {}, mktConfirm = null, mktReceipt = null, mktConfirmError = "", mktScrollTop = 0, mktKeyBound = false;
+  /* v178 经济二期前端状态 */
+  var MKT_PROCESSED = ["dried_berry", "feed", "wood_decor"];
+  var MKT_PROCESS_FALLBACK = {
+    dried_berry: { id: "dried_berry", name: "莓果干", icon: "🍇", group: "process", station: null, cost: { berry: 2, coins: 1 }, sellPrice: 8, desc: "莓果×2 + 1🐚 → 莓果干" },
+    feed: { id: "feed", name: "饲料", icon: "🌾", group: "process", station: null, cost: { fiber: 2, berry: 1, coins: 1 }, sellPrice: 9, desc: "纤维×2 + 莓果×1 + 1🐚 → 饲料" },
+    wood_decor: { id: "wood_decor", name: "木饰", icon: "🪆", group: "process", station: null, cost: { plank: 1, fiber: 1, coins: 2 }, sellPrice: 11, desc: "木板×1 + 纤维×1 + 2🐚 → 木饰" }
+  };
+  var giveBoxPoint = null, giveBoxGroup = null, caravanCartPointCache = null, caravanCartGroup = null, marketStallLevelGroups = {};
+  var giveOpen = false, giveMode = "coins", giveItemId = "berry", giveQty = 1, giveConfirm = null, giveReceipt = null, giveError = "", giveKeyBound = false, giveScrollTop = 0;
+  var mktPredItem = "wood", mktPredGuess = "", mktFoldOpen = { stall: false, pred: false, give: false, rep: false, goal: false }, mktForceFold = null, mktPredError = "", mktResolving = false;
+  /* v178c：加工前亏损确认 */
+  var craftConfirm = null, craftConfirmKeyBound = false;
+  var mktCaravanQty = {}, mktPredAnnouncedKey = "";
   var playerObj = null, highlight = null, ghost = null;
   var buildMode = false, buildPiece = null, pausedUI = false;
   var stick = { active: false, x: 0, y: 0, mag: 0 };
@@ -40375,7 +41884,10 @@
     pickaxe: { icon: "⛏️", name: "石镐", desc: "挖矿脉每次 +2 矿石，冷却 60 秒" },
     ironhelm: { icon: "⛑️", name: "铁盔", desc: "被凶龙抓时伤害 −4（和皮甲可叠加，最低 12）" },
     trap_snare: { icon: "🪤", name: "绊索陷阱", desc: "在建造「设施」里放置：绊住靠近的凶龙 5 秒，之后平静 8 秒；一次性" },
-    repel_lamp: { icon: "🏮", name: "萤光驱龙灯", desc: "在建造「设施」里放置：凶龙靠近触发，吓退周围凶龙 10 秒；一次性" }
+    repel_lamp: { icon: "🏮", name: "萤光驱龙灯", desc: "在建造「设施」里放置：凶龙靠近触发，吓退周围凶龙 10 秒；一次性" },
+    dried_berry: { icon: "🍇", name: "莓果干", desc: "莓果×2 + 1🐚 加工成的果干；可卖、交订单或送给予箱" },
+    feed: { icon: "🌾", name: "饲料", desc: "纤维×2 + 莓果×1 + 1🐚 加工成的饲料；可卖、交订单或送给予箱" },
+    wood_decor: { icon: "🪆", name: "木饰", desc: "木板×1 + 纤维×1 + 2🐚 加工成的小木饰；可卖、交订单或送给予箱" }
   };
   var GB_ICON = { axe: "🪓", spear: "🔱", hat: "👒", vest: "🦺", boots: "🥾", pickaxe: "⛏️", ironhelm: "⛑️" };
   var FACILITY_IDS = { trap_snare: 1, repel_lamp: 1 };
@@ -43831,6 +45343,27 @@
         marketStallGroup = stallG;
       }
     } catch (eStall) {}
+    try {
+      var gpS = giveBoxPos(), gbS = makeGiveBox();
+      if (gbS) {
+        gbS.position.set(gpS.x, groundY(gpS.x, gpS.z), gpS.z);
+        gbS.rotation.y = Math.atan2(-gpS.x, -gpS.z);
+        gbS.userData.giveBox = true;
+        grp.add(gbS);
+        giveBoxGroup = gbS;
+      }
+    } catch (eGiveBox) {}
+    try {
+      var cpS = caravanCartPoint(), ccS = makeCaravanCart();
+      if (ccS) {
+        ccS.position.set(cpS.x, groundY(cpS.x, cpS.z), cpS.z);
+        ccS.rotation.y = Math.atan2(-cpS.x, -cpS.z);
+        ccS.userData.caravanCart = true;
+        grp.add(ccS);
+        caravanCartGroup = ccS;
+        applyCaravanVisual();
+      }
+    } catch (eCart) {}
     return grp;
   }
 
@@ -43977,6 +45510,15 @@
       box.appendChild(mel);
       safeLabelEls.push({ el: mel, kind: "market", x: mpLb.x, z: mpLb.z });
     } catch (eMktLb) {}
+    try {
+      var gpLb = giveBoxPos();
+      var gel = document.createElement("span");
+      gel.className = "sb3d-safelabel givebox";
+      gel.textContent = "❤️ 给予箱";
+      gel.style.display = "none";
+      box.appendChild(gel);
+      safeLabelEls.push({ el: gel, kind: "givebox", x: gpLb.x, z: gpLb.z });
+    } catch (eGiveLb) {}
     activeEventsList().forEach(function (ev) {
       var def = eventDef(ev.defId);
       if (!def) return;
@@ -44074,6 +45616,10 @@
         wx = Number(item.x) || 0; wz = Number(item.z) || 0; h = 4.3;
         var pmx = wx - px0, pmz = wz - pz0;
         if (pmx * pmx + pmz * pmz > 38 * 38) show = false;
+      } else if (item.kind === "givebox") {
+        wx = Number(item.x) || 0; wz = Number(item.z) || 0; h = 2.7;
+        var pgx = wx - px0, pgz = wz - pz0;
+        if (pgx * pgx + pgz * pgz > 34 * 34) show = false;
       } else {
         var z = item.zone;
         if (z.kind === "camp") { wx = CAMP_MARK.x; wz = CAMP_MARK.z; h = 3.0; }
@@ -44911,6 +46457,8 @@
     });
     /* v177：营地集市摊位 */
     try { var mpT = marketStallPos(); consider("market", { id: "market", x: mpT.x, z: mpT.z }, mpT.x, mpT.z, 3.4, "🏪", "逛集市"); } catch (eMktT) {}
+    /* v178：给予箱 */
+    try { var gpT = giveBoxPos(); consider("givebox", { id: "givebox", x: gpT.x, z: gpT.z }, gpT.x, gpT.z, 3.1, "❤️", "给予箱"); } catch (eGiveT) {}
     /* v159：随机事件（可做可不做） */
     activeEventsList().forEach(function (ev) {
       var def = eventDef(ev.defId);
@@ -45674,6 +47222,7 @@
     if (t.kind === "mount") { tryMountTamed(t.obj); return; }
     if (t.kind === "worldBuilding") { openWorldBuildingPanel(t.obj); return; }
     if (t.kind === "market") { openMarket("buy", { atStall: true }); return; }
+    if (t.kind === "givebox") { openGivePanel(); return; }
     if (t.kind === "event") { openEventPanel(t.obj); return; }
     if (t.kind === "realm") { openRealmPanel(t.obj); return; }
     if (t.kind === "lookout") { startLookoutFlow(t.obj); return; }
@@ -45850,6 +47399,7 @@
   function openSheetHTML(html) {
     var stage = $("sbStage");
     if (!stage) return;
+    try { closeCraftConfirm(); } catch (eCC0) {}
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
     stage.innerHTML = '<div class="sb-modal sb-sheet">' + html + "</div>";
     /* 让 DOM 桩里的 disabled 属性与真实浏览器一致（disabled 属性 → button.disabled） */
@@ -45866,6 +47416,7 @@
     keys = {};
   }
   function closeSheet() {
+    try { closeCraftConfirm(); } catch (eCC1) {}
     var stage = $("sbStage");
     if (stage) { stage.innerHTML = ""; if (stage.classList) stage.classList.remove("show"); }
     if (ranchTimer) { clearInterval(ranchTimer); ranchTimer = null; }
@@ -45959,6 +47510,7 @@
     updateMountHint();
     updateEcoHud();
     try { updateWalletHud(); } catch (eWallet) {}
+    try { applyStallLevelVisual(); applyCaravanVisual(); } catch (eVis) {}
     var el = $("sbInv");
     if (el) {
       var ids = ["wood", "stone", "fiber", "berry", "plank", "ore"];
@@ -46016,6 +47568,15 @@
     not_buyable: "这件不能买", max_owned: "已经有很多啦，放不下更多了", not_enough_coins: "贝壳币不够", not_enough_items: "库存里没有这么多",
     bad_state: "集市还没准备好", bad_payload: "这次没成功，再试一次吧", bad_amount: "金额不对", bad_key: "收入没记上", bad_goal: "这个储蓄目标不行，换一个试试",
     bad_order_id: "找不到这张订单", already_earned: "这份奖励已经领过啦", no_confirm: "还没有待确认的交易",
+    need_coins: "贝壳币不够", daily_limit: "今天集市收满 3 份了，明天再来", not_eligible: "现在还不能操作", locked: "还没有解锁",
+    rep_low: "信誉还不够", bad_guess: "先选涨、跌或稳", already_predicted: "今天已经预测过啦，明天来看结果",
+    bad_payload: "赠送内容不对，重新选一下吧", need_item: "仓库里没有这么多", cannot_give: "这件不能赠送",
+    not_active: "商队今天不在，下次再来看看", not_finished: "只有加工成品能卖给商队", sold_out: "今天商队已经收满啦",
+    max_owned: "已经拥有啦", no_rep: "信誉还不够", insufficient_rep: "信誉还不够", need_rep: "信誉还不够",
+    bad_action: "现在不能这样做", bad_recipe: "加工还没准备好", need_workbench: "需要靠近工作台", missing: "材料不够", owned: "已经拥有啦",
+    not_givable: "这件不能赠送，只能送材料或成品", not_predictable: "这种商品不能预测", max_level: "已经是最高等级啦",
+    rep_locked: "信誉还不够（需要达到对应等级）", caravan_closed: "商队今天不在，下次再来看看", not_wanted: "商队今天不收这种成品",
+    bad_amount: "数量超出范围啦", not_for_sale: "这件不能买卖",
     done: "已经完成啦", already_done: "已经完成啦", no_goal: "还没有设置目标", error: "这次没成功，再试一次吧", no_state: "集市还没准备好", market_unavailable: "集市正在准备中"
   };
   function MKT() { return (typeof window !== "undefined" && window.MarketCore) ? window.MarketCore : null; }
@@ -46173,7 +47734,12 @@
       var owned = onceFlag ? (!!o.owned || mktOwned(m, id)) : false;
       var canBuy = onceFlag ? (!owned && stock > 0 && (Number(m.coins) || 0) >= buy) : (stock > 0 && (Number(m.coins) || 0) >= buy);
       var canSell = isGood && held > 0;
-      map[id] = { id: id, raw: o, base: base, buy: buy, sell: sell, mod: o.mod != null ? o.mod : (o.modifier != null ? o.modifier : 1), reason: o.reason || o.modReason || o.priceReason || o.note || "", stock: stock, held: held, owned: owned, canBuy: canBuy, canSell: canSell,
+      var kindName = String(o.kind || o.type || "").toLowerCase();
+      var buyableFlag = o.buyable != null ? !!o.buyable : (MKT_GOODS.indexOf(id) >= 0 || MKT_BASE[id] != null || onceFlag || !!meta.fallbackPrice && kindName !== "product" && kindName !== "processed");
+      if (MKT_PROCESSED.indexOf(id) >= 0 || kindName === "product" || kindName === "processed") buyableFlag = false;
+      var sellableFlag = o.sellable != null ? !!o.sellable : (MKT_GOODS.indexOf(id) >= 0 || (MKT_PROCESSED.indexOf(id) >= 0 && !onceFlag));
+      if (onceFlag) sellableFlag = false;
+      map[id] = { id: id, raw: o, base: base, buy: buy, sell: sell, mod: o.mod != null ? o.mod : (o.modifier != null ? o.modifier : 1), reason: o.reason || o.modReason || o.priceReason || o.note || "", stock: stock, held: held, owned: owned, canBuy: canBuy, canSell: canSell, buyable: buyableFlag, sellable: sellableFlag, kind: kindName,
         name: o.name || meta.name, icon: o.icon || meta.icon, desc: o.desc || meta.desc, once: onceFlag, decor: !!(meta.decor || o.decor) };
     }
     if (Array.isArray(src)) src.forEach(function (x) { if (x) put(x.id || x.itemId || x.key, x); });
@@ -46189,13 +47755,7 @@
     }
     return map;
   }
-  function normalizeStallDeal(snapRaw, m) {
-    var src = null;
-    if (snapRaw && typeof snapRaw === "object") {
-      if (snapRaw.stallDeal && typeof snapRaw.stallDeal === "object") src = snapRaw.stallDeal;
-      else if (snapRaw.state && snapRaw.state.market && snapRaw.state.market.stallDeal && typeof snapRaw.state.market.stallDeal === "object") src = snapRaw.state.market.stallDeal;
-    }
-    if (!src && m && m.stallDeal && typeof m.stallDeal === "object") src = m.stallDeal;
+  function normalizeDealOne(src, m) {
     if (!src || typeof src !== "object") return null;
     var id = src.itemId || src.id || src.item || "";
     if (!id) return null;
@@ -46204,10 +47764,262 @@
     var dealP = Number(src.dealPrice != null ? src.dealPrice : (src.price != null ? src.price : (src.deal != null ? src.deal : src.buy))) || 0;
     var limit = Math.max(1, Number(src.limit != null ? src.limit : 3) || 3);
     var leftN = src.left != null ? src.left : (src.dealLeft != null ? src.dealLeft : (src.remaining != null ? src.remaining : (src.leftCount != null ? src.leftCount : null)));
-    if (leftN == null && m && m.stallDeal && m.stallDeal.left != null) leftN = m.stallDeal.left;
-    if (leftN == null && m && m.stallDealLeft != null) leftN = m.stallDealLeft;
-    if (leftN == null && snapRaw && snapRaw.dealLeft != null) leftN = snapRaw.dealLeft;
+    if (leftN == null && m && m.stallDeal && m.stallDeal.itemId === id && m.stallDeal.left != null) leftN = m.stallDeal.left;
+    if (leftN == null && m && Array.isArray(m.stallDeals)) { for (var i = 0; i < m.stallDeals.length; i++) { var md = m.stallDeals[i]; if (md && md.itemId === id && md.left != null) { leftN = md.left; break; } } }
+    if (leftN == null && m && m.dealLeft != null && (!src.day || src.day === m.dealDay)) leftN = m.dealLeft;
     return { itemId: id, name: src.name || meta.name, icon: src.icon || meta.icon, basePrice: base, dealPrice: dealP, limit: limit, left: Math.max(0, Number(leftN) || 0), day: src.day, raw: src };
+  }
+  function normalizeStallDeals(snapRaw, m) {
+    var out = [], seen = {};
+    function push(x) { if (!x || typeof x !== "object") return; var d = normalizeDealOne(x, m); if (d && !seen[d.itemId]) { seen[d.itemId] = 1; out.push(d); } }
+    if (snapRaw && typeof snapRaw === "object") {
+      if (Array.isArray(snapRaw.stallDeals)) snapRaw.stallDeals.forEach(push);
+      if (snapRaw.stallDeal) push(snapRaw.stallDeal);
+      if (!out.length && snapRaw.state && snapRaw.state.market) {
+        var sm = snapRaw.state.market;
+        if (Array.isArray(sm.stallDeals)) sm.stallDeals.forEach(push);
+        if (sm.stallDeal) push(sm.stallDeal);
+      }
+    }
+    if (m) {
+      if (Array.isArray(m.stallDeals)) m.stallDeals.forEach(push);
+      if (m.stallDeal) push(m.stallDeal);
+    }
+    return out;
+  }
+  function normalizeStallDeal(snapRaw, m) {
+    var a = normalizeStallDeals(snapRaw, m);
+    return a[0] || null;
+  }
+  function normalizeProcessed(raw, m, snapRaw) {
+    var out = {};
+    MKT_PROCESSED.forEach(function (id) { out[id] = { sold: 0, limit: 3, left: 3 }; });
+    function put(id, sold, limit, left) {
+      if (MKT_PROCESSED.indexOf(id) === -1) return;
+      sold = Math.max(0, Number(sold) || 0);
+      limit = Math.max(1, Number(limit) || 3);
+      var lf = (left != null && isFinite(Number(left))) ? Number(left) : Math.max(0, limit - sold);
+      out[id] = { sold: Math.min(limit, sold), limit: limit, left: Math.max(0, Math.min(limit, Math.floor(lf))) };
+    }
+    if (Array.isArray(raw)) {
+      raw.forEach(function (pe) {
+        if (!pe || typeof pe !== "object" || !pe.id) return;
+        put(pe.id, pe.soldToday, pe.dailyLimit, pe.remainingToday);
+      });
+    } else if (raw && typeof raw === "object") {
+      var src = raw;
+      if (src.sellLimits && typeof src.sellLimits === "object") src = src.sellLimits;
+      Object.keys(src).forEach(function (id) {
+        var v = src[id];
+        if (typeof v === "number") put(id, v, 3, null);
+        else if (v && typeof v === "object") put(id, v.sold != null ? v.sold : v.used, v.limit != null ? v.limit : v.dailyLimit, v.left != null ? v.left : (v.remainingToday != null ? v.remainingToday : v.remaining));
+      });
+    }
+    if (snapRaw && typeof snapRaw === "object") {
+      var rem = snapRaw.limits && snapRaw.limits.processedRemaining;
+      var byId = snapRaw.processedById && typeof snapRaw.processedById === "object" ? snapRaw.processedById : null;
+      if (rem && typeof rem === "object") {
+        MKT_PROCESSED.forEach(function (id) {
+          if (rem[id] == null) return;
+          var pe = byId && byId[id] ? byId[id] : null;
+          var limit = Number((snapRaw.sellLimits && snapRaw.sellLimits[id]) || (pe && pe.dailyLimit) || out[id].limit || 3) || 3;
+          var sold = Number((snapRaw.processedSold && snapRaw.processedSold[id]) || (pe && pe.soldToday) || 0) || 0;
+          put(id, sold, limit, rem[id]);
+        });
+      }
+      if (byId) MKT_PROCESSED.forEach(function (id) { if (byId[id]) put(id, byId[id].soldToday, byId[id].dailyLimit, byId[id].remainingToday); });
+    }
+    if (!raw && m) {
+      var lim = (m.sellLimits && typeof m.sellLimits === "object") ? m.sellLimits : {};
+      var soldMap = (m.processedSold && typeof m.processedSold === "object") ? m.processedSold : {};
+      MKT_PROCESSED.forEach(function (id) {
+        var limit = Number(lim[id] || 0) || 0;
+        var sold = Number(soldMap[id] || 0) || 0;
+        if (limit > 0 || sold > 0) put(id, sold, limit || 3, limit > 0 ? Math.max(0, limit - sold) : null);
+      });
+    }
+    return out;
+  }
+  function normalizeGiveCard(c, idx) {
+    if (c == null) return null;
+    if (typeof c === "string") return { id: "card_" + idx, icon: "💌", title: "感谢卡", text: c, from: "", day: null };
+    if (typeof c !== "object") return null;
+    return { id: c.id != null ? c.id : ("card_" + idx), icon: c.icon || "💌", title: c.title || c.name || "感谢卡", text: c.text || c.message || c.content || c.note || "", detail: c.detail || "", kind: c.kind || "", from: c.from || c.who || c.sender || "", day: c.day != null ? c.day : null, at: c.at || null, raw: c };
+  }
+  function normalizeGiving(raw, m) {
+    var src = (raw && typeof raw === "object") ? raw : ((m && m.giving && typeof m.giving === "object") ? m.giving : {});
+    var cards = Array.isArray(src.cards) ? src.cards : [];
+    var gItems = (src.items && typeof src.items === "object") ? src.items : {};
+    var gTotalItems = 0; Object.keys(gItems).forEach(function (k) { gTotalItems += Math.max(0, Number(gItems[k]) || 0); });
+    return { count: Math.max(0, Number(src.count != null ? src.count : (src.times != null ? src.times : cards.length)) || 0), coins: Math.max(0, Number(src.coins != null ? src.coins : (src.coinsTotal != null ? src.coinsTotal : 0)) || 0), items: gItems, totalItems: gTotalItems, cards: cards.map(normalizeGiveCard).filter(Boolean), cardsCount: Number(src.cardsCount != null ? src.cardsCount : cards.length) || cards.length, lastCard: cards.length ? normalizeGiveCard(cards[cards.length - 1], cards.length - 1) : null };
+  }
+  function repLevelFallback(points) {
+    var p = Math.max(0, Number(points) || 0);
+    if (p < 5) return { level: 1, levelName: "新面孔", nextAt: 5, nextName: "老熟人" };
+    if (p < 12) return { level: 2, levelName: "老熟人", nextAt: 12, nextName: "好伙伴" };
+    if (p < 24) return { level: 3, levelName: "好伙伴", nextAt: 24, nextName: "小镇之友" };
+    return { level: 4, levelName: "小镇之友", nextAt: null, nextName: "" };
+  }
+  function repRules() {
+    return [
+      { at: 5, name: "老熟人", text: "解锁商队/稀有货（星砂灯、小商队旗）+ 可升级摊位 Lv2（40🐚，每日特价 2 种×4 件）" },
+      { at: 12, name: "好伙伴", text: "可升级摊位 Lv3（90🐚，每日特价 3 种×5 件）+ 商队收购 +10%" },
+      { at: 24, name: "小镇之友", text: "解锁「小镇纪念钟」（50🐚）" }
+    ];
+  }
+  function repTierNameFor(points) {
+    var p = Math.max(0, Number(points) || 0);
+    if (p >= 24) return "小镇之友";
+    if (p >= 12) return "好伙伴";
+    if (p >= 5) return "老熟人";
+    return "新面孔";
+  }
+  function normalizeReputation(raw, m) {
+    var src = raw;
+    if (src == null && m) src = m.reputation;
+    var points = 0, extra = null;
+    if (typeof src === "number" && isFinite(src)) points = Math.max(0, Math.floor(src));
+    else if (src && typeof src === "object") { extra = src; points = Math.max(0, Number(src.points != null ? src.points : (src.reputation != null ? src.reputation : (src.value != null ? src.value : 0))) || 0); }
+    if (!points && m && !extra) { var mr = m.reputation; if (typeof mr === "number") points = Math.max(0, Math.floor(mr)); else if (mr && typeof mr === "object" && mr.points != null) points = Math.max(0, Number(mr.points) || 0); }
+    var fb = repLevelFallback(points);
+    var level = extra && extra.level != null ? Number(extra.level) : fb.level;
+    var levelName = (extra && (extra.levelName || extra.name || extra.title)) || fb.levelName;
+    var nextAt = extra && extra.nextAt !== undefined ? (extra.nextAt == null ? null : Number(extra.nextAt)) : fb.nextAt;
+    var nextName = (extra && extra.nextName) || fb.nextName;
+    var pct = nextAt ? Math.max(0, Math.min(100, Math.round(points / nextAt * 100))) : 100;
+    if (extra && extra.pct != null && isFinite(Number(extra.pct))) pct = Math.max(0, Math.min(100, Math.round(Number(extra.pct))));
+    else if (extra && extra.progress != null) { var pr = Number(extra.progress); if (isFinite(pr)) pct = pr <= 1 && points >= 0 ? Math.round(pr * 100) : Math.max(0, Math.min(100, Math.round(pr))); }
+    var remainingToNext = nextAt != null ? Math.max(0, nextAt - points) : 0;
+    if (extra && extra.toNext != null && isFinite(Number(extra.toNext))) remainingToNext = Math.max(0, Number(extra.toNext));
+    var unlocks = [];
+    if (extra && Array.isArray(extra.unlocks)) unlocks = extra.unlocks.slice();
+    else if (extra && extra.unlocks && typeof extra.unlocks === "object") { Object.keys(extra.unlocks).forEach(function (k) { if (extra.unlocks[k]) unlocks.push(k); }); }
+    var rules = repRules();
+    var townBell = (extra && extra.townBell && typeof extra.townBell === "object") ? extra.townBell : null;
+    return { points: points, level: level, levelName: levelName, nextAt: nextAt, nextName: nextName, progress: pct, pct: pct, remainingToNext: remainingToNext, unlocks: unlocks, rules: rules, townBell: townBell, fromOrders: extra && extra.fromOrders != null ? Number(extra.fromOrders) || 0 : 0, fromPredictions: extra && extra.fromPredictions != null ? Number(extra.fromPredictions) || 0 : 0, raw: extra };
+  }
+  function normalizeCaravanItem(it, limitDefault) {
+    if (!it || typeof it !== "object") return null;
+    var id = it.itemId || it.id || it.item || "";
+    if (!id) return null;
+    var meta = mktMeta(id);
+    var price = Number(it.price != null ? it.price : (it.unitPrice != null ? it.unitPrice : (it.offerPrice != null ? it.offerPrice : (it.acquirePrice != null ? it.acquirePrice : (it.sellPrice != null ? it.sellPrice : (it.buyPrice != null ? it.buyPrice : (it.cost != null ? it.cost : 0))))))) || 0;
+    var limit = Math.max(1, Number(it.limit != null ? it.limit : (it.maxQty != null ? it.maxQty : (it.dailyLimit != null ? it.dailyLimit : limitDefault || 3))) || (limitDefault || 3));
+    var sold = Number(it.sold != null ? it.sold : (it.soldToday != null ? it.soldToday : (it.used != null ? it.used : 0))) || 0;
+    var leftN = it.left != null ? it.left : (it.remainingToday != null ? it.remainingToday : (it.remaining != null ? it.remaining : null));
+    if (leftN == null) leftN = Math.max(0, limit - sold);
+    return { itemId: id, id: id, name: it.name || meta.name, icon: it.icon || meta.icon, price: price, unitPrice: price, limit: limit, sold: sold, left: Math.max(0, Number(leftN) || 0), desc: it.desc || "", raw: it };
+  }
+  function normalizeCaravan(raw, m, snapRaw) {
+    var src = (raw && typeof raw === "object") ? raw : null;
+    if (!src && snapRaw && snapRaw.caravan && typeof snapRaw.caravan === "object") src = snapRaw.caravan;
+    if (!src && m && m.caravan && typeof m.caravan === "object") src = m.caravan;
+    var dayNow = 0; try { var cl = ecoClockView(); dayNow = Number(cl && cl.day); if (!isFinite(dayNow)) dayNow = 0; } catch (eD) {}
+    if (!src) {
+      var active0 = dayNow % 3 === 0;
+      return { ok: false, active: active0, day: dayNow, nextDay: active0 ? dayNow : dayNow + (3 - (dayNow % 3 || 3)), daysUntil: active0 ? 0 : (3 - (dayNow % 3 || 3)), locked: false, repRequired: 5, repPoints: 0, sellItems: [], rares: [], rareGoods: [], stallBonus: 0, raw: null };
+    }
+    var active = src.active != null ? !!src.active : (src.isActive != null ? !!src.isActive : (src.visiting != null ? !!src.visiting : (src.here != null ? !!src.here : dayNow % 3 === 0)));
+    var day = src.day != null ? Number(src.day) : dayNow;
+    var nextDay = src.nextDay != null ? Number(src.nextDay) : (src.nextActiveDay != null ? Number(src.nextActiveDay) : (active ? day : day + Math.max(1, 3 - (day % 3 || 3))));
+    var daysUntil = src.daysUntil != null ? Number(src.daysUntil) : (active ? 0 : Math.max(0, nextDay - dayNow));
+    var repPoints = (m && m.reputation) ? (typeof m.reputation === "number" ? m.reputation : Number(m.reputation.points || 0)) : 0;
+    if (src.haveRep != null) repPoints = Number(src.haveRep) || 0;
+    else if (src.reputationPoints != null) repPoints = Number(src.reputationPoints) || 0;
+    var repRequired = Number(src.repRequired != null ? src.repRequired : (src.repNeed != null ? src.repNeed : (src.minRep != null ? src.minRep : 5))) || 5;
+    var locked = src.locked != null ? !!src.locked : (src.repLocked != null ? !!src.repLocked : (src.repOk === false ? true : false));
+    var unlock = src.unlocked != null ? !!src.unlocked : (src.canTrade != null ? !!src.canTrade : null);
+    if (unlock === false) locked = true;
+    if (repPoints < repRequired) locked = true;
+    if (unlock === true && src.locked == null && src.repOk == null && src.repLocked == null) locked = false;
+    var sellSrc = src.sellItems || src.sellList || src.acquisitions || src.acquire || src.offers || src.sells || src.wanted || src.items || [];
+    var sellItems = [];
+    if (Array.isArray(sellSrc)) sellSrc.forEach(function (x) { var it = normalizeCaravanItem(x, 3); if (it) sellItems.push(it); });
+    else if (sellSrc && typeof sellSrc === "object") Object.keys(sellSrc).forEach(function (k) { var v = sellSrc[k]; var it = normalizeCaravanItem(Object.assign({ itemId: k }, (v && typeof v === "object") ? v : {}), 3); if (it) sellItems.push(it); });
+    var rareSrc = src.rareGoods || src.rares || src.rareItems || src.rareShop || src.shop || src.rareList || [];
+    var rares = [];
+    function pushRare(x, fallbackId) {
+      if (!x) return;
+      if (typeof x === "string") x = { itemId: x };
+      if (typeof x !== "object") return;
+      var id = x.itemId || x.id || fallbackId || "";
+      if (!id) return;
+      var meta = mktMeta(id);
+      var price = Number(x.price != null ? x.price : (x.cost != null ? x.cost : (x.buyPrice != null ? x.buyPrice : 0))) || 0;
+      var owned = x.owned != null ? !!x.owned : !!(m && m.decor && m.decor[id]);
+      rares.push({ itemId: id, id: id, name: x.name || meta.name, icon: x.icon || meta.icon, price: price, owned: owned, maxOwn: 1, desc: x.desc || meta.desc || "" });
+    }
+    if (Array.isArray(rareSrc)) rareSrc.forEach(function (x) { pushRare(x); });
+    else if (rareSrc && typeof rareSrc === "object") Object.keys(rareSrc).forEach(function (k) { pushRare(rareSrc[k], k); });
+    var bonus = Number(src.stallBonus != null ? src.stallBonus : (src.sellBonus != null ? src.sellBonus : (src.bonus != null ? src.bonus : 0))) || 0;
+    return { ok: true, active: active, day: day, nextDay: nextDay, daysUntil: daysUntil, locked: locked, repRequired: repRequired, repPoints: repPoints, sellItems: sellItems, rares: rares, rareGoods: rares, stallBonus: bonus, raw: src };
+  }
+  function normalizePredictionRecord(p, idx) {
+    if (!p || typeof p !== "object") return null;
+    var id = p.itemId || p.item || p.id || "";
+    var meta = mktMeta(id);
+    var guess = String(p.guess || p.myGuess || p.predict || p.choice || "").toLowerCase();
+    var actual = String(p.actualTrend != null ? p.actualTrend : (p.actual != null ? p.actual : (p.result != null ? p.result : (p.actualDir != null ? p.actualDir : "")))).toLowerCase();
+    if (guess === "涨" || guess === "up") guess = "up"; else if (guess === "跌" || guess === "down") guess = "down"; else if (guess === "稳" || guess === "stable" || guess === "same") guess = "stable";
+    if (actual === "涨" || actual === "up") actual = "up"; else if (actual === "跌" || actual === "down") actual = "down"; else if (actual === "稳" || actual === "stable" || actual === "same") actual = "stable";
+    var resolved = p.resolved != null ? !!p.resolved : (!!actual || p.correct != null);
+    var correct = p.correct != null ? !!p.correct : (resolved && actual && guess && guess === actual);
+    return { id: p.id != null ? p.id : ("pred_" + (p.day != null ? p.day : idx)), day: p.day != null ? Number(p.day) : null, itemId: id, itemName: p.itemName || meta.name, icon: p.itemIcon || p.icon || meta.icon, guess: guess, guessLabel: guess === "up" ? "涨" : (guess === "down" ? "跌" : (guess === "stable" ? "稳" : "")), actualTrend: actual, actualLabel: actual === "up" ? "涨" : (actual === "down" ? "跌" : (actual === "stable" ? "稳" : "")), reason: p.reason || p.why || p.note || "", resolved: resolved, correct: correct, repAwarded: !!p.repAwarded || !!p.reputationAwarded, resolvedDay: p.resolvedDay != null ? Number(p.resolvedDay) : null, resolvedAt: p.resolvedAt || null, dayAt: p.day, at: p.at || null, raw: p };
+  }
+  function normalizePredictionInfo(raw, snapRaw, m) {
+    var src = (raw && typeof raw === "object") ? raw : ((snapRaw && snapRaw.predictionInfo && typeof snapRaw.predictionInfo === "object") ? snapRaw.predictionInfo : ((m && m.predictions ? { records: m.predictions } : {})));
+    var dayNow = 0; try { var cl = ecoClockView(); dayNow = Number(cl && cl.day); if (!isFinite(dayNow)) dayNow = 0; } catch (eD) {}
+    var histSrc = Array.isArray(src.history) ? src.history : (Array.isArray(src.records) ? src.records : (Array.isArray(src.predictions) ? src.predictions : (Array.isArray(m && m.predictions) ? m.predictions : [])));
+    var history = histSrc.map(normalizePredictionRecord).filter(Boolean);
+    var records = history.slice().sort(function (a, b) { return (Number(b.day) || 0) - (Number(a.day) || 0); });
+    var todayRec = null;
+    if (src.today && typeof src.today === "object") todayRec = normalizePredictionRecord(src.today, 0);
+    if (!todayRec) { for (var i = 0; i < records.length; i++) if (records[i].day === dayNow) { todayRec = records[i]; break; } }
+    if (!todayRec && (src.todayDone || src.doneToday) && (src.todayItemId || src.todayGuess || src.guess)) todayRec = normalizePredictionRecord({ day: dayNow, itemId: src.todayItemId || src.itemId, guess: src.todayGuess || src.guess, resolved: false }, 0);
+    var pendingSrc = Array.isArray(src.pending) ? src.pending : (Array.isArray(src.unresolved) ? src.unresolved : []);
+    var pending = pendingSrc.map(normalizePredictionRecord).filter(Boolean);
+    if (!pending.length) records.forEach(function (r) { if (!r.resolved && r.day != null && r.day < dayNow) pending.push(r); });
+    var resolvedHist = records.filter(function (r) { return r.resolved; });
+    var lastResult = null;
+    if (src.lastResult && typeof src.lastResult === "object") lastResult = normalizePredictionRecord(src.lastResult, 0);
+    if (!lastResult && src.last && typeof src.last === "object") lastResult = normalizePredictionRecord(src.last, 0);
+    if (!lastResult && resolvedHist.length) lastResult = resolvedHist[0];
+    var statsSrc = (src.stats && typeof src.stats === "object") ? src.stats : ((src.summary && typeof src.summary === "object") ? src.summary : {});
+    var totalPred = Number(statsSrc.total != null ? statsSrc.total : (statsSrc.n != null ? statsSrc.n : (statsSrc.count != null ? statsSrc.count : records.length))) || 0;
+    var correctPred = Number(statsSrc.correct != null ? statsSrc.correct : (statsSrc.right != null ? statsSrc.right : (statsSrc.correctCount != null ? statsSrc.correctCount : resolvedHist.filter(function (r) { return r.correct; }).length))) || 0;
+    var todayDone = !!todayRec || !!src.todayDone || !!src.doneToday || !!src.already;
+    var canPredict = src.canPredict != null ? !!src.canPredict : !todayDone;
+    return { today: todayRec, todayDone: todayDone, canPredict: canPredict, pending: pending, history: records.slice(0, 10), allCount: records.length, lastResult: lastResult, stats: { total: totalPred, correct: correctPred, n: totalPred, right: correctPred }, day: dayNow, raw: src };
+  }
+  function normalizeStallUpgrade(raw, m, rep) {
+    var src = (raw && typeof raw === "object") ? raw : {};
+    var lvRaw = src.level != null ? src.level : (src.lv != null ? src.lv : (src.currentLv != null ? src.currentLv : (src.currentLevel != null ? src.currentLevel : (src.stallLv != null ? src.stallLv : ((m && m.stallLv) || 1)))));
+    var lv = Math.max(1, Math.min(3, Number(lvRaw) || 1));
+    var nextLevel = src.nextLevel != null ? src.nextLevel : (src.nextLv != null ? src.nextLv : (lv < 3 ? lv + 1 : null));
+    var costs = { 2: 40, 3: 90 }, reps = { 2: 5, 3: 12 };
+    var cost = Number(src.cost != null ? src.cost : (src.nextCost != null ? src.nextCost : (src.upgradeCost != null ? src.upgradeCost : (nextLevel ? costs[nextLevel] : 0)))) || 0;
+    var needRep = Number(src.needRep != null ? src.needRep : (src.nextRep != null ? src.nextRep : (src.repRequired != null ? src.repRequired : (src.minRep != null ? src.minRep : (nextLevel ? reps[nextLevel] : 0))))) || 0;
+    var coins = src.haveCoins != null ? Math.max(0, Number(src.haveCoins) || 0) : ((m && m.coins != null) ? Math.max(0, Number(m.coins) || 0) : 20);
+    var repPoints = src.haveRep != null ? Number(src.haveRep) || 0 : (rep ? rep.points : 0);
+    var canUp = false;
+    if (nextLevel) canUp = coins >= cost && repPoints >= needRep;
+    if (src.canUpgrade != null) canUp = !!src.canUpgrade;
+    if (src.canUpgradeStall != null) canUp = !!src.canUpgradeStall;
+    if (src.locked === true) canUp = false;
+    var levelsArr = Array.isArray(src.levels) ? src.levels : null;
+    var effectsNow = (src.effects && typeof src.effects === "string" && lv < 3 && !nextLevel) ? src.effects : "";
+    if (!effectsNow && levelsArr && levelsArr[lv - 1] && levelsArr[lv - 1].effects) effectsNow = levelsArr[lv - 1].effects;
+    if (src.effects && typeof src.effects === "string") effectsNow = src.effects;
+    if (!effectsNow) effectsNow = lv === 1 ? "每日特价 1 种 × 3 件" : (lv === 2 ? "每日特价 2 种 × 4 件；挂上彩旗灯串" : "每日特价 3 种 × 5 件；商队收购 +10%；新招牌");
+    var effectsNext = nextLevel === 2 ? "每日特价 2 种 × 4 件；挂上彩旗灯串" : (nextLevel === 3 ? "每日特价 3 种 × 5 件；商队收购 +10%；新招牌与更大顶棚" : "已达最高等级");
+    if (nextLevel && levelsArr && levelsArr[nextLevel - 1] && levelsArr[nextLevel - 1].effects) effectsNext = levelsArr[nextLevel - 1].effects;
+    var levelName = src.levelName || (levelsArr && levelsArr[lv - 1] && levelsArr[lv - 1].name) || "";
+    var nextName = src.nextName || (nextLevel && levelsArr && levelsArr[nextLevel - 1] && levelsArr[nextLevel - 1].name) || "";
+    var effectsList = Array.isArray(src.nextEffects) ? src.nextEffects.slice() : [];
+    var res = { level: lv, levelName: "Lv" + lv + (levelName ? (" " + levelName) : ""), shortName: levelName, nextLevel: nextLevel, nextLevelName: nextLevel ? ("Lv" + nextLevel + (nextName ? (" " + nextName) : "")) : "", cost: cost, needRep: needRep, coins: coins, repPoints: repPoints, canUpgrade: canUp, missingCoins: Math.max(0, Number(src.missingCoins != null ? src.missingCoins : (cost - coins)) || 0), missingRep: Math.max(0, Number(src.missingRep != null ? src.missingRep : (needRep - repPoints)) || 0), effectsNow: effectsNow, effectsNext: effectsNext, effectsList: effectsList, raw: src };
+    if (src.reason) res.reason = src.reason;
+    if (src.reasons) res.reasons = src.reasons;
+    return res;
   }
   function normalizeOrders(raw, prices) {
     var arr = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.orders) ? raw.orders : []);
@@ -46326,6 +48138,41 @@
     }
     return { summary: baseSum, items: items.slice(0, 8), nextSeasonPreview: nextSeasonPreview, seasonDaysLeft: seasonDaysLeft, nextSeasonName: nextSeasonName, nextSeasonId: nextSeasonId, seasonName: seasonName, tomorrowSeasonName: tomorrowSeasonName };
   }
+  function givingInfoNow(snapRaw) {
+    var m = state ? state.market : null, MC = MKT(), raw = null;
+    if (MC && typeof MC.givingSummary === "function" && state) { try { raw = MC.givingSummary(state); } catch (e) { raw = null; } }
+    if (!raw && snapRaw && snapRaw.giving) raw = snapRaw.giving;
+    if (!raw && m && m.giving) raw = m.giving;
+    return normalizeGiving(raw, m);
+  }
+  function repInfoNow(snapRaw) {
+    var m = state ? state.market : null, MC = MKT(), raw = null;
+    if (MC && typeof MC.reputationInfo === "function" && state) { try { raw = MC.reputationInfo(state); } catch (e) { raw = null; } }
+    if (raw == null && snapRaw && snapRaw.reputation !== undefined) raw = snapRaw.reputation;
+    if (raw == null && m && m.reputation !== undefined) raw = m.reputation;
+    return normalizeReputation(raw, m);
+  }
+  function caravanInfoNow(snapRaw) {
+    var m = state ? state.market : null, MC = MKT(), raw = null;
+    if (MC && typeof MC.caravanInfo === "function" && state) { try { raw = MC.caravanInfo(state, nowMs()); } catch (e) { raw = null; } }
+    if (!raw && snapRaw && snapRaw.caravan) raw = snapRaw.caravan;
+    if (!raw && m && m.caravan) raw = m.caravan;
+    return normalizeCaravan(raw, m, snapRaw);
+  }
+  function predictionInfoNow(snapRaw) {
+    var m = state ? state.market : null, MC = MKT(), raw = null;
+    if (MC && typeof MC.predictionInfo === "function" && state) { try { raw = MC.predictionInfo(state, nowMs()); } catch (e) { raw = null; } }
+    if (!raw && snapRaw && snapRaw.predictionInfo) raw = snapRaw.predictionInfo;
+    return normalizePredictionInfo(raw, snapRaw, m);
+  }
+  function stallUpgradeNow(snapRaw) {
+    var m = state ? state.market : null, MC = MKT(), raw = null;
+    if (MC && typeof MC.stallUpgradeInfo === "function" && state) { try { raw = MC.stallUpgradeInfo(state); } catch (e) { raw = null; } }
+    if (!raw && snapRaw && snapRaw.stallUpgrade) raw = snapRaw.stallUpgrade;
+    if (!raw && m && m.stallUpgrade) raw = m.stallUpgrade;
+    var rep = repInfoNow(snapRaw);
+    return normalizeStallUpgrade(raw, m, rep);
+  }
   function marketSnapshotNow() {
     var m = marketEnsure(); if (!m) return null;
     var MC = MKT(), now = nowMs(), snapRaw = null;
@@ -46341,22 +48188,47 @@
     if (forecastRaw == null && MC && typeof MC.forecast === "function") { try { forecastRaw = MC.forecast(state, now); } catch (e2) {} }
     if (gpRaw == null && MC && typeof MC.goalProgress === "function") { try { gpRaw = MC.goalProgress(state); } catch (e3) {} }
     var prices = normalizePriceMap(priceRaw, m);
+    if (snapRaw && typeof snapRaw === "object") {
+      try {
+        var extraP = [];
+        if (snapRaw.processedById && typeof snapRaw.processedById === "object") Object.keys(snapRaw.processedById).forEach(function (k) { extraP.push(snapRaw.processedById[k]); });
+        if (Array.isArray(snapRaw.processed)) snapRaw.processed.forEach(function (pe) { if (pe && pe.id) extraP.push(pe); });
+        MKT_PROCESSED.forEach(function (id) { if (!prices[id] && priceRaw && priceRaw[id]) extraP.push(priceRaw[id]); });
+        extraP.forEach(function (pe) {
+          if (!pe || !pe.id || prices[pe.id]) return;
+          var wrap = {}; wrap[pe.id] = pe;
+          var pm = normalizePriceMap(wrap, m);
+          Object.keys(pm).forEach(function (k) { prices[k] = pm[k]; });
+        });
+      } catch (ePx) {}
+    }
     var ordersRaw = (snapRaw && snapRaw.orders !== undefined) ? snapRaw.orders : m.orders;
     var ledgerRaw = (snapRaw && snapRaw.ledger !== undefined) ? snapRaw.ledger : m.ledger;
     var goal = (snapRaw && snapRaw.goal !== undefined) ? snapRaw.goal : m.goal;
     var fMeta = (snapRaw && snapRaw.forecastMeta && typeof snapRaw.forecastMeta === "object") ? snapRaw.forecastMeta : ((forecastRaw && forecastRaw.forecastMeta && typeof forecastRaw.forecastMeta === "object") ? forecastRaw.forecastMeta : null);
-    var stallDeal = normalizeStallDeal(snapRaw, m);
+    var stallDeals = normalizeStallDeals(snapRaw, m);
+    var stallDeal = stallDeals[0] || null;
     var forecast = normalizeForecast(forecastRaw, prices, m, fMeta);
     if (stallDeal && stallDeal.dealPrice <= 0 && forecast && forecast.items) {
       var fi = null; (forecast.items || []).forEach(function (x) { if (x && x.id === stallDeal.itemId) fi = x; });
-      if (fi && fi.today && fi.today.buy) stallDeal.basePrice = Number(fi.today.buy) || stallDeal.basePrice;
+      if (fi && fi.today && fi.today.buy) { stallDeal.basePrice = Number(fi.today.buy) || stallDeal.basePrice; stallDeals.forEach(function (d) { if (d.itemId === stallDeal.itemId) d.basePrice = stallDeal.basePrice; }); }
     }
+    var giving = givingInfoNow(snapRaw);
+    var reputation = repInfoNow(snapRaw);
+    var caravan = caravanInfoNow(snapRaw);
+    var predictionInfo = predictionInfoNow(snapRaw);
+    var stallUpgrade = stallUpgradeNow(snapRaw);
+    var processed = normalizeProcessed(snapRaw ? (snapRaw.processed || null) : null, m, snapRaw);
+    var stallLv = Math.max(1, Math.min(3, Number(m.stallLv || (stallUpgrade && stallUpgrade.level) || 1) || 1));
     return {
       raw: snapRaw, market: m, balance: Math.max(0, Number(m.coins) || 0), prices: prices,
       orders: normalizeOrders(ordersRaw, prices), ledger: normalizeLedger(ledgerRaw),
       goal: goal, goalProgress: normalizeGoalProgress(gpRaw, m, goal),
       forecast: forecast, forecastMeta: fMeta,
-      stallDeal: stallDeal, dealLeft: stallDeal ? stallDeal.left : 0,
+      stallDeal: stallDeal, stallDeals: stallDeals, dealLeft: stallDeal ? stallDeal.left : 0,
+      stallLv: stallLv, stallUpgrade: stallUpgrade,
+      processed: processed,
+      giving: giving, reputation: reputation, caravan: caravan, predictionInfo: predictionInfo,
       backpackLv: Number(m.backpackLv) || 0, decor: m.decor || {}, earned: m.earned || {}, stockDay: m.stockDay, now: now
     };
   }
@@ -46399,7 +48271,44 @@
         if (e.delta > 0) cats[k].income += e.delta; else cats[k].expense += -e.delta;
       });
     }
-    return { ok: true, balance: Math.max(0, bal), totalIncome: Math.max(0, inc), totalExpense: Math.max(0, exp), ordersDone: Math.max(0, od), goalProgress: gp, goal: goal, ledger: ledger, recentLedger: ledger.slice(-6).reverse(), byCategory: cats || {}, hasState: true, raw: raw };
+    var repP = normalizeReputation(raw && raw.reputation !== undefined ? raw.reputation : m.reputation, m);
+    var givingP = normalizeGiving(raw && raw.giving ? raw.giving : m.giving, m);
+    var stallLvP = Math.max(1, Math.min(3, Number((raw && raw.stallLv != null) ? raw.stallLv : m.stallLv) || 1));
+    var predRawP = raw && raw.predictionInfo && typeof raw.predictionInfo === "object" ? raw.predictionInfo : ((raw && raw.predictions && typeof raw.predictions === "object" && !Array.isArray(raw.predictions)) ? raw.predictions : null);
+    var predP = normalizePredictionInfo(predRawP, null, m);
+    var predTotalP = Number(predP.stats.total) || 0, predCorrectP = Number(predP.stats.correct) || 0, predLastP = predP.lastResult || null;
+    if (raw && raw.predictions && typeof raw.predictions === "object" && !Array.isArray(raw.predictions)) {
+      if (raw.predictions.total != null) predTotalP = Number(raw.predictions.total) || 0;
+      if (raw.predictions.correct != null) predCorrectP = Number(raw.predictions.correct) || 0;
+      if (raw.predictions.lastResult) predLastP = normalizePredictionRecord(raw.predictions.lastResult, 0) || predLastP;
+    }
+    var cvTrades = 0, cvIncome = 0, cvQty = 0, cvRare = 0, cvRareSpend = 0, procCount = 0, procSpend = 0, procSold = 0, procIncome = 0;
+    allLedger.forEach(function (e) {
+      if (e.type === "caravan") { cvTrades++; if (e.delta > 0) cvIncome += e.delta; }
+      if (e.type === "process" || e.type === "craft") { procCount++; if (e.delta < 0) procSpend += -e.delta; }
+    });
+    if (raw && raw.caravan && typeof raw.caravan === "object") {
+      if (raw.caravan.salesCount != null) cvTrades = Number(raw.caravan.salesCount) || 0;
+      else if (raw.caravan.trades != null) cvTrades = Number(raw.caravan.trades) || 0;
+      else if (raw.caravan.count != null) cvTrades = Number(raw.caravan.count) || 0;
+      if (raw.caravan.income != null) cvIncome = Number(raw.caravan.income) || 0;
+      else if (raw.caravan.total != null) cvIncome = Number(raw.caravan.total) || 0;
+      if (raw.caravan.salesQty != null) cvQty = Number(raw.caravan.salesQty) || 0;
+      if (raw.caravan.rareCount != null) cvRare = Number(raw.caravan.rareCount) || 0;
+      if (raw.caravan.rareSpend != null) cvRareSpend = Number(raw.caravan.rareSpend) || 0;
+    } else if (raw && raw.caravanTrades != null) cvTrades = Number(raw.caravanTrades) || 0;
+    if (raw && raw.processed && typeof raw.processed === "object" && raw.processed.dried_berry == null && raw.processed.feed == null) {
+      if (raw.processed.craftedCount != null) procCount = Number(raw.processed.craftedCount) || 0;
+      else if (raw.processed.count != null) procCount = Number(raw.processed.count) || 0;
+      if (raw.processed.craftedCoins != null) procSpend = Number(raw.processed.craftedCoins) || 0;
+      else if (raw.processed.spent != null) procSpend = Number(raw.processed.spent) || 0;
+      if (raw.processed.soldCount != null) procSold = Number(raw.processed.soldCount) || 0;
+      if (raw.processed.income != null) procIncome = Number(raw.processed.income) || 0;
+    }
+    return { ok: true, balance: Math.max(0, bal), totalIncome: Math.max(0, inc), totalExpense: Math.max(0, exp), ordersDone: Math.max(0, od), goalProgress: gp, goal: goal, ledger: ledger, recentLedger: ledger.slice(-6).reverse(), byCategory: cats || {}, hasState: true, raw: raw,
+      giving: givingP, predictions: { total: predTotalP, correct: predCorrectP, lastResult: predLastP, history: predP.history || [] }, predictionInfo: predP,
+      reputation: { points: Number(repP.points) || 0, level: Number(repP.level) || 1, levelName: repP.levelName, nextAt: repP.nextAt, nextName: repP.nextName },
+      stallLv: stallLvP, caravan: { trades: cvTrades, income: cvIncome, qty: cvQty, rare: cvRare, rareSpend: cvRareSpend }, processed: { count: procCount, spent: procSpend, soldCount: procSold, income: procIncome } };
   }
   function marketBuyNow(itemId, qty, viaStall) {
     var MC = MKT(); if (!MC || typeof MC.buy !== "function") return { ok: false, reason: "market_unavailable" };
@@ -46443,6 +48352,72 @@
     if (!res) return { ok: false, reason: "error" };
     if (res.ok === false) return res;
     save(); updateHud();
+    return res;
+  }
+  function repPointsNow() {
+    try { var r = repInfoNow(); return Number(r && r.points) || 0; } catch (e) { return 0; }
+  }
+  function marketGiveNow(payload) {
+    var MC = MKT(); if (!MC || typeof MC.give !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.give(state, payload, nowMs()); } catch (e) { res = null; }
+    if ((!res || res.ok === false) && payload && payload.itemId && (!res || res.reason === "bad_payload" || res.reason === "bad_item")) {
+      try { var alt = MC.give(state, { item: payload.itemId, qty: payload.qty }, nowMs()); if (alt && alt.ok !== false) res = alt; } catch (e2) {}
+    }
+    if (!res || res.ok === false) return res || { ok: false, reason: "error" };
+    save(); updateHud(); return res;
+  }
+  function marketCaravanSellNow(itemId, qty) {
+    var MC = MKT(); if (!MC || typeof MC.sellToCaravan !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.sellToCaravan(state, itemId, qty, nowMs()); } catch (e) { res = null; }
+    if (!res || res.ok === false) return res || { ok: false, reason: "error" };
+    save(); updateHud(); return res;
+  }
+  function marketCaravanRareNow(itemId) {
+    var MC = MKT(); if (!MC || typeof MC.buyCaravanRare !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.buyCaravanRare(state, itemId, nowMs()); } catch (e) { res = null; }
+    if (!res || res.ok === false) return res || { ok: false, reason: "error" };
+    save(); updateHud(); return res;
+  }
+  function marketMakePredictionNow(itemId, guess) {
+    var MC = MKT(); if (!MC || typeof MC.makePrediction !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.makePrediction(state, itemId, guess, nowMs()); } catch (e) { res = null; }
+    if (!res || res.ok === false) return res || { ok: false, reason: "error" };
+    save(); updateHud(); return res;
+  }
+  function marketResolvePredictionsNow(silent) {
+    var MC = MKT(); if (!MC || typeof MC.resolvePredictions !== "function" || !state || mktResolving) return { ok: false, resolved: [] };
+    mktResolving = true;
+    var beforeRaw = (state && state.market && state.market.reputation && typeof state.market.reputation === "object") ? (Number(state.market.reputation.points) || 0) : 0;
+    var res = null;
+    try { res = MC.resolvePredictions(state, nowMs()); } catch (e) { res = null; }
+    if (!res) { mktResolving = false; return { ok: false, resolved: [] }; }
+    var list = Array.isArray(res.resolved) ? res.resolved : (Array.isArray(res.newlyResolved) ? res.newlyResolved : (Array.isArray(res.results) ? res.results : (Array.isArray(res) ? res : [])));
+    var after = res.reputationPoints != null ? Number(res.reputationPoints) || 0 : ((state && state.market && state.market.reputation && typeof state.market.reputation === "object") ? Number(state.market.reputation.points) || 0 : beforeRaw);
+    var newly = list.length;
+    if (newly) save();
+    if (!silent && newly) {
+      var gained = res.reputationGained != null ? Math.max(0, Number(res.reputationGained) || 0) : Math.max(0, after - beforeRaw);
+      var firstR = list[0] || {};
+      var guessTxt = firstR.guessLabel || normGuessLabel(firstR.guess);
+      var actualTxt = firstR.actualLabel || firstR.actualTrendLabel || normGuessLabel(firstR.actualTrend || firstR.actual);
+      var msg = "📈 预测结算：" + (firstR.itemName ? (firstR.itemName + " ") : "") + "你猜" + guessTxt + "，实际" + actualTxt + (firstR.correct ? "，猜对啦" : "，没猜对") + (gained > 0 ? "（信誉 +" + gained + "）" : "") + (firstR.reason ? " · " + firstR.reason : "");
+      try { notify(msg); } catch (eN) {}
+    }
+    mktResolving = false;
+    return res;
+  }
+  function normGuessLabel(g) {
+    var s = String(g == null ? "" : g).toLowerCase();
+    if (s === "up" || s === "涨") return "涨";
+    if (s === "down" || s === "跌") return "跌";
+    if (s === "stable" || s === "same" || s === "稳" || s === "平") return "稳";
+    return s || "—";
+  }
+  function marketUpgradeStallNow() {
+    var MC = MKT(); if (!MC || typeof MC.upgradeStall !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.upgradeStall(state, nowMs()); } catch (e) { res = null; }
+    if (!res || res.ok === false) return res || { ok: false, reason: "error" };
+    save(); updateHud(); try { applyStallLevelVisual(); } catch (eLv) {}
     return res;
   }
   function marketEarnOnce(key, type, title, amount, silent) {
@@ -46490,9 +48465,23 @@
     });
   }
   function mktDealFor(snap, id) {
-    var d = snap && snap.stallDeal;
-    if (d && String(d.itemId) === String(id)) return d;
+    if (!snap) return null;
+    var list = Array.isArray(snap.stallDeals) && snap.stallDeals.length ? snap.stallDeals : (snap.stallDeal ? [snap.stallDeal] : []);
+    for (var i = 0; i < list.length; i++) { var d = list[i]; if (d && String(d.itemId) === String(id)) return d; }
     return null;
+  }
+  function marketMaxSell(p, snap) {
+    var held = Math.max(0, Number(p.held) || 0);
+    if (!p) return held;
+    if (snap && snap.processed && snap.processed[p.id]) held = Math.min(held, Math.max(0, Number(snap.processed[p.id].left) || 0));
+    return held;
+  }
+  function mktIsSellable(p) {
+    if (!p) return false;
+    if (p.once || mktCanon(p.id) === "backpack" || (MKT_META[mktCanon(p.id)] && MKT_META[mktCanon(p.id)].decor)) return false;
+    if (p.sellable === false) return false;
+    if (!(Number(p.sell) > 0)) return false;
+    return p.sellable === true || MKT_GOODS.indexOf(p.id) >= 0 || MKT_PROCESSED.indexOf(p.id) >= 0;
   }
   function mktDealUsable(snap, id) {
     var d = mktDealFor(snap, id);
@@ -46519,8 +48508,8 @@
     if (max > 0 && q > max) q = max;
     return q;
   }
-  function marketQtySell(p) {
-    var held = Math.max(0, Number(p.held) || 0);
+  function marketQtySell(p, snap) {
+    var held = marketMaxSell(p, snap);
     var q = parseInt(mktQty[p.id], 10);
     if (!isFinite(q) || q < 1) q = 1;
     if (held > 0 && q > held) q = held;
@@ -46568,7 +48557,7 @@
     '</div>';
   }
   function marketBuyRowsHTML(snap) {
-    var list = marketCatalog(snap);
+    var list = marketCatalog(snap).filter(function (p) { return p.buyable !== false && MKT_PROCESSED.indexOf(p.id) === -1; });
     return list.map(function (p) {
       var cid = mktCanon(p.id);
       var once = !!(p.once || cid === "backpack" || (MKT_META[cid] && MKT_META[cid].decor));
@@ -46621,23 +48610,28 @@
     }).join("");
   }
   function marketSellRowsHTML(snap) {
-    var list = marketCatalog(snap).filter(function (p) { return MKT_GOODS.indexOf(p.id) >= 0; });
+    var list = marketCatalog(snap).filter(function (p) { return mktIsSellable(p); });
     return list.map(function (p) {
       var held = Math.max(0, Number(p.held) || 0);
-      var qty = marketQtySell(p);
+      var maxSell = marketMaxSell(p, snap);
+      var qty = marketQtySell(p, snap);
+      var isProc = MKT_PROCESSED.indexOf(p.id) >= 0;
+      var proc = isProc && snap.processed ? snap.processed[p.id] : null;
       var total = qty * (Number(p.sell) || 0);
       var disabled = false, why = "";
       if (held <= 0) { disabled = true; why = "仓库里还没有" + p.name + "，先去采集或买一些吧"; }
       else if (!(p.sell > 0)) { disabled = true; why = "这件暂时不能卖"; }
+      else if (isProc && proc && proc.left <= 0) { disabled = true; why = "今天集市收满 " + proc.limit + " 份了，明天再来"; }
       else if (qty <= 0) { disabled = true; why = "先选数量"; }
       var qtyHtml = '<span class="sb-mkt-stepper" role="group" aria-label="' + esc(p.name) + ' 卖出数量">' +
           '<button type="button" class="sb-mkt-step" data-mkt-dec="' + esc(p.id) + '" data-mkt-mode="sell" aria-label="少卖一个"' + (qty <= 1 ? " disabled" : "") + '>−</button>' +
           '<span class="sb-mkt-qty" data-mkt-qty="' + esc(p.id) + '" aria-live="polite">' + qty + '</span>' +
-          '<button type="button" class="sb-mkt-step" data-mkt-inc="' + esc(p.id) + '" data-mkt-mode="sell" aria-label="多卖一个"' + (qty >= held || held <= 0 ? " disabled" : "") + '>＋</button>' +
+          '<button type="button" class="sb-mkt-step" data-mkt-inc="' + esc(p.id) + '" data-mkt-mode="sell" aria-label="多卖一个"' + (qty >= maxSell || maxSell <= 0 ? " disabled" : "") + '>＋</button>' +
         '</span>';
       return marketItemHTML(p, {
         mode: "sell", once: false, qty: qty, total: total,
-        heldText: "持有 " + held, stockText: "卖出后即时到账",
+        heldText: "持有 " + held,
+        stockText: isProc ? ("今日集市可收 " + (proc ? proc.left : 0) + " / " + (proc ? proc.limit : 3) + " 份") : "卖出后即时到账",
         priceText: "卖出价 🐚 " + (Number(p.sell) || 0),
         qtyHtml: qtyHtml, subText: "可得 🐚 " + total,
         actionLabel: "卖出", disabled: disabled, why: why
@@ -46659,24 +48653,30 @@
     "</details>";
   }
   function marketStallDealHTML(snap) {
-    var d = snap ? snap.stallDeal : null;
+    var deals = (snap && Array.isArray(snap.stallDeals) && snap.stallDeals.length) ? snap.stallDeals : ((snap && snap.stallDeal) ? [snap.stallDeal] : []);
     var at = !!mktAtStall;
-    var cls = "sb-mkt-dealcard" + (at ? " at-stall" : " remote") + (d && Number(d.left) <= 0 ? " soldout" : "");
+    var allOut = deals.length > 0 && deals.every(function (x) { return Number(x.left) <= 0; });
+    var cls = "sb-mkt-dealcard" + (at ? " at-stall" : " remote") + (allOut ? " soldout" : "");
+    var lv = Math.max(1, Math.min(3, Number(snap && snap.stallLv) || 1));
     var head = '<div class="sb-mkt-deal-head"><b>🏪 营地摊位今日特价</b><span class="sb-mkt-deal-mode">' + (at ? "你在摊位前 · 享特价" : "远程逛集市 · 正常价") + '</span></div>';
-    if (!d) {
-      return '<div class="' + cls + '" data-mkt-deal-card="1" data-mkt-at-stall="' + (at ? "1" : "0") + '" data-mkt-deal-left="0">' + head + '<div class="sb-mkt-deal-note">今天摊位暂时没有特价，明天清晨再来看看～</div></div>';
+    var upBtn = '<button type="button" class="sb-mkt-upbtn" data-mkt-open-upgrade="1" aria-label="查看或升级摊位">🏪 摊位 Lv' + lv + ' · 查看升级</button>';
+    if (!deals.length) {
+      return '<div class="' + cls + '" data-mkt-deal-card="1" data-mkt-at-stall="' + (at ? "1" : "0") + '" data-mkt-deal-left="0" data-mkt-deal-lv="' + lv + '">' + head + '<div class="sb-mkt-deal-note">今天摊位暂时没有特价，明天清晨再来看看～</div>' + upBtn + '</div>';
     }
-    var p = snap.prices ? snap.prices[d.itemId] : null;
-    var orig = p && Number(p.buy) > 0 ? Number(p.buy) : (Number(d.basePrice) || 0);
-    var dealP = Number(d.dealPrice) || 0;
-    var left = Math.max(0, Number(d.left) || 0);
-    var line = '<div class="sb-mkt-deal-item"><span class="sb-mkt-ico sm" aria-hidden="true">' + esc(d.icon || "📦") + '</span><div class="sb-mkt-deal-info"><b>' + esc(d.name) + '</b><span>' +
-      (left > 0 ? ("原价 🐚 " + orig + ' → <b class="deal">特价 🐚 ' + dealP + '</b> · 今日剩 ' + left + ' / ' + d.limit + ' 件') : ("今日特价用完啦（原价 🐚 " + orig + "）")) +
-      '</span></div></div>';
-    var foot = left > 0
+    var rows = deals.map(function (d) {
+      var p = snap.prices ? snap.prices[d.itemId] : null;
+      var orig = p && Number(p.buy) > 0 ? Number(p.buy) : (Number(d.basePrice) || 0);
+      var dealP = Number(d.dealPrice) || 0;
+      var left = Math.max(0, Number(d.left) || 0);
+      return '<div class="sb-mkt-deal-row" data-mkt-deal-item="' + esc(d.itemId) + '" data-mkt-deal-left="' + left + '"><div class="sb-mkt-deal-item"><span class="sb-mkt-ico sm" aria-hidden="true">' + esc(d.icon || "📦") + '</span><div class="sb-mkt-deal-info"><b>' + esc(d.name) + '</b><span>' +
+        (left > 0 ? ("原价 🐚 " + orig + ' → <b class="deal">特价 🐚 ' + dealP + '</b> · 今日剩 ' + left + ' / ' + d.limit + ' 件') : ("今日特价用完啦（原价 🐚 " + orig + "）")) +
+        '</span></div></div></div>';
+    }).join("");
+    var anyLeft = deals.some(function (x) { return Number(x.left) > 0; });
+    var foot = anyLeft
       ? (at ? "每天清晨自动刷新，没有倒计时；在摊位买享受特价，今日特价份数用完可按正常价买。" : "去营地集市的 3D 摊位前找摊主，才能享受今日特价；在背包里买按正常价。")
       : (at ? "今日特价用完啦，明天清晨刷新；现在按正常价买也可以。" : "今日特价已用完，明天清晨刷新。");
-    return '<div class="' + cls + '" data-mkt-deal-card="1" data-mkt-at-stall="' + (at ? "1" : "0") + '" data-mkt-deal-item="' + esc(d.itemId) + '" data-mkt-deal-left="' + left + '">' + head + line + '<div class="sb-mkt-deal-note">' + esc(foot) + '</div></div>';
+    return '<div class="' + cls + '" data-mkt-deal-card="1" data-mkt-at-stall="' + (at ? "1" : "0") + '" data-mkt-deal-item="' + esc(deals[0].itemId) + '" data-mkt-deal-left="' + Math.max(0, Number(deals[0].left) || 0) + '" data-mkt-deal-lv="' + lv + '">' + head + rows + '<div class="sb-mkt-deal-note">' + esc(foot) + '</div>' + upBtn + '</div>';
   }
   function marketSummaryHTML(snap) {
     var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
@@ -46687,6 +48687,176 @@
         '<div class="sb-mkt-summary-row"><span class="eco-chip">' + esc(cl.seasonIcon + " " + cl.seasonName + "季") + '</span><span class="eco-chip">' + esc(w.icon + " " + w.name) + '</span><span class="eco-chip">' + esc((reg.icon || "🌿") + " " + reg.name) + '</span><span class="eco-chip wallet">🐚 余额 ' + snap.balance + '</span></div>' +
         '<div class="sb-mkt-reason"><b>今日行情</b> ' + esc(reasonText) + '</div>' +
       "</div>" + marketForecastHTML(snap);
+  }
+  /* ================= v178 新卡：信誉 / 摊位升级 / 预测 / 给予 / 商队 ================= */
+  function mktFoldOpenState(key) {
+    if (mktForceFold && Object.prototype.hasOwnProperty.call(mktForceFold, key)) return !!mktForceFold[key];
+    return !!mktFoldOpen[key];
+  }
+  function mktFold(id, key, title, inner) {
+    return '<details class="sb-mkt-fold" id="' + id + '" data-mkt-fold="' + key + '"' + (mktFoldOpenState(key) ? " open" : "") + '><summary>' + title + '</summary><div class="sb-mkt-fold-body">' + inner + '</div></details>';
+  }
+  function marketRepHTML(snap) {
+    var r = snap.reputation || {};
+    var pts = Number(r.points) || 0;
+    var rules = (r.rules || repRules()).map(function (x) {
+      var on = pts >= x.at;
+      return '<li class="' + (on ? "on" : "") + '"><b>' + x.at + ' 分 · ' + esc(x.name) + '</b> ' + esc(x.text) + '</li>';
+    }).join("");
+    var nextTxt = r.nextAt ? ("距离「" + esc(r.nextName) + "」还差 " + Math.max(0, Number(r.remainingToNext) || 0) + " 点信誉") : "已是最高等级「小镇之友」🎉";
+    var pct = r.nextAt ? Math.max(0, Math.min(100, Math.round(pts / r.nextAt * 100))) : 100;
+    var inner = '<div class="sb-mkt-rep" id="sbMktRep" data-mkt-rep-points="' + pts + '" data-mkt-rep-level="' + esc(String(r.level || 1)) + '" data-mkt-rep-level-name="' + esc(r.levelName || "") + '">' +
+      '<div class="sb-mkt-rep-head"><span class="sb-mkt-rep-badge" aria-hidden="true">🏅</span><div class="sb-mkt-rep-title"><b>' + esc(r.levelName || "新面孔") + '</b><span>信誉 ' + pts + ' 点</span></div></div>' +
+      (r.nextAt ? '<div class="sb-mkt-rep-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + r.nextAt + '" aria-valuenow="' + pts + '"><i style="width:' + pct + '%"></i></div>' : "") +
+      '<div class="sb-mkt-rep-next">' + nextTxt + '</div>' +
+      '<details class="sb-mkt-rep-rules-fold" id="sbMktRepRules"><summary>查看三档信誉解锁（5 / 12 / 24 分）</summary><ul class="sb-mkt-rep-rules">' + rules + '</ul></details>' +
+      (function () {
+        var tb = r.townBell;
+        if (!tb) return "";
+        var tbWhy = tb.owned ? "" : (tb.block || (!tb.unlocked ? "需要达到「小镇之友」（信誉 24）" : (!(tb.canBuy) ? ("贝壳币还差 " + Math.max(0, (Number(tb.price) || 50) - (Number(snap.balance) || 0)) + " 🐚") : "")));
+        return '<div class="sb-mkt-townbell" id="sbMktTownBell"><span class="sb-mkt-ico sm" aria-hidden="true">' + esc(tb.icon || "🔔") + '</span><div class="sb-mkt-townbell-info"><b>' + esc(tb.name || "小镇纪念钟") + '</b><span>小镇之友纪念装饰 · 🐚 ' + (Number(tb.price) || 50) + '</span>' + (tbWhy ? '<small class="sb-reason">' + esc(tbWhy) + '</small>' : '<small>挂在营地收藏，不可转卖</small>') + '</div><button type="button" class="sb-mkt-act" data-mkt-town-bell="1"' + (tb.owned || !tb.canBuy ? " disabled" : "") + '>' + (tb.owned ? "已拥有" : "购买") + '</button></div>';
+      })() +
+      '<div class="sb-mkt-note">信誉只来自完成镇民订单（+1/单）和预测猜对（+1/天，每天最多 1 点）；不看买卖金额、不排名、不衰减、没有惩罚。</div>' +
+    '</div>';
+    var repTitle = "🏅 信誉 · " + esc(r.levelName || "新面孔") + " " + pts + " 分 · " + (r.nextAt ? ("还差 " + Math.max(0, Number(r.remainingToNext) || 0) + " 分升「" + esc(r.nextName) + "」") : "已是最高等级");
+    return mktFold("sbMktRepFold", "rep", repTitle, inner);
+  }
+  function marketStallUpgradeHTML(snap) {
+    var up = snap.stallUpgrade || normalizeStallUpgrade(null, snap.market, snap.reputation);
+    var lv = up.level, body = "";
+    body += '<div class="sb-mkt-sup"><div class="sb-mkt-sup-cur"><b>当前：摊位 Lv' + lv + '</b><span>' + esc(up.effectsNow) + '</span></div>';
+    if (up.nextLevel) {
+      var needTier = repTierNameFor(up.needRep);
+      body += '<div class="sb-mkt-sup-next"><b>升级到 Lv' + up.nextLevel + '（需「' + esc(needTier) + '」信誉 ≥ ' + up.needRep + '）</b><span>' + esc(up.effectsNext) + '</span>' +
+        '<div class="sb-mkt-sup-cost">费用 🐚 ' + up.cost + ' + 信誉 ≥ ' + up.needRep + '（现在 🐚 ' + up.coins + ' · 信誉 ' + up.repPoints + '）</div>';
+      var lacks = [];
+      if (up.missingCoins > 0) lacks.push("贝壳币还差 " + up.missingCoins + " 🐚");
+      if (up.missingRep > 0) lacks.push("信誉还差 " + up.missingRep + " 点");
+      if (lacks.length) body += '<div class="sb-reason" role="status">' + esc(lacks.join("；")) + '</div>';
+      else if (up.reason) body += '<div class="sb-reason" role="status">' + esc(up.reason) + '</div>';
+      body += '<div class="sb-mkt-sup-btns"><button type="button" class="sb-mkt-act order" data-mkt-upgrade-stall="1"' + (up.canUpgrade ? "" : " disabled") + '>' + (up.canUpgrade ? ("升级到 Lv" + up.nextLevel + "（🐚 " + up.cost + "）") : "还不能升级") + '</button></div>';
+    } else {
+      body += '<div class="sb-mkt-sup-max">已经是最高等级 Lv3 啦，摊位很漂亮～</div>';
+    }
+    body += '<div class="sb-mkt-note">摊位升级是一次性的，不退、不降级；不会得到星币或经验。Lv1（默认）：特价 1 种×3 件；Lv2（老熟人·信誉 5·40🐚）：2 种×4 件 + 彩旗灯串；Lv3（好伙伴·信誉 12·90🐚）：3 种×5 件 + 商队收购 +10% + 新招牌。</div></div>';
+    var stallTitle = "🏪 摊位升级 · 当前 Lv" + lv + (up.nextLevel ? (" · 可升 Lv" + up.nextLevel + (up.canUpgrade ? "（现在可升级）" : "")) : " · 已满级");
+    return mktFold("sbMktStallFold", "stall", stallTitle, body);
+  }
+  function predItemList() {
+    var ids = MKT_GOODS.slice();
+    MKT_PROCESSED.forEach(function (id) { if (mktMeta(id).name) ids.push(id); });
+    return ids;
+  }
+  function predRecordLine(r, withDay) {
+    if (!r) return "";
+    var resolved = !!r.resolved;
+    var guessTxt = normGuessLabel(r.guess), actualTxt = resolved ? normGuessLabel(r.actualTrend) : "";
+    var icon = r.icon || mktMeta(r.itemId).icon || "📦";
+    var nm = r.itemName || mktMeta(r.itemId).name;
+    var dayTxt = withDay && r.day != null ? ("第 " + (Number(r.day) + 1) + " 日 · ") : "";
+    var resTxt = !resolved ? "等待明天揭晓" : (r.correct ? "猜对啦 ✓" : "没猜对");
+    return '<div class="sb-mkt-pred-rec ' + (resolved ? (r.correct ? "ok" : "no") : "wait") + '" data-pred-resolved="' + (resolved ? "1" : "0") + '"><div class="sb-mkt-pred-rec-head"><b>' + dayTxt + esc((icon || "📦") + " " + nm) + '</b><span class="sb-mkt-pred-tag">你猜 ' + esc(guessTxt) + (resolved ? (' / 实际 ' + esc(actualTxt)) : "") + ' · ' + esc(resTxt) + '</span></div>' + (resolved && r.reason ? '<small>' + esc(r.reason) + '</small>' : "") + '</div>';
+  }
+  function marketPredictionHTML(snap) {
+    var pi = snap.predictionInfo || normalizePredictionInfo(null, snap.raw, snap.market);
+    var today = pi.today, todayDone = !!pi.todayDone;
+    var cand = predItemList();
+    if (cand.indexOf(mktPredItem) === -1) mktPredItem = cand[0] || "wood";
+    if (today && today.itemId && cand.indexOf(today.itemId) !== -1) mktPredItem = today.itemId;
+    var body = "";
+    // 上次结果：只渲染已结算记录，未结算绝不显示实际涨跌/原因/对错
+    if (pi.lastResult && pi.lastResult.resolved && !(today && pi.lastResult.id === today.id)) {
+      var lr = pi.lastResult;
+      body += '<div class="sb-mkt-pred-last ' + (lr.correct ? "ok" : "no") + '" id="sbMktPredLast" data-pred-resolved="1"><b>📈 上次预测</b> ' + esc((lr.icon || "📦") + " " + (lr.itemName || "")) + '：你猜 <b>' + esc(normGuessLabel(lr.guess)) + '</b> · 实际 <b>' + esc(normGuessLabel(lr.actualTrend)) + '</b> · ' + (lr.correct ? "猜对啦（信誉 +1，不给币）" : "没猜对（不扣信誉）") + (lr.reason ? " · " + esc(lr.reason) : "") + '</div>';
+    }
+    if (todayDone && today) {
+      var todayResolved = !!today.resolved;
+      body += '<div class="sb-mkt-pred-today' + (todayResolved ? (" " + (today.correct ? "ok" : "no")) : " wait") + '" id="sbMktPredToday" data-pred-resolved="' + (todayResolved ? "1" : "0") + '"><b>今天的预测：</b>' + esc((today.icon || "📦") + " " + (today.itemName || "")) + ' · 你猜 <b>' + esc(normGuessLabel(today.guess)) + '</b>' + (todayResolved ? (' · 实际 ' + esc(normGuessLabel(today.actualTrend)) + ' · ' + (today.correct ? "猜对啦" : "没猜对") + (today.reason ? " · " + esc(today.reason) : "")) : ' · 已记下，等明天揭晓（不扣币、不惩罚）') + '</div>' +
+        '<div class="sb-mkt-note">' + (todayResolved ? "今天已经预测过啦，明天再来看看猜得怎么样；没有连续打卡，也不会催你。" : "今天已经猜过啦，结果明天开集市时揭晓；没有连续打卡，也不会催你。") + '</div>';
+    } else if (todayDone) {
+      body += '<div class="sb-mkt-pred-today wait" id="sbMktPredToday" data-pred-resolved="0"><b>今天的预测：</b>已记下，等明天揭晓（不扣币、不惩罚）</div>' +
+        '<div class="sb-mkt-note">今天已经猜过啦，结果明天开集市时揭晓；没有连续打卡，也不会催你。</div>';
+    } else {
+      var itemChips = cand.map(function (id) { var it = itemDef(id); return '<button type="button" class="sb-mkt-pred-item' + (mktPredItem === id ? " on" : "") + '" data-pred-item="' + esc(id) + '" aria-pressed="' + (mktPredItem === id ? "true" : "false") + '"><span aria-hidden="true">' + esc(it.icon || "📦") + '</span> ' + esc(it.name) + '</button>'; }).join("");
+      var guessBtns = [["up", "↗ 涨"], ["down", "↘ 跌"], ["stable", "→ 稳"]].map(function (g) { return '<button type="button" class="sb-mkt-pred-guess' + (mktPredGuess === g[0] ? " on" : "") + '" data-pred-guess="' + g[0] + '" aria-pressed="' + (mktPredGuess === g[0] ? "true" : "false") + '">' + g[1] + '</button>'; }).join("");
+      body += '<div class="sb-mkt-note">每天可以猜 1 次：选一种商品，猜它明天会「涨 / 跌 / 稳」。猜对 +1 信誉，不给贝壳币；不猜或猜错都不扣，没有连续打卡。</div>' +
+        '<div class="sb-mkt-pred-label">选一种商品（材料/成品）</div><div class="sb-mkt-pred-items" id="sbMktPredItems">' + itemChips + '</div>' +
+        '<div class="sb-mkt-pred-label">你猜明天会…</div><div class="sb-mkt-pred-guesses" id="sbMktPredGuesses">' + guessBtns + '</div>' +
+        (mktPredError ? '<div class="sb-mkt-why" role="status">' + esc(mktPredError) + '</div>' : (!mktPredGuess ? '<div class="sb-reason" role="status">先选「涨 / 跌 / 稳」再提交</div>' : "")) +
+        '<div class="sb-mkt-sup-btns"><button type="button" class="sb-mkt-act order" id="sbMktPredictSubmit" data-pred-submit="1"' + (mktPredGuess ? "" : " disabled") + '>提交预测（今天 1 次）</button></div>';
+    }
+    var hist = (pi.history || []).slice(0, 10);
+    if (hist.length) body += '<div class="sb-mkt-pred-hist"><div class="sb-mkt-pred-label">最近预测（最多 10 条）</div>' + hist.map(function (r) { return predRecordLine(r, true); }).join("") + '</div>';
+    else body += '<div class="sb-mkt-empty">还没有预测记录，猜一次试试吧～</div>';
+    body += '<div class="sb-mkt-note">统计：已预测 ' + (Number(pi.stats && pi.stats.total) || 0) + ' 次 · 猜对 ' + (Number(pi.stats && pi.stats.correct) || 0) + ' 次。预测只记录思考，不产生 K 线，也不发星/发币。</div>';
+    var title = (todayDone && today) ? ("📈 预测 · 今日已猜 " + esc((today.icon || "📦") + " " + (today.itemName || "")) + " " + esc(normGuessLabel(today.guess)) + (today.resolved ? " · 已揭晓" : " · 待揭晓")) : (todayDone ? "📈 预测 · 今日已猜 · 待揭晓" : "📈 预测 · 今天还没猜（可选）");
+    return mktFold("sbMktPredictFold", "pred", title, body);
+  }
+  function marketGiveFoldHTML(snap) {
+    var g = snap.giving || normalizeGiving(null, snap.market);
+    var cards = (g.cards || []).slice(-3).reverse();
+    var body = '<div class="sb-give-stats"><span>已赠送 <b>' + (Number(g.count) || 0) + '</b> 次</span><span>累计贝壳币 <b>' + (Number(g.coins) || 0) + '</b> 🐚</span><span>感谢卡 <b>' + (g.cards || []).length + '</b> 张</span></div>' +
+      (cards.length ? cards.map(function (c) { return giveCardHTML(c, true); }).join("") : '<div class="sb-mkt-empty">还没有感谢卡；打开给予箱，第一次分享后会收到一张。</div>') +
+      '<div class="sb-mkt-sup-btns"><button type="button" class="sb-mkt-act order" data-mkt-open-give="1">❤️ 打开给予箱</button></div>' +
+      '<div class="sb-mkt-note">给予是自愿的：送出贝壳币或材料/成品没有奖励、不退、不排行，也不会得到星币、经验或信誉；不催捐。</div>';
+    return mktFold("sbMktGiveFold", "give", "❤️ 给予箱与感谢卡 · 已赠送 " + (Number(g.count) || 0) + " 次", body);
+  }
+  function caravanQtyFor(it, snap) {
+    var held = countOf(it.itemId);
+    var max = Math.min(held, Number(it.left) || 0);
+    var q = parseInt(mktCaravanQty[it.itemId], 10);
+    if (!isFinite(q) || q < 1) q = 1;
+    if (max > 0 && q > max) q = max;
+    return max > 0 ? q : 0;
+  }
+  function marketCaravanHTML(snap) {
+    var cv = snap.caravan || normalizeCaravan(null, snap.market, snap.raw);
+    var rep = snap.reputation || repInfoNow(snap.raw);
+    var lv = Number(snap.stallLv) || 1;
+    if (!cv.active) {
+      var waitTxt = (cv.daysUntil != null && cv.daysUntil > 0) ? ("商队 " + cv.daysUntil + " 天后再来") : "商队过几天再来";
+      return '<div class="sb-mkt-caravan idle" id="sbMktCaravan" data-mkt-caravan-active="0"><div class="sb-mkt-caravan-head"><b>🐫 路过商队</b><span>每 3 天来一次</span></div><div class="sb-mkt-caravan-note">' + esc(waitTxt) + '（没有倒计时，错过 3 天后再来，不会有惩罚）</div></div>';
+    }
+    if (cv.locked) {
+      return '<div class="sb-mkt-caravan locked" id="sbMktCaravan" data-mkt-caravan-active="1" data-mkt-caravan-locked="1"><div class="sb-mkt-caravan-head"><b>🐫 路过商队</b><span class="badge">今天到访</span></div><div class="sb-mkt-caravan-note">今天有商队路过，但商队只和老熟人交易（需要 5 点信誉，现在 ' + (Number(rep.points) || 0) + ' 点信誉）。完成镇民订单或预测猜对可以提升信誉；不着急，商队每 3 天还会再来。</div></div>';
+    }
+    var sellRows = (cv.sellItems || []).map(function (it) {
+      var held = countOf(it.itemId), meta = itemDef(it.itemId);
+      var left = Math.max(0, Number(it.left) || 0);
+      var q = caravanQtyFor(it, snap);
+      var total = q * (Number(it.price) || 0);
+      var disabled = false, why = "";
+      if (held <= 0) { disabled = true; why = "仓库里还没有" + (it.name || meta.name) + "，加工一些再来吧"; }
+      else if (left <= 0) { disabled = true; why = "今天商队已经收满 " + it.limit + " 份啦，下次再来"; }
+      else if (!(it.price > 0)) { disabled = true; why = "今天不收购这件"; }
+      else if (q <= 0) { disabled = true; why = "先选数量"; }
+      var stepper = '<span class="sb-mkt-stepper" role="group" aria-label="商队收购数量"><button type="button" class="sb-mkt-step" data-cv-dec="' + esc(it.itemId) + '" aria-label="少卖一份"' + (q <= 1 ? " disabled" : "") + '>−</button><span class="sb-mkt-qty" data-cv-qty="' + esc(it.itemId) + '">' + q + '</span><button type="button" class="sb-mkt-step" data-cv-inc="' + esc(it.itemId) + '" aria-label="多卖一份"' + (q >= Math.min(held, left) || held <= 0 || left <= 0 ? " disabled" : "") + '>＋</button></span>';
+      return '<div class="sb-mkt-cv-item" data-mkt-caravan-item="' + esc(it.itemId) + '">' +
+        '<span class="sb-mkt-ico sm" aria-hidden="true">' + esc(it.icon || meta.icon || "📦") + '</span>' +
+        '<div class="sb-mkt-cv-info"><b>' + esc(it.name || meta.name) + '</b><span>收购价 🐚 ' + (Number(it.price) || 0) + ' / 份 · 持有 ' + held + ' · 今日剩 ' + left + ' / ' + it.limit + ' 份</span><small>卖出得 🐚 ' + total + '</small></div>' +
+        '<div class="sb-mkt-cv-ctrl">' + stepper + '<button type="button" class="sb-mkt-act order" data-mkt-caravan-sell="' + esc(it.itemId) + '"' + (disabled ? " disabled" : "") + '>卖给商队</button></div>' +
+        (why ? '<div class="sb-mkt-why" role="status">' + esc(why) + '</div>' : "") +
+      '</div>';
+    }).join("");
+    var rareRows = (cv.rares || cv.rareGoods || []).map(function (it) {
+      var meta = itemDef(it.itemId);
+      var owned = !!it.owned;
+      var disabled = owned || !(Number(it.price) > 0) || Number(snap.balance) < Number(it.price);
+      var why = owned ? "已经拥有啦" : (!(Number(it.price) > 0) ? "今天不出售" : (Number(snap.balance) < Number(it.price) ? ("贝壳币还差 " + (Number(it.price) - Number(snap.balance)) + " 🐚") : ""));
+      return '<div class="sb-mkt-cv-rare" data-mkt-caravan-rare-item="' + esc(it.itemId) + '">' +
+        '<span class="sb-mkt-ico sm" aria-hidden="true">' + esc(it.icon || meta.icon || "🎁") + '</span>' +
+        '<div class="sb-mkt-cv-info"><b>' + esc(it.name || meta.name) + '</b><span>稀有货 · 🐚 ' + (Number(it.price) || 0) + ' · 一次性，不可转卖</span>' + (why ? '<small class="sb-reason">' + esc(why) + '</small>' : '<small>买下可收藏，不会增加数值</small>') + '</div>' +
+        '<div class="sb-mkt-cv-ctrl"><button type="button" class="sb-mkt-act" data-mkt-caravan-rare="' + esc(it.itemId) + '"' + (disabled ? " disabled" : "") + '>' + (owned ? "已拥有" : "购买") + '</button></div>' +
+      '</div>';
+    }).join("");
+    var bonusTxt = (lv >= 3 || Number(cv.stallBonus) > 0) ? "摊位 Lv3 商队收购价额外 +10%；" : "";
+    var sellHtml = sellRows || '<div class="sb-mkt-empty">商队今天没有要收的成品，明天再来看看～</div>';
+    var rareHtml = rareRows ? ('<div class="sb-mkt-cv-sec-title">稀有货（老熟人可买）</div>' + rareRows) : "";
+    return '<div class="sb-mkt-caravan active" id="sbMktCaravan" data-mkt-caravan-active="1" data-mkt-caravan-locked="0">' +
+      '<div class="sb-mkt-caravan-head"><b>🐫 路过商队</b><span class="badge">今天到访 · 老熟人可交易</span></div>' +
+      '<div class="sb-mkt-caravan-note">商队按卖价的 1.3 倍收购成品；' + esc(bonusTxt) + '每种每日限 3 份，价格固定透明。没有倒计时，错过 3 天后再来。</div>' +
+      '<div class="sb-mkt-cv-sec-title">商队收购（成品）</div>' + sellHtml + rareHtml +
+    '</div>';
   }
   function marketOrdersHTML(snap) {
     var orders = snap.orders || [];
@@ -46724,16 +48894,19 @@
       var on = marketGoalActiveKey(snap.goal) === g[0];
       return '<button type="button" class="sb-mkt-goalbtn' + (on ? " on" : "") + '" data-mkt-goal="' + g[0] + '" aria-pressed="' + (on ? "true" : "false") + '">' + g[1] + "</button>";
     }).join("");
-    var goalHtml = '<div class="sb-mkt-goal" id="sbMktGoal">' +
+    var goalInner = '<div class="sb-mkt-goal" id="sbMktGoal">' +
       '<div class="sb-mkt-goal-head"><b>🎯 储蓄目标</b>' + (gp.active && gp.done ? '<span class="sb-mkt-done">已达成 🎉</span>' : "") + '</div>' +
       '<div class="sb-mkt-goal-label">' + esc(gp.active ? gp.label : "还没设储蓄目标：先想想现在最需要什么，再决定存钱买什么。") + '</div>' +
       (gp.active ? '<div class="sb-mkt-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + (gp.target || 1) + '" aria-valuenow="' + (gp.current || 0) + '"><i style="width:' + Math.max(0, Math.min(100, gp.pct || 0)) + '%"></i></div>' +
         '<div class="sb-mkt-goal-num">' + esc(String(gp.current || 0) + " / " + (gp.target || 0) + " · " + (gp.pct || 0) + "%") + '</div>' : "") +
       '<div class="sb-mkt-goals">' + goalBtns + '</div>' +
     '</div>';
+    var goalTitle = "🎯 储蓄目标 · " + (gp.active ? (esc(gp.label) + (gp.done ? "（已达成 🎉）" : (" · " + (Number(gp.pct) || 0) + "%"))) : "还没设目标（可选）");
+    var goalHtml = mktFold("sbMktGoalFold", "goal", goalTitle, goalInner);
     var entries = snap.ledger.slice().reverse();
     var rows = entries.slice(0, 30).map(function (e) {
-      var ico = e.type === "buy" ? "🛒" : (e.type === "sell" ? "💰" : (e.type === "order" ? "📦" : (e.type === "income" ? "✨" : "🧾")));
+      var LED_ICO = { buy: "🛒", sell: "💰", order: "📦", income: "✨", process: "🧺", craft: "🧺", give: "❤️", gift: "❤️", caravan: "🐫", upgrade: "🏪", prediction: "📈", rep: "🏅" };
+      var ico = LED_ICO[e.type] || "🧾";
       var itTxt = mktItemsText(e.items);
       var deltaCls = e.delta > 0 ? "plus" : (e.delta < 0 ? "minus" : "");
       var deltaTxt = (e.delta > 0 ? "+" : "") + (e.delta || 0) + " 🐚";
@@ -46751,15 +48924,21 @@
         '<div class="sb-mkt-kpi"><span>支出</span><b data-mkt-kpi="expense">' + (Number(sum.totalExpense) || 0) + '</b></div>' +
         '<div class="sb-mkt-kpi"><span>完成订单</span><b data-mkt-kpi="orders">' + (Number(sum.ordersDone) || 0) + '</b></div>' +
       '</div>' +
-      goalHtml +
-      marketForecastHTML(snap) +
       '<div class="sb-mkt-ledger-list" id="sbMktLedgerList">' + (rows || '<div class="sb-mkt-empty">还没有交易记录，去买或卖一次，小票会记在这里～</div>') + '</div>' +
+      '<div class="sb-mkt-ledger-folds" id="sbMktLedgerFolds">' +
+        marketRepHTML(snap) +
+        goalHtml +
+        marketStallUpgradeHTML(snap) +
+        marketPredictionHTML(snap) +
+        marketGiveFoldHTML(snap) +
+        marketForecastHTML(snap) +
+      '</div>' +
       '<div class="sb-mkt-note">账本只记录真实交易；小票不可改，买卖前都会先让你确认。集市不排名、不催你花钱、没有倒计时。</div>' +
     "</div>";
   }
   function marketTabBodyHTML(snap) {
     if (mktTab === "sell") return marketSellRowsHTML(snap).replace(/^/, '<div class="sb-mkt-list" id="sbMktList"><div class="sb-mkt-note">只卖多余的材料和加工品；工具、装备和小装饰不能卖。卖出前会先让你确认。</div>');
-    if (mktTab === "orders") return marketOrdersHTML(snap);
+    if (mktTab === "orders") return marketCaravanHTML(snap) + marketOrdersHTML(snap);
     if (mktTab === "ledger") return marketLedgerHTML(snap);
     return marketStallDealHTML(snap) + marketSummaryHTML(snap) + '<div class="sb-mkt-list" id="sbMktList"><div class="sb-mkt-note">买之前先想一想：是需要，还是只是想要？买入价永远高于卖出价，别倒卖哦。</div>' + marketBuyRowsHTML(snap) + "</div>";
   }
@@ -46791,18 +48970,26 @@
       var rows = (Array.isArray(r.items) ? r.items : []).map(function (it) {
         return '<div class="sb-mkt-rec-row"><span>' + esc((it.icon || "") + " " + (it.name || "")) + ' ×' + (it.qty || 1) + '</span><b>🐚 ' + (Number(it.total != null ? it.total : (it.totalPrice != null ? it.totalPrice : 0)) || 0) + '</b></div>';
       }).join("");
+      var recIco = r.mode === "order" ? "📦" : (r.mode === "caravan" ? "🐫" : (r.mode === "caravanRare" ? "🎁" : (r.mode === "upgrade" ? "🏪" : (r.mode === "townBell" ? "🔔" : "✅"))));
+      var recTitle = r.mode === "buy" ? "买入成功" : (r.mode === "sell" ? "卖出成功" : (r.title || "交易完成"));
+      var sumLabel = r.mode === "order" ? "奖励" : (r.mode === "upgrade" ? "花费" : "合计");
+      var beforeLabel = (r.mode === "sell" || r.mode === "caravan") ? "卖前余额" : (r.mode === "order" ? "交付前余额" : (r.mode === "upgrade" ? "升级前余额" : "买前余额"));
+      var afterLabel = (r.mode === "sell" || r.mode === "caravan") ? "卖后余额" : (r.mode === "order" ? "交付后余额" : (r.mode === "upgrade" ? "升级后余额" : "买后余额"));
+      var recNote = r.mode === "order" ? "小票已记入账本，收据不可修改；新的镇民订单已经补上啦。" : (r.mode === "upgrade" ? "摊位升级成功！外观和特价数量已更新；升级不退不降级。" : "小票已记入账本，收据不可修改。");
+      if (r.mode === "caravanRare") recNote = "稀有货已收入你的装饰收藏，不可转卖；小票已记入账本。";
+      if (r.mode === "townBell") recNote = "小镇纪念钟已收入你的装饰收藏；这是「小镇之友」纪念装饰，不可转卖。";
       return '<div class="sb-mkt-confirm" id="sbMktConfirm" role="dialog" aria-modal="true" aria-label="交易完成">' +
         '<div class="sb-mkt-confirm-card">' +
-          '<div class="sb-mkt-confirm-ico ok" aria-hidden="true">' + (r.mode === "order" ? "📦" : "✅") + '</div>' +
-          '<h3>' + esc(r.mode === "buy" ? "买入成功" : (r.mode === "sell" ? "卖出成功" : (r.title || "交易完成"))) + '</h3>' +
+          '<div class="sb-mkt-confirm-ico ok" aria-hidden="true">' + recIco + '</div>' +
+          '<h3>' + esc(recTitle) + '</h3>' +
           '<div class="sb-mkt-receipt">' +
             (rows || (items ? '<div class="sb-mkt-rec-row"><span>' + esc(items) + '</span></div>' : "")) +
             (r.dealApplied ? '<div class="sb-mkt-rec-line deal"><span>🏪 摊位特价 · 原价 🐚 ' + esc(String(Number(r.originalUnit) || 0)) + ' ×' + esc(String(Number(r.qty) || 1)) + '</span><b>省 ' + esc(String(Number(r.saved) || 0)) + ' 🐚</b></div>' : "") +
-            '<div class="sb-mkt-rec-line"><span>' + (r.mode === "order" ? "奖励" : "合计") + '</span><b>🐚 ' + esc(String(Number(r.total) || 0)) + '</b></div>' +
-            '<div class="sb-mkt-rec-line"><span>' + (r.mode === "sell" ? "卖前余额" : (r.mode === "order" ? "交付前余额" : "买前余额")) + '</span><b>🐚 ' + esc(String(Number(r.before) || 0)) + '</b></div>' +
-            '<div class="sb-mkt-rec-line total"><span>' + (r.mode === "sell" ? "卖后余额" : (r.mode === "order" ? "交付后余额" : "买后余额")) + '</span><b>🐚 ' + esc(String(Number(r.after) || 0)) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>' + sumLabel + '</span><b>🐚 ' + esc(String(Number(r.total) || 0)) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>' + beforeLabel + '</span><b>🐚 ' + esc(String(Number(r.before) || 0)) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>' + afterLabel + '</span><b>🐚 ' + esc(String(Number(r.after) || 0)) + '</b></div>' +
           '</div>' +
-          '<div class="sb-mkt-note">' + (r.mode === "order" ? "小票已记入账本，收据不可修改；新的镇民订单已经补上啦。" : "小票已记入账本，收据不可修改。") + '</div>' +
+          '<div class="sb-mkt-note">' + recNote + '</div>' +
           '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act order" id="sbMktReceiptOk">好的</button></div>' +
         '</div></div>';
     }
@@ -46831,6 +49018,45 @@
           ocInner +
           (mktConfirmError ? '<div class="sb-mkt-why" role="status">' + esc(mktConfirmError) + '</div>' : "") +
           '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act ghost" id="sbMktConfirmCancel">' + (isDel ? "再想想" : "先不取消") + '</button><button type="button" class="sb-mkt-act' + (isDel ? " order" : "") + '" id="sbMktConfirmOk">' + (isDel ? "确认交付" : "确认取消订单") + '</button></div>' +
+        '</div></div>';
+    }
+    if (mktConfirm && (mktConfirm.mode === "caravan" || mktConfirm.mode === "caravanRare" || mktConfirm.mode === "upgrade" || mktConfirm.mode === "townBell")) {
+      var xc = mktConfirm;
+      var isRare = xc.mode === "caravanRare", isUpg = xc.mode === "upgrade", isCv = xc.mode === "caravan", isTb = xc.mode === "townBell";
+      var xTitle = isCv ? "确认卖给商队" : (isRare ? "确认购买稀有货" : (isTb ? "确认购买小镇纪念钟" : "确认升级摊位"));
+      var xIco = isCv ? "🐫" : (isRare ? "🎁" : (isTb ? "🔔" : "🏪"));
+      var xInner;
+      if (isUpg) {
+        xInner = '<div class="sb-mkt-receipt">' +
+            '<div class="sb-mkt-rec-row"><span>摊位升级到 Lv' + esc(String(xc.nextLevel || "")) + '</span><b>🐚 ' + (Number(xc.total) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>升级效果</span></div>' +
+            '<div class="sb-mkt-rec-line"><span>' + esc(xc.effect || "") + '</span></div>' +
+            '<div class="sb-mkt-rec-line"><span>升级前余额</span><b>🐚 ' + (Number(xc.before) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>升级后余额</span><b>🐚 ' + (Number(xc.after) || 0) + '</b></div>' +
+          '</div>' +
+          '<div class="sb-mkt-note">确认后才扣币升级；一次性、不退、不降级，不会得到星币或经验。</div>';
+      } else if (isRare || isTb) {
+        xInner = '<div class="sb-mkt-receipt">' +
+            '<div class="sb-mkt-rec-row"><span>' + esc((xc.itemIcon || (isTb ? "🔔" : "🎁")) + " " + (xc.itemName || "")) + ' ×1</span><b>🐚 ' + (Number(xc.total) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>买前余额</span><b>🐚 ' + (Number(xc.before) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>买后余额</span><b>🐚 ' + (Number(xc.after) || 0) + '</b></div>' +
+          '</div>' +
+          '<div class="sb-mkt-note">' + (isTb ? "需要达到「小镇之友」（信誉 24）；小镇纪念钟一次性购买、不可转卖。" : "确认前不会扣币；稀有货一次性购买、不可转卖。") + '</div>';
+      } else {
+        xInner = '<div class="sb-mkt-receipt">' +
+            '<div class="sb-mkt-rec-row"><span>' + esc((xc.itemIcon || "📦") + " " + (xc.itemName || "") + " ×" + (Number(xc.qty) || 1)) + '</span><b>🐚 ' + (Number(xc.total) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>收购单价</span><b>🐚 ' + (Number(xc.unit) || 0) + ' / 份</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>卖前余额</span><b>🐚 ' + (Number(xc.before) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>卖后余额</span><b>🐚 ' + (Number(xc.after) || 0) + '</b></div>' +
+          '</div>' +
+          '<div class="sb-mkt-note">确认前不会卖出，成品还在仓库里；确认后收入入账、库存扣减并记入账本。</div>';
+      }
+      return '<div class="sb-mkt-confirm" id="sbMktConfirm" role="dialog" aria-modal="true" aria-label="' + xTitle + '">' +
+        '<div class="sb-mkt-confirm-card" data-mkt-confirm-mode="' + esc(xc.mode) + '">' +
+          '<div class="sb-mkt-confirm-ico" aria-hidden="true">' + xIco + '</div>' +
+          '<h3>' + xTitle + '</h3>' + xInner +
+          (mktConfirmError ? '<div class="sb-mkt-why" role="status">' + esc(mktConfirmError) + '</div>' : "") +
+          '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act ghost" id="sbMktConfirmCancel">再想想</button><button type="button" class="sb-mkt-act' + (isCv || isUpg ? " order" : "") + '" id="sbMktConfirmOk">' + (isCv ? "确认卖出" : (isRare || isTb ? "确认购买" : "确认升级")) + '</button></div>' +
         '</div></div>';
     }
     if (mktConfirm) {
@@ -46878,9 +49104,12 @@
     return {
       ok: !!snap, open: !!mktOpen, tab: mktTab, atStall: !!mktAtStall, balance: coins, coins: coins, walletText: wtxt ? wtxt.textContent : String(coins),
       walletHidden: walletEl ? !!walletEl.hidden : true, overlay: !!$("sbMktOverlay"),
-      confirm: mktConfirm ? { mode: mktConfirm.mode, itemId: mktConfirm.itemId, qty: mktConfirm.qty, unitPrice: mktConfirm.unit, total: mktConfirm.total != null ? mktConfirm.total : (mktConfirm.reward != null ? mktConfirm.reward : 0), before: mktConfirm.before, after: mktConfirm.after, viaStall: !!mktConfirm.viaStall, dealApplied: !!mktConfirm.dealApplied, originalUnit: mktConfirm.originalUnit || mktConfirm.unit, saved: mktConfirm.saved || 0, orderId: mktConfirm.orderId || null, reward: mktConfirm.reward != null ? Number(mktConfirm.reward) || 0 : null, requester: mktConfirm.requester || null } : null,
-      receipt: mktReceipt ? { mode: mktReceipt.mode, total: mktReceipt.total, before: mktReceipt.before, after: mktReceipt.after, items: mktReceipt.items, viaStall: !!mktReceipt.viaStall, dealApplied: !!mktReceipt.dealApplied, unitPrice: mktReceipt.unitPrice, originalUnit: mktReceipt.originalUnit, saved: mktReceipt.saved || 0, orderId: mktReceipt.orderId || null, reward: mktReceipt.reward != null ? mktReceipt.reward : null } : null,
-      stallDeal: snap ? snap.stallDeal : null, dealLeft: snap && snap.stallDeal ? snap.stallDeal.left : 0, dealItemId: snap && snap.stallDeal ? snap.stallDeal.itemId : "",
+      confirm: mktConfirm ? { mode: mktConfirm.mode, itemId: mktConfirm.itemId, qty: mktConfirm.qty, unitPrice: mktConfirm.unit, total: mktConfirm.total != null ? mktConfirm.total : (mktConfirm.reward != null ? mktConfirm.reward : 0), before: mktConfirm.before, after: mktConfirm.after, viaStall: !!mktConfirm.viaStall, dealApplied: !!mktConfirm.dealApplied, originalUnit: mktConfirm.originalUnit || mktConfirm.unit, saved: mktConfirm.saved || 0, orderId: mktConfirm.orderId || null, reward: mktConfirm.reward != null ? Number(mktConfirm.reward) || 0 : null, requester: mktConfirm.requester || null, itemName: mktConfirm.itemName || null, nextLevel: mktConfirm.nextLevel || null, effect: mktConfirm.effect || null } : null,
+      receipt: mktReceipt ? { mode: mktReceipt.mode, total: mktReceipt.total, before: mktReceipt.before, after: mktReceipt.after, items: mktReceipt.items, viaStall: !!mktReceipt.viaStall, dealApplied: !!mktReceipt.dealApplied, unitPrice: mktReceipt.unitPrice, originalUnit: mktReceipt.originalUnit, saved: mktReceipt.saved || 0, orderId: mktReceipt.orderId || null, reward: mktReceipt.reward != null ? mktReceipt.reward : null, title: mktReceipt.title || null, repGain: mktReceipt.repGain != null ? mktReceipt.repGain : null } : null,
+      stallDeal: snap ? snap.stallDeal : null, stallDeals: snap ? (snap.stallDeals || []) : [], dealLeft: snap && snap.stallDeal ? snap.stallDeal.left : 0, dealItemId: snap && snap.stallDeal ? snap.stallDeal.itemId : "",
+      stallLv: snap ? snap.stallLv : 1, stallUpgrade: snap ? snap.stallUpgrade : null, processed: snap ? snap.processed : {},
+      giving: snap ? snap.giving : null, reputation: snap ? snap.reputation : null, caravan: snap ? snap.caravan : null, predictionInfo: snap ? snap.predictionInfo : null,
+      givebox: giveBoxPos(), giveboxMesh: !!(giveBoxGroup && giveBoxGroup.parent), cart: caravanCartPoint(), cartMesh: !!(caravanCartGroup && caravanCartGroup.parent), cartVisible: !!(caravanCartGroup && caravanCartGroup.visible),
       stall: marketStallPos(), stallMesh: !!(marketStallGroup && marketStallGroup.parent),
       backpackLv: snap ? snap.backpackLv : 0, decor: m ? (m.decor || {}) : {}, earned: m ? (m.earned || {}) : {},
       goal: snap ? snap.goal : null, goalProgress: snap ? snap.goalProgress : null, forecast: snap ? snap.forecast : null,
@@ -46929,10 +49158,14 @@
         unit: unit, originalUnit: origUnit, originalTotal: origUnit * q, saved: viaStall ? Math.max(0, (origUnit - unit) * q) : 0,
         items: [{ id: id, name: p.name, icon: p.icon, qty: q, unit: unit, total: total }] };
     } else if (mode === "sell") {
-      if (MKT_GOODS.indexOf(id) === -1) return { ok: false, reason: "not_sellable" };
+      if (MKT_GOODS.indexOf(id) === -1 && MKT_PROCESSED.indexOf(id) === -1) return { ok: false, reason: "not_sellable" };
       if (!isFinite(q) || q <= 0 || Math.floor(q) !== q) return { ok: false, reason: "bad_qty" };
       var held = Math.max(0, Number(p.held) != null ? Number(p.held) : countOf(id));
       if (held < q) return { ok: false, reason: "not_enough" };
+      if (MKT_PROCESSED.indexOf(id) >= 0) {
+        var prc = snap.processed ? snap.processed[id] : null;
+        if (prc && prc.left < q) return { ok: false, reason: "daily_limit", left: prc.left };
+      }
       if (!(p.sell > 0)) return { ok: false, reason: "not_sellable" };
       var totS = p.sell * q;
       var befS = snap.balance, aftS = befS + totS;
@@ -46944,6 +49177,86 @@
     renderMarket();
     return { ok: true, mode: mode, itemId: id, qty: mktConfirm.qty, total: mktConfirm.total, balanceBefore: mktConfirm.before, balanceAfter: mktConfirm.after,
       unitPrice: mktConfirm.unit, viaStall: !!mktConfirm.viaStall, dealApplied: !!mktConfirm.dealApplied, originalUnit: mktConfirm.originalUnit || mktConfirm.unit, saved: mktConfirm.saved || 0, confirm: true };
+  }
+  function marketCaravanPrepare(itemId, qty) {
+    if (!state) return { ok: false, reason: "no_state" };
+    var snap = marketSnapshotNow(); if (!snap) return { ok: false, reason: "no_state" };
+    var cv = snap.caravan || {};
+    if (!cv.active) return { ok: false, reason: "not_active" };
+    if (cv.locked) return { ok: false, reason: "rep_low" };
+    var id = String(itemId || ""), item = null;
+    (cv.sellItems || []).forEach(function (x) { if (x && String(x.itemId) === id) item = x; });
+    if (!item) return { ok: false, reason: "bad_item" };
+    var q = Number(qty); if (!isFinite(q) || q <= 0 || Math.floor(q) !== q) q = caravanQtyFor(item, snap);
+    q = Math.max(0, Math.floor(q));
+    var held = countOf(id), left = Math.max(0, Number(item.left) || 0);
+    if (held < q || q < 1) return { ok: false, reason: "not_enough_items", have: held, need: q };
+    if (left < q) return { ok: false, reason: "daily_limit", left: left };
+    if (!(item.price > 0)) return { ok: false, reason: "bad_item" };
+    var unit = Number(item.price), total = unit * q, before = Number(snap.balance) || 0, after = before + total;
+    mktConfirm = { mode: "caravan", itemId: id, itemName: item.name, itemIcon: item.icon, qty: q, unit: unit, total: total, before: before, after: after, limit: item.limit };
+    mktReceipt = null; mktConfirmError = "";
+    if (!mktOpen) { mktOpen = true; pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn(); }
+    mktTab = "orders"; renderMarket();
+    return { ok: true, mode: "caravan", itemId: id, qty: q, unitPrice: unit, total: total, balanceBefore: before, balanceAfter: after, confirm: true };
+  }
+  function marketCaravanRarePrepare(itemId) {
+    if (!state) return { ok: false, reason: "no_state" };
+    var snap = marketSnapshotNow(); if (!snap) return { ok: false, reason: "no_state" };
+    var cv = snap.caravan || {};
+    if (!cv.active) return { ok: false, reason: "not_active" };
+    if (cv.locked) return { ok: false, reason: "rep_low" };
+    var id = String(itemId || ""), item = null;
+    (cv.rares || cv.rareGoods || []).forEach(function (x) { if (x && String(x.itemId) === id) item = x; });
+    if (!item) return { ok: false, reason: "bad_item" };
+    if (item.owned) return { ok: false, reason: "owned" };
+    var price = Number(item.price) || 0, before = Number(snap.balance) || 0;
+    if (!(price > 0)) return { ok: false, reason: "bad_item" };
+    if (before < price) return { ok: false, reason: "no_money", shortage: price - before };
+    mktConfirm = { mode: "caravanRare", itemId: id, itemName: item.name, itemIcon: item.icon, qty: 1, unit: price, total: price, before: before, after: before - price };
+    mktReceipt = null; mktConfirmError = "";
+    if (!mktOpen) { mktOpen = true; pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn(); }
+    mktTab = "orders"; renderMarket();
+    return { ok: true, mode: "caravanRare", itemId: id, qty: 1, unitPrice: price, total: price, balanceBefore: before, balanceAfter: before - price, confirm: true };
+  }
+  function marketUpgradePrepare() {
+    if (!state) return { ok: false, reason: "no_state" };
+    var snap = marketSnapshotNow(); if (!snap) return { ok: false, reason: "no_state" };
+    var up = snap.stallUpgrade || normalizeStallUpgrade(null, snap.market, snap.reputation);
+    if (!up.nextLevel) return { ok: false, reason: "max_level" };
+    if (!up.canUpgrade) {
+      if (up.missingCoins > 0) return { ok: false, reason: "no_money", shortage: up.missingCoins };
+      if (up.missingRep > 0) return { ok: false, reason: "rep_low", shortage: up.missingRep };
+      return { ok: false, reason: up.reason || "not_eligible" };
+    }
+    mktConfirm = { mode: "upgrade", nextLevel: up.nextLevel, total: up.cost, before: up.coins, after: up.coins - up.cost, effect: up.effectsNext, itemName: "摊位 Lv" + up.nextLevel, itemIcon: "🏪", qty: 1 };
+    mktReceipt = null; mktConfirmError = "";
+    if (!mktOpen) { mktOpen = true; pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn(); }
+    mktTab = "ledger"; mktFoldOpen.stall = true; mktForceFold = { stall: true }; renderMarket();
+    return { ok: true, mode: "upgrade", nextLevel: up.nextLevel, total: up.cost, before: up.coins, after: up.coins - up.cost, confirm: true };
+  }
+  function marketOpenStallUpgradeAction() {
+    var prep = marketUpgradePrepare();
+    if (prep && prep.ok) return prep;
+    mktTab = "ledger"; mktFoldOpen.stall = true; mktForceFold = { stall: true }; mktScrollTop = 0;
+    if (!mktOpen) openMarket("ledger", { atStall: mktAtStall });
+    else { renderMarket(); var el = $("sbMktStallFold"); if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: "nearest" }); } catch (e) {} } }
+    return prep || { ok: false, reason: "not_eligible" };
+  }
+  function marketTownBellPrepare() {
+    if (!state) return { ok: false, reason: "no_state" };
+    var snap = marketSnapshotNow(); if (!snap) return { ok: false, reason: "no_state" };
+    var tb = snap.reputation && snap.reputation.townBell;
+    if (!tb) return { ok: false, reason: "bad_item" };
+    if (tb.owned) return { ok: false, reason: "owned" };
+    if (!tb.unlocked) return { ok: false, reason: "rep_locked", shortage: Math.max(0, Number(tb.requiredRep) - (Number(snap.reputation.points) || 0)) };
+    var price = Number(tb.price) || 50, before = Number(snap.balance) || 0;
+    if (before < price) return { ok: false, reason: "no_money", shortage: price - before };
+    mktConfirm = { mode: "townBell", itemId: "town_bell", itemName: tb.name || "小镇纪念钟", itemIcon: tb.icon || "🔔", qty: 1, unit: price, total: price, before: before, after: before - price };
+    mktReceipt = null; mktConfirmError = "";
+    if (!mktOpen) { mktOpen = true; pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn(); }
+    mktTab = "ledger"; mktFoldOpen.rep = true; mktForceFold = { rep: true }; renderMarket();
+    return { ok: true, mode: "townBell", itemId: "town_bell", qty: 1, unitPrice: price, total: price, balanceBefore: before, balanceAfter: before - price, confirm: true };
   }
   function marketOrderPrepare(action, orderId) {
     if (!state) return { ok: false, reason: "no_state" };
@@ -46959,7 +49272,7 @@
       if (held < order.qty) return { ok: false, reason: "shortage", shortage: order.qty - held, need: order.qty, have: held };
       var before = Number(snap.balance) || 0, reward = Number(order.reward) || 0, after = before + reward;
       mktConfirm = { mode: "deliver", orderId: order.id, itemId: order.itemId, itemName: order.itemName || meta.name, itemIcon: order.itemIcon || meta.icon,
-        qty: order.qty, reward: reward, requester: order.requester || "镇民", storyShort: order.storyShort || "", before: before, after: after };
+        qty: order.qty, reward: reward, requester: order.requester || "镇民", storyShort: order.storyShort || "", before: before, after: after, repBefore: repPointsNow() };
     } else {
       mktConfirm = { mode: "cancel", orderId: order.id, itemId: order.itemId, itemName: order.itemName || meta.name, itemIcon: order.itemIcon || meta.icon,
         qty: order.qty, reward: Number(order.reward) || 0, requester: order.requester || "镇民", storyShort: order.storyShort || "" };
@@ -46977,6 +49290,73 @@
   function marketConfirmNow() {
     if (!mktConfirm) return { ok: false, reason: "no_confirm" };
     var c = mktConfirm;
+    if (c.mode === "townBell") {
+      var MCt = MKT(), tbres = null;
+      try { tbres = (MCt && typeof MCt.buyTownBell === "function") ? MCt.buyTownBell(state, nowMs()) : ((MCt && typeof MCt.buy === "function") ? MCt.buy(state, "town_bell", 1, nowMs()) : null); } catch (eTb) { tbres = null; }
+      if (!tbres || tbres.ok === false) {
+        mktConfirmError = marketWhy(tbres && tbres.reason, "现在还不能购买小镇纪念钟");
+        renderMarket();
+        return Object.assign({ ok: false }, tbres || { reason: "error" }, { error: mktConfirmError });
+      }
+      var tbRec = tbres.receipt || {};
+      var tbBefore = tbRec.balanceBefore != null ? Number(tbRec.balanceBefore) : (Number(c.before) || 0);
+      var tbAfter = tbRec.balanceAfter != null ? Number(tbRec.balanceAfter) : (tbres.balance != null ? Number(tbres.balance) : (Number(c.after) || 0));
+      var tbTotal = tbRec.total != null ? Number(tbRec.total) : (Number(c.total) || 0);
+      mktReceipt = { mode: "townBell", title: "购买小镇纪念钟成功", items: [{ id: "town_bell", name: c.itemName, icon: c.itemIcon, qty: 1, unit: tbTotal, total: tbTotal }], total: tbTotal, before: tbBefore, after: tbAfter, receipt: tbRec, entry: tbRec.entry || null, day: tbRec.day, viaStall: false, dealApplied: false };
+      mktConfirm = null; mktConfirmError = "";
+      try { notify("🔔 买到了小镇纪念钟！余额 🐚 " + ((state.market && state.market.coins) || tbAfter)); } catch (eTbN) {}
+      save(); updateHud(); renderMarket();
+      return Object.assign({}, tbres, { ok: true, receipt: mktReceipt, balance: tbAfter });
+    }
+    if (c.mode === "caravan") {
+      var cvr = marketCaravanSellNow(c.itemId, c.qty);
+      if (!cvr || cvr.ok === false) {
+        mktConfirmError = marketWhy(cvr && cvr.reason, "现在还不能卖给商队");
+        renderMarket();
+        return Object.assign({ ok: false }, cvr || { reason: "error" }, { error: mktConfirmError });
+      }
+      var cRec = cvr.receipt || {};
+      var cBefore = cRec.balanceBefore != null ? Number(cRec.balanceBefore) : (Number(c.before) || 0);
+      var cAfter = cRec.balanceAfter != null ? Number(cRec.balanceAfter) : (cvr.balance != null ? Number(cvr.balance) : (Number(c.after) || 0));
+      var cTotal = cRec.total != null ? Number(cRec.total) : (cvr.total != null ? Number(cvr.total) : (Number(c.total) || 0));
+      mktReceipt = { mode: "caravan", title: "商队收购成功", items: [{ id: c.itemId, name: c.itemName, icon: c.itemIcon, qty: c.qty, unit: c.unit, total: cTotal }], total: cTotal, before: cBefore, after: cAfter, receipt: cRec, entry: cRec.entry || null, day: cRec.day, viaStall: false, dealApplied: false };
+      mktConfirm = null; mktConfirmError = "";
+      try { notify("🐫 商队收购成功！🐚 +" + cTotal + " · 余额 🐚 " + ((state.market && state.market.coins) || cAfter)); } catch (eCvN) {}
+      save(); updateHud(); renderMarket();
+      return Object.assign({}, cvr, { ok: true, receipt: mktReceipt, balance: cAfter });
+    }
+    if (c.mode === "caravanRare") {
+      var rar = marketCaravanRareNow(c.itemId);
+      if (!rar || rar.ok === false) {
+        mktConfirmError = marketWhy(rar && rar.reason, "现在还不能购买");
+        renderMarket();
+        return Object.assign({ ok: false }, rar || { reason: "error" }, { error: mktConfirmError });
+      }
+      var rRec = rar.receipt || {};
+      var rBefore = rRec.balanceBefore != null ? Number(rRec.balanceBefore) : (Number(c.before) || 0);
+      var rAfter = rRec.balanceAfter != null ? Number(rRec.balanceAfter) : (rar.balance != null ? Number(rar.balance) : (Number(c.after) || 0));
+      var rTotal = rRec.total != null ? Number(rRec.total) : (Number(c.total) || 0);
+      mktReceipt = { mode: "caravanRare", title: "购买稀有货成功", items: [{ id: c.itemId, name: c.itemName, icon: c.itemIcon, qty: 1, unit: rTotal, total: rTotal }], total: rTotal, before: rBefore, after: rAfter, receipt: rRec, entry: rRec.entry || null, day: rRec.day, viaStall: false, dealApplied: false };
+      mktConfirm = null; mktConfirmError = "";
+      try { notify("🎁 买到稀有货：" + c.itemName + "！余额 🐚 " + ((state.market && state.market.coins) || rAfter)); } catch (eRN) {}
+      save(); updateHud(); renderMarket();
+      return Object.assign({}, rar, { ok: true, receipt: mktReceipt, balance: rAfter });
+    }
+    if (c.mode === "upgrade") {
+      var upg = marketUpgradeStallNow();
+      if (!upg || upg.ok === false) {
+        mktConfirmError = marketWhy(upg && upg.reason, "现在还不能升级摊位");
+        renderMarket();
+        return Object.assign({ ok: false }, upg || { reason: "error" }, { error: mktConfirmError });
+      }
+      var uBefore = Number(c.before) || 0, uAfter = Number(c.after) || 0;
+      mktReceipt = { mode: "upgrade", title: "摊位升级成功", items: [{ id: "stall", name: "摊位 Lv" + (c.nextLevel || ""), icon: "🏪", qty: 1, unit: Number(c.total) || 0, total: Number(c.total) || 0 }], total: Number(c.total) || 0, before: uBefore, after: uAfter, receipt: upg.receipt || upg, entry: (upg.receipt && upg.receipt.entry) || upg.entry || null, viaStall: false, dealApplied: false };
+      mktConfirm = null; mktConfirmError = "";
+      try { applyStallLevelVisual(); } catch (eLv2) {}
+      try { notify("🏪 摊位升级到 Lv" + (c.nextLevel || "") + " 啦！特价更多了～"); } catch (eUN) {}
+      save(); updateHud(); renderMarket();
+      return Object.assign({}, upg, { ok: true, receipt: mktReceipt, balance: uAfter });
+    }
     if (c.mode === "deliver") {
       var dres = marketDeliverNow(c.orderId);
       if (!dres || dres.ok === false) {
@@ -46988,13 +49368,15 @@
       var dBefore = drec.balanceBefore != null ? Number(drec.balanceBefore) : (Number(c.before) || 0);
       var dAfter = drec.balanceAfter != null ? Number(drec.balanceAfter) : (dres.balance != null ? Number(dres.balance) : (Number(c.after) || 0));
       var dReward = drec.reward != null ? Number(drec.reward) : (drec.total != null ? Number(drec.total) : (Number(c.reward) || 0));
+      var repAfterD = repPointsNow();
+      var repGainD = Math.max(0, repAfterD - (Number(c.repBefore) || 0));
       mktReceipt = { mode: "order", title: "订单交付成功", items: [{ id: c.itemId, name: c.itemName, icon: c.itemIcon, qty: c.qty, unit: 0, total: dReward }],
-        total: dReward, before: dBefore, after: dAfter, receipt: drec, entry: drec.entry || null, day: drec.day, orderId: c.orderId, requester: c.requester, reward: dReward, viaStall: false, dealApplied: false };
+        total: dReward, before: dBefore, after: dAfter, receipt: drec, entry: drec.entry || null, day: drec.day, orderId: c.orderId, requester: c.requester, reward: dReward, viaStall: false, dealApplied: false, repGain: repGainD };
       mktConfirm = null; mktConfirmError = "";
-      try { notify("📦 订单交付成功！🐚 +" + dReward + " · 余额 🐚 " + ((state.market && state.market.coins) || dAfter)); } catch (eN) {}
+      try { notify("📦 订单交付成功！🐚 +" + dReward + " · 余额 🐚 " + ((state.market && state.market.coins) || dAfter) + (repGainD > 0 ? (" · 信誉 +" + repGainD) : "")); } catch (eN) {}
       save(); updateHud();
       renderMarket();
-      return Object.assign({}, dres, { ok: true, receipt: mktReceipt, balance: dAfter });
+      return Object.assign({}, dres, { ok: true, receipt: mktReceipt, balance: dAfter, repGain: repGainD });
     }
     if (c.mode === "cancel") {
       var cres = marketCancelOrderNow(c.orderId);
@@ -47034,6 +49416,7 @@
   }
   function marketCancelConfirm() { mktConfirm = null; mktReceipt = null; mktConfirmError = ""; if (mktOpen) renderMarket(); return { ok: true }; }
   function closeMarket(silent) {
+    if (giveOpen) { try { closeGive(true); } catch (eClG) {} }
     mktOpen = false; mktAtStall = false; mktConfirm = null; mktReceipt = null; mktConfirmError = ""; mktScrollTop = 0;
     var el = $("sbMktOverlay"); if (el && el.parentNode) el.parentNode.removeChild(el);
     if (!silent) {
@@ -47047,13 +49430,18 @@
     var oldOv = $("sbMktOverlay");
     var oldBody = oldOv ? oldOv.querySelector("#sbMktTabBody") : null;
     if (oldBody) mktScrollTop = oldBody.scrollTop || 0;
+    if (oldOv && oldOv.querySelectorAll) Array.prototype.forEach.call(oldOv.querySelectorAll("details.sb-mkt-fold"), function (d) { var k = d.getAttribute("data-mkt-fold"); if (k && !(mktForceFold && Object.prototype.hasOwnProperty.call(mktForceFold, k))) mktFoldOpen[k] = !!d.open; });
     var ov = oldOv;
     if (!ov) {
       ov = document.createElement("div"); ov.id = "sbMktOverlay"; ov.className = "sb-mkt-overlay";
       document.body.appendChild(ov);
     }
     ov.innerHTML = marketOverlayHTML(snap);
+    mktForceFold = null;
     ov.setAttribute("aria-label", "营地集市");
+    Array.prototype.forEach.call(ov.querySelectorAll("details.sb-mkt-fold"), function (d) {
+      d.addEventListener("toggle", function () { var k = d.getAttribute("data-mkt-fold"); if (k) mktFoldOpen[k] = !!d.open; });
+    });
     var body = ov.querySelector("#sbMktTabBody");
     if (body && mktScrollTop > 0) { try { body.scrollTop = mktScrollTop; } catch (e0) {} }
     var panel = ov.querySelector(".sb-mkt-panel");
@@ -47074,7 +49462,7 @@
     if (!mktKeyBound && typeof document !== "undefined" && document.addEventListener) {
       mktKeyBound = true;
       document.addEventListener("keydown", function (ev) {
-        if (!mktOpen || !ev) return;
+        if (!mktOpen || !ev || giveOpen) return;
         var key = ev.key || "";
         if (key === "Escape" || key === "Esc" || ev.keyCode === 27) {
           if (mktReceipt) { mktReceipt = null; mktScrollTop = 0; renderMarket(); }
@@ -47093,8 +49481,8 @@
       b.addEventListener("click", function () {
         var id = b.getAttribute("data-mkt-inc"), mode = b.getAttribute("data-mkt-mode");
         var p = snap.prices[id]; if (!p) return;
-        var cur = mode === "sell" ? marketQtySell(p) : marketQtyFor(p, snap);
-        var max = mode === "sell" ? Math.max(0, Number(p.held) || 0) : marketMaxBuy(p, snap);
+        var cur = mode === "sell" ? marketQtySell(p, snap) : marketQtyFor(p, snap);
+        var max = mode === "sell" ? marketMaxSell(p, snap) : marketMaxBuy(p, snap);
         if (max > 0 && cur < max) mktQty[id] = cur + 1;
         mktScrollTop = body ? body.scrollTop || 0 : 0;
         renderMarket();
@@ -47104,7 +49492,7 @@
       b.addEventListener("click", function () {
         var id = b.getAttribute("data-mkt-dec"), mode = b.getAttribute("data-mkt-mode");
         var p = snap.prices[id]; if (!p) return;
-        var cur = mode === "sell" ? marketQtySell(p) : marketQtyFor(p, snap);
+        var cur = mode === "sell" ? marketQtySell(p, snap) : marketQtyFor(p, snap);
         if (cur > 1) mktQty[id] = cur - 1;
         mktScrollTop = body ? body.scrollTop || 0 : 0;
         renderMarket();
@@ -47121,7 +49509,7 @@
       b.addEventListener("click", function () {
         if (b.disabled) return;
         var id = b.getAttribute("data-mkt-sell"); var p = snap.prices[id]; if (!p) return;
-        marketPrepare("sell", id, marketQtySell(p));
+        marketPrepare("sell", id, marketQtySell(p, snap));
       });
     });
     Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-order]"), function (b) {
@@ -47149,6 +49537,85 @@
         renderMarket();
       });
     });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-open-upgrade]"), function (b) {
+      b.addEventListener("click", function () { var r = marketOpenStallUpgradeAction(); if (r && r.ok === false) notify(marketWhy(r.reason, "现在还不能升级摊位")); });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-upgrade-stall]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var r = marketUpgradePrepare();
+        if (r && r.ok === false) notify(marketWhy(r.reason, "现在还不能升级摊位"));
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-open-give]"), function (b) {
+      b.addEventListener("click", function () { openGivePanel(); });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-town-bell]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var r = marketTownBellPrepare();
+        if (r && r.ok === false) notify("🔔 " + marketWhy(r.reason, "现在还不能购买小镇纪念钟"));
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-pred-item]"), function (b) {
+      b.addEventListener("click", function () { mktPredItem = b.getAttribute("data-pred-item") || "wood"; mktPredError = ""; mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket(); });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-pred-guess]"), function (b) {
+      b.addEventListener("click", function () { mktPredGuess = b.getAttribute("data-pred-guess") || ""; mktPredError = ""; mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket(); });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-pred-submit]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var r = marketMakePredictionNow(mktPredItem, mktPredGuess);
+        if (r && r.ok !== false) {
+          mktPredGuess = ""; mktPredError = "";
+          try { notify("📈 预测记下啦！明天来集市看结果（猜对 +1 信誉，不给币）"); } catch (eP) {}
+          mktScrollTop = body ? body.scrollTop || 0 : 0;
+          mktTab = "ledger"; renderMarket();
+        } else {
+          mktPredError = marketWhy(r && r.reason, "这次没记上，明天再试");
+          mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket();
+        }
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-cv-dec]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-cv-dec"), cv = snap.caravan || {}, it = null;
+        (cv.sellItems || []).forEach(function (x) { if (x && x.itemId === id) it = x; });
+        if (!it) return;
+        var cur = caravanQtyFor(it, snap); if (cur > 1) mktCaravanQty[id] = cur - 1;
+        mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-cv-inc]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-cv-inc"), cv = snap.caravan || {}, it = null;
+        (cv.sellItems || []).forEach(function (x) { if (x && x.itemId === id) it = x; });
+        if (!it) return;
+        var max = Math.min(countOf(id), Number(it.left) || 0), cur = caravanQtyFor(it, snap);
+        if (max > 0 && cur < max) mktCaravanQty[id] = cur + 1;
+        mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-caravan-sell]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var id = b.getAttribute("data-mkt-caravan-sell"), cv = snap.caravan || {}, it = null;
+        (cv.sellItems || []).forEach(function (x) { if (x && x.itemId === id) it = x; });
+        if (!it) return;
+        var q = caravanQtyFor(it, snap);
+        var r = marketCaravanPrepare(id, q);
+        if (r && r.ok === false) notify("🐫 " + marketWhy(r.reason, "现在还不能卖给商队"));
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-caravan-rare]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var id = b.getAttribute("data-mkt-caravan-rare");
+        var r = marketCaravanRarePrepare(id);
+        if (r && r.ok === false) notify("🎁 " + marketWhy(r.reason, "现在还不能购买"));
+      });
+    });
     var okB = ov.querySelector("#sbMktConfirmOk");
     if (okB) okB.addEventListener("click", function () { marketConfirmNow(); });
     var cancelB = ov.querySelector("#sbMktConfirmCancel");
@@ -47160,11 +49627,14 @@
   function marketSetTabNow(tab) {
     if (["buy", "sell", "orders", "ledger"].indexOf(tab) === -1) return false;
     mktTab = tab; mktConfirm = null; mktReceipt = null; mktConfirmError = ""; mktScrollTop = 0; mktQty = {};
+    if (tab === "ledger") { try { marketResolvePredictionsNow(false); } catch (eRes) {} }
     if (mktOpen) renderMarket();
     return true;
   }
   function openMarket(tab, opts) {
     if (!state) return false;
+    var wasAlreadyOpen = mktOpen;
+    if (!wasAlreadyOpen) { try { marketResolvePredictionsNow(false); } catch (eResPre) {} }
     try { marketEnsure(); } catch (eM) {}
     if (tab && ["buy", "sell", "orders", "ledger"].indexOf(tab) !== -1) mktTab = tab;
     mktAtStall = !!(opts === true || (opts && typeof opts === "object" && opts.atStall === true));
@@ -47172,8 +49642,23 @@
     if (stage && stage.classList && stage.classList.contains("show")) { try { closeSheet(); } catch (eCs) {} }
     if (mapOpen) { try { closeMapOverlay(true); } catch (eMp) {} }
     if (ecoPanelOpen) { try { closeEcoPanel(true); } catch (eEc) {} }
+    var wasOpen = mktOpen;
     mktOpen = true; pausedUI = true; mktConfirm = null; mktReceipt = null; mktConfirmError = ""; mktQty = {}; mktScrollTop = 0;
     stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn();
+    if (!wasOpen) {
+      try { marketResolvePredictionsNow(false); } catch (eRes0) {}
+      try {
+        var piA = predictionInfoNow();
+        if (piA && piA.lastResult && piA.lastResult.resolved && piA.lastResult.resolvedDay != null && piA.lastResult.resolvedDay === piA.day) {
+          var keyA = String(piA.lastResult.id || ("d" + piA.lastResult.resolvedDay)) + "|" + piA.lastResult.resolvedDay;
+          if (keyA !== mktPredAnnouncedKey) {
+            mktPredAnnouncedKey = keyA;
+            var lrA = piA.lastResult;
+            notify("📈 预测结算：" + (lrA.itemName || "") + " 你猜" + normGuessLabel(lrA.guess) + "，实际" + normGuessLabel(lrA.actualTrend) + (lrA.correct ? "，猜对啦" + (lrA.repAwarded ? "（信誉 +1）" : "") : "，没猜对（不扣信誉）") + (lrA.reason ? " · " + lrA.reason : ""));
+          }
+        }
+      } catch (eAnn) {}
+    }
     renderMarket();
     return true;
   }
@@ -47218,7 +49703,394 @@
     glow.add(G3D.prim.sph(0.13, 6, 4), 0xFFB86B, [0.96, 2.12, 0.75]);
     group.add(new T.Mesh(m.geometry(), G3D.vcMat));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    marketStallLevelGroups = {};
+    try {
+      [2, 3].forEach(function (lv) {
+        var lg = makeStallLevelGroup(lv);
+        if (lg) { lg.visible = false; group.add(lg); marketStallLevelGroups[lv] = lg; }
+      });
+      applyStallLevelVisual();
+    } catch (eLvG) {}
     return group;
+  }
+  /* ---------- v178：3D 给予箱 / 商队小马车 / 摊位等级外观 ---------- */
+  function mktSpotFreeAt(x, z, rad, extra) {
+    try { if (inWaterNow(x, z) || groundY(x, z) < -0.4) return false; } catch (eG) {}
+    if (Math.hypot(x - CAMP_MARK.x, z - CAMP_MARK.z) < 3.8 + rad) return false;
+    var blds = worldBuildingsList(), lms = landmarksList(), nodes = nodesList();
+    for (var bi = 0; bi < blds.length; bi++) { var b = blds[bi]; if (Math.hypot(x - (Number(b.x) || 0), z - (Number(b.z) || 0)) < (Number(b.r) || 3.4) + 2.2 + rad * 0.5) return false; }
+    for (var li = 0; li < lms.length; li++) { var lm = lms[li]; if (Math.hypot(x - (Number(lm.x) || 0), z - (Number(lm.z) || 0)) < 8) return false; }
+    for (var ni = 0; ni < nodes.length; ni++) { var n = nodes[ni]; if (Math.hypot(x - (Number(n.x) || 0), z - (Number(n.z) || 0)) < 3.0 + rad * 0.4) return false; }
+    if (extra) for (var ei = 0; ei < extra.length; ei++) { var ex = extra[ei]; if (ex && Math.hypot(x - ex.x, z - ex.z) < (ex.r || 2.0) + rad) return false; }
+    return true;
+  }
+  function giveBoxPos() {
+    if (giveBoxPoint) return giveBoxPoint;
+    var mp = marketStallPos();
+    var cands = [{ x: mp.x - 2.9, z: mp.z + 0.1 }, { x: mp.x + 2.9, z: mp.z + 0.1 }, { x: mp.x - 2.6, z: mp.z - 1.1 }, { x: mp.x + 2.6, z: mp.z - 1.1 }];
+    var best = null;
+    for (var i = 0; i < cands.length; i++) { if (mktSpotFreeAt(cands[i].x, cands[i].z, 0.55, [{ x: mp.x, z: mp.z, r: 2.2 }])) { best = cands[i]; break; } }
+    if (!best) best = { x: mp.x - 2.9, z: mp.z + 0.2 };
+    giveBoxPoint = { x: best.x, z: best.z };
+    return giveBoxPoint;
+  }
+  function caravanCartPoint() {
+    if (caravanCartPointCache) return caravanCartPointCache;
+    var mp = marketStallPos(), gp = giveBoxPos();
+    var cands = [{ x: mp.x + 3.7, z: mp.z - 0.5 }, { x: mp.x - 3.7, z: mp.z - 0.5 }, { x: mp.x + 3.4, z: mp.z + 1.2 }, { x: mp.x - 3.4, z: mp.z + 1.2 }];
+    var best = null;
+    for (var i = 0; i < cands.length; i++) { if (mktSpotFreeAt(cands[i].x, cands[i].z, 0.85, [{ x: mp.x, z: mp.z, r: 2.2 }, { x: gp.x, z: gp.z, r: 0.9 }])) { best = cands[i]; break; } }
+    if (!best) best = { x: mp.x + 3.7, z: mp.z - 0.5 };
+    caravanCartPointCache = { x: best.x, z: best.z };
+    return caravanCartPointCache;
+  }
+  function makeGiveBox() {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
+    m.add(G3D.prim.box(0.5, 0.12, 0.5), 0xC99A63, [0, 0.06, 0]);
+    m.add(G3D.prim.cyl(0.08, 0.1, 0.82, 6), 0x8A5A2B, [0, 0.46, 0]);
+    m.add(G3D.prim.box(0.82, 0.58, 0.52), 0xE8785A, [0, 1.14, 0]);
+    m.add(G3D.prim.cyl(0.28, 0.28, 0.82, 8), 0xD8604A, [0, 1.44, 0], [0, 0, Math.PI / 2]);
+    m.add(G3D.prim.box(0.92, 0.1, 0.6), 0xFFD9BF, [0, 1.75, 0]);
+    m.add(G3D.prim.box(0.46, 0.07, 0.06), 0x4A3323, [0, 1.34, 0.29]);
+    m.add(G3D.prim.cyl(0.03, 0.03, 0.5, 5), 0xFFF0D8, [0.48, 1.65, 0.12]);
+    glow.add(G3D.prim.box(0.2, 0.2, 0.05), 0xFF7A6B, [0.48, 1.92, 0.12]);
+    glow.add(G3D.prim.box(0.16, 0.16, 0.05), 0xFFE6D8, [0, 1.52, 0.31], [0, 0, Math.PI / 4]);
+    glow.add(G3D.prim.sph(0.075, 5, 4), 0xFFF1E4, [-0.09, 1.6, 0.31]);
+    glow.add(G3D.prim.sph(0.075, 5, 4), 0xFFF1E4, [0.09, 1.6, 0.31]);
+    group.add(new T.Mesh(m.geometry(), G3D.vcMat));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
+  }
+  function makeCaravanCart() {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
+    m.add(G3D.prim.box(1.5, 0.5, 0.92), 0xB87A3C, [0, 0.72, 0]);
+    m.add(G3D.prim.box(1.58, 0.12, 1.0), 0xE0B46A, [0, 1.0, 0]);
+    [-0.56, 0.56].forEach(function (x) { [-0.52, 0.52].forEach(function (z) { m.add(G3D.prim.cyl(0.24, 0.24, 0.12, 8), 0x6B4A2C, [x, 0.42, z], [Math.PI / 2, 0, 0]); }); });
+    m.add(G3D.prim.box(1.45, 0.75, 0.82), 0xF2E2C4, [0, 1.45, 0]);
+    m.add(G3D.prim.box(1.55, 0.12, 0.92), 0x4F8FCF, [0, 1.86, 0]);
+    m.add(G3D.prim.cyl(0.05, 0.05, 1.5, 5), 0x8A5A2B, [-0.78, 0.78, 0]);
+    m.add(G3D.prim.box(0.5, 0.42, 0.5), 0xA66A32, [0.4, 1.25, -0.62]);
+    m.add(G3D.prim.box(0.4, 0.32, 0.4), 0xC98C48, [-0.38, 1.18, -0.62]);
+    m.add(G3D.prim.cyl(0.03, 0.03, 1.0, 5), 0x8A5A2B, [-0.78, 1.6, 0]);
+    glow.add(G3D.prim.box(0.42, 0.3, 0.05), 0xFFE38A, [-0.78, 2.12, 0]);
+    group.add(new T.Mesh(m.geometry(), G3D.vcMat));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
+  }
+  function makeStallLevelGroup(level) {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
+    if (level === 2) {
+      m.add(G3D.prim.box(2.95, 0.04, 0.04), 0x8A5A2B, [0, 2.66, 1.24]);
+      var cols = [0xF25C54, 0xFFC857, 0x4F8FCF, 0x6FBF73, 0xB37CDB, 0xF28B4B];
+      for (var i = 0; i < 6; i++) { var x = -1.2 + i * 0.48; m.add(G3D.prim.box(0.2, 0.2, 0.04), cols[i], [x, 2.52, 1.27], [0, 0, Math.PI / 4]); }
+      for (var j = 0; j < 5; j++) { glow.add(G3D.prim.sph(0.07, 5, 4), 0xFFE38A, [-1.1 + j * 0.55, 2.36, 1.3]); }
+    } else if (level === 3) {
+      m.add(G3D.prim.box(0.5, 0.13, 2.7), 0xFF8A4C, [-1.5, 2.95, 0], [0, 0, -0.34]);
+      m.add(G3D.prim.box(0.5, 0.13, 2.7), 0xFF8A4C, [1.5, 2.95, 0], [0, 0, 0.34]);
+      m.add(G3D.prim.box(1.55, 0.56, 0.09), 0xFFF0C8, [0, 2.34, 1.3]);
+      glow.add(G3D.prim.sph(0.14, 6, 4), 0xFFB86B, [0, 2.34, 1.38]);
+      glow.add(G3D.prim.sph(0.11, 6, 4), 0xFFE38A, [-0.55, 2.34, 1.36]);
+      glow.add(G3D.prim.sph(0.11, 6, 4), 0xFFE38A, [0.55, 2.34, 1.36]);
+    } else return null;
+    group.add(new T.Mesh(m.geometry(), G3D.vcMat));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
+  }
+  function applyStallLevelVisual() {
+    var lv = 1;
+    try { if (state && state.market) lv = Math.max(1, Math.min(3, Number(state.market.stallLv) || 1)); } catch (eLv) {}
+    [2, 3].forEach(function (n) { var g = marketStallLevelGroups && marketStallLevelGroups[n]; if (g) g.visible = lv >= n; });
+  }
+  function caravanDayNow() {
+    try {
+      var MC = MKT();
+      if (MC && typeof MC.caravanInfo === "function" && state) {
+        var ci = MC.caravanInfo(state, nowMs());
+        if (ci && typeof ci === "object" && ci.active != null) return !!ci.active;
+      }
+    } catch (eC) {}
+    try {
+      var day = 0;
+      if (state && state.eco) {
+        if (isFinite(Number(state.eco.day))) day = Math.floor(Number(state.eco.day));
+        else if (isFinite(Number(state.eco.timeMs))) day = Math.floor(Number(state.eco.timeMs) / 480000);
+      }
+      return day % 3 === 0;
+    } catch (eD) { return false; }
+  }
+  function applyCaravanVisual() {
+    if (!caravanCartGroup) return;
+    try { caravanCartGroup.visible = caravanDayNow(); } catch (eCv) {}
+  }
+  /* ================= v178：❤️ 给予箱与感谢卡 ================= */
+  function givableItems() { return MKT_GOODS.concat(MKT_PROCESSED); }
+  function giveQtyMax(mode, itemId, snap) {
+    var bal = snap ? Number(snap.balance) || 0 : mktCoinsNow();
+    if (mode === "coins") return Math.min(20, Math.max(0, bal));
+    if (givableItems().indexOf(itemId) === -1) return 0;
+    return Math.min(5, Math.max(0, countOf(itemId)));
+  }
+  function giveInfoNow() {
+    var snap = null; try { snap = state ? marketSnapshotNow() : null; } catch (e) { snap = null; }
+    var giving = snap && snap.giving ? snap.giving : givingInfoNowRaw();
+    return { ok: true, open: !!giveOpen, mode: giveMode, itemId: giveItemId, qty: giveQty, confirm: giveConfirm ? Object.assign({}, giveConfirm) : null,
+      receipt: giveReceipt ? { card: giveReceipt.card, payload: giveReceipt.payload } : null, error: giveError || "",
+      giving: giving, album: giving.cards || [], cards: giving.cards || [], balance: snap ? snap.balance : mktCoinsNow(), items: givableItems().filter(function (id) { return countOf(id) > 0; }).map(function (id) { var it = itemDef(id); return { id: id, name: it.name, icon: it.icon, held: countOf(id) }; }) };
+  }
+  function givingInfoNowRaw() {
+    var m = state ? state.market : null, MC = MKT(), raw = null;
+    if (MC && typeof MC.givingSummary === "function" && state) { try { raw = MC.givingSummary(state); } catch (e) {} }
+    if (!raw && m && m.giving) raw = m.giving;
+    return normalizeGiving(raw, m);
+  }
+  function givePreviewPayload() {
+    var snap = null; try { snap = marketSnapshotNow(); } catch (eS) { snap = null; }
+    if (giveMode === "coins") {
+      var maxC = Math.min(20, snap ? snap.balance : mktCoinsNow());
+      var q = Math.max(1, Math.min(maxC > 0 ? maxC : 1, Math.floor(Number(giveQty) || 1)));
+      giveQty = q;
+      return { kind: "coins", coins: q, balanceBefore: snap ? snap.balance : mktCoinsNow() };
+    }
+    var meta = itemDef(giveItemId);
+    var have = countOf(giveItemId);
+    var maxI = Math.min(5, have);
+    var qi = Math.max(1, Math.min(maxI > 0 ? maxI : 1, Math.floor(Number(giveQty) || 1)));
+    giveQty = qi;
+    return { kind: "item", itemId: giveItemId, qty: qi, name: meta.name, icon: meta.icon, held: have };
+  }
+  function normalizeGivePayloadForUi(payload) {
+    payload = payload && typeof payload === "object" ? payload : {};
+    if (payload.coins != null || payload.kind === "coins" || payload.amount != null) {
+      return { kind: "coins", coins: Math.max(1, Math.floor(Number(payload.coins != null ? payload.coins : payload.amount) || 1)), balanceBefore: mktCoinsNow() };
+    }
+    var id = payload.itemId || payload.item || "berry";
+    var meta = itemDef(id);
+    return { kind: "item", itemId: id, qty: Math.max(1, Math.floor(Number(payload.qty != null ? payload.qty : payload.count) || 1)), name: meta.name, icon: meta.icon, held: countOf(id) };
+  }
+  function givePrepareFromPayload(payload) {
+    if (!state) return { ok: false, reason: "no_state" };
+    var pv = normalizeGivePayloadForUi(payload);
+    if (pv.kind === "coins") {
+      if (!(pv.coins >= 1 && pv.coins <= 20)) return { ok: false, reason: "bad_qty" };
+      pv.balanceBefore = mktCoinsNow();
+      if (pv.balanceBefore < pv.coins) return { ok: false, reason: "no_money" };
+    } else {
+      if (givableItems().indexOf(pv.itemId) === -1) return { ok: false, reason: "cannot_give" };
+      if (!(pv.qty >= 1 && pv.qty <= 5)) return { ok: false, reason: "bad_qty" };
+      pv.held = countOf(pv.itemId);
+      if (pv.held < pv.qty) return { ok: false, reason: "need_item" };
+      pv.name = itemDef(pv.itemId).name; pv.icon = itemDef(pv.itemId).icon;
+    }
+    giveConfirm = pv; giveReceipt = null; giveError = "";
+    if (!giveOpen) openGivePanel(pv.kind === "item" ? { mode: "item", itemId: pv.itemId } : { mode: "coins" });
+    renderGivePanel();
+    return { ok: true, confirm: true, kind: pv.kind, coins: pv.coins, itemId: pv.itemId, qty: pv.qty, preview: pv };
+  }
+  function givePrepare() {
+    if (!state) return { ok: false, reason: "no_state" };
+    var pv = givePreviewPayload();
+    if (pv.kind === "coins") {
+      if (!(pv.coins >= 1 && pv.coins <= 20)) return { ok: false, reason: "bad_qty" };
+      if (pv.balanceBefore < pv.coins) return { ok: false, reason: "no_money" };
+    } else {
+      if (givableItems().indexOf(pv.itemId) === -1) return { ok: false, reason: "cannot_give" };
+      if (!(pv.qty >= 1 && pv.qty <= 5)) return { ok: false, reason: "bad_qty" };
+      if (pv.held < pv.qty) return { ok: false, reason: "need_item" };
+    }
+    giveConfirm = pv; giveReceipt = null; giveError = "";
+    if (!giveOpen) openGivePanel();
+    renderGivePanel();
+    return { ok: true, confirm: true, kind: pv.kind, coins: pv.coins, itemId: pv.itemId, qty: pv.qty, preview: pv };
+  }
+  function givePayloadFromConfirm(c) {
+    if (c.kind === "coins") return { coins: c.coins };
+    return { itemId: c.itemId, qty: c.qty };
+  }
+  function giveConfirmNow() {
+    if (!giveConfirm) return { ok: false, reason: "no_confirm" };
+    var pv = giveConfirm;
+    var res = marketGiveNow(givePayloadFromConfirm(pv));
+    if (!res || res.ok === false) {
+      giveError = marketWhy(res && res.reason, "这次没送出去，再试一次吧");
+      renderGivePanel();
+      return Object.assign({ ok: false }, res || { reason: "error" }, { error: giveError });
+    }
+    var card = res.card ? normalizeGiveCard(res.card, 0) : null;
+    var g = res.giving ? normalizeGiving(res.giving, state.market) : givingInfoNowRaw();
+    if (!card && g.cards && g.cards.length) card = g.cards[g.cards.length - 1];
+    if (!card) card = { icon: "💌", title: "感谢卡", text: "谢谢你的分享，小镇因为你更温暖。", from: "" };
+    giveReceipt = { card: card, payload: pv, res: res };
+    giveConfirm = null; giveError = "";
+    try { notify("💌 谢谢你的分享！送出了" + (pv.kind === "coins" ? (pv.coins + " 🐚") : (" " + itemDef(pv.itemId).icon + itemDef(pv.itemId).name + "×" + pv.qty)) + "，收到一张感谢卡（没有额外奖励）"); } catch (eN) {}
+    renderGivePanel();
+    return Object.assign({}, res, { ok: true, card: card });
+  }
+  function giveCancelConfirm() { giveConfirm = null; giveError = ""; if (giveOpen) renderGivePanel(); return { ok: true }; }
+  function giveReceiptOk() { giveReceipt = null; if (giveOpen) renderGivePanel(); else { try { renderMarket(); } catch (e) {} } return { ok: true }; }
+  function closeGive(silent) {
+    giveOpen = false; giveConfirm = null; giveReceipt = null; giveError = ""; giveScrollTop = 0;
+    var el = $("sbGiveOverlay"); if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (!silent) {
+      if (mktOpen) { try { renderMarket(); } catch (eM) {} }
+      else {
+        pausedUI = false; currentTargetKey = "";
+        updateTarget(); refreshActionBtn(); updateHud();
+      }
+    }
+  }
+  function openGivePanel(opts) {
+    if (!state) return false;
+    if (!mktOpen) { pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn(); }
+    giveOpen = true; giveMode = (opts && opts.mode === "item") ? "item" : (giveMode || "coins");
+    if (opts && opts.itemId && givableItems().indexOf(opts.itemId) >= 0) { giveMode = "item"; giveItemId = opts.itemId; }
+    if (giveMode === "item" && givableItems().indexOf(giveItemId) === -1) giveItemId = givableItems()[3] || "berry";
+    if (!giveItemId) giveItemId = "berry";
+    giveQty = 1; giveConfirm = null; giveReceipt = null; giveError = ""; giveScrollTop = 0;
+    if (!giveKeyBound && typeof document !== "undefined" && document.addEventListener) {
+      giveKeyBound = true;
+      document.addEventListener("keydown", function (ev) {
+        if (!giveOpen || !ev) return;
+        var key = ev.key || "";
+        if (key === "Escape" || key === "Esc" || ev.keyCode === 27) {
+          if (giveReceipt) { giveReceipt = null; renderGivePanel(); }
+          else if (giveConfirm) giveCancelConfirm();
+          else closeGive();
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (eK) {}
+        }
+      });
+    }
+    renderGivePanel();
+    return true;
+  }
+  function giveCardHTML(c, small) {
+    if (!c) return "";
+    return '<div class="sb-give-card' + (small ? " mini" : "") + '"><span class="sb-give-card-ico" aria-hidden="true">' + esc(c.icon || "💌") + '</span><div class="sb-give-card-info"><b>' + esc(c.title || "感谢卡") + '</b><span>' + esc(c.text || "") + '</span>' + (c.detail ? '<small>你送出了：' + esc(c.detail) + '</small>' : "") + (c.from ? '<small>—— ' + esc(c.from) + '</small>' : "") + '</div></div>';
+  }
+  function renderGivePanel() {
+    if (!giveOpen || !state) { var old0 = $("sbGiveOverlay"); if (old0 && old0.parentNode) old0.parentNode.removeChild(old0); return; }
+    var snap = null; try { snap = marketSnapshotNow(); } catch (eS) { snap = null; }
+    var giving = snap && snap.giving ? snap.giving : givingInfoNowRaw();
+    var balance = snap ? snap.balance : mktCoinsNow();
+    var oldOv = $("sbGiveOverlay");
+    var oldBody = oldOv ? oldOv.querySelector("#sbGiveBody") : null;
+    if (oldBody) giveScrollTop = oldBody.scrollTop || 0;
+    var ov = oldOv;
+    if (!ov) { ov = document.createElement("div"); ov.id = "sbGiveOverlay"; ov.className = "sb-give-overlay"; document.body.appendChild(ov); }
+    var head = '<div class="sb-give-head"><div class="sb-give-title"><b>❤️ 给予箱</b><span class="sb-give-sub">自愿分享 · 不排名 · 不催捐</span></div><button type="button" id="sbGiveClose" class="sb-give-close" aria-label="关闭给予箱">关闭</button></div>';
+    var bodyHtml = "";
+    if (giveReceipt) {
+      var rc = giveReceipt.card, pv0 = giveReceipt.payload;
+      var sentTxt = pv0.kind === "coins" ? ("送出了 " + pv0.coins + " 🐚 贝壳币") : ("送出了 " + (pv0.icon || itemDef(pv0.itemId).icon) + " " + (pv0.name || itemDef(pv0.itemId).name) + " ×" + pv0.qty);
+      bodyHtml = '<div class="sb-give-receipt">' +
+        '<div class="sb-give-receipt-ico" aria-hidden="true">💌</div>' +
+        '<h3>感谢卡已收下</h3>' +
+        '<div class="sb-give-sent">' + esc(sentTxt) + ' · 送出没有额外奖励，也不退哦</div>' +
+        giveCardHTML(rc, false) +
+        '<div class="sb-give-note">这张感谢卡已存进「感谢卡册」；谢谢你愿意分享。</div>' +
+        '<div class="sb-give-actions"><button type="button" class="sb-give-btn primary" id="sbGiveReceiptOk">收下感谢卡</button></div>' +
+      '</div>';
+    } else if (giveConfirm) {
+      var cg = giveConfirm, cTxt = cg.kind === "coins" ? ("送出 " + cg.coins + " 🐚 贝壳币") : ("送出 " + (cg.icon || itemDef(cg.itemId).icon) + " " + (cg.name || itemDef(cg.itemId).name) + " ×" + cg.qty);
+      bodyHtml = '<div class="sb-give-confirm">' +
+        '<div class="sb-give-receipt-ico" aria-hidden="true">❤️</div>' +
+        '<h3>确认赠送</h3>' +
+        '<div class="sb-give-confirm-box"><b>' + esc(cTxt) + '</b>' + (cg.kind === "coins" ? '<span>送出后余额：🐚 ' + Math.max(0, (Number(cg.balanceBefore) || 0) - cg.coins) + '</span>' : '<span>送出后持有：' + Math.max(0, (Number(cg.held) || 0) - cg.qty) + ' 份</span>') + '</div>' +
+        '<div class="sb-give-confirm-warn">送出没有奖励、不退、不排行；不会得到星币、经验或信誉。</div>' +
+        (giveError ? '<div class="sb-mkt-why" role="status">' + esc(giveError) + '</div>' : "") +
+        '<div class="sb-give-actions"><button type="button" class="sb-give-btn ghost" id="sbGiveCancelConfirm">再想想</button><button type="button" class="sb-give-btn primary" id="sbGiveConfirmOk">确认赠送</button></div>' +
+      '</div>';
+    } else {
+      var tabs = '<div class="sb-give-tabs" id="sbGiveTabs" role="tablist">' +
+        '<button type="button" class="sb-give-tab' + (giveMode === "coins" ? " on" : "") + '" data-give-mode="coins" role="tab" aria-selected="' + (giveMode === "coins" ? "true" : "false") + '">🐚 贝壳币</button>' +
+        '<button type="button" class="sb-give-tab' + (giveMode === "item" ? " on" : "") + '" data-give-mode="item" role="tab" aria-selected="' + (giveMode === "item" ? "true" : "false") + '">📦 材料/成品</button>' +
+      '</div>';
+      var pick = "";
+      var submitWhy = "";
+      if (giveMode === "coins") {
+        var maxC = Math.min(20, Math.max(0, Number(balance) || 0));
+        var q = Math.max(1, Math.min(maxC > 0 ? maxC : 1, Math.floor(Number(giveQty) || 1)));
+        giveQty = q;
+        pick = '<div class="sb-give-pick">' +
+          '<div class="sb-give-avail">现有贝壳币：<b>🐚 ' + (Number(balance) || 0) + '</b>（每次可送 1–20 🐚）</div>' +
+          (maxC > 0 ? '<div class="sb-give-quick">' + [1, 5, 10, 20].map(function (n) { return '<button type="button" class="sb-give-chip' + (q === Math.min(n, maxC) && n === q ? " on" : "") + '" data-give-quick="' + n + '"' + (n > maxC ? " disabled" : "") + '>' + n + ' 🐚</button>'; }).join("") + '</div>' : "") +
+          '<div class="sb-give-stepper"><button type="button" class="sb-mkt-step" id="sbGiveDec" aria-label="少送一个"' + (q <= 1 || maxC <= 0 ? " disabled" : "") + '>−</button><span class="sb-give-qty" id="sbGiveQty">' + q + '</span><button type="button" class="sb-mkt-step" id="sbGiveInc" aria-label="多送一个"' + (q >= maxC || maxC <= 0 ? " disabled" : "") + '>＋</button></div>' +
+          '<div class="sb-give-after">送出后余额：🐚 ' + Math.max(0, (Number(balance) || 0) - q) + '</div>' +
+        '</div>';
+        if ((Number(balance) || 0) < 1) submitWhy = "现在没有贝壳币可以送，去探索或卖东西再来吧";
+      } else {
+        var items = givableItems();
+        var heldList = items.filter(function (id) { return countOf(id) > 0; });
+        if (givableItems().indexOf(giveItemId) === -1 || countOf(giveItemId) <= 0) giveItemId = heldList[0] || items[0] || "berry";
+        var maxI = Math.min(5, countOf(giveItemId));
+        var qi = Math.max(1, Math.min(maxI > 0 ? maxI : 1, Math.floor(Number(giveQty) || 1)));
+        giveQty = qi;
+        pick = '<div class="sb-give-pick">' +
+          '<div class="sb-give-items">' + items.map(function (id) { var it = itemDef(id), h = countOf(id); return '<button type="button" class="sb-give-item' + (id === giveItemId ? " on" : "") + '" data-give-item="' + esc(id) + '"' + (h <= 0 ? " disabled" : "") + '><span aria-hidden="true">' + esc(it.icon) + '</span> ' + esc(it.name) + ' <small>×' + h + '</small></button>'; }).join("") + '</div>' +
+          (maxI > 0 ? '<div class="sb-give-stepper"><button type="button" class="sb-mkt-step" id="sbGiveDec" aria-label="少送一份"' + (qi <= 1 ? " disabled" : "") + '>−</button><span class="sb-give-qty" id="sbGiveQty">' + qi + '</span><button type="button" class="sb-mkt-step" id="sbGiveInc" aria-label="多送一份"' + (qi >= maxI ? " disabled" : "") + '>＋</button></div><div class="sb-give-after">送出后持有：' + esc(itemDef(giveItemId).icon + " " + itemDef(giveItemId).name) + ' ×' + Math.max(0, countOf(giveItemId) - qi) + '</div>' : '<div class="sb-give-empty">仓库里暂时没有可以赠送的材料或成品；工具、背包、小装饰不能赠送。</div>') +
+        '</div>';
+        if (maxI <= 0) submitWhy = "先采集或加工一些材料/成品再来送吧";
+      }
+      var albumCards = (giving.cards || []).slice(-6).reverse();
+      var albumHtml = '<div class="sb-give-album" id="sbGiveAlbum">' +
+        '<div class="sb-give-album-head"><b>💌 感谢卡册</b><span>已收 ' + (giving.cards || []).length + ' 张</span></div>' +
+        (albumCards.length ? albumCards.map(function (c) { return giveCardHTML(c, true); }).join("") : '<div class="sb-give-empty">还没有感谢卡；第一次分享后会收到一张。</div>') +
+      '</div>';
+      var statsHtml = '<div class="sb-give-stats" id="sbGiveStats"><span>已赠送 <b>' + (Number(giving.count) || 0) + '</b> 次</span><span>累计贝壳币 <b>' + (Number(giving.coins) || 0) + '</b> 🐚</span><span>感谢卡 <b>' + (giving.cards || []).length + '</b> 张</span></div>';
+      bodyHtml = '<div class="sb-give-note">把多余的贝壳币、材料或成品分享给小镇的伙伴。送出<b>没有奖励、不退、不排行</b>；不会得到星币、经验、信誉或贝壳币。</div>' +
+        tabs + pick +
+        '<div class="sb-give-submitwrap">' + (submitWhy ? '<div class="sb-reason" role="status">' + esc(submitWhy) + '</div>' : "") +
+          '<button type="button" class="sb-give-btn primary" id="sbGiveSubmit"' + (submitWhy ? " disabled" : "") + '>送给给予箱</button></div>' +
+        statsHtml + albumHtml +
+        '<div class="sb-give-foot">感谢卡会从几种卡片里轮换，存进卡册（最多保留最近 20 张）。</div>';
+    }
+    ov.innerHTML = '<div class="sb-give-panel" role="dialog" aria-modal="true" aria-label="给予箱">' + head + '<div class="sb-give-body" id="sbGiveBody">' + bodyHtml + '</div></div>';
+    var body = ov.querySelector("#sbGiveBody");
+    if (body && giveScrollTop > 0) { try { body.scrollTop = giveScrollTop; } catch (e0) {} }
+    ov.onclick = function (e) {
+      if (!e || e.target !== ov) return;
+      if (giveReceipt) { giveReceipt = null; renderGivePanel(); }
+      else if (giveConfirm) giveCancelConfirm();
+      else closeGive();
+    };
+    var closeB = ov.querySelector("#sbGiveClose");
+    if (closeB) closeB.addEventListener("click", function () { closeGive(); });
+    var panel = ov.querySelector(".sb-give-panel");
+    if (panel) panel.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-give-mode]"), function (b) {
+      b.addEventListener("click", function () { giveMode = b.getAttribute("data-give-mode") === "item" ? "item" : "coins"; giveQty = 1; giveError = ""; renderGivePanel(); });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-give-quick]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled) return; var n = Number(b.getAttribute("data-give-quick")); var bal = Math.min(20, mktCoinsNow()); if (isFinite(n)) { giveQty = Math.max(1, Math.min(bal > 0 ? bal : 1, n)); renderGivePanel(); } });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-give-item]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled) return; giveItemId = b.getAttribute("data-give-item"); giveQty = 1; giveError = ""; renderGivePanel(); });
+    });
+    var dec = ov.querySelector("#sbGiveDec"), inc = ov.querySelector("#sbGiveInc");
+    if (dec) dec.addEventListener("click", function () {
+      if (dec.disabled) return;
+      var max = giveMode === "coins" ? Math.min(20, Math.max(0, mktCoinsNow())) : Math.min(5, countOf(giveItemId));
+      if (giveQty > 1) giveQty = giveQty - 1; renderGivePanel();
+    });
+    if (inc) inc.addEventListener("click", function () {
+      if (inc.disabled) return;
+      var max = giveMode === "coins" ? Math.min(20, Math.max(0, mktCoinsNow())) : Math.min(5, countOf(giveItemId));
+      if (giveQty < max) giveQty = giveQty + 1; renderGivePanel();
+    });
+    var submitB = ov.querySelector("#sbGiveSubmit");
+    if (submitB) submitB.addEventListener("click", function () { if (submitB.disabled) return; var res = givePrepare(); if (res && res.ok === false) { giveError = marketWhy(res.reason, "现在还不能赠送"); renderGivePanel(); } });
+    var confOk = ov.querySelector("#sbGiveConfirmOk");
+    if (confOk) confOk.addEventListener("click", function () { giveConfirmNow(); });
+    var confNo = ov.querySelector("#sbGiveCancelConfirm");
+    if (confNo) confNo.addEventListener("click", function () { giveCancelConfirm(); });
+    var recOk = ov.querySelector("#sbGiveReceiptOk");
+    if (recOk) recOk.addEventListener("click", function () { giveReceiptOk(); });
+    updateWalletHud();
   }
   function openPack(tab) {
     sheetTab = tab || sheetTab || "items";
@@ -47280,6 +50152,182 @@
       '<div class="sb-sheet-head" style="margin-top:10px"><h3 style="font-size:15px">🛠️ 已拥有的工具与装备</h3></div>' +
       (gearRows.length ? '<div class="sb-list">' + gearRows.join("") + "</div>" : '<div class="sb-empty">还没有工具和装备～去「工坊」做一把石斧吧。</div>');
   }
+  /* ---------- v178 加工（工坊「🧺 加工」组） ---------- */
+  function recipeCoinCost(r) {
+    var c = recipeCost(r);
+    return Math.max(0, Number((c && c.coins != null ? c.coins : (r && (r.coinCost != null ? r.coinCost : r.coins))) || 0) || 0);
+  }
+  function recipeMatsCost(r) {
+    var c = recipeCost(r), out = {};
+    Object.keys(c || {}).forEach(function (k) { if (k !== "coins" && Number(c[k]) > 0) out[k] = Number(c[k]); });
+    return out;
+  }
+  function mktCoinsNow() {
+    try {
+      if (state) {
+        var m = state.market;
+        if (!m) { var MC = MKT(); if (MC && typeof MC.ensureMarket === "function") { try { MC.ensureMarket(state, nowMs()); } catch (e0) {} } m = state.market; }
+        if (m && m.coins != null) return Math.max(0, Number(m.coins) || 0);
+      }
+    } catch (e1) {}
+    return 20;
+  }
+  function isProcessRecipe(r, id) {
+    id = id || (r && r.id);
+    if (!r && id) r = recipeById(id) || MKT_PROCESS_FALLBACK[id] || null;
+    if (MKT_PROCESSED.indexOf(id) >= 0) return true;
+    if (!r) return false;
+    return r.group === "process" || r.kind === "process" || r.process === true || r.station === null && r.craftGroup === "process";
+  }
+  function processRecipes() {
+    var all = recipes(), out = [], seen = {};
+    all.forEach(function (r) {
+      if (!r || !r.id) return;
+      if (isProcessRecipe(r, r.id)) { if (!seen[r.id]) { seen[r.id] = 1; out.push(r); } }
+    });
+    MKT_PROCESSED.forEach(function (id) {
+      if (seen[id]) return;
+      var fb = MKT_PROCESS_FALLBACK[id];
+      if (fb) { seen[id] = 1; out.push(Object.assign({ _fallback: true }, fb)); }
+    });
+    out.sort(function (a, b) { return MKT_PROCESSED.indexOf(a.id) - MKT_PROCESSED.indexOf(b.id); });
+    return out;
+  }
+  /* v178c：加工经济学（按当前真实价计算机会成本与买料加工结果） */
+  function processEcon(r) {
+    var snap = null;
+    try { snap = marketSnapshotNow(); } catch (eS) { snap = null; }
+    var id = (r && r.id) || "";
+    var mats = recipeMatsCost(r), coinCost = recipeCoinCost(r);
+    var meta = itemDef(id);
+    var name = (r && r.name) || meta.name, icon = (r && r.icon) || meta.icon;
+    var pOut = snap && snap.prices ? snap.prices[id] : null;
+    var sellPrice = pOut && Number(pOut.sell) > 0 ? Number(pOut.sell) : (Number(r && r.sellPrice) || Math.max(1, Math.floor(Number((r && r.base) || 0) * 0.7)) || 0);
+    var coinsNow = snap ? snap.balance : mktCoinsNow();
+    var buySum = 0, rawSellSum = 0, buyParts = [], rawParts = [];
+    Object.keys(mats).forEach(function (k) {
+      var it = itemDef(k), need = mats[k], have = countOf(k);
+      var pr = snap && snap.prices ? snap.prices[k] : null;
+      var baseK = Number(MKT_BASE[k] || (mktMeta(k) && mktMeta(k).fallbackPrice) || 0) || 0;
+      var buyK = pr && Number(pr.buy) > 0 ? Number(pr.buy) : Math.max(1, Math.ceil(baseK * 1.2));
+      var sellK = pr && Number(pr.sell) > 0 ? Number(pr.sell) : Math.max(1, Math.floor(baseK * 0.7));
+      buySum += buyK * need;
+      rawSellSum += sellK * need;
+      buyParts.push(it.name + "×" + need + " 买 " + (buyK * need) + "🐚");
+      rawParts.push(it.name + "×" + need + " 卖 " + (sellK * need) + "🐚");
+    });
+    var heldOut = countOf(id);
+    var proc = snap && snap.processed ? snap.processed[id] : null;
+    var limitTxt = proc ? (" · 集市今日可收 " + proc.left + "/" + proc.limit + " 份") : "";
+    var procNet = sellPrice - coinCost;
+    var vsRaw = procNet - rawSellSum;
+    var buyTotalCost = buySum + coinCost;
+    var buyLoss = buyTotalCost - sellPrice;
+    var vsRawTxt = vsRaw > 0 ? ("比直接卖原料多赚 " + vsRaw + " 🐚") : (vsRaw === 0 ? "和直接卖原料一样（不多赚）" : ("比直接卖原料少赚 " + Math.abs(vsRaw) + " 🐚"));
+    var oppTxt = "按当前价：原料直接卖得 " + rawSellSum + " 🐚；做成" + name + "卖 " + sellPrice + " 🐚，扣加工费 " + coinCost + " 🐚 后到手 " + procNet + " 🐚（" + vsRawTxt + "）";
+    var buyHintTxt = "在集市买齐原料要 " + buySum + " 🐚，加加工费 " + coinCost + " 🐚 共 " + buyTotalCost + " 🐚 " +
+      (buyLoss > 0 ? ("> 成品卖 " + sellPrice + " 🐚，买料加工必亏 " + buyLoss + " 🐚")
+        : (buyLoss < 0 ? ("< 成品卖 " + sellPrice + " 🐚，买料加工还能赚 " + Math.abs(buyLoss) + " 🐚（按当前价）")
+          : ("= 成品卖 " + sellPrice + " 🐚，买料加工不赚不亏")));
+    var matBits = [];
+    Object.keys(mats).forEach(function (k) {
+      var it = itemDef(k), need = mats[k], have = countOf(k);
+      matBits.push('<span class="sb-proc-mat' + (have >= need ? " ok" : " lack") + '">' + esc(it.icon + it.name + "×" + need) + '（持有 ' + have + '）</span>');
+    });
+    var matsTxt = Object.keys(mats).map(function (k) { var it = itemDef(k); return (it.icon || "") + it.name + "×" + mats[k]; }).join(" + ");
+    return { ok: true, recipeId: id, r: r, snap: snap, id: id, name: name, icon: icon, mats: mats, matBits: matBits, matsTxt: matsTxt, coinCost: coinCost, coinsNow: coinsNow, sellPrice: sellPrice, heldOut: heldOut, limitTxt: limitTxt, buySum: buySum, rawSellSum: rawSellSum, procNet: procNet, vsRaw: vsRaw, vsRawTxt: vsRawTxt, oppTxt: oppTxt, buyHintTxt: buyHintTxt, buyTotalCost: buyTotalCost, buyLoss: buyLoss, buyParts: buyParts, rawParts: rawParts };
+  }
+  function processRowHTML(r) {
+    var id = r.id, e = processEcon(r);
+    var mats = e.mats, coinCost = e.coinCost, name = e.name, icon = e.icon, coinsNow = e.coinsNow, sellPrice = e.sellPrice, heldOut = e.heldOut, limitTxt = e.limitTxt;
+    var missMats = missingCost(mats);
+    var chk = craftCheck(id, r);
+    var why = "";
+    if (r._fallback && !(CORE() && CORE().RECIPES && CORE().RECIPES[id])) why = "加工功能准备中，稍后再来～";
+    else if (chk.reason === "need_coins" || coinsNow < coinCost) why = "贝壳币还差 " + Math.max(1, coinCost - coinsNow) + " 🐚（现有 " + coinsNow + "）";
+    else if (missMats.length) why = "材料还差：" + missMats.join("，");
+    else if (!chk.ok) why = craftBlockMsg(id, r, chk);
+    var disabled = !!why || !chk.ok;
+    if (!disabled && (coinsNow < coinCost || !canAfford(mats))) disabled = true;
+    var btnTxt = disabled ? "还不能加工" : "加工";
+    return '<div class="sb-row sb-process-row" data-process-recipe="' + esc(id) + '" data-proc-buy-sum="' + e.buySum + '" data-proc-raw-sell="' + e.rawSellSum + '" data-proc-net="' + e.procNet + '" data-proc-gain="' + e.vsRaw + '" data-proc-buy-loss="' + e.buyLoss + '">' +
+      '<span class="ico">' + esc(icon) + '</span>' +
+      '<div class="info"><b>' + esc(name) + '<span class="tag">成品 ×' + heldOut + '</span></b>' +
+        '<div class="sb-proc-mats">' + e.matBits.join(" ") + ' <span class="sb-proc-mat' + (coinsNow >= coinCost ? " ok" : " lack") + '">🐚×' + coinCost + '（现有 ' + coinsNow + '）</span></div>' +
+        '<small class="sb-proc-sell">卖出价 🐚 ' + sellPrice + limitTxt + '</small>' +
+        '<small class="sb-proc-profit">' + esc(e.oppTxt) + '</small>' +
+        '<small class="sb-proc-buyhint">' + esc(e.buyHintTxt) + '</small>' +
+        (why ? '<div class="sb-reason">' + esc(why) + '</div>' : "") +
+      '</div>' +
+      '<button type="button" data-craft="' + esc(id) + '" data-first="0" data-process="1"' + (disabled ? " disabled" : "") + '>' + btnTxt + '</button>' +
+    '</div>';
+  }
+  /* v178c：点加工成品前先确认（讲清买料会亏多少 + 自采直接卖的机会成本） */
+  function closeCraftConfirm() {
+    craftConfirm = null;
+    var old = $("sbCraftConfirm");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+  function renderCraftConfirm() {
+    var old = $("sbCraftConfirm");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (!craftConfirm) return;
+    var c = craftConfirm;
+    var buyBold = c.buyLoss > 0 ? ("买料加工会亏 " + c.buyLoss + " 🐚（买料 " + c.buySum + " > 到手 " + c.procNet + "）")
+      : (c.buyLoss < 0 ? ("买料加工还能赚 " + Math.abs(c.buyLoss) + " 🐚（按当前价真实计算）") : "买料加工不赚不亏（按当前价）");
+    var selfLine = "自己采的原料直接卖得 " + c.rawSellSum + " 🐚 → 做成" + c.name + "卖 " + c.sellPrice + " 🐚，扣加工费 " + c.coinCost + " 🐚 后到手 " + c.procNet + " 🐚，" + c.vsRawTxt;
+    var wrap = document.createElement("div");
+    wrap.id = "sbCraftConfirm";
+    wrap.className = "sb-mkt-confirm sb-craft-confirm";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.setAttribute("aria-label", "确认加工");
+    wrap.innerHTML = '<div class="sb-mkt-confirm-card sb-craft-confirm-card" data-craft-confirm-recipe="' + esc(c.recipeId) + '" data-craft-buy-loss="' + c.buyLoss + '" data-craft-vs-raw="' + c.vsRaw + '">' +
+        '<div class="sb-mkt-confirm-ico" aria-hidden="true">' + esc(c.icon) + '</div>' +
+        '<h3>确认加工：' + esc(c.name) + '</h3>' +
+        '<div class="sb-mkt-receipt sb-craft-confirm-lines">' +
+          '<div class="sb-mkt-rec-line sb-craft-buyline"><span>在集市买齐原料要 ' + c.buySum + ' 🐚 → 成品卖 ' + c.sellPrice + ' 🐚，扣加工费 ' + c.coinCost + ' 🐚 后到手 ' + c.procNet + ' 🐚：</span><b>' + esc(buyBold) + '</b></div>' +
+          '<div class="sb-mkt-rec-line sb-craft-selfline"><span>' + esc(selfLine) + '</span></div>' +
+        '</div>' +
+        '<div class="sb-mkt-confirm-items">需要：' + esc(c.matsTxt) + ' + 加工费 ' + c.coinCost + ' 🐚 · 现有 🐚 ' + c.coinsNow + '</div>' +
+        '<div class="sb-mkt-note">确认后才扣材料（' + esc(c.matsTxt) + '）和加工费 ' + c.coinCost + ' 🐚；点「取消」不会有任何变化。</div>' +
+        '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act ghost" id="sbCraftConfirmCancel">取消</button><button type="button" class="sb-mkt-act order" id="sbCraftConfirmOk">仍要做</button></div>' +
+      '</div>';
+    if (document.body) document.body.appendChild(wrap);
+    wrap.addEventListener("click", function (ev) { if (ev && ev.target === wrap) { try { ev.preventDefault(); ev.stopPropagation(); } catch (e0) {} closeCraftConfirm(); } });
+    var cb = $("sbCraftConfirmCancel");
+    if (cb) cb.addEventListener("click", function (ev) { if (ev) { try { ev.preventDefault(); ev.stopPropagation(); } catch (e1) {} } closeCraftConfirm(); });
+    var ob = $("sbCraftConfirmOk");
+    if (ob) ob.addEventListener("click", function (ev) { if (ev) { try { ev.preventDefault(); ev.stopPropagation(); } catch (e2) {} } confirmCraftNow(); });
+    if (!craftConfirmKeyBound && typeof document !== "undefined" && document.addEventListener) {
+      craftConfirmKeyBound = true;
+      document.addEventListener("keydown", function (ev) {
+        if (!craftConfirm || !ev) return;
+        var key = ev.key || "";
+        if (key === "Escape" || key === "Esc" || ev.keyCode === 27) {
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (e3) {}
+          closeCraftConfirm();
+        }
+      });
+    }
+  }
+  function openCraftConfirm(id) {
+    var rec = recipeById(id) || MKT_PROCESS_FALLBACK[id] || null;
+    if (!rec) return { ok: false, reason: "bad_recipe" };
+    var chk = craftCheck(id, rec);
+    if (!chk.ok) { notify(craftBlockMsg(id, rec, chk)); return { ok: false, reason: chk.reason || "not_ready" }; }
+    var e = processEcon(rec);
+    craftConfirm = e;
+    renderCraftConfirm();
+    return { ok: true, open: true, recipeId: id, buyLoss: e.buyLoss, vsRaw: e.vsRaw, procNet: e.procNet, rawSellSum: e.rawSellSum, buySum: e.buySum, coinsNow: e.coinsNow };
+  }
+  function confirmCraftNow() {
+    if (!craftConfirm) return { ok: false, reason: "no_craft_confirm" };
+    var id = craftConfirm.recipeId, info = { recipeId: id, buyLoss: craftConfirm.buyLoss, vsRaw: craftConfirm.vsRaw, procNet: craftConfirm.procNet, rawSellSum: craftConfirm.rawSellSum, buySum: craftConfirm.buySum };
+    closeCraftConfirm();
+    doCraftNow(id, { confirmed: true });
+    return Object.assign({ ok: true, confirmed: true }, info);
+  }
   function recipeStation(r) {
     if (!r) return "";
     if (r.station === "workbench" || r.station === true || r.needWorkbench || r.workbench) return "workbench";
@@ -47288,22 +50336,40 @@
   function craftCheck(id, rec) {
     var C = CORE();
     rec = rec || recipeById(id);
+    var cRes = null;
     if (C && typeof C.canCraft === "function") {
       try {
         var r = C.canCraft(state, id);
-        if (r === true) return { ok: true, reason: "" };
-        if (r && typeof r === "object" && r.ok != null) return { ok: !!r.ok, reason: r.reason || "", res: r };
-        if (r === false) return { ok: false, reason: "" };
+        if (r === true) cRes = { ok: true, reason: "" };
+        else if (r && typeof r === "object" && r.ok != null) cRes = { ok: !!r.ok, reason: r.reason || "", res: r };
+        else if (r === false) cRes = { ok: false, reason: "" };
       } catch (e) {}
     }
+    var cc = recipeCoinCost(rec);
+    if (cRes && !cRes.ok) {
+      if (cRes.reason === "need_coins" || (cc > 0 && mktCoinsNow() < cc && cRes.reason !== "bad_recipe" && cRes.reason !== "owned" && cRes.reason !== "need_workbench")) {
+        if (cc > 0 && mktCoinsNow() < cc) return { ok: false, reason: "need_coins", res: cRes.res || { ok: false, reason: "need_coins" } };
+      }
+      return cRes;
+    }
+    if (cc > 0 && mktCoinsNow() < cc) return { ok: false, reason: "need_coins", res: { ok: false, reason: "need_coins", cost: cc, have: mktCoinsNow() } };
+    if (cRes) {
+      if (recipeMatsCost(rec) && !canAfford(recipeMatsCost(rec))) return { ok: false, reason: "missing" };
+      return { ok: true, reason: "" };
+    }
     if (recipeStation(rec) === "workbench" && !nearWorkbenchNow()) return { ok: false, reason: "need_workbench" };
-    return canAfford(recipeCost(rec)) ? { ok: true, reason: "" } : { ok: false, reason: "missing" };
+    return canAfford(recipeMatsCost(rec)) && mktCoinsNow() >= cc ? { ok: true, reason: "" } : { ok: false, reason: (mktCoinsNow() < cc ? "need_coins" : "missing") };
   }
   function craftBlockMsg(id, rec, chk) {
     chk = chk || craftCheck(id, rec);
     if (chk.reason === "need_workbench") return "需要靠近已放置的工作台：先点右上「🏗️ 建造」→「🧰 设施」放一个工作台（木板×2 + 石×2），站在它 4 格内再做";
-    if (chk.reason === "missing" || (!chk.reason && rec && !canAfford(recipeCost(rec)))) {
-      var miss = missingCost(recipeCost(rec || recipeById(id)));
+    if (chk.reason === "need_coins") {
+      var cc0 = recipeCoinCost(rec || recipeById(id));
+      return "贝壳币不够：还差 " + Math.max(1, cc0 - mktCoinsNow()) + " 🐚（现有 " + mktCoinsNow() + "）";
+    }
+    if (chk.reason === "bad_recipe") return "加工功能准备中，稍后再来～";
+    if (chk.reason === "missing" || (!chk.reason && rec && !canAfford(recipeMatsCost(rec)))) {
+      var miss = missingCost(recipeMatsCost(rec || recipeById(id)));
       return miss.length ? "材料还差：" + miss.join("，") : "材料不够，先去采集吧～";
     }
     return resText(chk.res || { reason: chk.reason || "missing" }, "材料不够，先去采集吧～");
@@ -47344,7 +50410,13 @@
     }
     var advRows = adv.map(rowHTML).join("");
     var basicRows = basic.map(rowHTML).join("");
+    var procs = processRecipes();
+    var procRows = procs.map(processRowHTML).join("");
+    var procSec = '<div class="sb-craft-sec" id="sbProcessSec"><h4>🧺 加工 <span class="sb-craft-sec-note">原料变成品 · 随处可做 · 扣贝壳币</span></h4>' +
+      '<div class="sb-proc-note">成品不能买，只能卖、交订单或送给予箱；集市每种成品每天最多收 3 份。自己采的原料直接卖也有钱，做成成品比直接卖原料多赚；在集市买原料加工再卖一定亏本（下面按当前价算给你看，点「加工」还会再确认一次）。</div>' +
+      '<div class="sb-list">' + (procRows || '<div class="sb-empty">加工配方准备中～</div>') + "</div></div>";
     return hint +
+      procSec +
       (adv.length ? '<div class="sb-craft-sec">' + advHeader + '<div class="sb-list">' + advRows + "</div></div>" : "") +
       '<div class="sb-craft-sec"><h4>🧰 基础配方 <span class="sb-craft-sec-note">随处可做</span></h4><div class="sb-list">' + (basicRows || '<div class="sb-empty">工坊暂时没有基础配方</div>') + "</div></div>" +
       '<div class="sb3d-tip" style="margin-top:8px">第一次做每个新配方要做一道算术题；学会以后再做不用答题，直接做好。高级配方（石镐/铁盔/陷阱/驱龙灯）要先在「🏗️ 建造 → 🧰 设施」放好工作台并靠近它。</div>';
@@ -47369,27 +50441,47 @@
   function canCraftNow(id, rec) {
     return !!craftCheck(id, rec).ok;
   }
-  function doCraftNow(id) {
+  function doCraftNow(id, opts) {
     var C = CORE(), rec = recipeById(id);
     if (!rec) return;
+    var isProc0 = isProcessRecipe(rec, id);
+    /* v178c：加工成品前先弹确认，讲清买料加工会亏多少；确认后才扣料扣币 */
+    if (isProc0 && !(opts && opts.confirmed)) return openCraftConfirm(id);
     var chk = craftCheck(id, rec);
     if (!chk.ok) { notify(craftBlockMsg(id, rec, chk)); return; }
     if (!C || typeof C.applyCraft !== "function") { notify("工坊还没准备好，稍后再试"); return; }
     var res = null;
+    var isProc = isProcessRecipe(rec, id);
+    var pmBefore = state.market ? { coins: Math.max(0, Number(state.market.coins) || 0), led: Array.isArray(state.market.ledger) ? state.market.ledger.length : 0 } : null;
     try { res = C.applyCraft(state, id); } catch (e) { res = null; }
     if (!resOk(res)) {
-      notify(resText(res, chk.reason === "need_workbench" ? craftBlockMsg(id, rec, chk) : "材料不够，做不了"));
+      var whyC = (res && res.reason === "need_coins") ? craftBlockMsg(id, rec, { reason: "need_coins", res: res }) : (res && res.reason === "bad_recipe" ? "加工功能准备中，稍后再来～" : (chk.reason === "need_workbench" ? craftBlockMsg(id, rec, chk) : "材料不够，做不了"));
+      notify(whyC);
       return;
     }
     var isNew = !!NEW_RECIPE_IDS[id];
-    var gotStar = !!(res.firstTime && !isNew);
+    var gotStar = !isProc && !!(res.firstTime && !isNew);
     if (gotStar) S.addStars(1, "sandbox-craft");
+    var procCoin = isProc ? recipeCoinCost(rec) : 0;
+    if (isProc && procCoin > 0 && state.market) {
+      var ledNow = Array.isArray(state.market.ledger) ? state.market.ledger.length : 0;
+      if (pmBefore && ledNow === pmBefore.led && state.market.coins < pmBefore.coins) {
+        /* 后端未写加工流水时兜底补一条，保持账本与钱包同步 */
+        try {
+          if (!Array.isArray(state.market.ledger)) state.market.ledger = [];
+          state.market.seq = (Number(state.market.seq) || 0) + 1;
+          state.market.ledger.push({ id: "led_" + state.market.seq, day: (state.eco && state.eco.day != null ? state.eco.day : 0), type: "process", title: "加工 " + recipeName(rec) + " ×1", items: recipeMatsCost(rec), delta: -procCoin, balance: state.market.coins, at: nowMs() });
+          if (state.market.ledger.length > 100) state.market.ledger.splice(0, state.market.ledger.length - 100);
+        } catch (eLed) {}
+      }
+    }
     save();
     syncEntities();
     updateHud();
     updateHpHud();
+    try { updateWalletHud(); } catch (eW) {}
     var nm = recipeName(rec);
-    notify("做好了 " + recipeIcon(rec) + " " + nm + "！" + (gotStar ? "（+1⭐）" : ""));
+    notify("做好了 " + recipeIcon(rec) + " " + nm + "！" + (isProc ? (procCoin > 0 ? "（扣 " + procCoin + " 🐚）" : "") : (gotStar ? "（+1⭐）" : "")));
     if (pausedUI && sheetTab === "craft") openPack("craft");
     else updateTarget();
   }
@@ -49747,7 +52839,7 @@
     }
     try { var Cc0 = CORE(); if (Cc0 && typeof Cc0.applyOfflineEco === "function") Cc0.applyOfflineEco(state, nowMs()); } catch (eOffEco) {}
     try { var hadMkt0 = !!(state.market && typeof state.market === "object"); marketEnsure(); if (!hadMkt0 && MKT()) save(); } catch (eMkt0) {}
-    marketStallPoint = null;
+    marketStallPoint = null; giveBoxPoint = null; caravanCartPointCache = null; marketStallLevelGroups = {};
     bootSeq++;
     var seq = bootSeq;
     no3D = false;
@@ -49852,7 +52944,9 @@
     if (state && S && S.save) { try { S.save(); } catch (e0) {} }
     resetEcoUiCaches();
     try { closeMarket(true); } catch (eMktC) {}
-    marketStallPoint = null; marketStallGroup = null;
+    try { closeGive(true); } catch (eGiveC) {}
+    marketStallPoint = null; marketStallGroup = null; marketStallLevelGroups = {};
+    giveBoxPoint = null; giveBoxGroup = null; caravanCartPointCache = null; caravanCartGroup = null;
     try { closeAsk(true); } catch (eA) {}
     try { closeEcoPanel(true); } catch (eE) {}
     try { closeManualOverlay(); } catch (eMn) {}
@@ -50571,6 +53665,37 @@
     _marketGoal: function (goal) { var res = marketSetGoalNow(goal); if (mktOpen) renderMarket(); return res && res.ok !== false ? Object.assign({}, res, { progress: (function () { try { return marketSnapshotNow().goalProgress; } catch (eGp) { return null; } })() }) : res; },
     _walletInfo: function () { var m = state ? state.market : null; var c = m && m.coins != null ? Math.max(0, Number(m.coins) || 0) : 20; var w = $("sbWallet"), t = $("sbWalletTxt"); return { ok: true, coins: c, balance: c, text: t ? t.textContent : String(c), walletText: t ? t.textContent : String(c), hidden: w ? !!w.hidden : true }; },
     _marketParentSummary: function () { return marketParentSummaryNow(); },
+    _buyTownBell: function () { var p = marketTownBellPrepare(); if (!p.ok) return p; return marketConfirmNow(); },
+    _caravanInfo: function () { return caravanInfoNow(); },
+    _caravanSell: function (itemId, qty) { var r = marketCaravanSellNow(itemId, qty == null ? 1 : qty); if (mktOpen) renderMarket(); return r; },
+    _caravanBuyRare: function (itemId) { var r = marketCaravanRareNow(itemId); if (mktOpen) renderMarket(); return r; },
+    _predictionInfo: function () { return predictionInfoNow(); },
+    _makePrediction: function (itemId, guess) { var r = marketMakePredictionNow(itemId, guess); if (mktOpen) renderMarket(); return r; },
+    _resolvePredictions: function () { var r = marketResolvePredictionsNow(false); if (mktOpen) renderMarket(); return r; },
+    _repInfo: function () { return repInfoNow(); },
+    _stallLvInfo: function () { return stallUpgradeNow(); },
+    _upgradeStall: function () { var r = marketUpgradeStallNow(); if (mktOpen) renderMarket(); return r; },
+    _caravanPrepare: function (itemId, qty) { return marketCaravanPrepare(itemId, qty == null ? 1 : qty); },
+    _caravanRarePrepare: function (itemId) { return marketCaravanRarePrepare(itemId); },
+    _upgradeStallPrepare: function () { return marketUpgradePrepare(); },
+    _giveInfo: function () { return giveInfoNow(); },
+    _craftConfirmInfo: function () {
+      if (!craftConfirm) return { open: false, overlay: !!$("sbCraftConfirm") };
+      var c = craftConfirm;
+      return { open: true, overlay: !!$("sbCraftConfirm"), recipeId: c.recipeId, name: c.name, icon: c.icon, coinCost: c.coinCost, sellPrice: c.sellPrice, procNet: c.procNet, rawSellSum: c.rawSellSum, vsRaw: c.vsRaw, buySum: c.buySum, buyTotalCost: c.buyTotalCost, buyLoss: c.buyLoss, coinsNow: c.coinsNow, mats: c.mats };
+    },
+    _craftConfirm: function (ok) {
+      if (!craftConfirm) return { ok: false, reason: "no_craft_confirm" };
+      if (ok === false) { var idC0 = craftConfirm.recipeId; closeCraftConfirm(); return { ok: true, cancelled: true, recipeId: idC0 }; }
+      return confirmCraftNow();
+    },
+    _openGive: function (opts) { var okG = openGivePanel(opts); return okG ? giveInfoNow() : { ok: false, reason: "no_state" }; },
+    _give: function (payload) { var res = marketGiveNow(payload || {}); if (giveOpen) { if (res && res.ok !== false) { var c = res.card ? normalizeGiveCard(res.card, 0) : null; giveReceipt = { card: c || { icon: "💌", title: "感谢卡", text: "谢谢你的分享。" }, payload: normalizeGivePayloadForUi(payload), res: res }; renderGivePanel(); } } return res; },
+    _giveOpen: function (payload) { return givePrepareFromPayload(payload); },
+    _giveConfirm: function (ok) { if (ok === false) return giveCancelConfirm(); return giveConfirmNow(); },
+    _giveCancel: function () { return giveCancelConfirm(); },
+    _cardAlbum: function () { var g = givingInfoNowRaw(); return { cards: g.cards, count: g.count, giving: g, stats: { count: g.count, coins: g.coins } }; },
+    _closeGive: function () { closeGive(); return giveInfoNow(); },
     _closeEco: function () { closeEcoPanel(); return ecoInfoNow(); },
     _setEcoSpeed: function (n) { var ok = ecoSetSpeedNow(n); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, speed: ecoSpeedNow(), clock: ecoClockView() }; },
     _setEcoPaused: function (b) { var ok = ecoSetPausedNow(b); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, paused: ecoPausedNow(), clock: ecoClockView() }; },

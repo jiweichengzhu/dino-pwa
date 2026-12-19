@@ -532,7 +532,7 @@
     var gp = sum.goalProgress || { active: false };
     var led = (Array.isArray(sum.ledger) ? sum.ledger : []);
     var recent = (Array.isArray(sum.recentLedger) && sum.recentLedger.length) ? sum.recentLedger : led.slice(-3).reverse();
-    var typeIcon = { buy: "🛒", sell: "💰", order: "📦", income: "✨" };
+    var typeIcon = { buy: "🛒", sell: "💰", order: "📦", income: "✨", process: "🧺", craft: "🧺", give: "❤️", gift: "❤️", caravan: "🐫", upgrade: "🏪", prediction: "📈", rep: "🏅" };
     function itemsTxt(items) {
       if (!items) return "";
       if (typeof items === "string") return items;
@@ -545,9 +545,43 @@
       var d = Number(e.delta) || 0;
       return '<div class="pe-row parent-mkt-led" data-mkt-ledger-type="' + esc(String(e.type || "")) + '">' + (typeIcon[e.type] || "🧾") + " " + esc(e.title || "交易") + ' · <b>' + (d > 0 ? "+" : "") + d + ' 🐚</b> · 余额 ' + (Number(e.balance) || 0) + ' 🐚</div>';
     }).join("");
+    var repInfoV = sum.reputation || {};
+    var stallLvV = Number(sum.stallLv) || 1;
+    var giveV = sum.giving || {};
+    var predV = sum.predictions || {};
+    var cvV = sum.caravan || {};
+    var procV = sum.processed || {};
+    /* v178c：未结算预测绝不显示实际涨跌/原因/对错（即使数据里带有这些字段） */
+    var predLastV = (predV.lastResult && predV.lastResult.resolved) ? predV.lastResult : null;
+    var predWaitV = null;
+    if (!predLastV && Array.isArray(predV.history)) {
+      for (var pvi = 0; pvi < predV.history.length; pvi++) {
+        if (predV.history[pvi] && !predV.history[pvi].resolved) { predWaitV = predV.history[pvi]; break; }
+      }
+    }
+    var predRowHtml = "";
+    var waitIsNewer = !!(predWaitV && (!predLastV || (Number(predWaitV.day) || 0) >= (Number(predLastV.day) || 0)));
+    if (waitIsNewer) {
+      predRowHtml = '<div class="pe-row parent-pred-last wait" data-pred-resolved="0">最近预测：' + esc((predWaitV.icon || "📦") + " " + (predWaitV.itemName || "")) + ' · 你猜 ' + esc(predWaitV.guessLabel || predWaitV.guess || "") + ' · 等明天揭晓</div>';
+    } else if (predLastV) {
+      predRowHtml = '<div class="pe-row parent-pred-last" data-pred-resolved="1">最近预测：' + esc((predLastV.icon || "📦") + " " + (predLastV.itemName || "")) + ' · 你猜 ' + esc(predLastV.guessLabel || predLastV.guess || "") + ' / 实际 ' + esc(predLastV.actualLabel || predLastV.actualTrend || "") + ' · ' + (predLastV.correct ? "猜对" : "没猜对") + (predLastV.reason ? (" · " + esc(predLastV.reason)) : "") + '</div>';
+    }
+    var v178Html = '<div class="parent-v178-box" id="parentMarketV178">' +
+      '<div class="parent-v178-grid">' +
+        '<div class="parent-v178-cell" data-parent-market="reputation"><span>🏅 信誉徽章</span><b>' + esc(repInfoV.levelName || "新面孔") + ' · ' + (Number(repInfoV.points) || 0) + ' 点</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="stallLv"><span>🏪 摊位等级</span><b>Lv' + stallLvV + '</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="giving"><span>❤️ 给予（自愿）</span><b>' + (Number(giveV.count) || 0) + ' 次 · ' + (Number(giveV.coins) || 0) + ' 🐚' + ((Number(giveV.totalItems) || 0) > 0 ? (' · 物品 ' + Number(giveV.totalItems) + ' 份') : '') + (((Number(giveV.cardsCount) || (giveV.cards && giveV.cards.length) || 0) > 0) ? (' · ' + (Number(giveV.cardsCount) || (giveV.cards && giveV.cards.length)) + ' 张感谢卡') : '') + '</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="predictions"><span>📈 预测记录</span><b>' + (Number(predV.total) || 0) + ' 次 · 猜对 ' + (Number(predV.correct) || 0) + ' 次</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="caravan"><span>🐫 商队交易</span><b>' + (Number(cvV.trades) || 0) + ' 次 · ' + (Number(cvV.income) || 0) + ' 🐚' + ((Number(cvV.rare) || 0) > 0 ? (' · 稀有货 ' + Number(cvV.rare) + ' 件') : '') + '</b></div>' +
+        '<div class="parent-v178-cell" data-parent-market="processed"><span>🧺 加工记录</span><b>' + (Number(procV.count) || 0) + ' 次 · 花 ' + (Number(procV.spent) || 0) + ' 🐚' + ((Number(procV.soldCount) || 0) > 0 ? (' · 卖出 ' + Number(procV.soldCount) + ' 份') : '') + '</b></div>' +
+      '</div>' +
+      predRowHtml +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">给予完全自愿、无奖励；预测只用于回看思考，不给贝壳币。信誉只来自完成订单和预测猜对，不排名、不衰减、无惩罚；不评价孩子“财商”，也不催捐。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:3px">信誉解锁：5 分老熟人（商队/稀有货 + 摊位 Lv2）· 12 分好伙伴（摊位 Lv3 + 商队收购 +10%）· 24 分小镇之友（小镇纪念钟 50🐚）。</div>' +
+    '</div>';
     var cats = sum.byCategory && typeof sum.byCategory === "object" ? sum.byCategory : {};
     var catKeys = Object.keys(cats);
-    var catText = catKeys.map(function (k) { var nm = { buy: "买入", sell: "卖出", order: "订单", income: "收入" }[k] || k; return nm + " " + ((cats[k] && cats[k].count) || 0) + " 笔"; }).join(" · ");
+    var catText = catKeys.map(function (k) { var nm = { buy: "买入", sell: "卖出", order: "订单", income: "收入", process: "加工", craft: "加工", give: "给予", gift: "给予", caravan: "商队", upgrade: "摊位升级", prediction: "预测" }[k] || k; return nm + " " + ((cats[k] && cats[k].count) || 0) + " 笔"; }).join(" · ");
     return '<div class="card" id="parentMarketCard">' +
       '<div class="section-title" style="margin-top:0">' + ic("box", "🐚") + ' 营地集市（真实统计）</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">🐚 贝壳币和 ⭐ 星币完全分开：靠正向行为与真实买卖获得，不充值、不抽盲盒、不赌博、不借贷、不发星。</div>' +
@@ -565,8 +599,9 @@
       '<div class="parent-eco-events" id="parentMarketLedger">' +
         (rows || '<div class="pe-row">还没有交易记录；进入大世界的营地集市，用初始 20 贝壳币试试买卖吧。</div>') +
       '</div>' +
+      v178Html +
       (catText ? '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">品类记录：' + esc(catText) + '</div>' : "") +
-      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：这里只展示真实余额、收支、订单与账本；不排名、不比较孩子、不夸大“财商”，也不催孩子花钱。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：这里只展示真实余额、收支、订单、给予、预测与账本；不排名、不比较孩子、不夸大“财商”，也不催孩子花钱。</div>' +
     '</div>';
   }
 
