@@ -56,6 +56,7 @@
       customCard() +
       progressCard() +
       ecoLifeCard() +
+      marketParentCard() +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">' + ic("chart", "📊") + ' 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
@@ -504,6 +505,69 @@
       eventsHtml +
       '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：捕猎、竞争、繁殖、伤病与遗骸来自生态世界实时状态；幼崽会成长，死亡后留下遗骸慢慢回归自然，不血腥、不发星。</div>' +
     "</div>";
+  }
+
+  /* v177：家长面板 · 真实经济统计（🐚 贝壳币；不排名、不夸大财商、不催消费） */
+  function marketParentCard() {
+    var st = S.state || {};
+    var sum = null;
+    try {
+      if (window.Sandbox && typeof window.Sandbox._marketParentSummary === "function") sum = window.Sandbox._marketParentSummary();
+    } catch (e0) { sum = null; }
+    if (!sum || typeof sum !== "object") {
+      var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+      var MC = window.MarketCore;
+      if (sb && MC && typeof MC.ensureMarket === "function") { try { MC.ensureMarket(sb, Date.now()); } catch (e1) {} }
+      if (sb && sb.market && typeof sb.market === "object") {
+        var mm = sb.market, led = Array.isArray(mm.ledger) ? mm.ledger : [];
+        var inc = 0, exp = 0, od = 0;
+        led.forEach(function (e) { if (e && e.delta > 0) inc += e.delta; else if (e && e.delta < 0) exp += -e.delta; if (e && e.type === "order" && e.delta > 0) od++; });
+        sum = { ok: true, balance: Number(mm.coins) || 0, totalIncome: inc, totalExpense: exp, ordersDone: od, ledger: led, recentLedger: led.slice(-3).reverse(),
+          goalProgress: (function () { var g = mm.goal, has = !!(g && typeof g === "object"); if (!has) return { active: false, label: "还没设储蓄目标", current: 0, target: 0, pct: 0, done: false }; if (g.kind === "item" || g.itemId) { var owned = Number(mm.backpackLv) > 0; return { active: true, label: "存一个探险背包", current: owned ? 1 : 0, target: 1, pct: owned ? 100 : 0, done: owned }; } var t = Number(g.target || g.coins || 50) || 50, c = Number(mm.coins) || 0; return { active: true, label: "存 " + t + " 贝壳币", current: c, target: t, pct: Math.min(100, Math.round(c / t * 100)), done: c >= t }; })(),
+          byCategory: (function () { var cats = {}; led.forEach(function (e) { var k = (e && e.type) || "other"; if (!cats[k]) cats[k] = { count: 0, income: 0, expense: 0 }; cats[k].count++; if (e.delta > 0) cats[k].income += e.delta; else cats[k].expense += -e.delta; }); return cats; })()
+        };
+      }
+    }
+    if (!sum) sum = { ok: false, balance: 20, totalIncome: 0, totalExpense: 0, ordersDone: 0, ledger: [], recentLedger: [], goalProgress: { active: false, label: "还没设储蓄目标", current: 0, target: 0, pct: 0, done: false }, byCategory: {} };
+    var gp = sum.goalProgress || { active: false };
+    var led = (Array.isArray(sum.ledger) ? sum.ledger : []);
+    var recent = (Array.isArray(sum.recentLedger) && sum.recentLedger.length) ? sum.recentLedger : led.slice(-3).reverse();
+    var typeIcon = { buy: "🛒", sell: "💰", order: "📦", income: "✨" };
+    function itemsTxt(items) {
+      if (!items) return "";
+      if (typeof items === "string") return items;
+      if (Array.isArray(items)) return items.map(function (it) { if (!it) return ""; if (typeof it === "string") return it; return (it.name || it.itemId || it.id || "物品") + (it.qty != null ? "×" + it.qty : ""); }).filter(Boolean).join("、");
+      if (typeof items === "object") return Object.keys(items).map(function (k) { var v = items[k]; return k + "×" + (v && typeof v === "object" ? (v.qty != null ? v.qty : 1) : v); }).join("、");
+      return "";
+    }
+    var rows = recent.slice(0, 3).map(function (e) {
+      if (!e) return "";
+      var d = Number(e.delta) || 0;
+      return '<div class="pe-row parent-mkt-led" data-mkt-ledger-type="' + esc(String(e.type || "")) + '">' + (typeIcon[e.type] || "🧾") + " " + esc(e.title || "交易") + ' · <b>' + (d > 0 ? "+" : "") + d + ' 🐚</b> · 余额 ' + (Number(e.balance) || 0) + ' 🐚</div>';
+    }).join("");
+    var cats = sum.byCategory && typeof sum.byCategory === "object" ? sum.byCategory : {};
+    var catKeys = Object.keys(cats);
+    var catText = catKeys.map(function (k) { var nm = { buy: "买入", sell: "卖出", order: "订单", income: "收入" }[k] || k; return nm + " " + ((cats[k] && cats[k].count) || 0) + " 笔"; }).join(" · ");
+    return '<div class="card" id="parentMarketCard">' +
+      '<div class="section-title" style="margin-top:0">' + ic("box", "🐚") + ' 营地集市（真实统计）</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">🐚 贝壳币和 ⭐ 星币完全分开：靠正向行为与真实买卖获得，不充值、不抽盲盒、不赌博、不借贷、不发星。</div>' +
+      '<div class="parent-eco-kpis">' +
+        '<div class="parent-eco-kpi" data-parent-market="balance"><b>' + (Number(sum.balance) || 0) + ' 🐚</b>贝壳币余额</div>' +
+        '<div class="parent-eco-kpi" data-parent-market="income"><b>' + (Number(sum.totalIncome) || 0) + ' 🐚</b>累计收入</div>' +
+        '<div class="parent-eco-kpi" data-parent-market="expense"><b>' + (Number(sum.totalExpense) || 0) + ' 🐚</b>累计支出</div>' +
+        '<div class="parent-eco-kpi" data-parent-market="orders"><b>' + (Number(sum.ordersDone) || 0) + ' 张</b>完成订单</div>' +
+      '</div>' +
+      '<div class="parent-mkt-goal" id="parentMarketGoal">' +
+        '<div class="pmg-head"><b>🎯 储蓄目标</b>' + (gp.active && gp.done ? '<span class="sb-mkt-done">已达成</span>' : '') + '</div>' +
+        '<div class="pmg-label">' + esc(gp.active ? gp.label : "还没设储蓄目标（可在营地集市的账本里设）") + '</div>' +
+        (gp.active ? '<div class="pmg-bar"><i style="width:' + Math.max(0, Math.min(100, gp.pct || 0)) + '%"></i></div><div class="pmg-num">' + esc(String(gp.current || 0) + " / " + (gp.target || 0) + " · " + (gp.pct || 0) + "%") + '</div>' : "") +
+      '</div>' +
+      '<div class="parent-eco-events" id="parentMarketLedger">' +
+        (rows || '<div class="pe-row">还没有交易记录；进入大世界的营地集市，用初始 20 贝壳币试试买卖吧。</div>') +
+      '</div>' +
+      (catText ? '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">品类记录：' + esc(catText) + '</div>' : "") +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：这里只展示真实余额、收支、订单与账本；不排名、不比较孩子、不夸大“财商”，也不催孩子花钱。</div>' +
+    '</div>';
   }
 
   function statCell(label, value) {

@@ -30767,6 +30767,7 @@
       customCard() +
       progressCard() +
       ecoLifeCard() +
+      marketParentCard() +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">' + ic("chart", "📊") + ' 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
@@ -31215,6 +31216,69 @@
       eventsHtml +
       '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：捕猎、竞争、繁殖、伤病与遗骸来自生态世界实时状态；幼崽会成长，死亡后留下遗骸慢慢回归自然，不血腥、不发星。</div>' +
     "</div>";
+  }
+
+  /* v177：家长面板 · 真实经济统计（🐚 贝壳币；不排名、不夸大财商、不催消费） */
+  function marketParentCard() {
+    var st = S.state || {};
+    var sum = null;
+    try {
+      if (window.Sandbox && typeof window.Sandbox._marketParentSummary === "function") sum = window.Sandbox._marketParentSummary();
+    } catch (e0) { sum = null; }
+    if (!sum || typeof sum !== "object") {
+      var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+      var MC = window.MarketCore;
+      if (sb && MC && typeof MC.ensureMarket === "function") { try { MC.ensureMarket(sb, Date.now()); } catch (e1) {} }
+      if (sb && sb.market && typeof sb.market === "object") {
+        var mm = sb.market, led = Array.isArray(mm.ledger) ? mm.ledger : [];
+        var inc = 0, exp = 0, od = 0;
+        led.forEach(function (e) { if (e && e.delta > 0) inc += e.delta; else if (e && e.delta < 0) exp += -e.delta; if (e && e.type === "order" && e.delta > 0) od++; });
+        sum = { ok: true, balance: Number(mm.coins) || 0, totalIncome: inc, totalExpense: exp, ordersDone: od, ledger: led, recentLedger: led.slice(-3).reverse(),
+          goalProgress: (function () { var g = mm.goal, has = !!(g && typeof g === "object"); if (!has) return { active: false, label: "还没设储蓄目标", current: 0, target: 0, pct: 0, done: false }; if (g.kind === "item" || g.itemId) { var owned = Number(mm.backpackLv) > 0; return { active: true, label: "存一个探险背包", current: owned ? 1 : 0, target: 1, pct: owned ? 100 : 0, done: owned }; } var t = Number(g.target || g.coins || 50) || 50, c = Number(mm.coins) || 0; return { active: true, label: "存 " + t + " 贝壳币", current: c, target: t, pct: Math.min(100, Math.round(c / t * 100)), done: c >= t }; })(),
+          byCategory: (function () { var cats = {}; led.forEach(function (e) { var k = (e && e.type) || "other"; if (!cats[k]) cats[k] = { count: 0, income: 0, expense: 0 }; cats[k].count++; if (e.delta > 0) cats[k].income += e.delta; else cats[k].expense += -e.delta; }); return cats; })()
+        };
+      }
+    }
+    if (!sum) sum = { ok: false, balance: 20, totalIncome: 0, totalExpense: 0, ordersDone: 0, ledger: [], recentLedger: [], goalProgress: { active: false, label: "还没设储蓄目标", current: 0, target: 0, pct: 0, done: false }, byCategory: {} };
+    var gp = sum.goalProgress || { active: false };
+    var led = (Array.isArray(sum.ledger) ? sum.ledger : []);
+    var recent = (Array.isArray(sum.recentLedger) && sum.recentLedger.length) ? sum.recentLedger : led.slice(-3).reverse();
+    var typeIcon = { buy: "🛒", sell: "💰", order: "📦", income: "✨" };
+    function itemsTxt(items) {
+      if (!items) return "";
+      if (typeof items === "string") return items;
+      if (Array.isArray(items)) return items.map(function (it) { if (!it) return ""; if (typeof it === "string") return it; return (it.name || it.itemId || it.id || "物品") + (it.qty != null ? "×" + it.qty : ""); }).filter(Boolean).join("、");
+      if (typeof items === "object") return Object.keys(items).map(function (k) { var v = items[k]; return k + "×" + (v && typeof v === "object" ? (v.qty != null ? v.qty : 1) : v); }).join("、");
+      return "";
+    }
+    var rows = recent.slice(0, 3).map(function (e) {
+      if (!e) return "";
+      var d = Number(e.delta) || 0;
+      return '<div class="pe-row parent-mkt-led" data-mkt-ledger-type="' + esc(String(e.type || "")) + '">' + (typeIcon[e.type] || "🧾") + " " + esc(e.title || "交易") + ' · <b>' + (d > 0 ? "+" : "") + d + ' 🐚</b> · 余额 ' + (Number(e.balance) || 0) + ' 🐚</div>';
+    }).join("");
+    var cats = sum.byCategory && typeof sum.byCategory === "object" ? sum.byCategory : {};
+    var catKeys = Object.keys(cats);
+    var catText = catKeys.map(function (k) { var nm = { buy: "买入", sell: "卖出", order: "订单", income: "收入" }[k] || k; return nm + " " + ((cats[k] && cats[k].count) || 0) + " 笔"; }).join(" · ");
+    return '<div class="card" id="parentMarketCard">' +
+      '<div class="section-title" style="margin-top:0">' + ic("box", "🐚") + ' 营地集市（真实统计）</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">🐚 贝壳币和 ⭐ 星币完全分开：靠正向行为与真实买卖获得，不充值、不抽盲盒、不赌博、不借贷、不发星。</div>' +
+      '<div class="parent-eco-kpis">' +
+        '<div class="parent-eco-kpi" data-parent-market="balance"><b>' + (Number(sum.balance) || 0) + ' 🐚</b>贝壳币余额</div>' +
+        '<div class="parent-eco-kpi" data-parent-market="income"><b>' + (Number(sum.totalIncome) || 0) + ' 🐚</b>累计收入</div>' +
+        '<div class="parent-eco-kpi" data-parent-market="expense"><b>' + (Number(sum.totalExpense) || 0) + ' 🐚</b>累计支出</div>' +
+        '<div class="parent-eco-kpi" data-parent-market="orders"><b>' + (Number(sum.ordersDone) || 0) + ' 张</b>完成订单</div>' +
+      '</div>' +
+      '<div class="parent-mkt-goal" id="parentMarketGoal">' +
+        '<div class="pmg-head"><b>🎯 储蓄目标</b>' + (gp.active && gp.done ? '<span class="sb-mkt-done">已达成</span>' : '') + '</div>' +
+        '<div class="pmg-label">' + esc(gp.active ? gp.label : "还没设储蓄目标（可在营地集市的账本里设）") + '</div>' +
+        (gp.active ? '<div class="pmg-bar"><i style="width:' + Math.max(0, Math.min(100, gp.pct || 0)) + '%"></i></div><div class="pmg-num">' + esc(String(gp.current || 0) + " / " + (gp.target || 0) + " · " + (gp.pct || 0) + "%") + '</div>' : "") +
+      '</div>' +
+      '<div class="parent-eco-events" id="parentMarketLedger">' +
+        (rows || '<div class="pe-row">还没有交易记录；进入大世界的营地集市，用初始 20 贝壳币试试买卖吧。</div>') +
+      '</div>' +
+      (catText ? '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">品类记录：' + esc(catText) + '</div>' : "") +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：这里只展示真实余额、收支、订单与账本；不排名、不比较孩子、不夸大“财商”，也不催孩子花钱。</div>' +
+    '</div>';
   }
 
   function statCell(label, value) {
@@ -33474,6 +33538,7 @@
     if (typeof old.avatar === "string" && old.avatar) st.avatar = old.avatar;
     if (old.mount && typeof old.mount === "object") st.mount = { speciesId: old.mount.speciesId, mode: old.mount.mode, active: !!old.mount.active };
     if (old.eco && typeof old.eco === "object") st.eco = old.eco;
+    if (old.market && typeof old.market === "object" && !Array.isArray(old.market)) st.market = old.market;
     if (old.nodes && typeof old.nodes === "object" && !Array.isArray(old.nodes)) st.nodes = Object.assign({}, old.nodes);
     if (oldWorldOk && Array.isArray(old.wilds)) st.wilds = old.wilds;
     if (Array.isArray(old.tamed)) st.tamed = old.tamed;
@@ -33573,12 +33638,20 @@
       return { ok: false, reason: "cooldown", nodeId: n.id, type: n.type, remainingMs: Math.max(0, (st.readyAt || 0) - now), cooldownUntil: st.readyAt || 0 };
     }
 
-    var got = {}, bonus = {}, usedTool = null;
+    var got = {}, bonus = {}, backpackBonus = {}, usedTool = null;
     Object.keys(def.yields || {}).forEach(function (k) { got[k] = def.yields[k]; });
     if (def.requiresTool && hasTool(state, def.requiresTool)) usedTool = def.requiresTool;
     if (def.bonusTool && hasTool(state, def.bonusTool)) {
       usedTool = def.bonusTool;
       Object.keys(def.bonusAdd || {}).forEach(function (k) { bonus[k] = def.bonusAdd[k]; got[k] = (got[k] || 0) + def.bonusAdd[k]; });
+    }
+    /* v177：探险背包（市场一次性升级）让树/石头/莓果丛/矿脉各多 +1 基础资源；无 market 旧行为不变 */
+    if (state.market && state.market.backpackLv === 1) {
+      var bpKey = n.type === "tree" ? "wood" : (n.type === "rock" ? "stone" : (n.type === "berry" ? "berry" : (n.type === "ore" ? "ore" : "")));
+      if (bpKey) {
+        got[bpKey] = (got[bpKey] || 0) + 1;
+        backpackBonus[bpKey] = 1;
+      }
     }
     Object.keys(got).forEach(function (k) {
       if (INV_KEYS.indexOf(k) === -1) return;
@@ -33589,10 +33662,12 @@
     st.readyAt = now + def.cooldown;
     state.collected = (state.collected || 0) + 1;
     state.stats.gathered++;
-    return {
+    var gatherRes = {
       ok: true, nodeId: n.id, type: n.type, yields: got, got: got, bonus: bonus,
       tool: usedTool, cooldownUntil: st.readyAt, collected: state.collected, inv: state.inv
     };
+    if (Object.keys(backpackBonus).length) gatherRes.backpackBonus = backpackBonus;
+    return gatherRes;
   }
 
   /* ---------- 合成 ---------- */
@@ -37879,7 +37954,7 @@
     setTrackedTarget: setTrackedTarget, trackedTarget: trackedTarget,
     explorationSummary: explorationSummary, claimZoneStamp: claimZoneStamp,
     ensureEco: ensureEco, tickEco: tickEco, setEcoSpeed: setEcoSpeed, setEcoPaused: setEcoPaused,
-    ecoClock: ecoClock, applyOfflineEco: applyOfflineEco, ecoSummary: ecoSummary,
+    ecoClock: ecoClock, applyOfflineEco: applyOfflineEco, ecoSummary: ecoSummary, weatherForDay: weatherForRegion,
     plantStageOf: plantStageOf, regionPlantSummary: regionPlantSummary,
     observationTasks: observationTasks, recordObservation: recordObservation, skipObservation: skipObservation, observationSummary: observationSummary,
     nearbyHerds: nearbyHerds,
@@ -37887,6 +37962,1260 @@
     playerStats: playerStats, eatBerry: eatBerry, nearWorkbench: nearWorkbench
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : this);
+
+;
+/* ===== v177 商业/经济启蒙「🐚 贝壳币」核心交易系统 =====
+ * 纯数据与纯逻辑，无 DOM、不依赖前端；Node 侧 module.exports，浏览器侧 window.MarketCore。
+ * 与星星、大富翁金币、材料库存完全分开；只使用游戏内贝壳币，不涉及真实货币、概率掉落、信贷或计息。
+ * 对外导出：ensureMarket/priceInfo/buy/sell/deliverOrder/cancelOrder/refillOrders/
+ *           setGoal/goalProgress/forecast/earnOnce/parentMarketSummary/marketSnapshot
+ *           以及常量 ITEMS/ITEM_LIST/MATERIAL_IDS/DECOR_IDS/EARN_TABLE 等。
+ */
+(function (root) {
+  "use strict";
+
+  var MARKET_V = 1;
+  var START_COINS = 20;
+  var ORDER_SLOTS = 3;
+  var LEDGER_MAX = 100;
+  var MAX_STACK = 999;
+  var BUY_MARKUP = 1.2;
+  var SELL_MARGIN = 0.7;
+  var STALL_DISCOUNT = 0.85;
+  var STALL_DEAL_LIMIT = 3;
+  var GAME_DAY_MS = 8 * 60 * 1000;
+  var DAYS_PER_SEASON = 5;
+  var SEASON_IDS = ["spring", "summer", "autumn", "winter"];
+  var SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+  var SEASON_PROSE = { spring: "春天", summer: "夏天", autumn: "秋天", winter: "冬天" };
+  var SEASON_ICONS = { spring: "🌸", summer: "☀️", autumn: "🍂", winter: "❄️" };
+  var REGION_NAMES = {
+    forest: "森林", peak: "云顶", highland: "高地", badlands: "化石谷", grove: "萤火秘境",
+    lake: "星光湖", snow_peak: "云顶雪山", obsidian_volcano: "黑曜火山", star_archipelago: "星落群岛"
+  };
+  var REGION_ALIASES = {
+    forest: "forest", "森林": "forest", peak: "peak", "云顶": "peak", "云顶区": "peak",
+    highland: "highland", "高地": "highland", badlands: "badlands", "化石谷": "badlands",
+    grove: "grove", "萤火秘境": "grove", "萤火": "grove", lake: "lake", "星光湖": "lake", "湖区": "lake",
+    snow_peak: "snow_peak", "云顶雪山": "snow_peak", "雪山": "snow_peak", "雪峰": "snow_peak",
+    obsidian_volcano: "obsidian_volcano", "黑曜火山": "obsidian_volcano", "火山": "obsidian_volcano",
+    star_archipelago: "star_archipelago", "星落群岛": "star_archipelago", "群岛": "star_archipelago"
+  };
+  var CURRENCY = { id: "shell", name: "贝壳币", icon: "🐚", symbol: "🐚" };
+  var EARN_TABLE = { discover: 3, zoneStamp: 10, observe: 2 };
+  var EARN_TYPE_ALIAS = {
+    discover: "discover", landmark: "discover", explore: "discover",
+    zoneStamp: "zoneStamp", zonestamp: "zoneStamp", zone: "zoneStamp", stamp: "zoneStamp",
+    observe: "observe", observation: "observe"
+  };
+  var EARN_TITLES = { discover: "发现新地标", zoneStamp: "区域探索盖章", observe: "完成生态观察" };
+  var WEATHER_LABELS = { sunny: "晴朗", rain: "小雨", fog: "有雾", snow: "下雪" };
+
+  /* ---------- 商品目录 ---------- */
+  var ITEMS = {}, ITEM_LIST = [], ITEM_IDS = [], MATERIAL_IDS = [], DECOR_IDS = [], SHOP_IDS = [];
+  function defItem(id, name, icon, base, kind, opts) {
+    opts = opts || {};
+    var it = {
+      id: id, name: name, icon: icon, base: base, kind: kind,
+      buyable: opts.buyable !== false,
+      sellable: opts.sellable === true,
+      fixedPrice: opts.fixedPrice === true,
+      price: opts.price !== undefined ? Math.max(1, Math.floor(opts.price)) : null,
+      maxOwn: opts.maxOwn !== undefined ? opts.maxOwn : (kind === "material" ? MAX_STACK : 1),
+      stockBase: opts.stockBase !== undefined ? opts.stockBase : 1,
+      stockVary: opts.stockVary !== undefined ? opts.stockVary : 0,
+      unit: opts.unit || "个",
+      desc: opts.desc || ""
+    };
+    ITEMS[id] = it; ITEM_LIST.push(it); ITEM_IDS.push(id);
+    if (kind === "material") MATERIAL_IDS.push(id);
+    if (kind === "decor") DECOR_IDS.push(id);
+    if (it.buyable) SHOP_IDS.push(id);
+  }
+  defItem("wood", "木头", "🪵", 2, "material", { sellable: true, stockBase: 12, stockVary: 1, unit: "块", desc: "木头：搭房子、做木板和工具的常用材料。" });
+  defItem("stone", "石头", "🪨", 2, "material", { sellable: true, stockBase: 12, stockVary: 1, unit: "块", desc: "石头：垒墙、做石器和石镐的基础材料。" });
+  defItem("fiber", "纤维", "🧵", 2, "material", { sellable: true, stockBase: 12, stockVary: 1, unit: "捆", desc: "纤维：编绳子、做小工具和装饰的材料。" });
+  defItem("berry", "莓果", "🫐", 4, "material", { sellable: true, stockBase: 10, stockVary: 1, unit: "份", desc: "莓果：可以吃，也能当种子种在农田里，还能卖给集市。" });
+  defItem("ore", "矿石", "⛏️", 6, "material", { sellable: true, stockBase: 6, stockVary: 1, unit: "块", desc: "矿石：用石镐挖来的矿石，可以冶炼工具或卖给集市。" });
+  defItem("plank", "木板", "🪵", 8, "material", { sellable: true, stockBase: 8, stockVary: 1, unit: "块", desc: "木板：加工好的木板，镇民订单常常需要它。" });
+  defItem("backpack", "探险背包", "🎒", 28, "upgrade", { fixedPrice: true, price: 28, sellable: false, maxOwn: 1, stockBase: 1, desc: "一次性购买：采集树、石头、莓果丛、矿脉时各额外 +1 基础资源。" });
+  defItem("windchime", "小风铃", "🎐", 12, "decor", { fixedPrice: true, price: 12, sellable: false, maxOwn: 1, stockBase: 1, desc: "营地小装饰：买下后可以展示，不增加数值。" });
+  defItem("bunting", "小彩旗", "🚩", 10, "decor", { fixedPrice: true, price: 10, sellable: false, maxOwn: 1, stockBase: 1, desc: "营地小装饰：买下后可以展示，不增加数值。" });
+  defItem("flowerpot", "小花盆", "🪴", 14, "decor", { fixedPrice: true, price: 14, sellable: false, maxOwn: 1, stockBase: 1, desc: "营地小装饰：买下后可以展示，不增加数值。" });
+
+  var ITEM_ALIASES = {
+    wood: "wood", "木头": "wood", "木料": "wood", "木": "wood",
+    stone: "stone", "石头": "stone", "石": "stone",
+    fiber: "fiber", "纤维": "fiber", "藤条": "fiber",
+    berry: "berry", "莓果": "berry", "浆果": "berry", "莓": "berry",
+    ore: "ore", "矿石": "ore", "矿": "ore",
+    plank: "plank", "木板": "plank", "板材": "plank",
+    backpack: "backpack", "探险背包": "backpack", "背包": "backpack",
+    windchime: "windchime", "decor_windchime": "windchime", "wind_chime": "windchime", "风铃": "windchime", "小风铃": "windchime",
+    bunting: "bunting", "decor_bunting": "bunting", "彩旗": "bunting", "小彩旗": "bunting",
+    flowerpot: "flowerpot", "decor_flowerpot": "flowerpot", "flower_pot": "flowerpot", "花盆": "flowerpot", "小花盆": "flowerpot"
+  };
+  var NON_SELLABLE_KEYS = {
+    axe: 1, spear: 1, pickaxe: 1, hat: 1, vest: 1, boots: 1, ironhelm: 1,
+    trap_snare: 1, repel_lamp: 1, seed: 1, seeds: 1, egg: 1
+  };
+
+  /* ---------- 通用小工具 ---------- */
+  function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+  function validState(state) { return isObj(state); }
+  function fin(v) { return typeof v === "number" && isFinite(v); }
+  function isInt(v) { return fin(v) && Math.floor(v) === v; }
+  function positiveInt(v) { return isInt(v) && v > 0; }
+  function intOr(v, def, lo, hi) {
+    var n = isInt(v) ? v : def;
+    if (lo !== undefined && n < lo) n = lo;
+    if (hi !== undefined && n > hi) n = hi;
+    return n;
+  }
+  function copyObj(o) {
+    var out = {};
+    if (!isObj(o)) return out;
+    Object.keys(o).forEach(function (k) { out[k] = o[k]; });
+    return out;
+  }
+  function hash32(str) {
+    var h = 2166136261;
+    str = String(str == null ? "" : str);
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    a = (a >>> 0) || 1;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function marketSeed(state) {
+    if (state && state.seed !== undefined && state.seed !== null && state.seed !== "") {
+      var n = Number(state.seed);
+      if (isFinite(n)) return n >>> 0;
+    }
+    return 20261217;
+  }
+  function getCore() {
+    try {
+      if (typeof window !== "undefined" && window.SandboxCore) return window.SandboxCore;
+    } catch (e) {}
+    try {
+      if (typeof require === "function") return require("./sandbox-core.js");
+    } catch (e2) {}
+    return null;
+  }
+  function resolveItemId(raw) {
+    if (typeof raw !== "string") return "";
+    var s = raw.trim();
+    if (!s) return "";
+    if (ITEMS[s]) return s;
+    var low = s.toLowerCase();
+    if (ITEMS[low]) return low;
+    if (ITEM_ALIASES[low]) return ITEM_ALIASES[low];
+    if (ITEM_ALIASES[s]) return ITEM_ALIASES[s];
+    return "";
+  }
+  function resolveRegionId(raw) {
+    if (typeof raw !== "string") return "";
+    var s = raw.trim();
+    if (!s) return "";
+    if (REGION_ALIASES[s]) return REGION_ALIASES[s];
+    var low = s.toLowerCase();
+    if (REGION_ALIASES[low]) return REGION_ALIASES[low];
+    return "";
+  }
+  function resolveRegionArg(arg) {
+    if (!arg) return "";
+    if (typeof arg === "string") return resolveRegionId(arg);
+    if (isObj(arg)) return resolveRegionId(arg.regionId || arg.region || arg.regionName || "");
+    return "";
+  }
+  /* 第 5 个参数兼容旧写法（区域字符串）与新写法（{viaStall, region...}） */
+  function parseBuyOpts(arg) {
+    if (!arg) return { viaStall: false, region: "" };
+    if (typeof arg === "string") return { viaStall: false, region: resolveRegionId(arg) };
+    if (isObj(arg)) {
+      return {
+        viaStall: arg.viaStall === true,
+        region: resolveRegionArg(arg.regionId || arg.region || arg.regionName || "")
+      };
+    }
+    return { viaStall: false, region: "" };
+  }
+  function fallbackWeather(seed, regionId, day) {
+    var types = ["sunny", "rain", "fog", "snow"];
+    var h = hash32(String(seed) + "|" + regionId + "|" + day);
+    var t = types[h % types.length];
+    return { type: t, label: WEATHER_LABELS[t] || t, icon: "" };
+  }
+  function todayAndTomorrow(state, now, regionOverride) {
+    var core = getCore();
+    var day = 0;
+    if (state && isObj(state.eco) && (fin(state.eco.timeMs) || fin(state.eco.day) || fin(state.eco.seasonIndex))) {
+      var timeMs = 0;
+      if (fin(state.eco.timeMs) && (state.eco.timeMs > 0 || !fin(state.eco.day) || state.eco.day <= 0)) {
+        timeMs = Math.max(0, state.eco.timeMs);
+      } else if (fin(state.eco.day)) {
+        timeMs = Math.max(0, state.eco.day) * GAME_DAY_MS;
+      } else if (fin(state.eco.timeMs)) {
+        timeMs = Math.max(0, state.eco.timeMs);
+      }
+      day = Math.floor(timeMs / GAME_DAY_MS);
+      if (timeMs === 0 && !fin(state.eco.day) && fin(state.eco.seasonIndex) && state.eco.seasonIndex > 0) {
+        day = Math.min(SEASON_IDS.length - 1, Math.floor(state.eco.seasonIndex)) * DAYS_PER_SEASON;
+      }
+    } else if (fin(now)) {
+      day = Math.floor(Math.max(0, now) / GAME_DAY_MS);
+    }
+    if (day < 0) day = 0;
+    var seasonIndex = Math.floor(day / DAYS_PER_SEASON) % SEASON_IDS.length;
+    var seasonId = SEASON_IDS[seasonIndex];
+    var regionId = resolveRegionArg(regionOverride);
+    if (!regionId) {
+      if (state && core && typeof core.zoneOf === "function" && fin(state.px) && fin(state.pz)) {
+        try { regionId = resolveRegionId(core.zoneOf(state.px, state.pz)) || ""; } catch (e) {}
+      }
+      if (!regionId && state) regionId = resolveRegionId(state.region || state.regionId || "");
+      if (!regionId) regionId = "forest";
+    }
+    function weatherOn(d) {
+      var w = null;
+      if (state && isObj(state.eco) && isObj(state.eco.weather) && state.eco.weather[regionId] && d === day) {
+        var cur = state.eco.weather[regionId];
+        if (cur && cur.type) w = { type: cur.type, label: cur.label || WEATHER_LABELS[cur.type] || cur.type, icon: cur.icon || "" };
+      }
+      if (!w && core && typeof core.weatherForDay === "function") {
+        try {
+          var stFor = isObj(state) ? state : { seed: marketSeed(state) };
+          if (stFor.seed === undefined || stFor.seed === null) stFor = Object.assign({}, stFor, { seed: marketSeed(state) });
+          var wr = core.weatherForDay(stFor, regionId, d);
+          if (wr && wr.type) w = { type: wr.type, label: wr.label || WEATHER_LABELS[wr.type] || wr.type, icon: wr.icon || "" };
+        } catch (e) {}
+      }
+      if (!w) w = fallbackWeather(marketSeed(state), regionId, d);
+      return w;
+    }
+    var weather = weatherOn(day);
+    var nextDay = day + 1;
+    var nextSI = Math.floor(nextDay / DAYS_PER_SEASON) % SEASON_IDS.length;
+    var nextSid = SEASON_IDS[nextSI];
+    var tomorrow = {
+      day: nextDay, seasonIndex: nextSI, seasonId: nextSid, seasonName: SEASON_NAMES[nextSid],
+      seasonProse: SEASON_PROSE[nextSid], seasonIcon: SEASON_ICONS[nextSid],
+      year: Math.floor(nextDay / (DAYS_PER_SEASON * SEASON_IDS.length)) + 1,
+      weather: weatherOn(nextDay)
+    };
+    return {
+      seed: marketSeed(state), day: day, seasonIndex: seasonIndex, seasonId: seasonId,
+      seasonName: SEASON_NAMES[seasonId], seasonProse: SEASON_PROSE[seasonId], seasonIcon: SEASON_ICONS[seasonId],
+      year: Math.floor(day / (DAYS_PER_SEASON * SEASON_IDS.length)) + 1,
+      regionId: regionId, regionName: REGION_NAMES[regionId] || regionId,
+      weather: weather, tomorrow: tomorrow
+    };
+  }
+
+  /* ---------- 定价 ---------- */
+  function seasonModInfo(itemId, ctx) {
+    var it = ITEMS[itemId];
+    if (!it || it.fixedPrice) return { mod: 1, parts: [] };
+    var mod = 1, parts = [];
+    if (itemId === "berry" && (ctx.seasonId === "summer" || ctx.seasonId === "autumn")) {
+      mod *= 0.8;
+      parts.push((ctx.seasonId === "summer" ? "夏天" : "秋天") + "莓果便宜一些（×0.8）");
+    }
+    if (ctx.seasonId === "winter" && (itemId === "wood" || itemId === "fiber")) {
+      mod *= 1.15;
+      parts.push("冬天" + it.name + "更贵（×1.15）");
+    }
+    if (ctx.regionId === "snow_peak" && itemId === "wood") {
+      mod *= 1.10;
+      parts.push("雪峰木头更贵（×1.10）");
+    }
+    return { mod: Math.round(mod * 10000) / 10000, parts: parts };
+  }
+  function unitPrices(itemId, ctx) {
+    var it = ITEMS[itemId];
+    if (!it) return null;
+    if (it.fixedPrice) {
+      return { base: it.base, mod: 1, buy: it.price, sell: 0, sellable: false, reason: "一次性商品，价格固定" };
+    }
+    var mi = seasonModInfo(itemId, ctx);
+    var buy = Math.ceil(it.base * BUY_MARKUP * mi.mod - 1e-12);
+    var sell = Math.max(1, Math.floor(it.base * SELL_MARGIN * mi.mod + 1e-12));
+    if (buy <= sell) buy = sell + 1;
+    var reason = mi.parts.length ? mi.parts.join("；") : "今天价格平稳";
+    return { base: it.base, mod: mi.mod, buy: buy, sell: sell, sellable: true, reason: reason };
+  }
+  /* 营地摊位每日特价：按 base×1.2×mod×0.85 上取整；若与正常买入价相同则至少便宜 1 币，保证特价真实可见 */
+  function stallPriceFor(itemId, ctx) {
+    var it = ITEMS[itemId];
+    var up = unitPrices(itemId, ctx);
+    var raw = Math.ceil(it.base * BUY_MARKUP * up.mod * STALL_DISCOUNT - 1e-12);
+    var deal = raw;
+    if (deal >= up.buy) deal = up.buy - 1;
+    if (deal < 1) deal = 1;
+    return { basePrice: up.buy, dealPrice: deal, mod: up.mod };
+  }
+  function stallDealFor(ctx) {
+    var rng = mulberry32(hash32(String(ctx.seed) + "|stall|" + ctx.day) || 1);
+    var itemId = MATERIAL_IDS[Math.floor(rng() * MATERIAL_IDS.length) % MATERIAL_IDS.length];
+    var it = ITEMS[itemId];
+    var sp = stallPriceFor(itemId, ctx);
+    return {
+      itemId: itemId, name: it.name, icon: it.icon, base: it.base, unit: it.unit,
+      basePrice: sp.basePrice, dealPrice: sp.dealPrice, discount: STALL_DISCOUNT,
+      limit: STALL_DEAL_LIMIT, left: STALL_DEAL_LIMIT, day: ctx.day
+    };
+  }
+  function ensureStallDeal(m, ctx) {
+    var sd = m.stallDeal;
+    var valid = isObj(sd) && sd.day === ctx.day && MATERIAL_IDS.indexOf(sd.itemId) !== -1;
+    if (!valid) {
+      sd = stallDealFor(ctx);
+      m.stallDeal = sd;
+    } else {
+      var it = ITEMS[sd.itemId];
+      var sp = stallPriceFor(sd.itemId, ctx);
+      sd.name = it.name; sd.icon = it.icon; sd.base = it.base; sd.unit = it.unit;
+      sd.basePrice = sp.basePrice; sd.dealPrice = sp.dealPrice; sd.discount = STALL_DISCOUNT;
+      sd.limit = STALL_DEAL_LIMIT; sd.day = ctx.day;
+      var rawLeft = fin(sd.left) ? Math.floor(sd.left) : (fin(m.dealLeft) ? Math.floor(m.dealLeft) : STALL_DEAL_LIMIT);
+      sd.left = Math.max(0, Math.min(STALL_DEAL_LIMIT, rawLeft));
+    }
+    m.dealLeft = sd.left;
+    m.dealDay = sd.day;
+    return sd;
+  }
+  /* 订单诚实成本字段：当前正常买入价/卖出价与利润文案（可正可负，不再宣称不会亏本） */
+  function orderProfitFields(itemId, qty, reward, ctx) {
+    var up = unitPrices(itemId, ctx) || { buy: 0, sell: 0 };
+    var buyCost = up.buy * qty;
+    var sellValue = up.sell * qty;
+    var selfProfit = reward;
+    var buyProfit = reward - buyCost;
+    var profitHint;
+    if (buyProfit >= 0) {
+      profitHint = "自己采来交净赚 " + selfProfit + " 🐚；在集市买齐要 " + buyCost + " 🐚，买来交还能赚 " + buyProfit + " 🐚";
+    } else {
+      profitHint = "自己采来交净赚 " + selfProfit + " 🐚；在集市买齐要 " + buyCost + " 🐚，买来交会多花 " + (-buyProfit) + " 🐚——自己采/种的更划算";
+    }
+    return {
+      buyCost: buyCost, sellValue: sellValue, selfProfit: selfProfit, buyProfit: buyProfit,
+      profitHint: profitHint, unitBuy: up.buy, unitSell: up.sell
+    };
+  }
+  function applyOrderProfit(o, ctx) {
+    var f = orderProfitFields(o.itemId, o.qty, o.reward, ctx);
+    o.buyCost = f.buyCost; o.sellValue = f.sellValue; o.selfProfit = f.selfProfit;
+    o.buyProfit = f.buyProfit; o.profitHint = f.profitHint;
+    o.unitBuy = f.unitBuy; o.unitSell = f.unitSell;
+    return o;
+  }
+  function decorateOrderCopy(o, ctx) {
+    if (!isObj(o)) return null;
+    var out = copyObj(o);
+    return applyOrderProfit(out, ctx);
+  }
+
+  /* ---------- 库存 / 订单 / 账本 / 总计 ---------- */
+  function stockForDay(seed, day) {
+    var rng = mulberry32(hash32(String(seed) + "|stock|" + day) || 1);
+    var out = {};
+    ITEM_LIST.forEach(function (it) {
+      if (it.stockVary > 0) {
+        var span = it.stockVary * 2 + 1;
+        out[it.id] = Math.max(1, it.stockBase + Math.floor(rng() * span) - it.stockVary);
+      } else {
+        out[it.id] = it.stockBase;
+      }
+    });
+    return out;
+  }
+  function stockComplete(stock) {
+    if (!isObj(stock)) return false;
+    for (var i = 0; i < ITEM_IDS.length; i++) {
+      var id = ITEM_IDS[i];
+      if (!fin(stock[id]) || stock[id] < 0) return false;
+    }
+    return true;
+  }
+  function stockOf(m, id) {
+    if (!m || !isObj(m.stock)) return 0;
+    return fin(m.stock[id]) ? Math.max(0, Math.floor(m.stock[id])) : 0;
+  }
+  function emptyTotals() {
+    return {
+      income: 0, spend: 0, earned: 0, orderIncome: 0, sellIncome: 0, buySpend: 0,
+      ordersDone: 0, ordersCancelled: 0,
+      counts: { buy: 0, sell: 0, order: 0, income: 0 },
+      items: {}
+    };
+  }
+  function itemStatOf(m, id) {
+    if (!isObj(m.totals.items)) m.totals.items = {};
+    if (!isObj(m.totals.items[id])) {
+      m.totals.items[id] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
+    }
+    return m.totals.items[id];
+  }
+  function replayLedgerTotals(m) {
+    var t = emptyTotals();
+    (m.ledger || []).forEach(function (e) {
+      if (!isObj(e)) return;
+      var delta = fin(e.delta) ? Math.floor(e.delta) : 0;
+      var items = isObj(e.items) ? e.items : {};
+      var keys = Object.keys(items);
+      if (e.type === "buy") {
+        t.spend += -delta; t.buySpend += -delta; t.counts.buy++;
+        keys.forEach(function (k) {
+          if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
+          t.items[k].bought += Math.max(0, Math.floor(Number(items[k]) || 0));
+          t.items[k].buySpend += -delta;
+        });
+      } else if (e.type === "sell") {
+        t.income += delta; t.sellIncome += delta; t.counts.sell++;
+        keys.forEach(function (k) {
+          if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
+          t.items[k].sold += Math.max(0, Math.floor(Number(items[k]) || 0));
+          t.items[k].sellIncome += delta;
+        });
+      } else if (e.type === "order") {
+        t.income += delta; t.orderIncome += delta; t.ordersDone++; t.counts.order++;
+        keys.forEach(function (k) {
+          if (!t.items[k]) t.items[k] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
+          t.items[k].ordered += Math.max(0, Math.floor(Number(items[k]) || 0));
+          t.items[k].orderIncome += delta;
+        });
+      } else if (e.type === "income") {
+        t.income += delta; t.earned += delta; t.counts.income++;
+      }
+    });
+    m.totals = t;
+  }
+  function normalizeTotals(m) {
+    var t = m.totals;
+    if (!isObj(t)) { replayLedgerTotals(m); return; }
+    var out = emptyTotals();
+    out.income = Math.max(0, intOr(t.income, 0));
+    out.spend = Math.max(0, intOr(t.spend, 0));
+    out.earned = Math.max(0, intOr(t.earned, 0));
+    out.orderIncome = Math.max(0, intOr(t.orderIncome, 0));
+    out.sellIncome = Math.max(0, intOr(t.sellIncome, 0));
+    out.buySpend = Math.max(0, intOr(t.buySpend, 0));
+    out.ordersDone = Math.max(0, intOr(t.ordersDone, 0));
+    out.ordersCancelled = Math.max(0, intOr(t.ordersCancelled, 0));
+    if (isObj(t.counts)) {
+      out.counts.buy = Math.max(0, intOr(t.counts.buy, 0));
+      out.counts.sell = Math.max(0, intOr(t.counts.sell, 0));
+      out.counts.order = Math.max(0, intOr(t.counts.order, 0));
+      out.counts.income = Math.max(0, intOr(t.counts.income, 0));
+    }
+    if (isObj(t.items)) {
+      Object.keys(t.items).forEach(function (k) {
+        var it = t.items[k];
+        if (!isObj(it)) return;
+        out.items[k] = {
+          bought: Math.max(0, intOr(it.bought, 0)), sold: Math.max(0, intOr(it.sold, 0)), ordered: Math.max(0, intOr(it.ordered, 0)),
+          buySpend: Math.max(0, intOr(it.buySpend, 0)), sellIncome: Math.max(0, intOr(it.sellIncome, 0)), orderIncome: Math.max(0, intOr(it.orderIncome, 0))
+        };
+      });
+    }
+    m.totals = out;
+  }
+  function addBuyTotals(m, id, qty, total) {
+    m.totals.spend += total; m.totals.buySpend += total; m.totals.counts.buy++;
+    var st = itemStatOf(m, id); st.bought += qty; st.buySpend += total;
+  }
+  function addSellTotals(m, id, qty, total) {
+    m.totals.income += total; m.totals.sellIncome += total; m.totals.counts.sell++;
+    var st = itemStatOf(m, id); st.sold += qty; st.sellIncome += total;
+  }
+  function addOrderTotals(m, id, qty, total) {
+    m.totals.income += total; m.totals.orderIncome += total; m.totals.ordersDone++; m.totals.counts.order++;
+    var st = itemStatOf(m, id); st.ordered += qty; st.orderIncome += total;
+  }
+  function addEarnTotals(m, amount) {
+    m.totals.income += amount; m.totals.earned += amount; m.totals.counts.income++;
+  }
+  function copyTotals(m) {
+    var out = emptyTotals();
+    out.income = m.totals.income; out.spend = m.totals.spend; out.earned = m.totals.earned;
+    out.orderIncome = m.totals.orderIncome; out.sellIncome = m.totals.sellIncome; out.buySpend = m.totals.buySpend;
+    out.ordersDone = m.totals.ordersDone; out.ordersCancelled = m.totals.ordersCancelled;
+    out.counts = copyObj(m.totals.counts);
+    out.items = {};
+    Object.keys(m.totals.items || {}).forEach(function (k) { out.items[k] = copyObj(m.totals.items[k]); });
+    return out;
+  }
+  function copyDealFields(src, dst) {
+    if (!isObj(src) || !isObj(dst)) return dst;
+    if (fin(src.unitPrice)) dst.unitPrice = Math.max(0, Math.floor(src.unitPrice));
+    if (fin(src.originalUnit)) dst.originalUnit = Math.max(0, Math.floor(src.originalUnit));
+    if (fin(src.saved)) dst.saved = Math.max(0, Math.floor(src.saved));
+    if (typeof src.viaStall === "boolean") dst.viaStall = src.viaStall;
+    if (typeof src.dealApplied === "boolean") dst.dealApplied = src.dealApplied;
+    return dst;
+  }
+  function normalizeLedgerEntry(e, idx) {
+    if (!isObj(e)) return null;
+    var type = ["buy", "sell", "order", "income"].indexOf(e.type) !== -1 ? e.type : null;
+    if (!type) return null;
+    var delta = fin(e.delta) ? Math.floor(e.delta) : null;
+    if (delta === null) return null;
+    var out = {
+      id: (typeof e.id === "string" && e.id) ? e.id : "led_legacy_" + (idx + 1),
+      day: Math.max(0, intOr(e.day, 0)),
+      type: type,
+      title: typeof e.title === "string" ? e.title.slice(0, 120) : "",
+      items: isObj(e.items) ? copyObj(e.items) : {},
+      delta: delta,
+      balance: Math.max(0, intOr(e.balance, 0)),
+      at: fin(e.at) ? Math.floor(e.at) : 0
+    };
+    if (type === "buy") copyDealFields(e, out);
+    return out;
+  }
+  function makeLedgerEntry(state, m, type, title, items, delta, balance, now, day, extra) {
+    m.seq = (isInt(m.seq) && m.seq >= 0 ? m.seq : 0) + 1;
+    var entry = {
+      id: "led_" + m.seq,
+      day: fin(day) ? Math.floor(day) : 0,
+      type: type,
+      title: String(title == null ? "" : title).slice(0, 120),
+      items: isObj(items) ? items : {},
+      delta: Math.floor(delta),
+      balance: Math.max(0, Math.floor(balance)),
+      at: fin(now) ? Math.floor(now) : Date.now()
+    };
+    if (type === "buy" && isObj(extra)) copyDealFields(extra, entry);
+    m.ledger.push(entry);
+    if (m.ledger.length > LEDGER_MAX) m.ledger.splice(0, m.ledger.length - LEDGER_MAX);
+    return entry;
+  }
+  function itemsObj(id, qty) { var o = {}; o[id] = qty; return o; }
+  function copyEntry(e) {
+    if (!isObj(e)) return null;
+    var out = { id: e.id, day: e.day, type: e.type, title: e.title, items: copyObj(e.items), delta: e.delta, balance: e.balance, at: e.at };
+    if (e.type === "buy") copyDealFields(e, out);
+    return out;
+  }
+  function copyGoal(g) {
+    if (!isObj(g)) return null;
+    if (g.kind === "coins") return { kind: "coins", target: g.target };
+    if (g.kind === "item") return { kind: "item", itemId: g.itemId };
+    return null;
+  }
+  function normalizeGoalStored(goal) {
+    if (!isObj(goal)) return null;
+    if (goal.kind === "coins") {
+      var t = goal.target;
+      if (!positiveInt(t)) return null;
+      return { kind: "coins", target: t };
+    }
+    if (goal.kind === "item") {
+      var id = resolveItemId(goal.itemId || goal.item || "");
+      if (!id || !ITEMS[id]) return null;
+      return { kind: "item", itemId: id };
+    }
+    return null;
+  }
+  function heldMaterial(state, m, id) {
+    if (m && ITEMS[id] && ITEMS[id].kind === "upgrade") return m.backpackLv >= 1 ? 1 : 0;
+    if (m && ITEMS[id] && ITEMS[id].kind === "decor") return (m.decor && m.decor[id]) ? 1 : 0;
+    if (!state || !isObj(state.inv)) return 0;
+    return fin(state.inv[id]) ? Math.max(0, Math.floor(state.inv[id])) : 0;
+  }
+  function heldOf(state, m, id) {
+    var it = ITEMS[id];
+    if (!it) return 0;
+    if (it.kind === "upgrade") return m.backpackLv >= 1 ? 1 : 0;
+    if (it.kind === "decor") return (m.decor && m.decor[id]) ? 1 : 0;
+    if (!state || !isObj(state.inv)) return 0;
+    return fin(state.inv[id]) ? Math.max(0, Math.floor(state.inv[id])) : 0;
+  }
+
+  var ORDER_REQUESTERS = [
+    { name: "阿木爷爷", icon: "👴", lines: {
+      wood: ["修篱笆", "做小木凳"], stone: ["垒花坛", "垫桌脚"], fiber: ["编草绳", "扎扫帚"],
+      berry: ["熬果酱", "做野果干"], ore: ["打小铁锤", "磨小刀"], plank: ["修桥", "钉木牌"] } },
+    { name: "麦芽阿姨", icon: "👩", lines: {
+      wood: ["搭晾衣架", "做小货架"], stone: ["压腌菜石", "垒小灶台"], fiber: ["织小毯子", "编草篮"],
+      berry: ["做莓果酱", "烤莓果派"], ore: ["磨小刀", "做小铃铛"], plank: ["做小货架", "修窗框"] } },
+    { name: "石头叔", icon: "🧑‍🌾", lines: {
+      wood: ["做推车把", "竖木桩"], stone: ["垒石灶", "铺小路"], fiber: ["扎扫帚", "编草垫"],
+      berry: ["做野果干", "酿果饮"], ore: ["炼小铁钉", "做门轴"], plank: ["修仓门", "铺木板桥"] } },
+    { name: "小满", icon: "🧒", lines: {
+      wood: ["做小木剑", "搭小木架"], stone: ["画石头画", "搭小石塔"], fiber: ["做风筝线", "编小蝴蝶"],
+      berry: ["喂小恐龙", "做莓果串"], ore: ["收亮石头", "做小矿石瓶"], plank: ["搭树屋", "做小木牌"] } }
+  ];
+  function normalizeOrder(o) {
+    if (!isObj(o)) return null;
+    var itemId = resolveItemId(o.itemId || o.item || "");
+    if (MATERIAL_IDS.indexOf(itemId) === -1) return null;
+    if (!positiveInt(o.qty) || !positiveInt(o.reward)) return null;
+    var id = (typeof o.id === "string" && o.id.trim()) ? o.id.trim() : "";
+    if (!id) return null;
+    var it = ITEMS[itemId];
+    var out = copyObj(o);
+    out.id = id; out.itemId = itemId; out.itemName = it.name; out.itemIcon = it.icon;
+    out.qty = Math.floor(o.qty); out.reward = Math.floor(o.reward);
+    out.requester = typeof o.requester === "string" && o.requester ? o.requester : (typeof o.requesterName === "string" && o.requesterName ? o.requesterName : "镇民");
+    out.requesterName = out.requester;
+    out.story = typeof o.story === "string" ? o.story : "";
+    out.title = typeof o.title === "string" && o.title ? o.title : ("帮" + out.requester + out.story);
+    out.desc = typeof o.desc === "string" ? o.desc : (out.requester + "：要 " + out.qty + " " + it.unit + it.name + out.story + " → " + out.reward + " 币");
+    return out;
+  }
+  function copyOrder(o) {
+    if (!isObj(o)) return null;
+    var out = copyObj(o);
+    return out;
+  }
+  function makeOrder(state, ctx, now) {
+    var m = state.market;
+    m.orderSeq = (isInt(m.orderSeq) && m.orderSeq >= 0 ? m.orderSeq : 0) + 1;
+    var rng = mulberry32(hash32(ctx.seed + "|order|" + ctx.day + "|" + m.orderSeq) || 1);
+    var itemId = MATERIAL_IDS[Math.floor(rng() * MATERIAL_IDS.length) % MATERIAL_IDS.length];
+    var qty = 1 + Math.floor(rng() * 5);
+    var req = ORDER_REQUESTERS[Math.floor(rng() * ORDER_REQUESTERS.length) % ORDER_REQUESTERS.length];
+    var lines = req.lines[itemId] && req.lines[itemId].length ? req.lines[itemId] : ["帮个忙"];
+    var story = lines[Math.floor(rng() * lines.length) % lines.length];
+    var it = ITEMS[itemId];
+    var up = unitPrices(itemId, ctx);
+    var bonus = 4 + Math.floor(rng() * 5);
+    var reward = Math.ceil(up.sell * qty) + bonus;
+    if (reward <= up.sell * qty) reward = up.sell * qty + 1;
+    var seq = m.orderSeq;
+    var order = {
+      id: "order_" + seq, seq: seq, day: ctx.day, createdAtDay: ctx.day,
+      requester: req.name, requesterName: req.name, requesterIcon: req.icon,
+      story: story, title: "帮" + req.name + story,
+      itemId: itemId, itemName: it.name, itemIcon: it.icon, unit: it.unit,
+      qty: qty, reward: reward, bonus: bonus,
+      desc: req.name + "：要 " + qty + " " + it.unit + it.name + story + " → " + reward + " 币"
+    };
+    return applyOrderProfit(order, ctx);
+  }
+  function fillOrdersInternal(state, ctx, now) {
+    var m = state.market;
+    var seen = {}, kept = [];
+    (Array.isArray(m.orders) ? m.orders : []).forEach(function (o) {
+      var no = normalizeOrder(o);
+      if (no && !seen[no.id]) { seen[no.id] = 1; kept.push(no); }
+    });
+    m.orders = kept.slice(0, ORDER_SLOTS);
+    var added = [], guard = 0;
+    while (m.orders.length < ORDER_SLOTS && guard < ORDER_SLOTS * 2) {
+      guard++;
+      var o = makeOrder(state, ctx, now);
+      if (!o || seen[o.id]) continue;
+      seen[o.id] = 1;
+      m.orders.push(o);
+      added.push(o);
+    }
+    return added;
+  }
+
+  /* ---------- 市场初始化 / 归一 ---------- */
+  function ensureMarket(state, now) {
+    if (!validState(state)) return null;
+    var fresh = false;
+    var m = state.market;
+    if (!isObj(m)) { m = {}; state.market = m; fresh = true; }
+    m.v = MARKET_V;
+    if (!fin(m.coins)) m.coins = START_COINS;
+    else m.coins = Math.max(0, Math.floor(m.coins));
+    if (!Array.isArray(m.ledger)) m.ledger = [];
+    var ledger = [];
+    m.ledger.forEach(function (e, idx) { var ne = normalizeLedgerEntry(e, idx); if (ne) ledger.push(ne); });
+    m.ledger = ledger.slice(-LEDGER_MAX);
+    if (!isObj(m.earned) || Array.isArray(m.earned)) m.earned = {};
+    if (!isObj(m.decor) || Array.isArray(m.decor)) m.decor = {};
+    var cleanDecor = {}, seenDecor = {};
+    Object.keys(m.decor).forEach(function (k) {
+      if (!m.decor[k]) return;
+      var id = resolveItemId(k) || k;
+      if (ITEMS[id] && ITEMS[id].kind === "decor" && !seenDecor[id]) { seenDecor[id] = 1; cleanDecor[id] = true; }
+    });
+    m.decor = cleanDecor;
+    m.backpackLv = m.backpackLv >= 1 ? 1 : 0;
+    if (!isInt(m.seq) || m.seq < 0) m.seq = 0;
+    if (!isInt(m.orderSeq) || m.orderSeq < 0) m.orderSeq = 0;
+    /* 旧账本里的流水 id / 序号尽量不冲突 */
+    m.ledger.forEach(function (e) {
+      var mm = /^led_(\d+)$/.exec(e.id || "");
+      if (mm) m.seq = Math.max(m.seq, parseInt(mm[1], 10));
+    });
+    normalizeTotals(m);
+    var g = normalizeGoalStored(m.goal);
+    m.goal = g;
+    if (!Array.isArray(m.orders)) m.orders = [];
+    var ctx = todayAndTomorrow(state, now, null);
+    if (!isInt(m.stockDay)) m.stockDay = -1;
+    if (m.stockDay !== ctx.day || !stockComplete(m.stock)) {
+      m.stock = stockForDay(ctx.seed, ctx.day);
+      m.stockDay = ctx.day;
+    } else {
+      ITEM_IDS.forEach(function (id) { m.stock[id] = Math.max(0, intOr(m.stock[id], 0)); });
+    }
+    ensureStallDeal(m, ctx);
+    fillOrdersInternal(state, ctx, now);
+    m.orders.forEach(function (o) { if (isObj(o)) applyOrderProfit(o, ctx); });
+    return m;
+  }
+
+  /* ---------- 价格表 ---------- */
+  function buildPriceInfo(state, m, ctx) {
+    var out = {};
+    ITEM_LIST.forEach(function (it) {
+      var up = unitPrices(it.id, ctx);
+      var held = heldOf(state, m, it.id);
+      var owned = held > 0;
+      var stock = stockOf(m, it.id);
+      var buy = up.buy, sell = up.sell;
+      var canBuy = false, buyBlock = "";
+      if (!it.buyable) buyBlock = "不可购买";
+      else if (it.kind !== "material" && owned) buyBlock = "已拥有";
+      else if (it.kind === "material" && held >= it.maxOwn) buyBlock = "已达拥有上限";
+      else if (stock < 1) buyBlock = "今日售罄";
+      else if (m.coins < buy) buyBlock = "贝壳币不够";
+      else canBuy = true;
+      var canSell = !!it.sellable && held > 0;
+      var sellBlock = !it.sellable ? "不可卖回" : (held < 1 ? "没有可卖的材料" : "");
+      out[it.id] = {
+        id: it.id, name: it.name, icon: it.icon, base: it.base, kind: it.kind, unit: it.unit,
+        desc: it.desc, mod: up.mod, buy: buy, sell: sell, reason: up.reason, priceReason: up.reason,
+        stock: stock, held: held, owned: owned, maxOwn: it.maxOwn,
+        buyable: !!it.buyable, sellable: !!it.sellable,
+        canBuy: canBuy, canSell: canSell,
+        buyBlock: buyBlock, buyDisabledReason: buyBlock, sellBlock: sellBlock
+      };
+    });
+    Object.keys(ITEM_ALIASES).forEach(function (alias) {
+      var canon = ITEM_ALIASES[alias];
+      if (out[alias] === undefined && out[canon]) {
+        try { Object.defineProperty(out, alias, { value: out[canon], enumerable: false, configurable: true }); } catch (e) {}
+      }
+    });
+    return out;
+  }
+  function priceInfo(state, now, region) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var ctx = todayAndTomorrow(state, now, region);
+    return buildPriceInfo(state, m, ctx);
+  }
+
+  /* ---------- 买入 / 卖出 ---------- */
+  function buy(state, itemId, qty, now, optsOrRegion) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    var opts = parseBuyOpts(optsOrRegion);
+    var viaStall = opts.viaStall === true;
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0, viaStall: viaStall };
+    var id = resolveItemId(itemId);
+    if (!id) return { ok: false, reason: "bad_item", itemId: itemId, receipt: null, balance: baseBalance, viaStall: viaStall };
+    if (!positiveInt(qty)) return { ok: false, reason: "bad_qty", itemId: id, qty: qty, receipt: null, balance: baseBalance, viaStall: viaStall };
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0, viaStall: viaStall };
+    var ctx = todayAndTomorrow(state, now, opts.region || null);
+    var it = ITEMS[id];
+    var up = unitPrices(id, ctx);
+    var before = m.coins;
+    if (!it.buyable) return { ok: false, reason: "not_buyable", itemId: id, receipt: null, balance: before, viaStall: viaStall };
+    var owned = heldOf(state, m, id) > 0;
+    if (it.kind !== "material") {
+      if (owned) return { ok: false, reason: "already_owned", itemId: id, receipt: null, balance: before, viaStall: viaStall };
+    } else {
+      var curHeld = heldOf(state, m, id);
+      if (curHeld + qty > it.maxOwn) return { ok: false, reason: "max_owned", itemId: id, held: curHeld, maxOwn: it.maxOwn, receipt: null, balance: before, viaStall: viaStall };
+    }
+    var stock = stockOf(m, id);
+    if (stock < qty) return { ok: false, reason: "out_of_stock", itemId: id, stock: stock, shortage: qty - stock, receipt: null, balance: before, viaStall: viaStall };
+    var sd = m.stallDeal;
+    if (!isObj(sd) || sd.day !== ctx.day) sd = ensureStallDeal(m, ctx);
+    /* 特价只在“从摊位买 + 是今日特价商品 + 数量不超过剩余特价额度”时生效；超量则整单按正常价且不扣特价额度 */
+    var dealEligible = viaStall && isObj(sd) && sd.day === ctx.day && sd.itemId === id && it.kind === "material" && sd.left > 0 && qty <= sd.left;
+    var unitPrice = dealEligible ? sd.dealPrice : up.buy;
+    var total = unitPrice * qty;
+    if (before < total) {
+      return {
+        ok: false, reason: "not_enough_coins", itemId: id, total: total, shortage: total - before,
+        viaStall: viaStall, dealApplied: false, unitPrice: unitPrice, receipt: null, balance: before
+      };
+    }
+    /* 成交 */
+    m.stock[id] = stock - qty;
+    m.coins = before - total;
+    if (it.kind === "material") {
+      if (!isObj(state.inv)) state.inv = {};
+      state.inv[id] = heldOf(state, m, id) + qty;
+    } else if (it.kind === "upgrade") {
+      m.backpackLv = 1;
+    } else if (it.kind === "decor") {
+      m.decor[id] = true;
+    }
+    if (dealEligible) {
+      sd.left = Math.max(0, sd.left - qty);
+      m.dealLeft = sd.left;
+    }
+    addBuyTotals(m, id, qty, total);
+    var originalUnit = up.buy;
+    var saved = (originalUnit - unitPrice) * qty;
+    var dealInfo = { unitPrice: unitPrice, originalUnit: originalUnit, saved: saved, viaStall: viaStall, dealApplied: dealEligible };
+    var ledgerTitle = "买入 " + it.name + " ×" + qty + (dealEligible ? "（营地摊位特价）" : "");
+    var entry = makeLedgerEntry(state, m, "buy", ledgerTitle, itemsObj(id, qty), -total, m.coins, now, ctx.day, dealInfo);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var priceReason = dealEligible
+      ? "营地摊位今日特价：原价 " + originalUnit + " 🐚 → 特价 " + unitPrice + " 🐚"
+      : up.reason;
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "buy", itemId: id, itemName: it.name, qty: qty, items: itemsObj(id, qty),
+      total: total, unitPrice: unitPrice, originalUnit: originalUnit,
+      viaStall: viaStall, dealApplied: dealEligible, saved: saved,
+      balanceBefore: before, balanceAfter: m.coins,
+      entry: entry, day: ctx.day, at: at, priceReason: priceReason
+    };
+    return {
+      ok: true, receipt: receipt, balance: m.coins, itemId: id, qty: qty, total: total,
+      unitPrice: unitPrice, originalUnit: originalUnit, viaStall: viaStall, dealApplied: dealEligible, saved: saved,
+      dealLeft: m.stallDeal.left, entry: entry
+    };
+  }
+  function sell(state, itemId, qty, now, region) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var rawKey = typeof itemId === "string" ? itemId.trim().toLowerCase() : "";
+    var id = resolveItemId(itemId);
+    if (!id) {
+      if (NON_SELLABLE_KEYS[rawKey]) return { ok: false, reason: "not_sellable", itemId: rawKey, receipt: null, balance: baseBalance };
+      return { ok: false, reason: "bad_item", itemId: itemId, receipt: null, balance: baseBalance };
+    }
+    if (!positiveInt(qty)) return { ok: false, reason: "bad_qty", itemId: id, qty: qty, receipt: null, balance: baseBalance };
+    var it = ITEMS[id];
+    if (!it.sellable) return { ok: false, reason: "not_sellable", itemId: id, receipt: null, balance: baseBalance };
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var ctx = todayAndTomorrow(state, now, region);
+    var up = unitPrices(id, ctx);
+    var have = heldOf(state, m, id);
+    if (have < qty) return { ok: false, reason: "not_enough_items", itemId: id, have: have, need: qty, shortage: qty - have, receipt: null, balance: m.coins };
+    var before = m.coins;
+    var total = up.sell * qty;
+    state.inv[id] = have - qty;
+    m.coins = before + total;
+    addSellTotals(m, id, qty, total);
+    var entry = makeLedgerEntry(state, m, "sell", "卖出 " + it.name + " ×" + qty, itemsObj(id, qty), total, m.coins, now, ctx.day);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "sell", itemId: id, itemName: it.name, qty: qty, items: itemsObj(id, qty),
+      total: total, unitPrice: up.sell, balanceBefore: before, balanceAfter: m.coins,
+      entry: entry, day: ctx.day, at: at, priceReason: up.reason
+    };
+    return { ok: true, receipt: receipt, balance: m.coins, itemId: id, qty: qty, total: total, entry: entry };
+  }
+
+  /* ---------- 镇民订单 ---------- */
+  function deliverOrder(state, orderId, now, region) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    if (typeof orderId !== "string" || !orderId.trim()) return { ok: false, reason: "bad_order_id", receipt: null, balance: baseBalance };
+    var oid = orderId.trim();
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    var ctx = todayAndTomorrow(state, now, region);
+    var idx = -1;
+    for (var i = 0; i < m.orders.length; i++) if (m.orders[i] && m.orders[i].id === oid) { idx = i; break; }
+    if (idx === -1) return { ok: false, reason: "not_found", orderId: oid, receipt: null, balance: m.coins };
+    var order = m.orders[idx];
+    var have = heldOf(state, m, order.itemId);
+    if (have < order.qty) {
+      return {
+        ok: false, reason: "shortage", orderId: order.id, itemId: order.itemId,
+        need: order.qty, have: have, shortage: order.qty - have,
+        balance: m.coins, receipt: null, order: decorateOrderCopy(order, ctx)
+      };
+    }
+    var before = m.coins;
+    state.inv[order.itemId] = have - order.qty;
+    m.coins = before + order.reward;
+    addOrderTotals(m, order.itemId, order.qty, order.reward);
+    var entry = makeLedgerEntry(state, m, "order", "交付订单：" + order.title, itemsObj(order.itemId, order.qty), order.reward, m.coins, now, ctx.day);
+    m.orders.splice(idx, 1);
+    var added = fillOrdersInternal(state, ctx, now);
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "order", orderId: order.id, requester: order.requester,
+      items: itemsObj(order.itemId, order.qty), total: order.reward, reward: order.reward,
+      balanceBefore: before, balanceAfter: m.coins, entry: entry, day: ctx.day, at: at
+    };
+    return {
+      ok: true, receipt: receipt, order: decorateOrderCopy(order, ctx), balance: m.coins,
+      orders: m.orders.map(function (o) { return decorateOrderCopy(o, ctx); }),
+      newOrder: added.length ? decorateOrderCopy(added[0], ctx) : null,
+      added: added.map(function (o) { return decorateOrderCopy(o, ctx); })
+    };
+  }
+  function cancelOrder(state, orderId, now, region) {
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0, orders: [] };
+    if (typeof orderId !== "string" || !orderId.trim()) return { ok: false, reason: "bad_order_id", receipt: null, balance: 0, orders: [] };
+    var oid = orderId.trim();
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0, orders: [] };
+    var idx = -1;
+    for (var i = 0; i < m.orders.length; i++) if (m.orders[i] && m.orders[i].id === oid) { idx = i; break; }
+    if (idx === -1) return { ok: false, reason: "not_found", orderId: oid, receipt: null, balance: m.coins, orders: m.orders.map(copyOrder) };
+    var order = m.orders[idx];
+    m.orders.splice(idx, 1);
+    m.totals.ordersCancelled = (m.totals.ordersCancelled || 0) + 1;
+    var ctx = todayAndTomorrow(state, now, region);
+    var added = fillOrdersInternal(state, ctx, now);
+    return {
+      ok: true, cancelled: decorateOrderCopy(order, ctx), receipt: null, refund: 0, penalty: 0,
+      balance: m.coins, orders: m.orders.map(function (o) { return decorateOrderCopy(o, ctx); }),
+      newOrder: added.length ? decorateOrderCopy(added[0], ctx) : null,
+      added: added.map(function (o) { return decorateOrderCopy(o, ctx); })
+    };
+  }
+  function refillOrders(state, now, region) {
+    if (!validState(state)) return { ok: false, reason: "bad_state", orders: [], added: [] };
+    var beforeIds = {};
+    if (isObj(state.market) && Array.isArray(state.market.orders)) {
+      state.market.orders.forEach(function (o) { if (o && o.id) beforeIds[o.id] = 1; });
+    }
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", orders: [], added: [] };
+    var ctx = todayAndTomorrow(state, now, region);
+    fillOrdersInternal(state, ctx, now);
+    var added = m.orders.filter(function (o) { return o && !beforeIds[o.id]; })
+      .map(function (o) { return decorateOrderCopy(o, ctx); });
+    return {
+      ok: true,
+      orders: m.orders.map(function (o) { return decorateOrderCopy(o, ctx); }),
+      added: added, count: m.orders.length
+    };
+  }
+
+  /* ---------- 储蓄目标 ---------- */
+  function setGoal(state, goal, now) {
+    if (!validState(state)) return { ok: false, reason: "bad_state", goal: null };
+    if (goal === null || goal === undefined || goal === "") {
+      var m0 = ensureMarket(state, now);
+      if (!m0) return { ok: false, reason: "bad_state", goal: null };
+      m0.goal = null;
+      return { ok: true, goal: null };
+    }
+    var g = normalizeGoalStored(goal);
+    if (!g) return { ok: false, reason: "bad_goal", goal: null };
+    var m = ensureMarket(state, now);
+    if (!m) return { ok: false, reason: "bad_state", goal: null };
+    m.goal = g;
+    return { ok: true, goal: copyGoal(g) };
+  }
+  function goalProgress(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var g = m.goal;
+    if (!g) return { label: "还没有储蓄目标", current: 0, target: 0, pct: 0, done: false, hasGoal: false, goal: null };
+    if (g.kind === "coins") {
+      var target = g.target;
+      var current = m.coins;
+      var pct = Math.min(100, Math.round(current / target * 100));
+      return {
+        label: "存 " + target + " 币", current: current, target: target, pct: pct,
+        done: current >= target, hasGoal: true, goal: copyGoal(g), remaining: Math.max(0, target - current)
+      };
+    }
+    var it = ITEMS[g.itemId];
+    var owned = heldOf(state, m, g.itemId) > 0 ? 1 : 0;
+    return {
+      label: "买" + (it ? it.name : g.itemId), current: owned, target: 1, pct: owned ? 100 : 0,
+      done: owned >= 1, hasGoal: true, goal: copyGoal(g), remaining: owned ? 0 : 1
+    };
+  }
+
+  /* ---------- 明日预判 ---------- */
+  function seasonChangePhrase(ctx, nextSeasonId) {
+    var curCtx = { seasonId: ctx.seasonId, regionId: ctx.regionId };
+    var nextCtx = { seasonId: nextSeasonId, regionId: ctx.regionId };
+    var cheaper = [], pricier = [], stillCheap = [];
+    MATERIAL_IDS.forEach(function (id) {
+      var a = seasonModInfo(id, curCtx).mod;
+      var b = seasonModInfo(id, nextCtx).mod;
+      if (b < a - 1e-9) cheaper.push(ITEMS[id].name);
+      else if (b > a + 1e-9) pricier.push(ITEMS[id].name);
+      else if (b < 1 - 1e-9) stillCheap.push(ITEMS[id].name);
+    });
+    function joined(arr) {
+      if (!arr.length) return "";
+      if (arr.length === 1) return arr[0];
+      return arr.slice(0, -1).join("、") + "和" + arr[arr.length - 1];
+    }
+    var parts = [];
+    if (cheaper.length) parts.push(joined(cheaper) + "会便宜些");
+    if (pricier.length) {
+      var staples = pricier.filter(function (n) { return n === ITEMS.wood.name || n === ITEMS.fiber.name; });
+      var others = pricier.filter(function (n) { return staples.indexOf(n) === -1; });
+      if (staples.length) parts.push(joined(staples) + "会变贵");
+      if (others.length) parts.push(joined(others) + (staples.length ? "也会回到平常价" : "会变贵"));
+    }
+    if (!parts.length) {
+      if (stillCheap.length) return joined(stillCheap) + "和现在一样便宜，其他价格平稳";
+      return "价格和现在差不多";
+    }
+    return parts.join("，");
+  }
+  function nextSeasonInfo(ctx) {
+    var seasonIndex = Math.floor(ctx.day / DAYS_PER_SEASON) % SEASON_IDS.length;
+    var nextIdx = (seasonIndex + 1) % SEASON_IDS.length;
+    var nextId = SEASON_IDS[nextIdx];
+    var left = DAYS_PER_SEASON - (ctx.day % DAYS_PER_SEASON);
+    if (left <= 0) left = DAYS_PER_SEASON;
+    var crosses = ctx.tomorrow.seasonId !== ctx.seasonId;
+    var phrase = seasonChangePhrase(ctx, nextId);
+    var prefix = crosses ? ("明天入" + SEASON_NAMES[nextId]) : (left + " 天后入" + SEASON_NAMES[nextId]);
+    return {
+      seasonDaysLeft: left, nextSeasonId: nextId, nextSeasonName: SEASON_NAMES[nextId],
+      nextSeasonPreview: prefix + "，" + phrase
+    };
+  }
+  function forecastReason(it, ctx, todayUp, tomUp, trend, seasonChanged) {
+    if (it.fixedPrice) return "一次性商品，价格固定，不会有涨跌";
+    var id = it.id;
+    var nextS = ctx.tomorrow.seasonName, nextId = ctx.tomorrow.seasonId;
+    if (seasonChanged) {
+      if (id === "berry" && (nextId === "summer" || nextId === "autumn")) {
+        if (tomUp.mod < todayUp.mod) return "明天入" + nextS + "，莓果会便宜些";
+        if (tomUp.mod > todayUp.mod) return "明天入" + nextS + "，莓果会贵一些";
+        return "明天入" + nextS + "，莓果和现在一样便宜（×0.8）";
+      }
+      if (id === "berry" && nextId !== "summer" && nextId !== "autumn" && tomUp.mod > todayUp.mod) return "明天入" + nextS + "，莓果会贵一些";
+      if (id === "wood" && nextId === "winter") return "明天入冬，木头更贵" + (ctx.regionId === "snow_peak" ? "（雪峰木头更贵）" : "");
+      if (id === "fiber" && nextId === "winter") return "明天入冬，纤维更贵";
+      if (id === "wood" && ctx.regionId === "snow_peak" && tomUp.mod < todayUp.mod) return "明天入" + nextS + "，雪峰木头会便宜些";
+      if ((id === "wood" || id === "fiber") && ctx.seasonId === "winter" && nextId !== "winter" && tomUp.mod < todayUp.mod) return "明天入" + nextS + "，" + it.name + "会便宜些";
+      return "明天入" + nextS + "，" + it.name + "价格平稳";
+    }
+    if (ctx.regionId === "snow_peak" && id === "wood") return "明天天气/季节不变，雪峰木头价格平稳";
+    return "明天天气/季节不变，价格平稳";
+  }
+  function buildForecast(state, ctx) {
+    var out = {};
+    var seasonChanged = ctx.tomorrow.seasonId !== ctx.seasonId;
+    var tomCtx = {
+      seed: ctx.seed, day: ctx.tomorrow.day, seasonIndex: ctx.tomorrow.seasonIndex,
+      seasonId: ctx.tomorrow.seasonId, seasonName: ctx.tomorrow.seasonName, seasonProse: ctx.tomorrow.seasonProse,
+      regionId: ctx.regionId, regionName: ctx.regionName, weather: ctx.tomorrow.weather, tomorrow: ctx.tomorrow
+    };
+    ITEM_LIST.forEach(function (it) {
+      var todayUp = unitPrices(it.id, ctx);
+      var tomUp = unitPrices(it.id, tomCtx);
+      var trend = "stable";
+      if (!it.fixedPrice) {
+        if (tomUp.buy > todayUp.buy) trend = "up";
+        else if (tomUp.buy < todayUp.buy) trend = "down";
+        if (trend === "stable" && tomUp.mod !== todayUp.mod) trend = tomUp.mod > todayUp.mod ? "up" : "down";
+      }
+      var reason = forecastReason(it, ctx, todayUp, tomUp, trend, seasonChanged);
+      out[it.id] = {
+        id: it.id, name: it.name, icon: it.icon, trend: trend, direction: trend, reason: reason,
+        today: { buy: todayUp.buy, sell: todayUp.sell, mod: todayUp.mod, reason: todayUp.reason },
+        tomorrow: { buy: tomUp.buy, sell: tomUp.sell, mod: tomUp.mod, reason: tomUp.reason }
+      };
+    });
+    function hidden(k, v) {
+      try { Object.defineProperty(out, k, { value: v, enumerable: false, configurable: true }); } catch (e) { out[k] = v; }
+    }
+    hidden("day", ctx.tomorrow.day);
+    hidden("nextDay", ctx.tomorrow.day);
+    hidden("seasonId", ctx.seasonId);
+    hidden("seasonName", ctx.seasonName);
+    hidden("tomorrowSeasonId", ctx.tomorrow.seasonId);
+    hidden("tomorrowSeasonName", ctx.tomorrow.seasonName);
+    hidden("regionId", ctx.regionId);
+    hidden("regionName", ctx.regionName);
+    hidden("weather", ctx.weather);
+    hidden("tomorrowWeather", ctx.tomorrow.weather);
+    hidden("seasonChanged", seasonChanged);
+    var nsi = nextSeasonInfo(ctx);
+    hidden("seasonDaysLeft", nsi.seasonDaysLeft);
+    hidden("nextSeasonId", nsi.nextSeasonId);
+    hidden("nextSeasonName", nsi.nextSeasonName);
+    hidden("nextSeasonPreview", nsi.nextSeasonPreview);
+    hidden("items", out);
+    return out;
+  }
+  function forecast(state, now, region) {
+    if (!validState(state)) return null;
+    var ctx = todayAndTomorrow(state, now, region);
+    return buildForecast(state, ctx);
+  }
+
+  /* ---------- 一次性收入 ---------- */
+  function resolveEarnType(t) {
+    var k = typeof t === "string" ? t.trim() : "";
+    if (!k) return "";
+    if (EARN_TABLE[k] !== undefined) return k;
+    var low = k.toLowerCase();
+    if (EARN_TABLE[low] !== undefined) return low;
+    if (EARN_TYPE_ALIAS[low]) return EARN_TYPE_ALIAS[low];
+    if (EARN_TYPE_ALIAS[k]) return EARN_TYPE_ALIAS[k];
+    return "";
+  }
+  function earnOnce(state, payload) {
+    var baseBalance = (state && isObj(state.market) && fin(state.market.coins)) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (!validState(state)) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    if (!isObj(payload)) return { ok: false, reason: "bad_payload", receipt: null, balance: baseBalance };
+    var key = typeof payload.key === "string" ? payload.key.trim() : "";
+    if (!key) return { ok: false, reason: "bad_key", receipt: null, balance: baseBalance };
+    var typeRaw = typeof payload.type === "string" ? payload.type.trim() : "";
+    var typeCanon = resolveEarnType(typeRaw);
+    var tableAmt = typeCanon ? EARN_TABLE[typeCanon] : undefined;
+    var amount;
+    if (payload.amount !== undefined && payload.amount !== null) {
+      if (!positiveInt(payload.amount)) return { ok: false, reason: "bad_amount", receipt: null, balance: baseBalance };
+      amount = payload.amount;
+    } else if (tableAmt !== undefined) amount = tableAmt;
+    else return { ok: false, reason: "bad_amount", receipt: null, balance: baseBalance };
+    if (isObj(state.market) && isObj(state.market.earned) && state.market.earned[key]) {
+      return { ok: false, reason: "already_earned", key: key, receipt: null, balance: baseBalance };
+    }
+    var m = ensureMarket(state, payload.now);
+    if (!m) return { ok: false, reason: "bad_state", receipt: null, balance: 0 };
+    if (isObj(m.earned) && m.earned[key]) return { ok: false, reason: "already_earned", key: key, receipt: null, balance: m.coins };
+    var ctx = todayAndTomorrow(state, payload.now, null);
+    var before = m.coins;
+    var title = (typeof payload.title === "string" && payload.title.trim()) ? payload.title.trim().slice(0, 120) : (EARN_TITLES[typeCanon] || "探索收入");
+    m.coins = before + amount;
+    m.earned[key] = {
+      type: typeCanon || (typeRaw || "income"), title: title, amount: amount, day: ctx.day,
+      at: fin(payload.now) ? Math.floor(payload.now) : Date.now()
+    };
+    addEarnTotals(m, amount);
+    var entry = makeLedgerEntry(state, m, "income", title, {}, amount, m.coins, payload.now, ctx.day);
+    var at = fin(payload.now) ? Math.floor(payload.now) : Date.now();
+    var receipt = {
+      id: "rcpt_" + m.seq, kind: "income", key: key, type: typeCanon || (typeRaw || "income"), title: title,
+      items: {}, total: amount, amount: amount, balanceBefore: before, balanceAfter: m.coins,
+      entry: entry, day: ctx.day, at: at
+    };
+    return { ok: true, receipt: receipt, balance: m.coins, amount: amount, key: key, entry: entry };
+  }
+
+  /* ---------- 家长统计 / 快照 ---------- */
+  function parentMarketSummary(state, now) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var ctx = todayAndTomorrow(state, now, null);
+    var t = m.totals;
+    var itemStats = {};
+    Object.keys(t.items || {}).forEach(function (k) {
+      itemStats[k] = {
+        bought: t.items[k].bought || 0, sold: t.items[k].sold || 0, ordered: t.items[k].ordered || 0,
+        buySpend: t.items[k].buySpend || 0, sellIncome: t.items[k].sellIncome || 0, orderIncome: t.items[k].orderIncome || 0
+      };
+    });
+    var recent = m.ledger.slice(-10).map(copyEntry);
+    var counts = t.counts || { buy: 0, sell: 0, order: 0, income: 0 };
+    var earnedCat = { count: counts.income || 0, total: t.earned || 0 };
+    var orderCat = { count: t.ordersDone || 0, total: t.orderIncome || 0 };
+    var sellCat = { count: counts.sell || 0, total: t.sellIncome || 0 };
+    var buyCat = { count: counts.buy || 0, total: t.buySpend || 0 };
+    var categoryStats = {
+      earned: earnedCat, income: earnedCat,
+      orders: orderCat, order: orderCat,
+      sell: sellCat, buy: buyCat
+    };
+    return {
+      ok: true, currency: CURRENCY, balance: m.coins, coins: m.coins,
+      totalIncome: t.income, totalSpent: t.spend, net: t.income - t.spend,
+      earnedTotal: t.earned, orderIncome: t.orderIncome, sellIncome: t.sellIncome, buySpend: t.buySpend,
+      ordersCompleted: t.ordersDone, ordersDone: t.ordersDone, ordersCancelled: t.ordersCancelled,
+      ordersOpen: m.orders.length, ledgerCount: m.ledger.length,
+      recentLedger: recent, recent: recent,
+      goal: m.goal ? copyGoal(m.goal) : null,
+      goalProgress: goalProgress(state, now),
+      categoryStats: categoryStats, itemStats: itemStats,
+      backpackLv: m.backpackLv, decorCount: Object.keys(m.decor || {}).length,
+      earnedKeys: Object.keys(m.earned || {}).length,
+      day: ctx.day, seasonId: ctx.seasonId, seasonName: ctx.seasonName, regionId: ctx.regionId
+    };
+  }
+  function marketSnapshot(state, now, region) {
+    if (!validState(state)) return null;
+    var m = ensureMarket(state, now);
+    if (!m) return null;
+    var ctx = todayAndTomorrow(state, now, region);
+    var prices = buildPriceInfo(state, m, ctx);
+    var fc = buildForecast(state, ctx);
+    var forecastMeta = {
+      day: fc.day, nextDay: fc.nextDay, seasonId: fc.seasonId, seasonName: fc.seasonName,
+      tomorrowSeasonId: fc.tomorrowSeasonId, tomorrowSeasonName: fc.tomorrowSeasonName,
+      regionId: fc.regionId, regionName: fc.regionName, weather: fc.weather,
+      tomorrowWeather: fc.tomorrowWeather, seasonChanged: fc.seasonChanged,
+      seasonDaysLeft: fc.seasonDaysLeft, nextSeasonId: fc.nextSeasonId,
+      nextSeasonName: fc.nextSeasonName, nextSeasonPreview: fc.nextSeasonPreview
+    };
+    var orders = m.orders.map(function (o) { return decorateOrderCopy(o, ctx); });
+    var ledger = m.ledger.map(copyEntry);
+    var earnedCopy = {};
+    Object.keys(m.earned || {}).forEach(function (k) {
+      var ev = m.earned[k];
+      earnedCopy[k] = isObj(ev) ? copyObj(ev) : ev;
+    });
+    var stallDeal = isObj(m.stallDeal) ? copyObj(m.stallDeal) : null;
+    return {
+      ok: true, v: m.v, currency: CURRENCY,
+      day: ctx.day, seasonIndex: ctx.seasonIndex, seasonId: ctx.seasonId, seasonName: ctx.seasonName,
+      season: { id: ctx.seasonId, name: ctx.seasonName, icon: ctx.seasonIcon },
+      year: ctx.year, regionId: ctx.regionId, region: ctx.regionId, regionName: ctx.regionName,
+      weather: ctx.weather, weatherType: ctx.weather ? ctx.weather.type : "",
+      weatherLabel: ctx.weather ? ctx.weather.label : "",
+      balance: m.coins, coins: m.coins,
+      prices: prices,
+      items: ITEM_LIST.map(function (it) { return copyObj(prices[it.id]); }),
+      stock: copyObj(m.stock), stockDay: m.stockDay,
+      stallDeal: stallDeal, dealLeft: stallDeal ? stallDeal.left : 0, dealDay: stallDeal ? stallDeal.day : ctx.day,
+      orders: orders, ledger: ledger,
+      goal: m.goal ? copyGoal(m.goal) : null,
+      goalProgress: goalProgress(state, now),
+      forecast: fc, forecastMeta: forecastMeta,
+      backpackLv: m.backpackLv,
+      decor: copyObj(m.decor), decorOwned: Object.keys(m.decor || {}).filter(function (k) { return m.decor[k]; }),
+      earned: earnedCopy, earnedKeys: Object.keys(m.earned || {}),
+      totals: copyTotals(m), orderSlots: ORDER_SLOTS,
+      catalog: ITEM_LIST.map(function (it) {
+        return { id: it.id, name: it.name, icon: it.icon, base: it.base, kind: it.kind, unit: it.unit, desc: it.desc, sellable: !!it.sellable, buyable: !!it.buyable, maxOwn: it.maxOwn };
+      })
+    };
+  }
+
+  var API = {
+    MARKET_V: MARKET_V, START_COINS: START_COINS, CURRENCY: CURRENCY,
+    ORDER_SLOTS: ORDER_SLOTS, LEDGER_MAX: LEDGER_MAX, MAX_STACK: MAX_STACK,
+    BUY_MARKUP: BUY_MARKUP, SELL_MARGIN: SELL_MARGIN,
+    STALL_DISCOUNT: STALL_DISCOUNT, STALL_DEAL_LIMIT: STALL_DEAL_LIMIT,
+    ITEMS: ITEMS, ITEM_LIST: ITEM_LIST, ITEM_IDS: ITEM_IDS, MATERIAL_IDS: MATERIAL_IDS,
+    DECOR_IDS: DECOR_IDS, SHOP_IDS: SHOP_IDS, ITEM_ALIASES: ITEM_ALIASES,
+    EARN_TABLE: EARN_TABLE, SEASONS: SEASON_IDS.map(function (id) { return { id: id, name: SEASON_NAMES[id], prose: SEASON_PROSE[id], icon: SEASON_ICONS[id] }; }),
+    REGION_NAMES: REGION_NAMES,
+    ensureMarket: ensureMarket, priceInfo: priceInfo, buy: buy, sell: sell,
+    deliverOrder: deliverOrder, cancelOrder: cancelOrder, refillOrders: refillOrders,
+    setGoal: setGoal, goalProgress: goalProgress, forecast: forecast, earnOnce: earnOnce,
+    parentMarketSummary: parentMarketSummary, marketSnapshot: marketSnapshot,
+    resolveItemId: resolveItemId
+  };
+  if (typeof window !== "undefined") window.MarketCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
 })(typeof window !== "undefined" ? window : this);
 
@@ -38966,6 +40295,7 @@
   var lookoutMeshes = {}, chestMeshes = {}, chestVisKey = "", exploreAcc = 0, lastRegionId = null, lookoutTimer = null, manualExpandZone = null;
   var plantGroup = null, plantSig = "", ecoAcc = 0, ecoSaveAcc = 0, lastEcoAtmoKey = "", ecoPanelOpen = false, askOverlayOpen = false, askState = null, askCtxIndex = 0, obsDraft = {}, obsNoteDraft = {}, obsExpandedTask = null, obsShowForestTasks = false, obsViewRegion = null;
   var remainsMeshes = {}, remainsSig = "", ecoEntitySig = "", herdStateById = {}, ecoEventSeen = null, lastEcoToastAt = 0;
+  var marketStallPoint = null, marketStallGroup = null, mktOpen = false, mktTab = "buy", mktAtStall = false, mktQty = {}, mktConfirm = null, mktReceipt = null, mktConfirmError = "", mktScrollTop = 0, mktKeyBound = false;
   var playerObj = null, highlight = null, ghost = null;
   var buildMode = false, buildPiece = null, pausedUI = false;
   var stick = { active: false, x: 0, y: 0, mag: 0 };
@@ -39760,6 +41090,10 @@
       if (res && res.ok) {
         var xpZ = Number(res.xp != null ? res.xp : (res.reward && res.reward.xp)) || 0;
         if (xpZ > 0 && S.addXP) S.addXP(xpZ);
+        if (res.first !== false) {
+          var zNm = (res.zone && res.zone.name) || (regionById(zoneId) || {}).name || zoneId;
+          try { marketEarnOnce("zone:" + zoneId, "zoneStamp", "区域印章：" + zNm, 10); } catch (eMkZ) {}
+        }
         save(); updateHud(); if (mapOpen) drawBigMapOverlay();
         return { ok: true, first: res.first !== false, xp: xpZ, items: res.items || (res.reward && res.reward.items) || {}, zone: res.zone || null };
       }
@@ -39774,6 +41108,7 @@
     var xp = 12, items = { plank: 2, berry: 2 };
     var iv = inv(); Object.keys(items).forEach(function (k) { iv[k] = (iv[k] || 0) + items[k]; });
     if (S.addXP) S.addXP(xp);
+    try { marketEarnOnce("zone:" + zoneId, "zoneStamp", "区域印章：" + (z.name || zoneId), 10); } catch (eMkZf) {}
     save(); if (mapOpen) drawBigMapOverlay();
     return { ok: true, first: true, xp: xp, items: items, zone: z };
   }
@@ -40205,7 +41540,12 @@
       try { res = C.recordObservation(state, taskId, payload); } catch (e) { res = null; }
       if (res && res.ok !== false) {
         if (res.first && res.xp > 0 && S && S.addXP) { try { S.addXP(res.xp); } catch (eXp) {} }
-        save(); return res;
+        save();
+        if (res.first) {
+          var tkO = null; try { tkO = obsTaskById(taskId); } catch (eTk) {}
+          try { marketEarnOnce("observe:" + taskId, "observe", "完成观察：" + ((tkO && tkO.title) || taskId), 2); } catch (eMkO) {}
+        }
+        return res;
       }
       if (res) return res;
     }
@@ -40222,9 +41562,14 @@
     rec.explain = payload.explain !== undefined ? payload.explain : (prev ? prev.explain : null);
     rec.note = payload.note !== undefined ? String(payload.note || "").slice(0, 120) : (prev ? prev.note || "" : "");
     rec.status = (rec.explain != null || rec.note || rec.observed) ? "done" : (prev ? prev.status || "started" : "started");
+    var firstFb = !prev;
     state.seen.observations[taskId] = rec;
     save();
-    return { ok: true, first: !prev, done: rec.status === "done", xp: 0, observation: rec };
+    if (firstFb) {
+      var tkFb = null; try { tkFb = obsTaskById(taskId); } catch (eTk2) {}
+      try { marketEarnOnce("observe:" + taskId, "observe", "完成观察：" + ((tkFb && tkFb.title) || taskId), 2); } catch (eMkOf) {}
+    }
+    return { ok: true, first: firstFb, done: rec.status === "done", xp: 0, observation: rec };
   }
   function observationSummaryNow() {
     if (!state) return { ok: false, tasks: [], items: [], byRegion: {}, done: 0, total: 0, records: 0, recent: "", skippedCount: 0 };
@@ -42476,6 +43821,16 @@
       g.userData.buildingId = b.id;
       grp.add(g);
     });
+    try {
+      var mpS = marketStallPos(), stallG = makeMarketStall();
+      if (stallG) {
+        stallG.position.set(mpS.x, groundY(mpS.x, mpS.z), mpS.z);
+        stallG.rotation.y = Math.atan2(-mpS.x, -mpS.z);
+        stallG.userData.marketStall = true;
+        grp.add(stallG);
+        marketStallGroup = stallG;
+      }
+    } catch (eStall) {}
     return grp;
   }
 
@@ -42613,6 +43968,15 @@
       box.appendChild(bel);
       safeLabelEls.push({ el: bel, kind: "building", building: b });
     });
+    try {
+      var mpLb = marketStallPos();
+      var mel = document.createElement("span");
+      mel.className = "sb3d-safelabel market";
+      mel.textContent = "🏪 营地集市";
+      mel.style.display = "none";
+      box.appendChild(mel);
+      safeLabelEls.push({ el: mel, kind: "market", x: mpLb.x, z: mpLb.z });
+    } catch (eMktLb) {}
     activeEventsList().forEach(function (ev) {
       var def = eventDef(ev.defId);
       if (!def) return;
@@ -42706,6 +44070,10 @@
           var pex = wx - px0, pez = wz - pz0;
           if (pex * pex + pez * pez > 34 * 34) show = false;
         }
+      } else if (item.kind === "market") {
+        wx = Number(item.x) || 0; wz = Number(item.z) || 0; h = 4.3;
+        var pmx = wx - px0, pmz = wz - pz0;
+        if (pmx * pmx + pmz * pmz > 38 * 38) show = false;
       } else {
         var z = item.zone;
         if (z.kind === "camp") { wx = CAMP_MARK.x; wz = CAMP_MARK.z; h = 3.0; }
@@ -43541,6 +44909,8 @@
     worldBuildingsList().forEach(function (b) {
       consider("worldBuilding", b, b.x, b.z, (Number(b.r) || 3.4) + 1.0, b.icon || "🏠", "进入" + (b.name || b.id));
     });
+    /* v177：营地集市摊位 */
+    try { var mpT = marketStallPos(); consider("market", { id: "market", x: mpT.x, z: mpT.z }, mpT.x, mpT.z, 3.4, "🏪", "逛集市"); } catch (eMktT) {}
     /* v159：随机事件（可做可不做） */
     activeEventsList().forEach(function (ev) {
       var def = eventDef(ev.defId);
@@ -43607,7 +44977,7 @@
     var t = currentTarget;
     if (!t) { btn.hidden = true; return; }
     btn.hidden = false;
-    if (ico) ico.textContent = t.icon;
+    if (ico) { if (t.kind === "market") ico.innerHTML = sbMarketIcon(); else ico.textContent = t.icon; }
     if (txt) txt.textContent = t.txt;
     btn.setAttribute && btn.setAttribute("aria-label", t.txt);
   }
@@ -44303,6 +45673,7 @@
     if (!t) return;
     if (t.kind === "mount") { tryMountTamed(t.obj); return; }
     if (t.kind === "worldBuilding") { openWorldBuildingPanel(t.obj); return; }
+    if (t.kind === "market") { openMarket("buy", { atStall: true }); return; }
     if (t.kind === "event") { openEventPanel(t.obj); return; }
     if (t.kind === "realm") { openRealmPanel(t.obj); return; }
     if (t.kind === "lookout") { startLookoutFlow(t.obj); return; }
@@ -44587,6 +45958,7 @@
     updateTracker();
     updateMountHint();
     updateEcoHud();
+    try { updateWalletHud(); } catch (eWallet) {}
     var el = $("sbInv");
     if (el) {
       var ids = ["wood", "stone", "fiber", "berry", "plank", "ore"];
@@ -44620,15 +45992,1246 @@
     }
     updateHpHud();
   }
+  /* ================= v177：🐚 贝壳币 · 营地集市（UI 适配层；交易规则在 window.MarketCore） ================= */
+  var MKT_GOODS = ["wood", "stone", "fiber", "berry", "ore", "plank"];
+  var MKT_BASE = { wood: 2, stone: 2, fiber: 2, berry: 4, ore: 6, plank: 8 };
+  var MKT_META = {
+    wood: { name: "木头", icon: "🪵", desc: "建造和做木板的基础材料" },
+    stone: { name: "石头", icon: "🪨", desc: "建造和做工具的基础材料" },
+    fiber: { name: "纤维", icon: "🌾", desc: "编织、制作和喂小恐龙的基础材料" },
+    berry: { name: "莓果", icon: "🍓", desc: "可以吃恢复生命；莓果也能当种子种田" },
+    ore: { name: "矿石", icon: "💎", desc: "矿脉里挖到的矿石，工坊制作要用" },
+    plank: { name: "木板", icon: "🧱", desc: "木头加工成的木板，订单和建造都要用" },
+    backpack: { name: "探险背包", icon: "🎒", desc: "采集树/石头/莓果/矿脉时，每次多带 1 份基础资源（一次性）", once: true, fallbackPrice: 28 },
+    windchime: { name: "风铃", icon: "🎐", desc: "挂在营地的小装饰，没有玩法数值（一次性）", once: true, decor: true, fallbackPrice: 12 },
+    flag: { name: "小彩旗", icon: "🚩", desc: "营地小装饰，让集市更热闹（一次性）", once: true, decor: true, fallbackPrice: 10 },
+    flowerpot: { name: "花盆", icon: "🪴", desc: "营地小装饰，种一朵小花（一次性）", once: true, decor: true, fallbackPrice: 14 }
+  };
+  var MKT_REASON = {
+    no_money: "贝壳币不够", not_enough_money: "贝壳币不够", insufficient_funds: "贝壳币不够", insufficient_fund: "贝壳币不够", poor: "贝壳币不够",
+    out_of_stock: "今天卖完啦，明天清晨补货", sold_out: "今天卖完啦，明天清晨补货", no_stock: "今天卖完啦，明天清晨补货",
+    owned: "已经拥有啦", already_owned: "已经拥有啦", already: "已经拥有啦", max: "不能再买更多啦",
+    bad_qty: "数量不对", invalid_qty: "数量不对", qty_invalid: "数量不对", bad_item: "没有这件商品", not_found: "找不到这件商品",
+    not_for_sale: "这件不能买卖", cannot_sell: "这件不能卖", not_sellable: "这件不能卖", no_item: "库存里没有这么多", not_enough: "库存里没有这么多", not_enough_items: "库存里没有这么多", shortage: "材料还不够", short: "材料还不够",
+    not_buyable: "这件不能买", max_owned: "已经有很多啦，放不下更多了", not_enough_coins: "贝壳币不够", not_enough_items: "库存里没有这么多",
+    bad_state: "集市还没准备好", bad_payload: "这次没成功，再试一次吧", bad_amount: "金额不对", bad_key: "收入没记上", bad_goal: "这个储蓄目标不行，换一个试试",
+    bad_order_id: "找不到这张订单", already_earned: "这份奖励已经领过啦", no_confirm: "还没有待确认的交易",
+    done: "已经完成啦", already_done: "已经完成啦", no_goal: "还没有设置目标", error: "这次没成功，再试一次吧", no_state: "集市还没准备好", market_unavailable: "集市正在准备中"
+  };
+  function MKT() { return (typeof window !== "undefined" && window.MarketCore) ? window.MarketCore : null; }
+  function mktCanon(id) {
+    var s = String(id == null ? "" : id).toLowerCase();
+    if (/backpack|knapsack|rucksack|bigbag|bag_?lv|expand/.test(s)) return "backpack";
+    if (/wind|chime|bell/.test(s)) return "windchime";
+    if (/flag|banner|bunting|pennant/.test(s)) return "flag";
+    if (/pot|flower|planter/.test(s)) return "flowerpot";
+    return s;
+  }
+  function mktMeta(id) {
+    var cid = mktCanon(id);
+    var base = MKT_META[cid] || MKT_META[id] || { name: String(id || "商品"), icon: "📦", desc: "" };
+    var out = { name: base.name || id, icon: base.icon || "📦", desc: base.desc || "", once: !!base.once, decor: !!base.decor, fallbackPrice: base.fallbackPrice || MKT_BASE[id] || 2 };
+    var MC = MKT();
+    if (MC) {
+      var tables = [MC.ITEMS, MC.GOODS, MC.SHOP_ITEMS, MC.CATALOG, MC.PRODUCTS, MC.DECOR, MC.DECORS];
+      for (var ti = 0; ti < tables.length; ti++) {
+        var tbl = tables[ti]; if (!tbl) continue;
+        var found = null;
+        if (Array.isArray(tbl)) { for (var i = 0; i < tbl.length; i++) { var x = tbl[i]; if (x && (x.id === id || x.itemId === id || x.key === id || (x.id && mktCanon(x.id) === cid))) { found = x; break; } } }
+        else if (typeof tbl === "object") {
+          found = tbl[id] || null;
+          if (!found && (cid === "backpack" || out.decor)) {
+            Object.keys(tbl).forEach(function (k) { if (!found && mktCanon(k) === cid && tbl[k] && typeof tbl[k] === "object") found = tbl[k]; });
+          }
+        }
+        if (found && typeof found === "object") {
+          if (found.name) out.name = found.name;
+          if (found.icon) out.icon = found.icon;
+          if (found.desc || found.description) out.desc = found.desc || found.description;
+          if (found.price != null) out.fallbackPrice = Number(found.price) || out.fallbackPrice;
+          if (found.base != null) out.fallbackPrice = Number(found.base) || out.fallbackPrice;
+          if (found.once != null) out.once = !!found.once;
+          if (found.decor != null) out.decor = !!found.decor;
+          if (found.kind === "decor") { out.decor = true; out.once = true; }
+          if (found.kind === "upgrade") { out.once = true; }
+          break;
+        }
+      }
+    }
+    return out;
+  }
+  function mktOwned(m, id) {
+    if (!m) return false;
+    var cid = mktCanon(id);
+    if (cid === "backpack") return Number(m.backpackLv) > 0 || Number(m.backpack) > 0 || !!(m.owned && (m.owned[id] || m.owned.backpack));
+    if (MKT_META[cid] && MKT_META[cid].decor) {
+      if (m.decor && (m.decor[id] || m.decor[cid])) return true;
+      if (m.decor) { for (var k in m.decor) if (m.decor[k] && mktCanon(k) === cid) return true; }
+      if (m.owned && (m.owned[id] || m.owned[cid])) return true;
+      return false;
+    }
+    return false;
+  }
+  function mktHeld(m, id) {
+    var cid = mktCanon(id);
+    if (cid === "backpack" || (MKT_META[cid] && MKT_META[cid].decor)) return mktOwned(m, id) ? 1 : 0;
+    return countOf(id);
+  }
+  function mktStockNum(v) {
+    if (typeof v === "number") return Math.max(0, Math.floor(v));
+    if (v && typeof v === "object") {
+      var n = v.left != null ? v.left : (v.remaining != null ? v.remaining : (v.qty != null ? v.qty : (v.stock != null ? v.stock : v.count)));
+      if (n != null && isFinite(Number(n))) return Math.max(0, Math.floor(Number(n)));
+    }
+    if (typeof v === "string" && v !== "" && isFinite(Number(v))) return Math.max(0, Math.floor(Number(v)));
+    return null;
+  }
+  function marketWhy(reason, fallback) {
+    var k = String(reason == null ? "" : reason).toLowerCase();
+    if (MKT_REASON[k]) return MKT_REASON[k];
+    if (reason && typeof reason === "string" && /[\u4e00-\u9fa5]/.test(reason)) return reason;
+    return fallback || "现在还不能交易";
+  }
+  function marketEnsure() {
+    if (!state) return null;
+    var had = !!(state.market && typeof state.market === "object");
+    var MC = MKT();
+    if (MC && typeof MC.ensureMarket === "function") {
+      try {
+        var r = MC.ensureMarket(state, nowMs());
+        if (r && typeof r === "object") {
+          if (r.market && typeof r.market === "object") state.market = r.market;
+          else if (!state.market && r.coins != null) state.market = r;
+        }
+      } catch (e) {}
+    }
+    if (!state.market || typeof state.market !== "object") {
+      state.market = { v: 1, coins: 20, ledger: [], orders: [], goal: null, stock: {}, stockDay: 0, earned: {}, decor: {}, backpackLv: 0, seq: 0, orderSeq: 0, _fb: true };
+    }
+    var m = state.market;
+    if (m.coins == null || !isFinite(Number(m.coins))) m.coins = 20; else m.coins = Math.max(0, Math.floor(Number(m.coins)));
+    if (!Array.isArray(m.ledger)) m.ledger = [];
+    if (!Array.isArray(m.orders)) m.orders = [];
+    if (!m.earned || typeof m.earned !== "object") m.earned = {};
+    if (!m.decor || typeof m.decor !== "object") m.decor = {};
+    if (!m.stock || typeof m.stock !== "object") m.stock = {};
+    if (m.backpackLv == null) m.backpackLv = 0;
+    if (!had && MC) { try { save(); } catch (eSv) {} }
+    return m;
+  }
+  function mktGoalLabel(goal) {
+    if (!goal || typeof goal !== "object") return "";
+    var kind = String(goal.kind || goal.type || "").toLowerCase();
+    if (kind === "item" || goal.itemId) {
+      var meta = mktMeta(goal.itemId || goal.item || "backpack");
+      return "存一个" + meta.name;
+    }
+    var target = Number(goal.target != null ? goal.target : (goal.coins != null ? goal.coins : goal.amount)) || 0;
+    return "存 " + target + " 贝壳币";
+  }
+  function normalizeGoalProgress(gp, m, goal) {
+    var hasGoal = !!(goal && typeof goal === "object" && (goal.kind || goal.type || goal.itemId || goal.item || goal.target != null || goal.coins != null || goal.amount != null));
+    if (!hasGoal) return { active: false, label: "还没设储蓄目标", current: 0, target: 0, pct: 0, done: false, goal: null };
+    var label = mktGoalLabel(goal), cur = 0, tgt = 1, pct = 0, done = false;
+    var kind = String(goal.kind || goal.type || "").toLowerCase();
+    if (kind === "item" || goal.itemId || goal.item) {
+      var iid = goal.itemId || goal.item || "backpack";
+      var meta = mktMeta(iid);
+      tgt = 1; cur = mktOwned(m, iid) ? 1 : 0; label = "存一个" + meta.name; pct = cur >= tgt ? 100 : 0; done = cur >= tgt;
+    } else {
+      tgt = Math.max(1, Number(goal.target != null ? goal.target : (goal.coins != null ? goal.coins : goal.amount)) || 1);
+      cur = Number(m.coins) || 0; label = "存 " + tgt + " 贝壳币"; pct = Math.max(0, Math.min(100, Math.round(cur / tgt * 100))); done = cur >= tgt;
+    }
+    if (gp && typeof gp === "object" && (gp.label || gp.target != null || gp.current != null || gp.pct != null || gp.done != null)) {
+      return { active: true, label: gp.label || label, current: gp.current != null ? Number(gp.current) : cur, target: gp.target != null ? Number(gp.target) : tgt, pct: gp.pct != null ? Math.max(0, Math.min(100, Math.round(Number(gp.pct) || 0))) : pct, done: gp.done != null ? !!gp.done : done, goal: goal };
+    }
+    return { active: true, label: label, current: cur, target: tgt, pct: pct, done: done, goal: goal };
+  }
+  function normalizePriceMap(raw, m) {
+    var src = raw;
+    if (src && typeof src === "object" && !Array.isArray(src)) {
+      if (src.prices && typeof src.prices === "object") src = src.prices;
+      else if (src.priceInfo && typeof src.priceInfo === "object") src = src.priceInfo;
+      else if (src.items && typeof src.items === "object" && src.buy == null && src.sell == null) src = src.items;
+      else if (src.goods && typeof src.goods === "object" && src.buy == null && src.sell == null) src = src.goods;
+    }
+    var map = {};
+    function put(id, o) {
+      if (!id || !o || typeof o !== "object") return;
+      var meta = mktMeta(id);
+      var base = Number(o.base != null ? o.base : (o.basePrice != null ? o.basePrice : (o.price != null && o.buy == null && o.sell == null ? o.price : (MKT_BASE[id] || meta.fallbackPrice || 0)))) || 0;
+      if (base <= 0 && o.buy != null) base = Number(o.buy) || 0;
+      var buy = Number(o.buy != null ? o.buy : (o.buyPrice != null ? o.buyPrice : (base ? Math.ceil(base * 1.2) : 0))) || 0;
+      var sell = Number(o.sell != null ? o.sell : (o.sellPrice != null ? o.sellPrice : (base ? Math.max(1, Math.floor(base * 0.7)) : 0))) || 0;
+      if (sell > buy && base > 0) sell = buy;
+      var stock = o.stock != null ? mktStockNum(o.stock) : mktStockNum(m.stock ? m.stock[id] : null);
+      if (stock == null) stock = (MKT_GOODS.indexOf(id) >= 0 ? 99 : (mktOwned(m, id) ? 0 : 1));
+      var isGood = MKT_GOODS.indexOf(id) >= 0;
+      var onceFlag = !!(meta.once || o.once || (o.kind && o.kind !== "material" && (o.kind === "upgrade" || o.kind === "decor")));
+      if (isGood) onceFlag = false;
+      var held = o.held != null ? Number(o.held) : (o.have != null ? Number(o.have) : (o.owned && !isGood ? 1 : mktHeld(m, id)));
+      var owned = onceFlag ? (!!o.owned || mktOwned(m, id)) : false;
+      var canBuy = onceFlag ? (!owned && stock > 0 && (Number(m.coins) || 0) >= buy) : (stock > 0 && (Number(m.coins) || 0) >= buy);
+      var canSell = isGood && held > 0;
+      map[id] = { id: id, raw: o, base: base, buy: buy, sell: sell, mod: o.mod != null ? o.mod : (o.modifier != null ? o.modifier : 1), reason: o.reason || o.modReason || o.priceReason || o.note || "", stock: stock, held: held, owned: owned, canBuy: canBuy, canSell: canSell,
+        name: o.name || meta.name, icon: o.icon || meta.icon, desc: o.desc || meta.desc, once: onceFlag, decor: !!(meta.decor || o.decor) };
+    }
+    if (Array.isArray(src)) src.forEach(function (x) { if (x) put(x.id || x.itemId || x.key, x); });
+    else if (src && typeof src === "object") {
+      Object.keys(src).forEach(function (k) {
+        var v = src[k];
+        if (v && typeof v === "object") put(k, v);
+        else if (typeof v === "number" && MKT_GOODS.indexOf(k) >= 0) put(k, { base: v });
+      });
+    }
+    if (!Object.keys(map).length && !MKT()) {
+      MKT_GOODS.concat(["backpack", "windchime", "flag", "flowerpot"]).forEach(function (id) { var meta = mktMeta(id); put(id, { base: MKT_BASE[id] || meta.fallbackPrice || 2 }); });
+    }
+    return map;
+  }
+  function normalizeStallDeal(snapRaw, m) {
+    var src = null;
+    if (snapRaw && typeof snapRaw === "object") {
+      if (snapRaw.stallDeal && typeof snapRaw.stallDeal === "object") src = snapRaw.stallDeal;
+      else if (snapRaw.state && snapRaw.state.market && snapRaw.state.market.stallDeal && typeof snapRaw.state.market.stallDeal === "object") src = snapRaw.state.market.stallDeal;
+    }
+    if (!src && m && m.stallDeal && typeof m.stallDeal === "object") src = m.stallDeal;
+    if (!src || typeof src !== "object") return null;
+    var id = src.itemId || src.id || src.item || "";
+    if (!id) return null;
+    var meta = mktMeta(id);
+    var base = Number(src.basePrice != null ? src.basePrice : (src.originalPrice != null ? src.originalPrice : (src.original != null ? src.original : src.base))) || 0;
+    var dealP = Number(src.dealPrice != null ? src.dealPrice : (src.price != null ? src.price : (src.deal != null ? src.deal : src.buy))) || 0;
+    var limit = Math.max(1, Number(src.limit != null ? src.limit : 3) || 3);
+    var leftN = src.left != null ? src.left : (src.dealLeft != null ? src.dealLeft : (src.remaining != null ? src.remaining : (src.leftCount != null ? src.leftCount : null)));
+    if (leftN == null && m && m.stallDeal && m.stallDeal.left != null) leftN = m.stallDeal.left;
+    if (leftN == null && m && m.stallDealLeft != null) leftN = m.stallDealLeft;
+    if (leftN == null && snapRaw && snapRaw.dealLeft != null) leftN = snapRaw.dealLeft;
+    return { itemId: id, name: src.name || meta.name, icon: src.icon || meta.icon, basePrice: base, dealPrice: dealP, limit: limit, left: Math.max(0, Number(leftN) || 0), day: src.day, raw: src };
+  }
+  function normalizeOrders(raw, prices) {
+    var arr = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.orders) ? raw.orders : []);
+    var out = [];
+    arr.forEach(function (o, idx) {
+      if (!o || typeof o !== "object") return;
+      var need = (o.need && typeof o.need === "object") ? o.need : null;
+      var itemId = o.itemId || o.item || o.good || o.wantItem || o.want || (need && (need.itemId || need.item || need.id)) || "";
+      var qty = Number(o.qty != null ? o.qty : (o.count != null ? o.count : (o.quantity != null ? o.quantity : (need && (need.qty != null ? need.qty : need.count)) || 0))) || 0;
+      var reward = Number(o.reward != null ? o.reward : (o.coins != null ? o.coins : (o.pay != null ? o.pay : (o.price != null ? o.price : o.amount)))) || 0;
+      var whoRaw = o.requester != null ? o.requester : (o.who != null ? o.who : (o.npc != null ? o.npc : (o.person != null ? o.person : (o.from != null ? o.from : o.name))));
+      var who = "";
+      if (whoRaw && typeof whoRaw === "object") who = whoRaw.name || whoRaw.title || whoRaw.id || "";
+      else if (typeof whoRaw === "string") who = whoRaw;
+      var story = o.desc || o.story || o.title || o.text || o.task || "";
+      if (!who) { who = "镇民"; }
+      var meta = mktMeta(itemId);
+      var icon = o.requesterIcon || o.icon || (o.requester && o.requester.icon) || "🧑‍🌾";
+      var pInfo = prices && prices[itemId] ? prices[itemId] : null;
+      var buyCost = o.buyCost != null ? Number(o.buyCost) : (pInfo && pInfo.buy > 0 ? pInfo.buy * qty : 0);
+      var sellValue = o.sellValue != null ? Number(o.sellValue) : (pInfo && pInfo.sell > 0 ? pInfo.sell * qty : 0);
+      var selfProfit = o.selfProfit != null ? Number(o.selfProfit) : reward;
+      var buyProfit = o.buyProfit != null ? Number(o.buyProfit) : (reward - buyCost);
+      var profitHint = o.profitHint || (buyProfit >= 0
+        ? ("自己采来交净赚 " + selfProfit + " 🐚；在集市买齐要 " + buyCost + " 🐚，买来交还能赚 " + buyProfit + " 🐚")
+        : ("自己采来交净赚 " + selfProfit + " 🐚；在集市买齐要 " + buyCost + " 🐚，买来交会多花 " + Math.abs(buyProfit) + " 🐚——自己采/种的更划算"));
+      out.push({ id: String(o.id != null ? o.id : (o.orderId != null ? o.orderId : (o.key != null ? o.key : idx))), raw: o, requester: who, requesterTitle: o.role || o.title || "", story: story || ("想要 " + qty + " 份" + meta.name), storyShort: o.story || "", itemId: itemId, qty: qty, reward: reward, icon: icon, need: need, itemName: o.itemName || meta.name, itemIcon: o.itemIcon || meta.icon,
+        buyCost: buyCost, sellValue: sellValue, selfProfit: selfProfit, buyProfit: buyProfit, profitHint: profitHint });
+    });
+    return out;
+  }
+  function normalizeLedger(raw) {
+    var arr = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.ledger) ? raw.ledger : []);
+    return arr.filter(function (e) { return e && typeof e === "object"; }).map(function (e, i) {
+      return { id: e.id != null ? e.id : i, day: e.day, type: String(e.type || ""), title: e.title || e.name || e.label || "交易", items: e.items, delta: Number(e.delta != null ? e.delta : (e.amount != null ? e.amount : 0)) || 0, balance: Number(e.balance != null ? e.balance : 0) || 0, at: e.at || e.time || null, raw: e };
+    });
+  }
+  function mktTrendKey(v) {
+    var s = String(v == null ? "" : v).toLowerCase();
+    if (/up|rise|high|more|涨|贵|↑/.test(s)) return "up";
+    if (/down|fall|drop|low|less|cheap|跌|便宜|降|↓/.test(s)) return "down";
+    if (/stable|same|flat|hold|steady|稳|平|不变|→/.test(s)) return "stable";
+    return "";
+  }
+  function normalizeForecast(raw, prices, m, meta) {
+    var summary = "", items = [], src = null;
+    var metaObj = (meta && typeof meta === "object") ? meta : ((raw && raw.forecastMeta && typeof raw.forecastMeta === "object") ? raw.forecastMeta : {});
+    var nextSeasonPreview = "", seasonDaysLeft = null, nextSeasonName = "", nextSeasonId = "", seasonName = "", tomorrowSeasonName = "";
+    function takeMeta(srcObj) {
+      if (!srcObj || typeof srcObj !== "object") return;
+      if (!nextSeasonPreview && typeof srcObj.nextSeasonPreview === "string") nextSeasonPreview = srcObj.nextSeasonPreview;
+      if (!nextSeasonPreview && typeof srcObj.seasonPreview === "string") nextSeasonPreview = srcObj.seasonPreview;
+      if (seasonDaysLeft == null && srcObj.seasonDaysLeft != null && isFinite(Number(srcObj.seasonDaysLeft))) seasonDaysLeft = Number(srcObj.seasonDaysLeft);
+      if (!nextSeasonName && srcObj.nextSeasonName) nextSeasonName = String(srcObj.nextSeasonName);
+      if (!nextSeasonId && srcObj.nextSeasonId) nextSeasonId = String(srcObj.nextSeasonId);
+      if (!seasonName && srcObj.seasonName) seasonName = String(srcObj.seasonName);
+      if (!tomorrowSeasonName && srcObj.tomorrowSeasonName) tomorrowSeasonName = String(srcObj.tomorrowSeasonName);
+    }
+    takeMeta(raw); takeMeta(metaObj);
+    if (raw && raw.forecastMeta) takeMeta(raw.forecastMeta);
+    if (raw && raw.meta) takeMeta(raw.meta);
+    if (!nextSeasonPreview && nextSeasonName && seasonDaysLeft != null) {
+      nextSeasonPreview = (seasonDaysLeft > 0 ? ("还有 " + seasonDaysLeft + " 天入" + nextSeasonName) : ("明天入" + nextSeasonName));
+    }
+    if (typeof raw === "string") summary = raw;
+    else if (raw && typeof raw === "object") {
+      summary = raw.summary || raw.text || raw.note || raw.reason || "";
+      src = raw.items || raw.trends || raw.byItem || raw.prices || raw.list || null;
+      if (!src) {
+        var hasTrend = false;
+        Object.keys(raw).forEach(function (k) { if (MKT_GOODS.indexOf(k) >= 0 || prices[k]) hasTrend = true; });
+        if (hasTrend) src = raw;
+      }
+      if (Array.isArray(raw.reasons) && !summary) summary = raw.reasons.map(function (x) { return typeof x === "string" ? x : (x && x.reason ? x.reason : ""); }).filter(Boolean).join("；");
+    }
+    function push(id, v) {
+      if (!id || v == null) return;
+      var trend = "", reason = "";
+      if (typeof v === "string") trend = mktTrendKey(v);
+      else if (v && typeof v === "object") {
+        trend = mktTrendKey(v.trend || v.dir || v.direction || v.state || v.t || v.change);
+        reason = v.reason || v.why || v.text || v.note || "";
+      }
+      if (!trend) return;
+      var meta = mktMeta(id);
+      items.push({ id: id, name: meta.name, icon: meta.icon, trend: trend, label: trend === "up" ? "↗ 涨" : (trend === "down" ? "↘ 跌" : "→ 稳"), reason: reason });
+    }
+    if (Array.isArray(src)) src.forEach(function (x) { if (x && typeof x === "object") push(x.id || x.itemId || x.key, x); });
+    else if (src && typeof src === "object") {
+      MKT_GOODS.forEach(function (id) { if (src[id] != null) push(id, src[id]); });
+    }
+    if (!items.length && src && typeof src === "object") {
+      MKT_GOODS.forEach(function (id) { if (src[id] != null) push(id, src[id]); });
+    }
+    var up = items.filter(function (x) { return x.trend === "up"; });
+    var dn = items.filter(function (x) { return x.trend === "down"; });
+    var baseSum = summary;
+    var allStable = items.length > 0 && !up.length && !dn.length;
+    if (!baseSum) {
+      if (up.length || dn.length) baseSum = "明天：" + (up.length ? up.map(function (x) { return x.name; }).join("、") + "可能会贵一点" : "") + (up.length && dn.length ? "；" : "") + (dn.length ? dn.map(function (x) { return x.name; }).join("、") + "可能会便宜一点" : "") + "。价格随季节、天气和区域变化。";
+      else if (allStable) baseSum = (tomorrowSeasonName && seasonName && tomorrowSeasonName !== seasonName) ? ("明天入" + tomorrowSeasonName + "，价格平稳") : "明天天气/季节不变，价格平稳";
+      else if (items.length && items[0].reason) baseSum = items[0].reason;
+      else baseSum = "明天价格看季节和天气变化，打开集市再看看。";
+    }
+    /* 顶部只说明一次：平稳日说明 + 后端换季预告（如「还有 X 天入夏，莓果会便宜些」） */
+    if (nextSeasonPreview) {
+      if (allStable) {
+        if (/明天/.test(nextSeasonPreview)) baseSum = nextSeasonPreview;
+        else if (baseSum.indexOf(nextSeasonPreview) === -1) baseSum = baseSum + " · " + nextSeasonPreview;
+      } else if (up.length || dn.length) {
+        if (baseSum.indexOf(nextSeasonPreview) === -1) {
+          if (raw && (raw.summary || raw.text || raw.note)) baseSum = baseSum + " · " + nextSeasonPreview;
+          else baseSum = nextSeasonPreview + (nextSeasonPreview.slice(-1) === "。" ? "" : "。") + "价格随季节、天气和区域变化。";
+        }
+      } else if (baseSum.indexOf(nextSeasonPreview) === -1) baseSum = baseSum + " · " + nextSeasonPreview;
+    }
+    return { summary: baseSum, items: items.slice(0, 8), nextSeasonPreview: nextSeasonPreview, seasonDaysLeft: seasonDaysLeft, nextSeasonName: nextSeasonName, nextSeasonId: nextSeasonId, seasonName: seasonName, tomorrowSeasonName: tomorrowSeasonName };
+  }
+  function marketSnapshotNow() {
+    var m = marketEnsure(); if (!m) return null;
+    var MC = MKT(), now = nowMs(), snapRaw = null;
+    if (MC && typeof MC.marketSnapshot === "function") { try { snapRaw = MC.marketSnapshot(state, now); } catch (e) { snapRaw = null; } }
+    var priceRaw = null, forecastRaw = null, gpRaw = null;
+    if (snapRaw && typeof snapRaw === "object") {
+      priceRaw = snapRaw.prices || snapRaw.priceInfo || null;
+      if (snapRaw.forecast !== undefined) forecastRaw = snapRaw.forecast;
+      if (snapRaw.goalProgress !== undefined) gpRaw = snapRaw.goalProgress;
+      else if (snapRaw.goal_progress !== undefined) gpRaw = snapRaw.goal_progress;
+    }
+    if (!priceRaw && MC && typeof MC.priceInfo === "function") { try { priceRaw = MC.priceInfo(state, now); } catch (e1) {} }
+    if (forecastRaw == null && MC && typeof MC.forecast === "function") { try { forecastRaw = MC.forecast(state, now); } catch (e2) {} }
+    if (gpRaw == null && MC && typeof MC.goalProgress === "function") { try { gpRaw = MC.goalProgress(state); } catch (e3) {} }
+    var prices = normalizePriceMap(priceRaw, m);
+    var ordersRaw = (snapRaw && snapRaw.orders !== undefined) ? snapRaw.orders : m.orders;
+    var ledgerRaw = (snapRaw && snapRaw.ledger !== undefined) ? snapRaw.ledger : m.ledger;
+    var goal = (snapRaw && snapRaw.goal !== undefined) ? snapRaw.goal : m.goal;
+    var fMeta = (snapRaw && snapRaw.forecastMeta && typeof snapRaw.forecastMeta === "object") ? snapRaw.forecastMeta : ((forecastRaw && forecastRaw.forecastMeta && typeof forecastRaw.forecastMeta === "object") ? forecastRaw.forecastMeta : null);
+    var stallDeal = normalizeStallDeal(snapRaw, m);
+    var forecast = normalizeForecast(forecastRaw, prices, m, fMeta);
+    if (stallDeal && stallDeal.dealPrice <= 0 && forecast && forecast.items) {
+      var fi = null; (forecast.items || []).forEach(function (x) { if (x && x.id === stallDeal.itemId) fi = x; });
+      if (fi && fi.today && fi.today.buy) stallDeal.basePrice = Number(fi.today.buy) || stallDeal.basePrice;
+    }
+    return {
+      raw: snapRaw, market: m, balance: Math.max(0, Number(m.coins) || 0), prices: prices,
+      orders: normalizeOrders(ordersRaw, prices), ledger: normalizeLedger(ledgerRaw),
+      goal: goal, goalProgress: normalizeGoalProgress(gpRaw, m, goal),
+      forecast: forecast, forecastMeta: fMeta,
+      stallDeal: stallDeal, dealLeft: stallDeal ? stallDeal.left : 0,
+      backpackLv: Number(m.backpackLv) || 0, decor: m.decor || {}, earned: m.earned || {}, stockDay: m.stockDay, now: now
+    };
+  }
+  function marketParentSummaryNow() {
+    var st = state || (S && S.state && S.state.sandbox) || null;
+    if (!st) return { ok: false, balance: 20, totalIncome: 0, totalExpense: 0, ordersDone: 0, goalProgress: { active: false, label: "还没设储蓄目标", current: 0, target: 0, pct: 0, done: false }, ledger: [], byCategory: {}, hasState: false };
+    var m = (st.market && typeof st.market === "object") ? st.market : null;
+    if (!m && MKT() && typeof MKT().ensureMarket === "function") { try { MKT().ensureMarket(st, nowMs()); m = st.market; } catch (e0) {} }
+    if (!m) m = { coins: 20, ledger: [], orders: [], goal: null, earned: {}, decor: {}, backpackLv: 0 };
+    var MC = MKT(), raw = null;
+    if (MC && typeof MC.parentMarketSummary === "function") { try { raw = MC.parentMarketSummary(st, nowMs()); } catch (e) { raw = null; } }
+    var ledger = normalizeLedger(raw && (raw.recentLedger || raw.recent || raw.ledger) ? (raw.recentLedger || raw.recent || raw.ledger) : m.ledger);
+    var allLedger = normalizeLedger(m.ledger);
+    var totalIn = 0, totalOut = 0, orderEntries = 0;
+    allLedger.forEach(function (e) { if (e.delta > 0) totalIn += e.delta; else if (e.delta < 0) totalOut += -e.delta; if (e.type === "order" && e.delta > 0) orderEntries++; });
+    var bal = Number(m.coins) || 0;
+    if (raw && raw.balance != null) bal = Number(raw.balance) || 0;
+    else if (raw && raw.coins != null) bal = Number(raw.coins) || 0;
+    var inc = raw && raw.totalIncome != null ? Number(raw.totalIncome) : (raw && raw.income != null ? Number(raw.income) : totalIn);
+    var exp = raw && raw.totalExpense != null ? Number(raw.totalExpense) : (raw && raw.totalSpent != null ? Number(raw.totalSpent) : (raw && raw.expense != null ? Number(raw.expense) : (raw && raw.spent != null ? Number(raw.spent) : totalOut)));
+    var od = raw && raw.ordersDone != null ? Number(raw.ordersDone) : (raw && raw.ordersCompleted != null ? Number(raw.ordersCompleted) : (raw && raw.completedOrders != null ? Number(raw.completedOrders) : orderEntries));
+    var goal = (raw && raw.goal !== undefined) ? raw.goal : m.goal;
+    var gpRaw = raw && raw.goalProgress !== undefined ? raw.goalProgress : null;
+    var gp = normalizeGoalProgress(gpRaw, m, goal);
+    var cats = {};
+    if (raw && raw.categoryStats && typeof raw.categoryStats === "object") {
+      var cs = raw.categoryStats;
+      cats = {
+        buy: { count: (cs.buy && cs.buy.count) || 0, expense: (cs.buy && cs.buy.total) || 0, income: 0 },
+        sell: { count: (cs.sell && cs.sell.count) || 0, income: (cs.sell && cs.sell.total) || 0, expense: 0 },
+        order: { count: ((cs.orders || cs.order) && (cs.orders || cs.order).count) || 0, income: ((cs.orders || cs.order) && (cs.orders || cs.order).total) || 0, expense: 0 },
+        income: { count: ((cs.income || cs.earned) && (cs.income || cs.earned).count) || 0, income: ((cs.income || cs.earned) && (cs.income || cs.earned).total) || 0, expense: 0 }
+      };
+    } else if (raw && (raw.byCategory || raw.categories)) cats = raw.byCategory || raw.categories;
+    if ((!cats || !Object.keys(cats).length) && allLedger.length) {
+      allLedger.forEach(function (e) {
+        var k = e.type || "other";
+        if (!cats[k]) cats[k] = { count: 0, income: 0, expense: 0 };
+        cats[k].count++;
+        if (e.delta > 0) cats[k].income += e.delta; else cats[k].expense += -e.delta;
+      });
+    }
+    return { ok: true, balance: Math.max(0, bal), totalIncome: Math.max(0, inc), totalExpense: Math.max(0, exp), ordersDone: Math.max(0, od), goalProgress: gp, goal: goal, ledger: ledger, recentLedger: ledger.slice(-6).reverse(), byCategory: cats || {}, hasState: true, raw: raw };
+  }
+  function marketBuyNow(itemId, qty, viaStall) {
+    var MC = MKT(); if (!MC || typeof MC.buy !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null, now = nowMs();
+    try {
+      if (viaStall) res = MC.buy(state, itemId, qty, now, { viaStall: true });
+      else res = MC.buy(state, itemId, qty, now);
+    } catch (e) { res = null; }
+    if (!res) return { ok: false, reason: "error" };
+    if (res.ok === false) return res;
+    save(); updateHud();
+    return res;
+  }
+  function marketSellNow(itemId, qty) {
+    var MC = MKT(); if (!MC || typeof MC.sell !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.sell(state, itemId, qty, nowMs()); } catch (e) { res = null; }
+    if (!res) return { ok: false, reason: "error" };
+    if (res.ok === false) return res;
+    save(); updateHud();
+    return res;
+  }
+  function marketDeliverNow(orderId) {
+    var MC = MKT(); if (!MC || typeof MC.deliverOrder !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.deliverOrder(state, orderId, nowMs()); } catch (e) { res = null; }
+    if (!res) return { ok: false, reason: "error" };
+    if (res.ok === false) return res;
+    save(); updateHud();
+    return res;
+  }
+  function marketCancelOrderNow(orderId) {
+    var MC = MKT(); if (!MC || typeof MC.cancelOrder !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.cancelOrder(state, orderId, nowMs()); } catch (e) { res = null; }
+    if (!res) return { ok: false, reason: "error" };
+    if (res.ok === false) return res;
+    save(); updateHud();
+    return res;
+  }
+  function marketSetGoalNow(goal) {
+    var MC = MKT(); if (!MC || typeof MC.setGoal !== "function") return { ok: false, reason: "market_unavailable" };
+    var res = null; try { res = MC.setGoal(state, goal, nowMs()); } catch (e) { res = null; }
+    if (!res) return { ok: false, reason: "error" };
+    if (res.ok === false) return res;
+    save(); updateHud();
+    return res;
+  }
+  function marketEarnOnce(key, type, title, amount, silent) {
+    if (!state || !key) return { ok: false, awarded: false };
+    var m = marketEnsure(); if (!m) return { ok: false, awarded: false };
+    var amt = Number(amount) || 0;
+    if (m.earned && (m.earned[key] || m.earned[key] === true || (m.earned[key] && m.earned[key].awarded))) return { ok: true, awarded: false, duplicate: true, balance: Number(m.coins) || 0 };
+    var MC = MKT(), res = null;
+    if (MC && typeof MC.earnOnce === "function") {
+      try { res = MC.earnOnce(state, { key: key, type: type || "income", title: title || "收入", amount: amt, now: nowMs() }); } catch (e) { res = null; }
+    } else {
+      if (!m.earned || typeof m.earned !== "object") m.earned = {};
+      if (m.earned[key]) return { ok: true, awarded: false, duplicate: true, balance: Number(m.coins) || 0 };
+      m.earned[key] = true;
+      m.coins = Math.max(0, (Number(m.coins) || 0) + amt);
+      if (!Array.isArray(m.ledger)) m.ledger = [];
+      m.ledger.push({ id: "inc_" + (m.seq = (Number(m.seq) || 0) + 1), day: state.eco && state.eco.day != null ? state.eco.day : 0, type: "income", title: title || "收入", items: [], delta: amt, balance: m.coins, at: nowMs() });
+      res = { ok: true, awarded: true, amount: amt, balance: m.coins };
+    }
+    var awarded = false;
+    if (res && res.ok !== false) {
+      if (res.awarded === false || res.duplicate === true || res.already === true || res.first === false && res.awarded == null && res.delta == null) awarded = false;
+      else if (res.awarded === true || res.amount != null && Number(res.amount) > 0 || res.delta != null && Number(res.delta) > 0 || res.entry) awarded = true;
+      else awarded = !!(m.earned && m.earned[key]);
+    }
+    if (awarded) {
+      save(); updateWalletHud();
+      if (!silent) { try { notify("🐚 +" + amt + " · " + (title || "收入")); } catch (eT) {} }
+    } else if (res && res.ok !== false) {
+      // backend rejected duplicate without mutating; mark seen locally only if earned already reflects it
+      if (res.duplicate || res.already) { if (!m.earned) m.earned = {}; m.earned[key] = m.earned[key] || true; }
+    }
+    return res || { ok: false, awarded: false, balance: Number(m.coins) || 0 };
+  }
+  function marketCatalog(snap) {
+    var ids = [], seen = {};
+    if (!snap || !snap.prices) return [];
+    MKT_GOODS.forEach(function (id) { if (snap.prices[id]) { ids.push(id); seen[id] = 1; } });
+    if (!ids.length) MKT_GOODS.forEach(function (id) { ids.push(id); seen[id] = 1; });
+    Object.keys(snap.prices).forEach(function (id) { if (seen[id]) return; seen[id] = 1; ids.push(id); });
+    return ids.map(function (id) {
+      if (snap.prices[id]) return snap.prices[id];
+      var meta = mktMeta(id), base = MKT_BASE[id] || meta.fallbackPrice || 2;
+      return { id: id, base: base, buy: Math.ceil(base * 1.2), sell: Math.max(1, Math.floor(base * 0.7)), mod: 1, reason: "", stock: 0, held: mktHeld(snap.market, id), owned: mktOwned(snap.market, id), canBuy: false, canSell: false, name: meta.name, icon: meta.icon, desc: meta.desc, once: !!meta.once, decor: !!meta.decor };
+    });
+  }
+  function mktDealFor(snap, id) {
+    var d = snap && snap.stallDeal;
+    if (d && String(d.itemId) === String(id)) return d;
+    return null;
+  }
+  function mktDealUsable(snap, id) {
+    var d = mktDealFor(snap, id);
+    return !!(mktAtStall && d && d.left > 0 && d.dealPrice > 0 && MKT_GOODS.indexOf(id) >= 0);
+  }
+  function mktDealQtyCap(snap, id) {
+    var d = mktDealFor(snap, id);
+    return d ? Math.max(0, Number(d.left) || 0) : 0;
+  }
+  function marketMaxBuy(p, snap) {
+    if (p.once || p.owned) return 1;
+    var dealOn = mktDealUsable(snap, p.id);
+    var unit = dealOn ? snap.stallDeal.dealPrice : p.buy;
+    var stock = Number(p.stock) || 0;
+    if (dealOn) stock = Math.min(stock, Math.max(0, Number(snap.stallDeal.left) || 0));
+    var money = unit > 0 ? Math.floor((Number(snap.balance) || 0) / unit) : 0;
+    return Math.max(0, Math.min(99, stock, money));
+  }
+  function marketQtyFor(p, snap) {
+    if (p.once || p.owned) return 1;
+    var max = marketMaxBuy(p, snap);
+    var q = parseInt(mktQty[p.id], 10);
+    if (!isFinite(q) || q < 1) q = 1;
+    if (max > 0 && q > max) q = max;
+    return q;
+  }
+  function marketQtySell(p) {
+    var held = Math.max(0, Number(p.held) || 0);
+    var q = parseInt(mktQty[p.id], 10);
+    if (!isFinite(q) || q < 1) q = 1;
+    if (held > 0 && q > held) q = held;
+    if (held === 0) q = 0;
+    return q;
+  }
+  function mktItemsText(items) {
+    if (!items) return "";
+    if (typeof items === "string") return items;
+    if (Array.isArray(items)) {
+      return items.map(function (it) {
+        if (it == null) return "";
+        if (typeof it === "string") return it;
+        var id = it.itemId || it.id || it.item || it.kind || "";
+        var nm = it.name || mktMeta(id).name || id;
+        var q = it.qty != null ? it.qty : (it.count != null ? it.count : (it.n != null ? it.n : null));
+        return nm + (q != null && q !== "" ? " ×" + q : "");
+      }).filter(Boolean).join("、");
+    }
+    if (typeof items === "object") {
+      return Object.keys(items).map(function (k) {
+        var v = items[k]; var nm = mktMeta(k).name;
+        if (v && typeof v === "object") return nm + " ×" + (v.qty != null ? v.qty : (v.count != null ? v.count : 1));
+        return nm + " ×" + v;
+      }).join("、");
+    }
+    return "";
+  }
+  function marketItemHTML(p, o) {
+    var isOnce = !!o.once;
+    var descTxt = String(p.desc || "");
+    var pref = String(p.name || "") + "：";
+    if (pref.length > 1 && descTxt.indexOf(pref) === 0) descTxt = descTxt.slice(pref.length);
+    var dealAttr = o.dealApplied ? ' data-mkt-deal="1" data-mkt-via-stall="1"' : (o.dealOut ? ' data-mkt-deal="out"' : ' data-mkt-deal="0"');
+    return '<div class="sb-mkt-item' + (o.dealApplied ? " sb-mkt-item-deal" : "") + '" data-mkt-item="' + esc(p.id) + '" data-mkt-mode="' + o.mode + '" data-mkt-held="' + esc(String(p.held != null ? p.held : 0)) + '" data-mkt-stock="' + esc(String(p.stock != null ? p.stock : 0)) + '"' + dealAttr + '>' +
+      '<span class="sb-mkt-ico" aria-hidden="true">' + esc(p.icon) + '</span>' +
+      '<div class="sb-mkt-info"><b>' + esc(p.name) + '</b><small>' + esc(descTxt) + '</small>' +
+        '<span class="sb-mkt-meta">' + esc([o.heldText, o.stockText].filter(Boolean).join(" · ")) + '</span></div>' +
+      '<span class="sb-mkt-price">' + esc(o.priceText) + '</span>' +
+      '<div class="sb-mkt-ctrl">' + (o.qtyHtml || "") +
+        (o.subText ? '<span class="sb-mkt-sub" data-mkt-subtotal="' + esc(String(o.total != null ? o.total : 0)) + '">' + esc(o.subText) + '</span>' : "") +
+        '<button type="button" class="sb-mkt-act ' + o.mode + '" data-mkt-' + o.mode + '="' + esc(p.id) + '"' + (o.disabled ? " disabled" : "") + '>' + esc(o.actionLabel) + '</button>' +
+      '</div>' +
+      (o.why ? '<div class="sb-mkt-why" role="status">' + esc(o.why) + '</div>' : "") +
+    '</div>';
+  }
+  function marketBuyRowsHTML(snap) {
+    var list = marketCatalog(snap);
+    return list.map(function (p) {
+      var cid = mktCanon(p.id);
+      var once = !!(p.once || cid === "backpack" || (MKT_META[cid] && MKT_META[cid].decor));
+      var owned = p.owned || (once && mktOwned(snap.market, p.id));
+      var qty = once ? 1 : marketQtyFor(p, snap);
+      var max = once ? 1 : marketMaxBuy(p, snap);
+      var bal = Number(snap.balance) || 0;
+      var deal = mktDealFor(snap, p.id);
+      var dealOn = !once && mktDealUsable(snap, p.id);
+      var dealOut = !once && !!deal && deal.left <= 0 && MKT_GOODS.indexOf(p.id) >= 0;
+      var unit = dealOn ? deal.dealPrice : (Number(p.buy) || 0);
+      var total = qty * unit;
+      var disabled = false, why = "";
+      if (owned) { disabled = true; why = "已经拥有啦"; }
+      else if (!(unit > 0)) { disabled = true; why = "现在买不到"; }
+      else if (!(p.stock > 0)) { disabled = true; why = marketWhy("out_of_stock"); }
+      else if (dealOut && !(p.stock > 0)) { disabled = true; why = "今日特价用完，今天的货也卖完啦"; }
+      else if (bal < unit) { disabled = true; why = marketWhy("no_money") + "，还差 " + (unit - bal) + " 🐚"; }
+      else if (!once && bal < total) { disabled = true; why = "贝壳币不够买 " + qty + " 件，还差 " + (total - bal) + " 🐚"; }
+      var qtyHtml = once
+        ? (owned ? "" : '<span class="sb-mkt-once">一次性</span>')
+        : '<span class="sb-mkt-stepper" role="group" aria-label="' + esc(p.name) + ' 购买数量">' +
+            '<button type="button" class="sb-mkt-step" data-mkt-dec="' + esc(p.id) + '" data-mkt-mode="buy" aria-label="少买一个"' + (qty <= 1 ? " disabled" : "") + '>−</button>' +
+            '<span class="sb-mkt-qty" data-mkt-qty="' + esc(p.id) + '" aria-live="polite">' + qty + '</span>' +
+            '<button type="button" class="sb-mkt-step" data-mkt-inc="' + esc(p.id) + '" data-mkt-mode="buy" aria-label="多买一个"' + (qty >= max || max <= 0 ? " disabled" : "") + '>＋</button>' +
+          '</span>';
+      var priceText, stockText;
+      if (once) {
+        priceText = "价格 🐚 " + (Number(p.buy) || 0);
+        stockText = owned ? "" : "今日库存 " + (Number(p.stock) || 0);
+      } else if (dealOn) {
+        priceText = "🏪 特价 🐚 " + unit;
+        stockText = "今日特价剩 " + deal.left + " 件 · 原价 🐚 " + p.buy;
+      } else if (dealOut) {
+        priceText = "买入价 🐚 " + unit;
+        stockText = "今日特价用完 · 今日库存 " + (Number(p.stock) || 0);
+      } else {
+        priceText = "买入价 🐚 " + unit;
+        stockText = "今日库存 " + (Number(p.stock) || 0);
+      }
+      var subText = owned ? "" : ("小计 🐚 " + total);
+      if (dealOn && !owned) subText = "特价小计 🐚 " + total;
+      return marketItemHTML(p, {
+        mode: "buy", once: once, qty: qty, total: total, dealApplied: dealOn, dealOut: dealOut,
+        heldText: once ? (owned ? "已拥有" : "未拥有") : ("持有 " + (Number(p.held) || 0)),
+        stockText: stockText, priceText: priceText,
+        qtyHtml: qtyHtml, subText: owned ? "" : subText,
+        actionLabel: once ? (owned ? "已拥有" : "购买") : "买入", disabled: disabled, why: owned ? "" : why
+      });
+    }).join("");
+  }
+  function marketSellRowsHTML(snap) {
+    var list = marketCatalog(snap).filter(function (p) { return MKT_GOODS.indexOf(p.id) >= 0; });
+    return list.map(function (p) {
+      var held = Math.max(0, Number(p.held) || 0);
+      var qty = marketQtySell(p);
+      var total = qty * (Number(p.sell) || 0);
+      var disabled = false, why = "";
+      if (held <= 0) { disabled = true; why = "仓库里还没有" + p.name + "，先去采集或买一些吧"; }
+      else if (!(p.sell > 0)) { disabled = true; why = "这件暂时不能卖"; }
+      else if (qty <= 0) { disabled = true; why = "先选数量"; }
+      var qtyHtml = '<span class="sb-mkt-stepper" role="group" aria-label="' + esc(p.name) + ' 卖出数量">' +
+          '<button type="button" class="sb-mkt-step" data-mkt-dec="' + esc(p.id) + '" data-mkt-mode="sell" aria-label="少卖一个"' + (qty <= 1 ? " disabled" : "") + '>−</button>' +
+          '<span class="sb-mkt-qty" data-mkt-qty="' + esc(p.id) + '" aria-live="polite">' + qty + '</span>' +
+          '<button type="button" class="sb-mkt-step" data-mkt-inc="' + esc(p.id) + '" data-mkt-mode="sell" aria-label="多卖一个"' + (qty >= held || held <= 0 ? " disabled" : "") + '>＋</button>' +
+        '</span>';
+      return marketItemHTML(p, {
+        mode: "sell", once: false, qty: qty, total: total,
+        heldText: "持有 " + held, stockText: "卖出后即时到账",
+        priceText: "卖出价 🐚 " + (Number(p.sell) || 0),
+        qtyHtml: qtyHtml, subText: "可得 🐚 " + total,
+        actionLabel: "卖出", disabled: disabled, why: why
+      });
+    }).join("");
+  }
+  function sbMarketIcon() {
+    return '<svg class="ui-svg sb-mkt-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5 5.2 4.2h13.6L20 9.5"/><path d="M4 9.5c0 1.5 1.2 2.6 2.7 2.6s2.6-1.1 2.6-2.6c0 1.5 1.2 2.6 2.7 2.6s2.7-1.1 2.7-2.6c0 1.5 1.1 2.6 2.6 2.6S20 11 20 9.5"/><path d="M5.2 12.2V20h13.6v-7.8M9.2 20v-4.8h5.6V20"/></svg>';
+  }
+  function marketForecastHTML(snap) {
+    var fx = snap.forecast || { summary: "", items: [] };
+    var fxItems = (fx.items || []).map(function (it) {
+      var showReason = it.trend !== "stable" && !!it.reason;
+      return '<span class="sb-mkt-trend ' + esc(it.trend) + '" data-mkt-trend="' + esc(it.id) + '"><b>' + esc((it.icon || "📦") + " " + it.name) + '</b> ' + esc(it.label) + (showReason ? ' <small>' + esc(it.reason) + '</small>' : '') + '</span>';
+    }).join("");
+    return '<details class="sb-mkt-forecast" id="sbMktForecast"><summary>🔮 明日行情预告 · 明天涨跌和原因</summary>' +
+      '<div class="sb-mkt-fx-sum">' + esc(fx.summary || "明天天气/季节不变，价格平稳。") + '</div>' +
+      (fxItems ? '<div class="sb-mkt-trends">' + fxItems + '</div>' : "") +
+    "</details>";
+  }
+  function marketStallDealHTML(snap) {
+    var d = snap ? snap.stallDeal : null;
+    var at = !!mktAtStall;
+    var cls = "sb-mkt-dealcard" + (at ? " at-stall" : " remote") + (d && Number(d.left) <= 0 ? " soldout" : "");
+    var head = '<div class="sb-mkt-deal-head"><b>🏪 营地摊位今日特价</b><span class="sb-mkt-deal-mode">' + (at ? "你在摊位前 · 享特价" : "远程逛集市 · 正常价") + '</span></div>';
+    if (!d) {
+      return '<div class="' + cls + '" data-mkt-deal-card="1" data-mkt-at-stall="' + (at ? "1" : "0") + '" data-mkt-deal-left="0">' + head + '<div class="sb-mkt-deal-note">今天摊位暂时没有特价，明天清晨再来看看～</div></div>';
+    }
+    var p = snap.prices ? snap.prices[d.itemId] : null;
+    var orig = p && Number(p.buy) > 0 ? Number(p.buy) : (Number(d.basePrice) || 0);
+    var dealP = Number(d.dealPrice) || 0;
+    var left = Math.max(0, Number(d.left) || 0);
+    var line = '<div class="sb-mkt-deal-item"><span class="sb-mkt-ico sm" aria-hidden="true">' + esc(d.icon || "📦") + '</span><div class="sb-mkt-deal-info"><b>' + esc(d.name) + '</b><span>' +
+      (left > 0 ? ("原价 🐚 " + orig + ' → <b class="deal">特价 🐚 ' + dealP + '</b> · 今日剩 ' + left + ' / ' + d.limit + ' 件') : ("今日特价用完啦（原价 🐚 " + orig + "）")) +
+      '</span></div></div>';
+    var foot = left > 0
+      ? (at ? "每天清晨自动刷新，没有倒计时；在摊位买享受特价，今日特价份数用完可按正常价买。" : "去营地集市的 3D 摊位前找摊主，才能享受今日特价；在背包里买按正常价。")
+      : (at ? "今日特价用完啦，明天清晨刷新；现在按正常价买也可以。" : "今日特价已用完，明天清晨刷新。");
+    return '<div class="' + cls + '" data-mkt-deal-card="1" data-mkt-at-stall="' + (at ? "1" : "0") + '" data-mkt-deal-item="' + esc(d.itemId) + '" data-mkt-deal-left="' + left + '">' + head + line + '<div class="sb-mkt-deal-note">' + esc(foot) + '</div></div>';
+  }
+  function marketSummaryHTML(snap) {
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var reasons = [];
+    MKT_GOODS.forEach(function (id) { var p = snap.prices[id]; var r = p && p.reason; if (r && reasons.indexOf(r) === -1) reasons.push(r); });
+    var reasonText = reasons.slice(0, 3).join("；") || "价格随季节、区域和天气变化，买入价会高于卖出价。";
+    return '<div class="sb-mkt-summary">' +
+        '<div class="sb-mkt-summary-row"><span class="eco-chip">' + esc(cl.seasonIcon + " " + cl.seasonName + "季") + '</span><span class="eco-chip">' + esc(w.icon + " " + w.name) + '</span><span class="eco-chip">' + esc((reg.icon || "🌿") + " " + reg.name) + '</span><span class="eco-chip wallet">🐚 余额 ' + snap.balance + '</span></div>' +
+        '<div class="sb-mkt-reason"><b>今日行情</b> ' + esc(reasonText) + '</div>' +
+      "</div>" + marketForecastHTML(snap);
+  }
+  function marketOrdersHTML(snap) {
+    var orders = snap.orders || [];
+    if (!orders.length) return '<div id="sbMktOrders"><div class="sb-mkt-empty">暂时没有镇民订单，明天清晨再来看看～</div></div>';
+    var cards = orders.map(function (o) {
+      var meta = mktMeta(o.itemId);
+      var held = o.itemId ? countOf(o.itemId) : 0;
+      var short = Math.max(0, (Number(o.qty) || 0) - held);
+      var can = short === 0 && o.qty > 0 && o.reward > 0;
+      return '<div class="sb-mkt-order" data-mkt-order-id="' + esc(o.id) + '">' +
+        '<div class="sb-mkt-order-head"><span class="sb-mkt-order-who"><span class="sb-mkt-ico sm" aria-hidden="true">' + esc(o.icon || "🧑‍🌾") + '</span><b>' + esc(o.requester || "镇民") + '</b></span><span class="sb-mkt-reward">奖励 🐚 ' + (Number(o.reward) || 0) + '</span></div>' +
+        '<div class="sb-mkt-order-story">' + esc(o.storyShort ? ("想请你帮忙：" + o.storyShort) : (o.story || "")) + '</div>' +
+        '<div class="sb-mkt-order-need"><span class="sb-mkt-order-item">' + esc((meta.icon || "📦") + " " + meta.name + " ×" + (Number(o.qty) || 0)) + '</span>' +
+          '<span class="sb-mkt-order-have ' + (can ? "ok" : "lack") + '">' + (can ? "仓库够了，可以交付" : ("还差 " + short + " 份" + meta.name)) + '</span></div>' +
+        '<div class="sb-mkt-order-profit ' + ((Number(o.buyProfit) || 0) >= 0 ? "gain" : "cost") + '" data-mkt-order-profit="' + esc(String(Number(o.buyProfit) || 0)) + '" data-buy-cost="' + esc(String(Number(o.buyCost) || 0)) + '" data-self-profit="' + esc(String(Number(o.selfProfit) || 0)) + '"><b>成本小提示</b> ' + esc(o.profitHint || "") + '</div>' +
+        '<div class="sb-mkt-order-btns">' +
+          '<button type="button" class="sb-mkt-act order" data-mkt-order="deliver" data-order-id="' + esc(o.id) + '"' + (can ? "" : " disabled") + '>交付订单</button>' +
+          '<button type="button" class="sb-mkt-act ghost" data-mkt-order="cancel" data-order-id="' + esc(o.id) + '">取消订单</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+    return '<div id="sbMktOrders"><div class="sb-mkt-note">镇民订单不过期、不催你；每张订单都标了成本和盈亏：自己采来交最划算，在集市买来交可能赚也可能多花。取消订单不扣币。</div>' + cards + "</div>";
+  }
+  function marketGoalActiveKey(goal) {
+    if (!goal || typeof goal !== "object") return "clear";
+    var kind = String(goal.kind || goal.type || "").toLowerCase();
+    if (kind === "item" || goal.itemId || goal.item) return "backpack";
+    var t = Number(goal.target != null ? goal.target : (goal.coins != null ? goal.coins : goal.amount)) || 0;
+    return t >= 80 ? "coins80" : "coins50";
+  }
+  function marketLedgerHTML(snap) {
+    var sum = marketParentSummaryNow();
+    var gp = snap.goalProgress || normalizeGoalProgress(null, snap.market, snap.goal);
+    var goalBtns = [["backpack", "🎒 存背包"], ["coins50", "🐚 存 50"], ["coins80", "🐚 存 80"], ["clear", "不设目标"]].map(function (g) {
+      var on = marketGoalActiveKey(snap.goal) === g[0];
+      return '<button type="button" class="sb-mkt-goalbtn' + (on ? " on" : "") + '" data-mkt-goal="' + g[0] + '" aria-pressed="' + (on ? "true" : "false") + '">' + g[1] + "</button>";
+    }).join("");
+    var goalHtml = '<div class="sb-mkt-goal" id="sbMktGoal">' +
+      '<div class="sb-mkt-goal-head"><b>🎯 储蓄目标</b>' + (gp.active && gp.done ? '<span class="sb-mkt-done">已达成 🎉</span>' : "") + '</div>' +
+      '<div class="sb-mkt-goal-label">' + esc(gp.active ? gp.label : "还没设储蓄目标：先想想现在最需要什么，再决定存钱买什么。") + '</div>' +
+      (gp.active ? '<div class="sb-mkt-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + (gp.target || 1) + '" aria-valuenow="' + (gp.current || 0) + '"><i style="width:' + Math.max(0, Math.min(100, gp.pct || 0)) + '%"></i></div>' +
+        '<div class="sb-mkt-goal-num">' + esc(String(gp.current || 0) + " / " + (gp.target || 0) + " · " + (gp.pct || 0) + "%") + '</div>' : "") +
+      '<div class="sb-mkt-goals">' + goalBtns + '</div>' +
+    '</div>';
+    var entries = snap.ledger.slice().reverse();
+    var rows = entries.slice(0, 30).map(function (e) {
+      var ico = e.type === "buy" ? "🛒" : (e.type === "sell" ? "💰" : (e.type === "order" ? "📦" : (e.type === "income" ? "✨" : "🧾")));
+      var itTxt = mktItemsText(e.items);
+      var deltaCls = e.delta > 0 ? "plus" : (e.delta < 0 ? "minus" : "");
+      var deltaTxt = (e.delta > 0 ? "+" : "") + (e.delta || 0) + " 🐚";
+      var dayTxt = e.day != null ? ("第 " + (Number(e.day) + 1) + " 日") : "";
+      return '<div class="sb-mkt-led" data-mkt-ledger-type="' + esc(e.type) + '" data-mkt-ledger-delta="' + esc(String(e.delta || 0)) + '">' +
+        '<span class="sb-mkt-led-ico" aria-hidden="true">' + ico + '</span>' +
+        '<div class="sb-mkt-led-info"><b>' + esc(e.title || "交易") + '</b>' + (itTxt ? '<small>' + esc(itTxt) + '</small>' : "") + '<span>' + esc(dayTxt) + '</span></div>' +
+        '<div class="sb-mkt-led-num"><b class="' + deltaCls + '">' + esc(deltaTxt) + '</b><small>余额 🐚 ' + esc(String(e.balance != null ? e.balance : "")) + '</small></div>' +
+      '</div>';
+    }).join("");
+    return '<div id="sbMktLedger">' +
+      '<div class="sb-mkt-kpis">' +
+        '<div class="sb-mkt-kpi"><span>🐚 余额</span><b data-mkt-kpi="balance">' + snap.balance + '</b></div>' +
+        '<div class="sb-mkt-kpi"><span>收入</span><b data-mkt-kpi="income">' + (Number(sum.totalIncome) || 0) + '</b></div>' +
+        '<div class="sb-mkt-kpi"><span>支出</span><b data-mkt-kpi="expense">' + (Number(sum.totalExpense) || 0) + '</b></div>' +
+        '<div class="sb-mkt-kpi"><span>完成订单</span><b data-mkt-kpi="orders">' + (Number(sum.ordersDone) || 0) + '</b></div>' +
+      '</div>' +
+      goalHtml +
+      marketForecastHTML(snap) +
+      '<div class="sb-mkt-ledger-list" id="sbMktLedgerList">' + (rows || '<div class="sb-mkt-empty">还没有交易记录，去买或卖一次，小票会记在这里～</div>') + '</div>' +
+      '<div class="sb-mkt-note">账本只记录真实交易；小票不可改，买卖前都会先让你确认。集市不排名、不催你花钱、没有倒计时。</div>' +
+    "</div>";
+  }
+  function marketTabBodyHTML(snap) {
+    if (mktTab === "sell") return marketSellRowsHTML(snap).replace(/^/, '<div class="sb-mkt-list" id="sbMktList"><div class="sb-mkt-note">只卖多余的材料和加工品；工具、装备和小装饰不能卖。卖出前会先让你确认。</div>');
+    if (mktTab === "orders") return marketOrdersHTML(snap);
+    if (mktTab === "ledger") return marketLedgerHTML(snap);
+    return marketStallDealHTML(snap) + marketSummaryHTML(snap) + '<div class="sb-mkt-list" id="sbMktList"><div class="sb-mkt-note">买之前先想一想：是需要，还是只是想要？买入价永远高于卖出价，别倒卖哦。</div>' + marketBuyRowsHTML(snap) + "</div>";
+  }
+  function marketReceiptItems(res, pending) {
+    var rec = (res && res.receipt) || {};
+    if (pending && Array.isArray(pending.items) && pending.items.length) {
+      return pending.items.map(function (it) { return { id: it.id, name: it.name, icon: it.icon, qty: it.qty, unit: it.unit, total: it.total }; });
+    }
+    var rawItems = rec.items != null ? rec.items : (pending ? pending.items : null);
+    var out = [];
+    if (Array.isArray(rawItems)) {
+      rawItems.forEach(function (it) {
+        if (!it) return;
+        if (typeof it === "string") { out.push({ name: it, qty: 1, unit: 0, total: 0 }); return; }
+        var id = it.itemId || it.id || it.item || "";
+        var meta = mktMeta(id);
+        out.push({ id: id, name: it.name || meta.name, icon: it.icon || meta.icon, qty: Number(it.qty != null ? it.qty : (it.count != null ? it.count : 1)) || 1, unit: Number(it.unit != null ? it.unit : (it.unitPrice != null ? it.unitPrice : (it.price != null ? it.price : 0))) || 0, total: Number(it.total != null ? it.total : (it.subtotal != null ? it.subtotal : 0)) || 0 });
+      });
+    } else if (rawItems && typeof rawItems === "object") {
+      Object.keys(rawItems).forEach(function (id) { var meta = mktMeta(id); var v = rawItems[id]; out.push({ id: id, name: meta.name, icon: meta.icon, qty: Number(v && v.qty != null ? v.qty : v) || 1, unit: 0, total: 0 }); });
+    }
+    if (!out.length && pending && pending.items) return pending.items.slice();
+    return out;
+  }
+  function marketConfirmHTML(snap) {
+    if (mktReceipt) {
+      var r = mktReceipt;
+      var items = mktItemsText(r.items || []);
+      var rows = (Array.isArray(r.items) ? r.items : []).map(function (it) {
+        return '<div class="sb-mkt-rec-row"><span>' + esc((it.icon || "") + " " + (it.name || "")) + ' ×' + (it.qty || 1) + '</span><b>🐚 ' + (Number(it.total != null ? it.total : (it.totalPrice != null ? it.totalPrice : 0)) || 0) + '</b></div>';
+      }).join("");
+      return '<div class="sb-mkt-confirm" id="sbMktConfirm" role="dialog" aria-modal="true" aria-label="交易完成">' +
+        '<div class="sb-mkt-confirm-card">' +
+          '<div class="sb-mkt-confirm-ico ok" aria-hidden="true">' + (r.mode === "order" ? "📦" : "✅") + '</div>' +
+          '<h3>' + esc(r.mode === "buy" ? "买入成功" : (r.mode === "sell" ? "卖出成功" : (r.title || "交易完成"))) + '</h3>' +
+          '<div class="sb-mkt-receipt">' +
+            (rows || (items ? '<div class="sb-mkt-rec-row"><span>' + esc(items) + '</span></div>' : "")) +
+            (r.dealApplied ? '<div class="sb-mkt-rec-line deal"><span>🏪 摊位特价 · 原价 🐚 ' + esc(String(Number(r.originalUnit) || 0)) + ' ×' + esc(String(Number(r.qty) || 1)) + '</span><b>省 ' + esc(String(Number(r.saved) || 0)) + ' 🐚</b></div>' : "") +
+            '<div class="sb-mkt-rec-line"><span>' + (r.mode === "order" ? "奖励" : "合计") + '</span><b>🐚 ' + esc(String(Number(r.total) || 0)) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>' + (r.mode === "sell" ? "卖前余额" : (r.mode === "order" ? "交付前余额" : "买前余额")) + '</span><b>🐚 ' + esc(String(Number(r.before) || 0)) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>' + (r.mode === "sell" ? "卖后余额" : (r.mode === "order" ? "交付后余额" : "买后余额")) + '</span><b>🐚 ' + esc(String(Number(r.after) || 0)) + '</b></div>' +
+          '</div>' +
+          '<div class="sb-mkt-note">' + (r.mode === "order" ? "小票已记入账本，收据不可修改；新的镇民订单已经补上啦。" : "小票已记入账本，收据不可修改。") + '</div>' +
+          '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act order" id="sbMktReceiptOk">好的</button></div>' +
+        '</div></div>';
+    }
+    if (mktConfirm && (mktConfirm.mode === "deliver" || mktConfirm.mode === "cancel")) {
+      var oc = mktConfirm, isDel = oc.mode === "deliver";
+      var ocInner;
+      if (isDel) {
+        ocInner = '<div class="sb-mkt-receipt">' +
+            '<div class="sb-mkt-rec-row"><span>用 ' + esc((oc.itemIcon || "📦") + " " + (oc.itemName || "") + " ×" + (oc.qty || 1)) + ' 换 </span><b>' + esc(String(Number(oc.reward) || 0)) + ' 🐚</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>请求人</span><b>' + esc(oc.requester || "镇民") + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>交付前余额</span><b>🐚 ' + esc(String(Number(oc.before) || 0)) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>交付后余额</span><b>🐚 ' + esc(String(Number(oc.after) || 0)) + '</b></div>' +
+          '</div>' +
+          '<div class="sb-mkt-note">确认前不会交付，材料还在仓库里；确认后发奖励、记入账本并补一张新订单。</div>';
+      } else {
+        ocInner = '<div class="sb-mkt-order-confirm-txt">' +
+            '<div class="sb-mkt-rec-row"><span>' + esc((oc.itemIcon || "📦") + " " + (oc.itemName || "") + " ×" + (oc.qty || 1) + " · 奖励 🐚 " + (Number(oc.reward) || 0)) + '</span></div>' +
+            '<div class="sb-mkt-rec-line"><span>请求人</span><b>' + esc(oc.requester || "镇民") + '</b></div>' +
+          '</div>' +
+          '<div class="sb-mkt-note">确定取消这张订单吗？会换一张新订单，不扣贝壳币。</div>';
+      }
+      return '<div class="sb-mkt-confirm" id="sbMktConfirm" role="dialog" aria-modal="true" aria-label="' + (isDel ? "确认交付订单" : "确认取消订单") + '">' +
+        '<div class="sb-mkt-confirm-card sb-mkt-confirm-order" data-mkt-confirm-mode="' + esc(oc.mode) + '">' +
+          '<div class="sb-mkt-confirm-ico" aria-hidden="true">' + (isDel ? "📦" : "↩️") + '</div>' +
+          '<h3>' + (isDel ? "确认交付订单" : "确认取消订单") + '</h3>' +
+          ocInner +
+          (mktConfirmError ? '<div class="sb-mkt-why" role="status">' + esc(mktConfirmError) + '</div>' : "") +
+          '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act ghost" id="sbMktConfirmCancel">' + (isDel ? "再想想" : "先不取消") + '</button><button type="button" class="sb-mkt-act' + (isDel ? " order" : "") + '" id="sbMktConfirmOk">' + (isDel ? "确认交付" : "确认取消订单") + '</button></div>' +
+        '</div></div>';
+    }
+    if (mktConfirm) {
+      var c = mktConfirm;
+      var rows2 = (c.items || []).map(function (it) {
+        return '<div class="sb-mkt-rec-row"><span>' + esc((it.icon || "") + " " + (it.name || "") + " ×" + (it.qty || 1)) + '</span><b>🐚 ' + (Number(it.total) || 0) + '</b></div>';
+      }).join("");
+      return '<div class="sb-mkt-confirm" id="sbMktConfirm" role="dialog" aria-modal="true" aria-label="确认交易">' +
+        '<div class="sb-mkt-confirm-card" data-mkt-confirm-mode="' + esc(c.mode) + '">' +
+          '<div class="sb-mkt-confirm-ico" aria-hidden="true">' + (c.mode === "buy" ? "🛒" : "💰") + '</div>' +
+          '<h3>' + (c.mode === "buy" ? "确认买入" : "确认卖出") + '</h3>' +
+          '<div class="sb-mkt-receipt">' + rows2 +
+            (c.dealApplied ? '<div class="sb-mkt-rec-line deal"><span>🏪 营地摊位特价 · 原价 🐚 ' + esc(String(Number(c.originalUnit) || 0)) + ' ×' + esc(String(Number(c.qty) || 1)) + '</span><b>特价 🐚 ' + esc(String(Number(c.unit) || 0)) + ' · 省 ' + esc(String(Number(c.saved) || 0)) + ' 🐚</b></div>' : "") +
+            '<div class="sb-mkt-rec-line"><span>' + (c.mode === "buy" ? "总价" : "收入") + '</span><b>🐚 ' + (Number(c.total) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line"><span>' + (c.mode === "buy" ? "买前余额" : "卖前余额") + '</span><b>🐚 ' + (Number(c.before) || 0) + '</b></div>' +
+            '<div class="sb-mkt-rec-line total"><span>' + (c.mode === "buy" ? "买后余额（找零后）" : "卖后余额") + '</span><b>🐚 ' + (Number(c.after) || 0) + '</b></div>' +
+          '</div>' +
+          (mktConfirmError ? '<div class="sb-mkt-why" role="status">' + esc(mktConfirmError) + '</div>' : "") +
+          '<div class="sb-mkt-note">确认前不会成交，可以点「再想想」取消。</div>' +
+          '<div class="sb-mkt-confirm-btns"><button type="button" class="sb-mkt-act ghost" id="sbMktConfirmCancel">再想想</button><button type="button" class="sb-mkt-act ' + esc(c.mode) + '" id="sbMktConfirmOk">确认' + (c.mode === "buy" ? "买入" : "卖出") + '</button></div>' +
+        '</div></div>';
+    }
+    return '<div id="sbMktConfirm" hidden></div>';
+  }
+  function marketOverlayHTML(snap) {
+    var tabs = [["buy", "买"], ["sell", "卖"], ["orders", "订单"], ["ledger", "账本"]].map(function (t) {
+      return '<button type="button" class="sb-mkt-tab' + (mktTab === t[0] ? " on" : "") + '" id="sbMktTab_' + t[0] + '" data-mkt-tab="' + t[0] + '" role="tab" aria-selected="' + (mktTab === t[0] ? "true" : "false") + '">' + t[1] + "</button>";
+    }).join("");
+    return '<div class="sb-mkt-panel" role="dialog" aria-modal="true" aria-label="营地集市">' +
+      '<div class="sb-mkt-head">' +
+        '<div class="sb-mkt-title"><b class="sb-mkt-title-main"><span class="sb-mkt-title-ico">' + sbMarketIcon() + '</span>营地集市</b><span class="sb-mkt-wallet" id="sbMktWallet" aria-label="贝壳币余额">🐚 <b id="sbMktWalletTxt">' + snap.balance + "</b></span></div>" +
+        '<button type="button" id="sbMktClose" class="sb-mkt-close" aria-label="关闭集市">关闭</button>' +
+      '</div>' +
+      '<div class="sb-mkt-tabs" id="sbMktTabs" role="tablist">' + tabs + "</div>" +
+      '<div class="sb-mkt-body" id="sbMktTabBody">' + marketTabBodyHTML(snap) + "</div>" +
+      marketConfirmHTML(snap) +
+    "</div>";
+  }
+  function marketInfoNow() {
+    var m = state ? state.market : null;
+    var snap = null; try { snap = marketSnapshotNow(); } catch (eSnap) { snap = null; }
+    var walletEl = $("sbWallet"), wtxt = $("sbWalletTxt");
+    var coins = snap ? snap.balance : (m && m.coins != null ? Math.max(0, Number(m.coins) || 0) : 20);
+    var summary = null; try { summary = marketParentSummaryNow(); } catch (eSum) { summary = null; }
+    return {
+      ok: !!snap, open: !!mktOpen, tab: mktTab, atStall: !!mktAtStall, balance: coins, coins: coins, walletText: wtxt ? wtxt.textContent : String(coins),
+      walletHidden: walletEl ? !!walletEl.hidden : true, overlay: !!$("sbMktOverlay"),
+      confirm: mktConfirm ? { mode: mktConfirm.mode, itemId: mktConfirm.itemId, qty: mktConfirm.qty, unitPrice: mktConfirm.unit, total: mktConfirm.total != null ? mktConfirm.total : (mktConfirm.reward != null ? mktConfirm.reward : 0), before: mktConfirm.before, after: mktConfirm.after, viaStall: !!mktConfirm.viaStall, dealApplied: !!mktConfirm.dealApplied, originalUnit: mktConfirm.originalUnit || mktConfirm.unit, saved: mktConfirm.saved || 0, orderId: mktConfirm.orderId || null, reward: mktConfirm.reward != null ? Number(mktConfirm.reward) || 0 : null, requester: mktConfirm.requester || null } : null,
+      receipt: mktReceipt ? { mode: mktReceipt.mode, total: mktReceipt.total, before: mktReceipt.before, after: mktReceipt.after, items: mktReceipt.items, viaStall: !!mktReceipt.viaStall, dealApplied: !!mktReceipt.dealApplied, unitPrice: mktReceipt.unitPrice, originalUnit: mktReceipt.originalUnit, saved: mktReceipt.saved || 0, orderId: mktReceipt.orderId || null, reward: mktReceipt.reward != null ? mktReceipt.reward : null } : null,
+      stallDeal: snap ? snap.stallDeal : null, dealLeft: snap && snap.stallDeal ? snap.stallDeal.left : 0, dealItemId: snap && snap.stallDeal ? snap.stallDeal.itemId : "",
+      stall: marketStallPos(), stallMesh: !!(marketStallGroup && marketStallGroup.parent),
+      backpackLv: snap ? snap.backpackLv : 0, decor: m ? (m.decor || {}) : {}, earned: m ? (m.earned || {}) : {},
+      goal: snap ? snap.goal : null, goalProgress: snap ? snap.goalProgress : null, forecast: snap ? snap.forecast : null,
+      prices: snap ? snap.prices : {}, orders: snap ? snap.orders : [], ledger: snap ? snap.ledger : [],
+      summary: summary
+    };
+  }
+  function updateWalletHud() {
+    var m = state ? state.market : null;
+    var coins = m && m.coins != null ? Math.max(0, Number(m.coins) || 0) : 20;
+    var w = $("sbWallet");
+    if (w) {
+      var t = $("sbWalletTxt"); if (t) t.textContent = String(coins);
+      w.setAttribute("data-coins", String(coins));
+      w.setAttribute("aria-label", "贝壳币余额 " + coins + "，点击打开营地集市");
+      w.title = "🐚 贝壳币 " + coins + " · 去营地集市";
+    }
+    var pw = $("sbPackWallet"); if (pw) pw.innerHTML = "🐚 <b>" + coins + "</b>";
+    var mw = $("sbMktWalletTxt"); if (mw) mw.textContent = String(coins);
+  }
+  function marketPrepare(mode, itemId, qty, opts) {
+    if (!state) return { ok: false, reason: "no_state" };
+    var snap = marketSnapshotNow(); if (!snap) return { ok: false, reason: "no_state" };
+    var id = String(itemId || "");
+    var p = snap.prices[id];
+    if (!p) return { ok: false, reason: "bad_item" };
+    var q = Number(qty);
+    if (mode === "buy") {
+      if (!isFinite(q) || q <= 0 || Math.floor(q) !== q) return { ok: false, reason: "bad_qty" };
+      var cid = mktCanon(id);
+      var once = !!(p.once || cid === "backpack" || (MKT_META[cid] && MKT_META[cid].decor));
+      if (once) q = 1;
+      if (p.owned || (once && mktOwned(snap.market, id))) return { ok: false, reason: "owned" };
+      var deal = mktDealFor(snap, id);
+      var viaStall = !!(mktAtStall && !once && MKT_GOODS.indexOf(id) >= 0 && deal && deal.left > 0 && deal.dealPrice > 0 && q <= deal.left);
+      if (opts && opts.viaStall === true && mktAtStall && !once && deal && deal.left > 0 && q <= deal.left) viaStall = true;
+      if (opts && opts.viaStall === false) viaStall = false;
+      var unit = viaStall ? deal.dealPrice : Number(p.buy) || 0;
+      if (!(unit > 0)) return { ok: false, reason: "bad_item" };
+      if (p.stock < q) return { ok: false, reason: "out_of_stock" };
+      if (snap.balance < unit * q) return { ok: false, reason: "no_money" };
+      var total = unit * q;
+      var before = snap.balance, after = before - total;
+      var origUnit = Number(p.buy) || unit;
+      mktConfirm = { mode: "buy", itemId: id, qty: q, total: total, before: before, after: after, viaStall: viaStall, dealApplied: viaStall,
+        unit: unit, originalUnit: origUnit, originalTotal: origUnit * q, saved: viaStall ? Math.max(0, (origUnit - unit) * q) : 0,
+        items: [{ id: id, name: p.name, icon: p.icon, qty: q, unit: unit, total: total }] };
+    } else if (mode === "sell") {
+      if (MKT_GOODS.indexOf(id) === -1) return { ok: false, reason: "not_sellable" };
+      if (!isFinite(q) || q <= 0 || Math.floor(q) !== q) return { ok: false, reason: "bad_qty" };
+      var held = Math.max(0, Number(p.held) != null ? Number(p.held) : countOf(id));
+      if (held < q) return { ok: false, reason: "not_enough" };
+      if (!(p.sell > 0)) return { ok: false, reason: "not_sellable" };
+      var totS = p.sell * q;
+      var befS = snap.balance, aftS = befS + totS;
+      mktConfirm = { mode: "sell", itemId: id, qty: q, total: totS, before: befS, after: aftS, items: [{ id: id, name: p.name, icon: p.icon, qty: q, unit: p.sell, total: totS }] };
+    } else return { ok: false, reason: "bad_mode" };
+    mktReceipt = null; mktConfirmError = "";
+    if (!mktOpen) { mktOpen = true; pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; }
+    mktTab = mode === "sell" ? "sell" : "buy";
+    renderMarket();
+    return { ok: true, mode: mode, itemId: id, qty: mktConfirm.qty, total: mktConfirm.total, balanceBefore: mktConfirm.before, balanceAfter: mktConfirm.after,
+      unitPrice: mktConfirm.unit, viaStall: !!mktConfirm.viaStall, dealApplied: !!mktConfirm.dealApplied, originalUnit: mktConfirm.originalUnit || mktConfirm.unit, saved: mktConfirm.saved || 0, confirm: true };
+  }
+  function marketOrderPrepare(action, orderId) {
+    if (!state) return { ok: false, reason: "no_state" };
+    var snap = marketSnapshotNow(); if (!snap) return { ok: false, reason: "no_state" };
+    var id = String(orderId == null ? "" : orderId);
+    var order = null;
+    (snap.orders || []).forEach(function (o) { if (o && String(o.id) === id) order = o; });
+    if (!order) return { ok: false, reason: "not_found" };
+    if (action !== "deliver" && action !== "cancel") return { ok: false, reason: "bad_action" };
+    var meta = mktMeta(order.itemId);
+    if (action === "deliver") {
+      var held = order.itemId ? countOf(order.itemId) : 0;
+      if (held < order.qty) return { ok: false, reason: "shortage", shortage: order.qty - held, need: order.qty, have: held };
+      var before = Number(snap.balance) || 0, reward = Number(order.reward) || 0, after = before + reward;
+      mktConfirm = { mode: "deliver", orderId: order.id, itemId: order.itemId, itemName: order.itemName || meta.name, itemIcon: order.itemIcon || meta.icon,
+        qty: order.qty, reward: reward, requester: order.requester || "镇民", storyShort: order.storyShort || "", before: before, after: after };
+    } else {
+      mktConfirm = { mode: "cancel", orderId: order.id, itemId: order.itemId, itemName: order.itemName || meta.name, itemIcon: order.itemIcon || meta.icon,
+        qty: order.qty, reward: Number(order.reward) || 0, requester: order.requester || "镇民", storyShort: order.storyShort || "" };
+    }
+    mktReceipt = null; mktConfirmError = "";
+    if (!mktOpen) {
+      mktOpen = true; pausedUI = true; stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn();
+    }
+    mktTab = "orders";
+    renderMarket();
+    return { ok: true, mode: action, orderId: order.id, itemId: order.itemId, qty: order.qty, reward: Number(order.reward) || 0,
+      requester: order.requester || "镇民", before: mktConfirm.before != null ? mktConfirm.before : null, after: mktConfirm.after != null ? mktConfirm.after : null,
+      viaStall: false, dealApplied: false, confirm: true };
+  }
+  function marketConfirmNow() {
+    if (!mktConfirm) return { ok: false, reason: "no_confirm" };
+    var c = mktConfirm;
+    if (c.mode === "deliver") {
+      var dres = marketDeliverNow(c.orderId);
+      if (!dres || dres.ok === false) {
+        mktConfirmError = marketWhy(dres && dres.reason, "现在还不能交付，检查一下材料吧");
+        renderMarket();
+        return Object.assign({ ok: false }, dres || { reason: "error" }, { error: mktConfirmError });
+      }
+      var drec = dres.receipt || {};
+      var dBefore = drec.balanceBefore != null ? Number(drec.balanceBefore) : (Number(c.before) || 0);
+      var dAfter = drec.balanceAfter != null ? Number(drec.balanceAfter) : (dres.balance != null ? Number(dres.balance) : (Number(c.after) || 0));
+      var dReward = drec.reward != null ? Number(drec.reward) : (drec.total != null ? Number(drec.total) : (Number(c.reward) || 0));
+      mktReceipt = { mode: "order", title: "订单交付成功", items: [{ id: c.itemId, name: c.itemName, icon: c.itemIcon, qty: c.qty, unit: 0, total: dReward }],
+        total: dReward, before: dBefore, after: dAfter, receipt: drec, entry: drec.entry || null, day: drec.day, orderId: c.orderId, requester: c.requester, reward: dReward, viaStall: false, dealApplied: false };
+      mktConfirm = null; mktConfirmError = "";
+      try { notify("📦 订单交付成功！🐚 +" + dReward + " · 余额 🐚 " + ((state.market && state.market.coins) || dAfter)); } catch (eN) {}
+      save(); updateHud();
+      renderMarket();
+      return Object.assign({}, dres, { ok: true, receipt: mktReceipt, balance: dAfter });
+    }
+    if (c.mode === "cancel") {
+      var cres = marketCancelOrderNow(c.orderId);
+      if (!cres || cres.ok === false) {
+        mktConfirmError = marketWhy(cres && cres.reason, "现在取消不了，稍后再试");
+        renderMarket();
+        return Object.assign({ ok: false }, cres || { reason: "error" }, { error: mktConfirmError });
+      }
+      mktConfirm = null; mktReceipt = null; mktConfirmError = "";
+      try { notify("已取消这张订单，不扣币、补一张新订单～"); } catch (eNc) {}
+      save(); updateHud();
+      renderMarket();
+      return Object.assign({}, cres, { ok: true, cancelled: true });
+    }
+    var res = c.mode === "buy" ? marketBuyNow(c.itemId, c.qty, !!c.viaStall) : marketSellNow(c.itemId, c.qty);
+    if (!res || res.ok === false) {
+      mktConfirmError = marketWhy(res && res.reason, "这次没成功，再试一次吧");
+      renderMarket();
+      return Object.assign({ ok: false }, res || { reason: "error" }, { error: mktConfirmError });
+    }
+    var rec = res.receipt || {};
+    var after = rec.balanceAfter != null ? Number(rec.balanceAfter) : (res.balance != null ? Number(res.balance) : c.after);
+    var before = rec.balanceBefore != null ? Number(rec.balanceBefore) : (c.before != null ? c.before : after - (c.mode === "sell" ? c.total : -c.total));
+    var total = rec.total != null ? Number(rec.total) : c.total;
+    var dealApplied = rec.dealApplied != null ? !!rec.dealApplied : (rec.viaStall != null ? !!rec.viaStall : !!c.dealApplied);
+    var viaStall = rec.viaStall != null ? !!rec.viaStall : !!c.viaStall;
+    var unitPrice = dealApplied && rec.dealPrice != null ? Number(rec.dealPrice) : (rec.unitPrice != null ? Number(rec.unitPrice) : (rec.dealPrice != null ? Number(rec.dealPrice) : (Number(c.unit) || 0)));
+    var originalUnit = rec.originalUnitPrice != null ? Number(rec.originalUnitPrice) : (rec.normalUnitPrice != null ? Number(rec.normalUnitPrice) : (rec.originalPrice != null ? Number(rec.originalPrice) : (Number(c.originalUnit) || unitPrice)));
+    var savedN = rec.saved != null ? Number(rec.saved) : (rec.dealSaved != null ? Number(rec.dealSaved) : (rec.savedCoins != null ? Number(rec.savedCoins) : (Number(c.saved) || 0)));
+    if (dealApplied && !savedN && originalUnit > unitPrice) savedN = (originalUnit - unitPrice) * c.qty;
+    mktReceipt = { mode: c.mode, items: marketReceiptItems(res, c), total: total, before: before, after: after, receipt: rec, entry: rec.entry || null, day: rec.day,
+      viaStall: viaStall, dealApplied: dealApplied, unitPrice: unitPrice, originalUnit: originalUnit, qty: c.qty, saved: savedN };
+    mktConfirm = null; mktConfirmError = ""; delete mktQty[c.itemId];
+    save(); updateHud();
+    renderMarket();
+    return Object.assign({}, res, { ok: true, receipt: mktReceipt, balance: after });
+  }
+  function marketCancelConfirm() { mktConfirm = null; mktReceipt = null; mktConfirmError = ""; if (mktOpen) renderMarket(); return { ok: true }; }
+  function closeMarket(silent) {
+    mktOpen = false; mktAtStall = false; mktConfirm = null; mktReceipt = null; mktConfirmError = ""; mktScrollTop = 0;
+    var el = $("sbMktOverlay"); if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (!silent) {
+      pausedUI = false; currentTargetKey = "";
+      updateTarget(); refreshActionBtn(); updateHud();
+    }
+  }
+  function renderMarket() {
+    if (!mktOpen || !state) { var old = $("sbMktOverlay"); if (old && old.parentNode) old.parentNode.removeChild(old); return; }
+    var snap = marketSnapshotNow(); if (!snap) return;
+    var oldOv = $("sbMktOverlay");
+    var oldBody = oldOv ? oldOv.querySelector("#sbMktTabBody") : null;
+    if (oldBody) mktScrollTop = oldBody.scrollTop || 0;
+    var ov = oldOv;
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "sbMktOverlay"; ov.className = "sb-mkt-overlay";
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML = marketOverlayHTML(snap);
+    ov.setAttribute("aria-label", "营地集市");
+    var body = ov.querySelector("#sbMktTabBody");
+    if (body && mktScrollTop > 0) { try { body.scrollTop = mktScrollTop; } catch (e0) {} }
+    var panel = ov.querySelector(".sb-mkt-panel");
+    if (panel) panel.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); });
+    ov.onclick = function (e) {
+      if (!e || e.target !== ov) return;
+      if (mktReceipt) { mktReceipt = null; mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket(); }
+      else if (mktConfirm) marketCancelConfirm();
+      else closeMarket();
+    };
+    var confirmBg = ov.querySelector(".sb-mkt-confirm");
+    if (confirmBg) confirmBg.addEventListener("click", function (e) {
+      if (e && e.target === confirmBg) {
+        if (mktReceipt) { mktReceipt = null; mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket(); }
+        else if (mktConfirm) marketCancelConfirm();
+      }
+    });
+    if (!mktKeyBound && typeof document !== "undefined" && document.addEventListener) {
+      mktKeyBound = true;
+      document.addEventListener("keydown", function (ev) {
+        if (!mktOpen || !ev) return;
+        var key = ev.key || "";
+        if (key === "Escape" || key === "Esc" || ev.keyCode === 27) {
+          if (mktReceipt) { mktReceipt = null; mktScrollTop = 0; renderMarket(); }
+          else if (mktConfirm) marketCancelConfirm();
+          else closeMarket();
+          try { ev.preventDefault(); ev.stopPropagation(); } catch (eK) {}
+        }
+      });
+    }
+    var closeB = ov.querySelector("#sbMktClose");
+    if (closeB) closeB.addEventListener("click", function () { closeMarket(); });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-tab]"), function (b) {
+      b.addEventListener("click", function () { marketSetTabNow(b.getAttribute("data-mkt-tab")); });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-inc]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-mkt-inc"), mode = b.getAttribute("data-mkt-mode");
+        var p = snap.prices[id]; if (!p) return;
+        var cur = mode === "sell" ? marketQtySell(p) : marketQtyFor(p, snap);
+        var max = mode === "sell" ? Math.max(0, Number(p.held) || 0) : marketMaxBuy(p, snap);
+        if (max > 0 && cur < max) mktQty[id] = cur + 1;
+        mktScrollTop = body ? body.scrollTop || 0 : 0;
+        renderMarket();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-dec]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-mkt-dec"), mode = b.getAttribute("data-mkt-mode");
+        var p = snap.prices[id]; if (!p) return;
+        var cur = mode === "sell" ? marketQtySell(p) : marketQtyFor(p, snap);
+        if (cur > 1) mktQty[id] = cur - 1;
+        mktScrollTop = body ? body.scrollTop || 0 : 0;
+        renderMarket();
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-buy]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var id = b.getAttribute("data-mkt-buy"); var p = snap.prices[id]; if (!p) return;
+        marketPrepare("buy", id, p.once ? 1 : marketQtyFor(p, snap));
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-sell]"), function (b) {
+      b.addEventListener("click", function () {
+        if (b.disabled) return;
+        var id = b.getAttribute("data-mkt-sell"); var p = snap.prices[id]; if (!p) return;
+        marketPrepare("sell", id, marketQtySell(p));
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-order]"), function (b) {
+      b.addEventListener("click", function () {
+        var act = b.getAttribute("data-mkt-order"), id = b.getAttribute("data-order-id");
+        var res = marketOrderPrepare(act, id);
+        if (res && res.ok === false) {
+          var wh = marketWhy(res.reason, "现在还不能操作这张订单");
+          if (res.reason === "shortage" && res.shortage != null) wh = "还差 " + res.shortage + " 份材料";
+          notify("📦 " + wh);
+        }
+      });
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-mkt-goal]"), function (b) {
+      b.addEventListener("click", function () {
+        var k = b.getAttribute("data-mkt-goal");
+        var goal = null;
+        if (k === "backpack") goal = { kind: "item", itemId: "backpack" };
+        else if (k === "coins50") goal = { kind: "coins", target: 50 };
+        else if (k === "coins80") goal = { kind: "coins", target: 80 };
+        var res = marketSetGoalNow(goal);
+        if (res && res.ok !== false) notify(k === "clear" ? "已清除储蓄目标" : "🎯 储蓄目标设好啦，慢慢存，不着急～");
+        else notify(marketWhy(res && res.reason, "现在设不了目标"));
+        mktScrollTop = body ? body.scrollTop || 0 : 0;
+        renderMarket();
+      });
+    });
+    var okB = ov.querySelector("#sbMktConfirmOk");
+    if (okB) okB.addEventListener("click", function () { marketConfirmNow(); });
+    var cancelB = ov.querySelector("#sbMktConfirmCancel");
+    if (cancelB) cancelB.addEventListener("click", function () { marketCancelConfirm(); });
+    var recOk = ov.querySelector("#sbMktReceiptOk");
+    if (recOk) recOk.addEventListener("click", function () { mktReceipt = null; mktScrollTop = body ? body.scrollTop || 0 : 0; renderMarket(); });
+    updateWalletHud();
+  }
+  function marketSetTabNow(tab) {
+    if (["buy", "sell", "orders", "ledger"].indexOf(tab) === -1) return false;
+    mktTab = tab; mktConfirm = null; mktReceipt = null; mktConfirmError = ""; mktScrollTop = 0; mktQty = {};
+    if (mktOpen) renderMarket();
+    return true;
+  }
+  function openMarket(tab, opts) {
+    if (!state) return false;
+    try { marketEnsure(); } catch (eM) {}
+    if (tab && ["buy", "sell", "orders", "ledger"].indexOf(tab) !== -1) mktTab = tab;
+    mktAtStall = !!(opts === true || (opts && typeof opts === "object" && opts.atStall === true));
+    var stage = $("sbStage");
+    if (stage && stage.classList && stage.classList.contains("show")) { try { closeSheet(); } catch (eCs) {} }
+    if (mapOpen) { try { closeMapOverlay(true); } catch (eMp) {} }
+    if (ecoPanelOpen) { try { closeEcoPanel(true); } catch (eEc) {} }
+    mktOpen = true; pausedUI = true; mktConfirm = null; mktReceipt = null; mktConfirmError = ""; mktQty = {}; mktScrollTop = 0;
+    stopCrisisDrum(); resetStick(); keys = {}; refreshActionBtn();
+    renderMarket();
+    return true;
+  }
+  function marketStallPos() {
+    if (marketStallPoint) return marketStallPoint;
+    var cands = [{ x: 0, z: 8.2 }, { x: 3.6, z: 7.4 }, { x: -3.6, z: 7.4 }, { x: 10.2, z: 8.6 }, { x: -10.2, z: 8.6 }, { x: 0, z: 11.4 }];
+    var blds = worldBuildingsList(), lms = landmarksList(), nodes = nodesList();
+    var best = null;
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i], ok = true;
+      try { if (inWaterNow(c.x, c.z) || groundY(c.x, c.z) < -0.4) ok = false; } catch (eG) {}
+      if (Math.hypot(c.x - CAMP_MARK.x, c.z - CAMP_MARK.z) < 5.6) ok = false;
+      for (var bi = 0; bi < blds.length; bi++) { var b = blds[bi]; if (Math.hypot(c.x - (Number(b.x) || 0), c.z - (Number(b.z) || 0)) < (Number(b.r) || 3.4) + 2.2) ok = false; }
+      for (var li = 0; li < lms.length; li++) { var lm = lms[li]; if (Math.hypot(c.x - (Number(lm.x) || 0), c.z - (Number(lm.z) || 0)) < 8) ok = false; }
+      for (var ni = 0; ni < nodes.length; ni++) { var n = nodes[ni]; if (Math.hypot(c.x - (Number(n.x) || 0), c.z - (Number(n.z) || 0)) < 3.4) ok = false; }
+      if (ok) { best = c; break; }
+    }
+    if (!best) best = { x: 0, z: 9.4 };
+    marketStallPoint = { x: best.x, z: best.z };
+    return marketStallPoint;
+  }
+  function makeMarketStall() {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
+    m.add(G3D.prim.box(3.5, 0.18, 2.5), 0xC99A63, [0, 0.09, 0]);
+    m.add(G3D.prim.box(2.8, 0.85, 0.55), 0xD9A85C, [0, 0.62, 0.78]);
+    m.add(G3D.prim.box(2.95, 0.1, 0.72), 0xEBC180, [0, 1.08, 0.78]);
+    [-1.38, 1.38].forEach(function (x) { [-0.98, 0.98].forEach(function (z) { m.add(G3D.prim.cyl(0.09, 0.11, 2.6, 6), 0x8A5A2B, [x, 1.38, z]); }); });
+    m.add(G3D.prim.box(2.1, 0.13, 2.6), 0xFF8A4C, [-0.82, 3.08, 0], [0, 0, -0.34]);
+    m.add(G3D.prim.box(2.1, 0.13, 2.6), 0xFF8A4C, [0.82, 3.08, 0], [0, 0, 0.34]);
+    m.add(G3D.prim.box(0.17, 0.16, 2.68), 0xE8743A, [0, 3.44, 0]);
+    m.add(G3D.prim.box(3.15, 0.24, 0.1), 0xFFD9BF, [0, 2.76, 1.18]);
+    m.add(G3D.prim.box(0.58, 0.58, 0.58), 0xB87A3C, [-1.02, 0.82, 0.24]);
+    m.add(G3D.prim.box(0.5, 0.5, 0.5), 0xA66A32, [-1.02, 1.34, 0.24]);
+    m.add(G3D.prim.box(0.58, 0.58, 0.58), 0xB87A3C, [1.02, 0.82, 0.24]);
+    m.add(G3D.prim.sph(0.13, 6, 4), 0xE8544C, [-0.58, 1.24, 0.72]);
+    m.add(G3D.prim.sph(0.13, 6, 4), 0xFFC94D, [-0.26, 1.24, 0.8]);
+    m.add(G3D.prim.sph(0.13, 6, 4), 0x6FBF73, [0.12, 1.24, 0.74]);
+    m.add(G3D.prim.cyl(0.05, 0.05, 1.6, 5), 0x8A5A2B, [0.96, 1.55, 0.68]);
+    glow.add(G3D.prim.box(0.95, 0.36, 0.08), 0xFFF0C8, [0.96, 2.12, 0.68]);
+    glow.add(G3D.prim.sph(0.13, 6, 4), 0xFFB86B, [0.96, 2.12, 0.75]);
+    group.add(new T.Mesh(m.geometry(), G3D.vcMat));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
+  }
   function openPack(tab) {
     sheetTab = tab || sheetTab || "items";
     if (sheetTab === "map") { sheetTab = "items"; openMapOverlay(true); return; }
-    var tabs = [["items", "🎒 物品"], ["craft", "🛠️ 工坊"], ["ranch", "🥚 牧场"], ["map", "🗺️ 地图"]].map(function (t) {
+    if (sheetTab === "market") { sheetTab = "items"; openMarket("buy", { atStall: false }); return; }
+    var pm = null; try { pm = marketEnsure(); } catch (eMkP) { pm = null; }
+    var pcoins = pm && pm.coins != null ? Math.max(0, Number(pm.coins) || 0) : 20;
+    var tabs = [["items", "🎒 物品"], ["craft", "🛠️ 工坊"], ["ranch", "🥚 牧场"], ["map", "🗺️ 地图"], ["market", "🏪 集市"]].map(function (t) {
       return '<button class="sb-tab' + (sheetTab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + t[1] + "</button>";
     }).join("");
     var body = sheetTab === "craft" ? craftHTML() : (sheetTab === "ranch" ? ranchHTML() : itemsHTML());
     openSheetHTML(
-      '<div class="sb-sheet-head"><h3>🎒 背包</h3><button id="sbSheetClose">关闭</button></div>' +
+      '<div class="sb-sheet-head"><h3>🎒 背包</h3><span class="sb-pack-wallet" id="sbPackWallet" aria-label="贝壳币余额">🐚 <b>' + pcoins + '</b></span><button id="sbSheetClose">关闭</button></div>' +
       '<div class="sb-tabs" id="sbTabs">' + tabs + "</div>" +
       '<div id="sbTabBody">' + body + "</div>"
     );
@@ -45525,6 +48128,7 @@
       if (!lm || !lm.id) return;
       if (!first) first = lm;
       try { if (S && S.grantStars) S.grantStars(1, "sandbox-explore"); } catch (e1) {}
+      try { marketEarnOnce("discover:" + lm.id, "discover", "发现地标：" + (lm.name || lm.id), 3); } catch (eMkD) {}
     });
     save();
     updateHud();
@@ -46056,6 +48660,17 @@
       ctx.font = Math.round(W * 0.056) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(b.icon || "🏠", bp[0], bp[1] + 1);
     });
+    /* v177：营地集市 */
+    try {
+      var mpM = marketStallPos();
+      if (inSpan(mpM.x, mpM.z)) {
+        var mpm = L(mpM.x, mpM.z);
+        ctx.beginPath(); ctx.arc(mpm[0], mpm[1], W * 0.052, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,246,230,.95)"; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.strokeStyle = "#E8842A"; ctx.stroke();
+        ctx.font = Math.round(W * 0.062) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("🏪", mpm[0], mpm[1] + 1);
+      }
+    } catch (eMktMini) {}
     /* 设施 */
     buildingsList().forEach(function (b) {
       var pid = b.pieceId || b.type || b.id;
@@ -46922,7 +49537,9 @@
       var z = res.zone || null;
       var zname = z && z.name ? z.name : (regionById(zoneId) || {}).name || zoneId;
       var rw = manualRewardText(res);
-      var text = "📮 " + zname + " 盖章成功！" + (rw ? "获得 " + rw : "") + "（不发星）";
+      var zEarn = state && state.market && state.market.earned && state.market.earned["zone:" + zoneId];
+      var zCoin = (res.first !== false && zEarn) ? (" · 🐚 +" + (Number(zEarn.amount) || 10)) : "";
+      var text = "📮 " + zname + " 盖章成功！" + (rw ? "获得 " + rw : "") + "（不发星）" + zCoin;
       notify(text);
     } else {
       var why = res && res.reason === "done" ? "这个区域已经盖过章啦" : (res && res.reason === "incomplete" ? "这一区还有发现没完成，慢慢来～" : "现在还不能盖章");
@@ -47129,6 +49746,8 @@
       return;
     }
     try { var Cc0 = CORE(); if (Cc0 && typeof Cc0.applyOfflineEco === "function") Cc0.applyOfflineEco(state, nowMs()); } catch (eOffEco) {}
+    try { var hadMkt0 = !!(state.market && typeof state.market === "object"); marketEnsure(); if (!hadMkt0 && MKT()) save(); } catch (eMkt0) {}
+    marketStallPoint = null;
     bootSeq++;
     var seq = bootSeq;
     no3D = false;
@@ -47157,6 +49776,7 @@
           '<div class="sb3d-ecowrap">' +
             '<button type="button" class="sb3d-ecobar" id="sbEcoBar" aria-label="生态时间与天气，点击打开生态观察"><span class="ecobar-l1">🌱 春 · 第1日 · 上午 · ☀️晴</span> <span class="ecobar-l2">🌲 森林</span></button>' +
             '<button type="button" class="sb3d-askbtn" id="sbAskBtn" aria-label="问一问：这是什么、为什么">' + ((window.UI && window.UI.icon) ? window.UI.icon("quiz") : "❓") + ' 问一问</button>' +
+            '<button type="button" class="sb3d-wallet" id="sbWallet" aria-label="贝壳币余额，点击打开营地集市"><span class="sbw-ico" aria-hidden="true">🐚</span><span id="sbWalletTxt">20</span></button>' +
           "</div>" +
           '<div class="sb3d-danger" id="sbDangerMark" hidden aria-hidden="true">危</div>' +
           '<div class="sb3d-down" id="sbDownBanner" hidden role="status">😵 累瘫了…休息一下回营地</div>' +
@@ -47205,6 +49825,7 @@
     bind("sbAct", function () { if (window.SFX) SFX.click(); doInteract(); });
     bind("sbEcoBar", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openEcoPanel(); });
     bind("sbAskBtn", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openAsk("what"); });
+    bind("sbWallet", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openMarket("buy", { atStall: false }); });
     bind("sbJump", function () { requestJump(); });
     bindAltHold($("sbAltUp"), 1);
     bindAltHold($("sbAltDown"), -1);
@@ -47230,6 +49851,8 @@
   function stopAll() {
     if (state && S && S.save) { try { S.save(); } catch (e0) {} }
     resetEcoUiCaches();
+    try { closeMarket(true); } catch (eMktC) {}
+    marketStallPoint = null; marketStallGroup = null;
     try { closeAsk(true); } catch (eA) {}
     try { closeEcoPanel(true); } catch (eE) {}
     try { closeManualOverlay(); } catch (eMn) {}
@@ -47608,7 +50231,9 @@
         try { res = recordObservationNow(id, payload); } catch (eRec) { res = null; }
         if (res && res.ok !== false) {
           var xpTxt = res.xp > 0 ? (" +" + res.xp + " XP") : "";
-          notify("🌿 观察记录好啦！" + xpTxt + "（不发星）");
+          var oEarn = res.first && state && state.market && state.market.earned && state.market.earned["observe:" + id];
+          var oCoin = oEarn ? (" · 🐚 +" + (Number(oEarn.amount) || 2)) : "";
+          notify("🌿 观察记录好啦！" + xpTxt + "（不发星）" + oCoin);
           delete obsDraft[id]; delete obsNoteDraft[id];
           if (res.done !== false) obsExpandedTask = null;
           renderEcoPanel();
@@ -47928,6 +50553,24 @@
     },
     _ecoInfo: function () { return ecoInfoNow(); },
     _openEco: function () { openEcoPanel(); return ecoInfoNow(); },
+    _marketInfo: function () { return marketInfoNow(); },
+    _openMarket: function (tab, opts) { var okM = openMarket(tab || "buy", opts); return okM ? marketInfoNow() : { ok: false, reason: "no_state" }; },
+    _marketClose: function () { closeMarket(); return { ok: true }; },
+    _marketSetTab: function (tab) { return marketSetTabNow(tab) ? marketInfoNow() : { ok: false, reason: "bad_tab" }; },
+    _marketBuy: function (itemId, qty, opts) { return marketPrepare("buy", itemId, qty == null ? 1 : qty, opts); },
+    _marketSell: function (itemId, qty) { return marketPrepare("sell", itemId, qty == null ? 1 : qty); },
+    _marketConfirm: function () { return marketConfirmNow(); },
+    _marketCancelConfirm: function () { return marketCancelConfirm(); },
+    _marketOrder: function (action, id) { var res = action === "deliver" ? marketDeliverNow(id) : marketCancelOrderNow(id); if (mktOpen) renderMarket(); return res; },
+    _marketOrderOpen: function (action, id) { return marketOrderPrepare(action, id); },
+    _marketOrderConfirm: function (ok) {
+      if (ok === false) return marketCancelConfirm();
+      if (!mktConfirm || (mktConfirm.mode !== "deliver" && mktConfirm.mode !== "cancel")) return { ok: false, reason: "no_order_confirm" };
+      return marketConfirmNow();
+    },
+    _marketGoal: function (goal) { var res = marketSetGoalNow(goal); if (mktOpen) renderMarket(); return res && res.ok !== false ? Object.assign({}, res, { progress: (function () { try { return marketSnapshotNow().goalProgress; } catch (eGp) { return null; } })() }) : res; },
+    _walletInfo: function () { var m = state ? state.market : null; var c = m && m.coins != null ? Math.max(0, Number(m.coins) || 0) : 20; var w = $("sbWallet"), t = $("sbWalletTxt"); return { ok: true, coins: c, balance: c, text: t ? t.textContent : String(c), walletText: t ? t.textContent : String(c), hidden: w ? !!w.hidden : true }; },
+    _marketParentSummary: function () { return marketParentSummaryNow(); },
     _closeEco: function () { closeEcoPanel(); return ecoInfoNow(); },
     _setEcoSpeed: function (n) { var ok = ecoSetSpeedNow(n); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, speed: ecoSpeedNow(), clock: ecoClockView() }; },
     _setEcoPaused: function (b) { var ok = ecoSetPausedNow(b); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, paused: ecoPausedNow(), clock: ecoClockView() }; },
@@ -48596,9 +51239,19 @@
       for (var ti = 0; ti < defs.length; ti++) if (String(defs[ti].id) === String(tr.id)) { nm = defs[ti].name || nm; tx = defs[ti].x; tz = defs[ti].z; break; }
       tracked = { kind: tr.kind, id: tr.id, name: nm, x: tx, z: tz };
     }
+    var walletCoins = 20;
+    try {
+      var MCw = window.MarketCore;
+      if (sb && MCw && typeof MCw.ensureMarket === "function") {
+        var wm = MCw.ensureMarket(sb, Date.now());
+        var wmm = (sb.market && typeof sb.market === "object") ? sb.market : ((wm && wm.market) ? wm.market : (wm && wm.coins != null ? wm : null));
+        if (wmm && wmm.coins != null && isFinite(Number(wmm.coins))) walletCoins = Math.max(0, Math.floor(Number(wmm.coins)));
+      }
+    } catch (eW) {}
     var active = S.getActive ? S.getActive() : null;
     var pSpec = active ? (D.SPECIES[active.id] || {}) : {};
     return {
+      wallet: { coins: walletCoins, icon: "🐚", name: "贝壳币" },
       name: "小小探险家", seasonName: seasonName, seasonIcon: sMeta[0], seasonKey: sMeta[1], seasonIndex: seasonIndex,
       day: day, dayInSeason: dayInSeason, year: clock && clock.year != null ? clock.year : (Math.floor(day / 20) + 1),
       dayPhase: dayPhase, timeOfDay: (clock && clock.timeOfDay) || dayPhase, clockText: (clock && (clock.clockText || clock.timeText)) || "",
@@ -48654,7 +51307,7 @@
           '<span class="eco-chip region">' + esc(regionChip) + '</span>' +
         '</div>' +
         '<div class="explorer-progress" id="homeExploreInfo">' +
-          '<div class="ep-row"><span>' + uiIcon("compass") + ' 大世界探索</span><b>' + (info.explore.pct || 0) + '%</b></div>' +
+          '<div class="ep-row"><span>' + uiIcon("compass") + ' 大世界探索</span><span class="ep-right"><span class="home-wallet-chip" id="homeWallet" aria-label="贝壳币余额"><span aria-hidden="true">🐚</span> <b>' + (info.wallet ? info.wallet.coins : 20) + '</b></span><b class="ep-pct">' + (info.explore.pct || 0) + '%</b></span></div>' +
           '<div class="ep-bar"><i style="width:' + Math.max(0, Math.min(100, info.explore.pct || 0)) + '%"></i></div>' +
           '<div class="ep-stats">' +
             '<span class="ep-stat">发现 ' + info.explore.landmarksFound + '/' + info.explore.landmarksTotal + ' 地标</span>' +

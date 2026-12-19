@@ -575,9 +575,19 @@
       for (var ti = 0; ti < defs.length; ti++) if (String(defs[ti].id) === String(tr.id)) { nm = defs[ti].name || nm; tx = defs[ti].x; tz = defs[ti].z; break; }
       tracked = { kind: tr.kind, id: tr.id, name: nm, x: tx, z: tz };
     }
+    var walletCoins = 20;
+    try {
+      var MCw = window.MarketCore;
+      if (sb && MCw && typeof MCw.ensureMarket === "function") {
+        var wm = MCw.ensureMarket(sb, Date.now());
+        var wmm = (sb.market && typeof sb.market === "object") ? sb.market : ((wm && wm.market) ? wm.market : (wm && wm.coins != null ? wm : null));
+        if (wmm && wmm.coins != null && isFinite(Number(wmm.coins))) walletCoins = Math.max(0, Math.floor(Number(wmm.coins)));
+      }
+    } catch (eW) {}
     var active = S.getActive ? S.getActive() : null;
     var pSpec = active ? (D.SPECIES[active.id] || {}) : {};
     return {
+      wallet: { coins: walletCoins, icon: "🐚", name: "贝壳币" },
       name: "小小探险家", seasonName: seasonName, seasonIcon: sMeta[0], seasonKey: sMeta[1], seasonIndex: seasonIndex,
       day: day, dayInSeason: dayInSeason, year: clock && clock.year != null ? clock.year : (Math.floor(day / 20) + 1),
       dayPhase: dayPhase, timeOfDay: (clock && clock.timeOfDay) || dayPhase, clockText: (clock && (clock.clockText || clock.timeText)) || "",
@@ -633,7 +643,7 @@
           '<span class="eco-chip region">' + esc(regionChip) + '</span>' +
         '</div>' +
         '<div class="explorer-progress" id="homeExploreInfo">' +
-          '<div class="ep-row"><span>' + uiIcon("compass") + ' 大世界探索</span><b>' + (info.explore.pct || 0) + '%</b></div>' +
+          '<div class="ep-row"><span>' + uiIcon("compass") + ' 大世界探索</span><span class="ep-right"><span class="home-wallet-chip" id="homeWallet" aria-label="贝壳币余额"><span aria-hidden="true">🐚</span> <b>' + (info.wallet ? info.wallet.coins : 20) + '</b></span><b class="ep-pct">' + (info.explore.pct || 0) + '%</b></span></div>' +
           '<div class="ep-bar"><i style="width:' + Math.max(0, Math.min(100, info.explore.pct || 0)) + '%"></i></div>' +
           '<div class="ep-stats">' +
             '<span class="ep-stat">发现 ' + info.explore.landmarksFound + '/' + info.explore.landmarksTotal + ' 地标</span>' +
