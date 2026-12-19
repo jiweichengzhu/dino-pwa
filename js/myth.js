@@ -60,7 +60,23 @@
     baxia: { now: function () { return countTrue((st().fossil || {}).done); }, need: 4, unit: "副骨架" },
     bian: { now: function () { return timesMastered(st().place, 3); }, need: 8, unit: "类题型" },
     fuxi: { now: function () { return timesMastered(st().story, 3); }, need: 8, unit: "类题型" },
-    chiwen: { now: function () { return countTrue((st().codemaze || {}).cleared); }, need: 5, unit: "关" },
+    /* v167：编程训练营 v2 把进度放在 chapters[*].levels[*].done；旧 cleared 保留在 legacy（旧 l1–l6 已映射 done） */
+    chiwen: {
+      now: function () {
+        var c = st().codemaze || {};
+        var nDone = 0;
+        if (c.chapters && typeof c.chapters === "object") {
+          Object.keys(c.chapters).forEach(function (cid) {
+            var ch = c.chapters[cid];
+            if (ch && ch.levels && typeof ch.levels === "object") {
+              Object.keys(ch.levels).forEach(function (lid) { if (ch.levels[lid] && ch.levels[lid].done) nDone++; });
+            }
+          });
+        }
+        if (!nDone) nDone = countTrue(c.cleared);
+        return nDone;
+      }, need: 5, unit: "关"
+    },
     hundun: {
       now: function () {
         return timesMastered(st().place, 3) + timesMastered(st().story, 3) + timesMastered(st().numline, 3);
@@ -93,6 +109,11 @@
               var recDone = false;
               if (r.records && typeof r.records === "object") recDone = Object.keys(r.records).some(function (id) { return !!(r.records[id] && r.records[id].done); });
               if (n(r.legacy && r.legacy.right) > 0 || recDone || n(r.stats && r.stats.sessions) > 0 || n(r.stats && r.stats.badges) > 0 || n(r.stats && r.stats.science && r.stats.science.n) > 0) did = true;
+            }
+            if (k === "codemaze") {
+              var cmDone = false;
+              if (r.chapters && typeof r.chapters === "object") cmDone = Object.keys(r.chapters).some(function (cid) { var ch = r.chapters[cid]; return !!(ch && ch.levels && Object.keys(ch.levels).some(function (lid) { return ch.levels[lid] && ch.levels[lid].done; })); });
+              if (cmDone || n(r.legacy && countTrue(r.legacy.cleared)) > 0 || n(r.stats && r.stats.badges) > 0 || n(r.stats && r.stats.bugFixes) > 0) did = true;
             }
             if (did) tried += 1;
           });

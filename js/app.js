@@ -378,7 +378,7 @@
       T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
       T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
       T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
-      T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
+      T("btnMaze", "🧩", "编程训练营", "主线课 · Bug 实验室 · 敢试敢改", "purple") +
       T("btnFoodWeb", "🔗", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
       T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
     var gFun = T("btnOlympic", "🏃", "恐龙运动营", "身体陪练 · 先猜再动", "orange") +

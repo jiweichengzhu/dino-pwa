@@ -233,7 +233,7 @@
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包工厂"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
-    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏃 运动与身体"],
+    ["btnMaze", "🧩 编程训练营"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏃 运动与身体"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
     ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];
@@ -297,6 +297,28 @@
       var pfWrong = Math.max(0, parseInt(pfs.wrong, 10) || 0);
       rows += '<div class="settings-row"><div><div class="sl">🧰 打包工厂</div><div class="sd">位值拆合 ' +
         pfLevels + " 关 · 徽章 " + pfBadges + "/15 · 错发 " + pfWrong + " 次</div></div></div>";
+    }
+    if (window.CodeMaze || window.CodeMazeData) {
+      var cm = (st.codemaze && typeof st.codemaze === "object") ? st.codemaze : {};
+      var cmX = window.CodeMazeData || {};
+      var cmChTotal = Array.isArray(cmX.CHAPTERS) ? cmX.CHAPTERS.length : 4;
+      var cmBugList = Array.isArray(cmX.BUG_LEVELS) ? cmX.BUG_LEVELS : (Array.isArray(cmX.BUGS) ? cmX.BUGS : []);
+      var cmBugTotal = cmBugList.length || 6;
+      var cmChapterBadges = (cm.chapterBadges && typeof cm.chapterBadges === "object") ? cm.chapterBadges : {};
+      var cmBadges = 0;
+      Object.keys(cmChapterBadges).forEach(function (k) { if (cmChapterBadges[k]) cmBadges += 1; });
+      cmBadges = Math.min(cmChTotal, cmBadges);
+      var cmBugRec = (cm.bugs && typeof cm.bugs === "object") ? cm.bugs : {};
+      var cmFixed = 0, cmIndep = 0;
+      Object.keys(cmBugRec).forEach(function (k) {
+        if (cmBugRec[k] && cmBugRec[k].fixed) { cmFixed += 1; if (cmBugRec[k].independent) cmIndep += 1; }
+      });
+      cmFixed = Math.min(cmBugTotal, cmFixed);
+      var cmStats = (cm.stats && typeof cm.stats === "object") ? cm.stats : {};
+      var cmHints = Math.max(0, parseInt(cmStats.hints, 10) || 0);
+      rows += '<div class="settings-row"><div><div class="sl">🧩 编程训练营</div><div class="sd">概念徽章 ' +
+        cmBadges + "/" + cmChTotal + " · 修复 Bug " + cmFixed + "/" + cmBugTotal + " · 独立修复 " + cmIndep +
+        " · 提示 " + cmHints + " 次</div></div></div>";
     }
     if (window.Olympic) {
       var ol = (st.olympic && typeof st.olympic === "object") ? st.olympic : {};
