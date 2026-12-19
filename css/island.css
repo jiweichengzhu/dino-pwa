@@ -33,7 +33,7 @@
 @keyframes islIdle{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}
 @keyframes islWalk{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
 .isl-player-name,.isl-name{
-  display:inline-block;margin-top:2px;font-size:10px;font-weight:800;color:#fff;
+  display:inline-block;margin-top:2px;font-size:12px;font-weight:800;color:#fff;
   background:rgba(20,30,50,.65);border:1px solid rgba(255,255,255,.25);
   border-radius:999px;padding:1px 7px;white-space:nowrap
 }
@@ -52,7 +52,7 @@
 .isl-dir.down{left:40px;bottom:0}
 .isl-dir.left{left:0;top:40px}
 .isl-dir.right{right:0;top:40px}
-.isl-tip{font-size:11px;line-height:1.6;color:var(--sub)}
+.isl-tip{font-size:12px;line-height:1.6;color:var(--sub)}
 @media (max-width:360px){.isl-sprite{width:84px}.isl-wild .isl-sprite{width:70px}}
 /* 野生敌人用写实恐龙图时，稍微放大并加阴影 */
 .isl-wild .isl-sprite{width:96px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.55));animation:islIdle 3.8s ease-in-out infinite}
@@ -76,9 +76,9 @@
 @keyframes mmPulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.6);opacity:0}}
 .isl-building{position:absolute;transform:translate(-50%,-70%);text-align:center;pointer-events:none;z-index:2;filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
 .isl-building-icon{font-size:34px;line-height:1}
-.isl-building-name{margin-top:-2px;font-size:11px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.85);white-space:nowrap}
+.isl-building-name{margin-top:-2px;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.85);white-space:nowrap}
 .isl-building.visited .isl-building-icon{filter:saturate(.5) brightness(.8)}
-.isl-coord{position:absolute;left:8px;bottom:8px;z-index:8;font-size:10px;color:#dfe8ff;background:rgba(8,16,28,.6);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:2px 7px}
+.isl-coord{position:absolute;left:8px;bottom:8px;z-index:8;font-size:12px;color:#dfe8ff;background:rgba(8,16,28,.6);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:2px 7px}
 .isl-biome{position:absolute;pointer-events:none;z-index:1;backface-visibility:hidden}
 .isl-biome.water{background:radial-gradient(circle at 45% 40%,rgba(140,225,255,.75),rgba(40,140,200,.55) 60%,rgba(20,90,140,.25));box-shadow:0 0 30px rgba(60,160,220,.35) inset}
 .isl-biome.sand{background:radial-gradient(circle,rgba(240,220,160,.75),rgba(210,180,120,.45) 65%,transparent)}
@@ -119,7 +119,7 @@
   background:radial-gradient(circle at 50% 45%,rgba(16,66,38,.8) 0 45%,rgba(20,80,44,.45) 75%,transparent 96%);
   box-shadow:inset 0 0 36px rgba(0,20,0,.4)
 }
-.isl-cc-badge{position:absolute;left:8px;top:8px;z-index:9;font-size:10px;color:#dfe8ff;background:rgba(8,16,28,.6);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:2px 7px}
+.isl-cc-badge{position:absolute;left:8px;top:8px;z-index:9;font-size:12px;color:#dfe8ff;background:rgba(8,16,28,.6);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:2px 7px}
 
 /* ---------- v33：摇杆 / 点地行走 / 互动按钮 / 阶段速度 ---------- */
 .isl-stick{
@@ -139,7 +139,7 @@
   background:linear-gradient(180deg,#ffd27a,#ff9f43);
   box-shadow:0 0 18px rgba(255,190,80,.85),0 6px 14px rgba(0,0,0,.45)
 }
-.isl-stick-hint{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:9px;color:rgba(223,232,255,.5);pointer-events:none}
+.isl-stick-hint{position:absolute;left:0;right:0;bottom:5px;text-align:center;font-size:12px;color:rgba(223,232,255,.5);pointer-events:none}
 
 .isl-act{
   position:absolute;right:12px;bottom:12px;z-index:9;display:none;
@@ -153,7 +153,7 @@
 .isl-act[hidden]{display:none!important}
 .isl-act.show{display:flex}
 .isl-act-ico{font-size:22px;line-height:1}
-.isl-act-txt{font-size:9px;line-height:1}
+.isl-act-txt{font-size:12px;line-height:1}
 @keyframes islActPop{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 
 .isl-marker{
@@ -176,18 +176,18 @@
 .tame-sheet{text-align:left}
 .tame-head{font-size:16px;font-weight:800;text-align:center;line-height:1.35}
 .tame-sub{font-size:12px;color:var(--sub);text-align:center;margin-top:4px}
-.tame-progress{font-size:11px;color:var(--sub);text-align:center;margin:6px 0}
+.tame-progress{font-size:12px;color:var(--sub);text-align:center;margin:6px 0}
 .tame-show{font-size:40px;text-align:center;margin:6px 0;line-height:1.1}
 .tame-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .tame-opt{font-size:14px;padding:10px 8px;min-height:48px}
 /* v127：模态内短文封框内滚，保小屏选项首屏可见（阅读整页视图不封框） */
 .tame-passage{max-height:32vh;overflow-y:auto}
 @media (max-height:640px){.tame-passage{max-height:24vh}}
-.tame-progress-inline{font-size:11px;color:var(--sub);font-weight:400;margin-left:6px}
+.tame-progress-inline{font-size:12px;color:var(--sub);font-weight:400;margin-left:6px}
 .tame-fb{min-height:20px;font-size:12px;color:#9a5700;text-align:center;margin-top:8px}
 .catch-ico{font-size:46px;text-align:center;line-height:1}
 .catch-sheet h3{text-align:center;margin:6px 0}
-.catch-meta{font-size:11px;color:var(--sub);text-align:center;margin:6px 0}
+.catch-meta{font-size:12px;color:var(--sub);text-align:center;margin:6px 0}
 .catch-intro{font-size:13px;line-height:1.7;margin-top:8px}
 .catch-fact{font-size:12px;color:#5a4a2a;background:#fff6e0;border:1px dashed #e8c37e;border-radius:10px;padding:8px;margin-top:8px}
 
@@ -225,13 +225,13 @@
 .isl-3d .isl-labels .isl-player,
 .isl-3d .isl-labels .isl-wild{transform:translate(-50%,-50%);padding:0;border-radius:0;background:transparent;z-index:6}
 .isl-3d .isl-labels .isl-player-name,
-.isl-3d .isl-labels .isl-name{font-size:11px;padding:2px 8px;background:rgba(20,30,50,.74);color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 6px rgba(0,0,0,.28)}
+.isl-3d .isl-labels .isl-name{font-size:12px;padding:2px 8px;background:rgba(20,30,50,.74);color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 6px rgba(0,0,0,.28)}
 .isl-3d .isl-labels .isl-player-name{background:rgba(26,110,67,.9)}
 .isl-3d .isl-labels .isl-wild::after{content:"";display:none}
 .isl-3d .isl-labels .isl-wild.tired .isl-name{background:rgba(110,88,58,.85)}
 .isl-3d .isl-labels .isl-building{transform:translate(-50%,-50%);z-index:3;filter:none;pointer-events:none;display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.88);border:1px solid rgba(34,49,62,.14);border-radius:10px;padding:2px 7px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .isl-3d .isl-labels .isl-building-icon{font-size:20px;line-height:1.1}
-.isl-3d .isl-labels .isl-building-name{font-size:11px;font-weight:700;color:#22313e;text-shadow:none;margin-top:0;white-space:nowrap}
+.isl-3d .isl-labels .isl-building-name{font-size:12px;font-weight:700;color:#22313e;text-shadow:none;margin-top:0;white-space:nowrap}
 .isl-3d .isl-labels .isl-building.visited{opacity:.72}
 .isl-3d .isl-labels .isl-chest{font-size:22px;z-index:5;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));animation:islBob 1.6s ease-in-out infinite}
 .isl-3d .isl-labels .isl-item{font-size:18px;z-index:5;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));animation:islBob 1.6s ease-in-out infinite}
@@ -241,28 +241,28 @@
 .isl-3d .isl-jump{position:absolute;left:12px;bottom:12px;z-index:10;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(30,44,76,.72);color:#fff;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.32);cursor:pointer;padding:0}
 .isl-3d .isl-jump:active{transform:scale(.94)}
 .isl-3d .isl-act{bottom:14px;right:12px;z-index:10}
-.isl-3d .isl-coord{z-index:8;font-size:10px}
+.isl-3d .isl-coord{z-index:8;font-size:12px}
 .isl-3d .isl-minimap{z-index:9}
 .isl-tip b{color:var(--txt)}
 @media (max-height:700px){
-  .isl-3d .isl-tip{font-size:11px;line-height:1.45}
+  .isl-3d .isl-tip{font-size:12px;line-height:1.45}
   .isl-3d .isl-jump{width:46px;height:46px;font-size:21px;left:10px;bottom:10px}
 }
 
 /* v146b：摇杆/跳跃/互动叠在 3D 画面上（和手游一样，不占首屏高度） */
 .isl-3d .isl-stick-3d{position:absolute;left:12px;bottom:12px;z-index:10;width:106px;height:106px;background:radial-gradient(circle at 50% 42%,rgba(34,50,86,.62),rgba(14,22,40,.74));border-color:rgba(255,255,255,.5);box-shadow:0 4px 14px rgba(0,0,0,.28),inset 0 0 18px rgba(255,255,255,.14)}
 .isl-3d .isl-stick-3d .isl-stick-knob{width:44px;height:44px}
-.isl-3d .isl-stick-3d .isl-stick-hint{color:rgba(255,255,255,.78);font-size:10px}
+.isl-3d .isl-stick-3d .isl-stick-hint{color:rgba(255,255,255,.78);font-size:12px}
 .isl-3d .isl-jump{left:auto;right:12px;bottom:12px}
 .isl-3d .isl-act{right:80px;bottom:14px}
-.isl-tip-3d{margin-top:6px;font-size:11px;line-height:1.5;color:var(--sub);padding:0 2px}
+.isl-tip-3d{margin-top:6px;font-size:12px;line-height:1.5;color:var(--sub);padding:0 2px}
 @media (max-height:700px){
   .isl-3d .isl-stick-3d{width:90px;height:90px;left:10px;bottom:10px}
   .isl-3d .isl-stick-3d .isl-stick-knob{width:38px;height:38px}
   .isl-3d .isl-jump{width:46px;height:46px;font-size:21px;right:10px;bottom:10px}
   .isl-3d .isl-act{right:66px;bottom:12px;width:58px;height:58px}
-  .isl-tip-3d{font-size:10.5px;line-height:1.4;margin-top:4px}
-  .isl-3d .isl-labels .isl-building-name{font-size:10px}
+  .isl-tip-3d{font-size:12px;line-height:1.4;margin-top:4px}
+  .isl-3d .isl-labels .isl-building-name{font-size:12px}
 }
 
 /* ===== v146c：标签可见性/字号/热区/wcag 修正（按复审必改） ===== */

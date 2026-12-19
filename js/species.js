@@ -91,14 +91,14 @@
         "<h2>" + esc(spec.name) + "</h2>" +
         (d ? '<div class="nick-row"><input id="nickInput" class="nick-input" maxlength="8" placeholder="给它起个名字" value="' + esc(S.nickOf(id) || "") + '">' +
              '<button class="btn green sm" id="nickSave">保存</button></div>' +
-             '<div class="sub" style="font-size:11px;margin-top:2px">名字最多 8 个字 · 学名始终保留</div>' : "") +
+             '<div class="sub" style="font-size:12px;margin-top:2px">名字最多 8 个字 · 学名始终保留</div>' : "") +
         '<div class="sub">点击下面的文字，可以听语音朗读</div>' +
         '<button class="btn blue block" id="spReadAll" style="margin-top:8px">🔊 朗读全部档案</button>' +
       "</div>" +
       (d ? '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🧬 形象</div>' +
-        '<div class="sub" style="text-align:left;font-size:11px">它已经解锁的样子都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
+        '<div class="sub" style="text-align:left;font-size:12px">它已经解锁的样子都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
         formChipsHTML(id) +
-        '<div class="sub" style="text-align:left;font-size:10px" id="formNow">' +
+        '<div class="sub" style="text-align:left;font-size:12px" id="formNow">' +
           (S.formOf(id) === null ? "现在跟着长大变样子" : "现在固定用「" + esc(D.STAGES[S.formOf(id)].name) + "」的样子") + "</div></div>" : "") +
       '<div class="card" style="padding:10px">' +
         (rowsHtml || '<div class="sub">档案准备中…</div>') +

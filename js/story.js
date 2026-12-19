@@ -505,7 +505,7 @@
         "<u>" + (n ? "✅ 练过 " + n + " 轮" : "没练过") + "</u></button>";
     }).join("");
     return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🔎 先读懂（读题三关）</div>' +
-      '<div class="sub" style="text-align:left;font-size:11px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
+      '<div class="sub" style="text-align:left;font-size:12px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
       '<b>② 题目问的是什么</b> → <b>③ 要用哪两个数</b>（题里故意多放一个用不上的数）。</div>' +
       '<div class="wp-levels">' + rows + "</div></div>";
   }
@@ -526,15 +526,15 @@
         '<div class="card" style="text-align:center">' +
           "<h2>📖 故事算术</h2>" +
           '<div class="sub">把一句话听成一个算式</div>' +
-          '<div class="sub" style="font-size:11px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · " +
+          '<div class="sub" style="font-size:12px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · " +
             "会了 " + masteredCount() + "/" + TYPES.length + " 类" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
         wpCard() +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">题型清单 · 第一次就算对 3 次才打勾</div>' +
+        '<div class="card"><div class="sub" style="font-size:12px;margin-bottom:6px">题型清单 · 第一次就算对 3 次才打勾</div>' +
           kindChips() + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">「又来了」是加，「飞走了」是减 —— 先想清楚再动笔</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">「又来了」是加，「飞走了」是减 —— 先想清楚再动笔</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level[data-lv]"), function (el) {
       el.addEventListener("click", function () {
@@ -593,7 +593,7 @@
 
     var r = rec();
     view.innerHTML = '<div class="view">' + head + storyCard(q) + body +
-      '<div class="sub" style="font-size:10px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
+      '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".pk-opt"), function (el) {
       el.addEventListener("click", function () {

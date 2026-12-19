@@ -220,7 +220,7 @@
       var ids = D.MYTH_LIST.filter(function (id) { return D.MYTH[id].group === g.id; });
       return '<div class="card">' +
         '<div class="section-title" style="margin-top:0;text-align:left">' + g.icon + " " + esc(g.title) + "</div>" +
-        '<div class="sub" style="text-align:left;font-size:11px">' + esc(g.sub) + "</div>" +
+        '<div class="sub" style="text-align:left;font-size:12px">' + esc(g.sub) + "</div>" +
         '<div class="my-list">' + ids.map(cardHTML).join("") + "</div>" +
       "</div>";
     }).join("");
@@ -229,9 +229,9 @@
       '<div class="card" style="text-align:center;margin-top:10px">' +
         "<h2>🌟 神兽阁</h2>" +
         '<div class="sub">四象 · 龙生九子 · 上古凶兽</div>' +
-        '<div class="sub" style="font-size:11px">已唤醒 <b style="color:var(--gold)">' + own + " / " + D.MYTH_LIST.length + "</b> 位" +
+        '<div class="sub" style="font-size:12px">已唤醒 <b style="color:var(--gold)">' + own + " / " + D.MYTH_LIST.length + "</b> 位" +
           " · 唤醒后成为你的恐龙（可出战 / 装扮 / 换形象）</div>" +
-        '<div class="sub" style="font-size:11px;color:#62737d">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
+        '<div class="sub" style="font-size:12px;color:#4f5d66">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
       "</div>" +
       rows +
     "</div>";
@@ -296,15 +296,15 @@
         '<div class="sub" style="text-align:left;font-size:12px">进度：<b style="color:var(--gold)">' +
           Math.min(m.raw, m.need) + " / " + m.need + "</b> " + esc(m.unit) +
           (!has && m.raw < m.need ? " · 还差 " + (m.need - m.raw) + " " + esc(m.unit) : "") + "</div>" +
-        (has ? '<div class="sub" style="text-align:left;color:#7be3a9">✅ 已唤醒</div>' : "") +
+        (has ? '<div class="sub" style="text-align:left;color:#1a6b42">✅ 已唤醒</div>' : "") +
         (ready ? '<button class="btn green block" id="myWake" style="margin-top:10px">✨ 唤醒它</button>' : "") +
         (!has ? '<button class="btn ghost block" id="myGoTrain" style="margin-top:10px">📚 去练一练</button>' : "") +
         (!has && def.group === "凶兽" ? '<button class="btn red block" id="myFight" style="margin-top:10px">⚔️ 跟它打一场（神话级）</button>' : "") +
-        (has && fought(id) ? '<div class="sub" style="text-align:left;font-size:11px;color:#7be3a9">🏆 你打赢过它</div>' : "") +
+        (has && fought(id) ? '<div class="sub" style="text-align:left;font-size:12px;color:#1a6b42">🏆 你打赢过它</div>' : "") +
         (has ? '<button class="btn blue block" id="myUse" style="margin-top:10px">🐾 设为出战</button>' : "") +
       "</div>" +
       '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🌱 它的四个阶段</div>' +
-        '<div class="sub" style="text-align:left;font-size:11px">唤醒之后慢慢养，每个阶段都有专属立绘。</div>' +
+        '<div class="sub" style="text-align:left;font-size:12px">唤醒之后慢慢养，每个阶段都有专属立绘。</div>' +
         '<div class="my-stages">' +
           ["幼年", "成年", "机甲", "究极"].map(function (name, i) {
             return '<div class="my-stage" data-stage-box="' + i + '"><span>' + name + "</span></div>";

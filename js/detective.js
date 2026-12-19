@@ -619,7 +619,7 @@
   function levelCards() {
     return LEVELS.map(function (L) {
       var n = Math.min(OK_NEED, okCount(L.id));
-      var mark = n >= OK_NEED ? '<b style="color:#7be3a9">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "没练过 ");
+      var mark = n >= OK_NEED ? '<b style="color:#1a6b42">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "没练过 ");
       return '<button class="pk-level" data-lv="' + L.id + '">' +
         "<i>" + L.icon + "</i>" +
         "<div><b>" + esc(L.name) + "</b><span>" + esc(L.sub) + "</span></div>" +
@@ -636,13 +636,13 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🔍 谁在说谎</h2>" +
           '<div class="sub">读一段话，找出对不上的那一句</div>' +
-          '<div class="sub" style="font-size:11px">三句里只有一句和文章不一样 —— 要回去一句一句核对</div>' +
-          '<div class="sub" style="font-size:11px">找出 <b style="color:var(--gold)">' + r.right + "</b> 句 · 会了 " +
+          '<div class="sub" style="font-size:12px">三句里只有一句和文章不一样 —— 要回去一句一句核对</div>' +
+          '<div class="sub" style="font-size:12px">找出 <b style="color:var(--gold)">' + r.right + "</b> 句 · 会了 " +
             masteredCount() + "/" + LEVELS.length + " 档" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 篇" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + levelCards() + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">点错了不要紧，文章里那句话会亮出来给你看</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">点错了不要紧，文章里那句话会亮出来给你看</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -716,7 +716,7 @@
             (live.i + 1 >= live.qs.length ? "看看结果 ▶" : "下一篇 ▶") + "</button>"
           : "") +
       "</div>" +
-      '<div class="sub" style="font-size:10px;text-align:center">这一档在练：' + esc(L.learn) + "</div>" +
+      '<div class="sub" style="font-size:12px;text-align:center">这一档在练：' + esc(L.learn) + "</div>" +
     "</div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".dt-opt"), function (el) {

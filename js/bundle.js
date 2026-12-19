@@ -1675,6 +1675,877 @@
 })(this);
 
 ;
+/* ===== 原理动画数据（v171 首批 6 个） =====
+ * 孩子点「看原理」触发；每个只讲 1 个原理；3–5 步、总长 ≤3 秒、可逐步/暂停/重播/跳过。
+ * 本文件只提供数据与纯生成器，不碰 DOM、不发音、不发奖励、无 WebGL。
+ * 对外 window.ExplainData（Node 侧 module.exports 同对象）：
+ *   storySteps(q)    故事算术线段图（按 story.js 真实 q 字段；无法识别时安全回退，不编造数字）
+ *   numlineSteps(q)  数轴跳格（按 numline.js 真实 q 字段；加减/连跳/跨十；无 q 用通用示例）
+ *   FOOD_ANIM        食物链能量流 4 步
+ *   PACK_ANIM        打包工厂满十进一 4 步
+ *   OLYMPIC_ANIM     运动营默认（心跳/呼吸）4 步
+ *   olympicSteps(id) "heart"/"relax" 两套；其它/缺省回退心跳套
+ *   librarySteps(x)  古诗/小故事：静夜思 3 步；其它诗按 motif/题目/真实诗句；reading 按开头/经过/结尾
+ * 通用结构：{id,title,rule,steps:[{title,caption,sec,focus,visual}],ask?,totalSec}
+ * ask 为可选 1 问（不强制、不奖励；opts 为字符串数组，answer 为 0-based 正确下标，explain 为一句原因）。
+ * 每步 sec 建议 0.6–0.9 秒，totalSec ≤ 3 秒；prefers-reduced-motion 静态退化由前端渲染决定。
+ */
+(function (root) {
+  "use strict";
+
+  var MINUS = "\u2212";
+  var DEFAULT_SEC = { 3: 0.8, 4: 0.7, 5: 0.6 };
+
+  /* ---------- 通用小工具 ---------- */
+  function finite(v) {
+    if (typeof v === "number") return isFinite(v) ? v : NaN;
+    if (typeof v === "string" && v.trim() !== "") {
+      var n = Number(v);
+      return isFinite(n) ? n : NaN;
+    }
+    return NaN;
+  }
+  function intVal(v) {
+    var n = finite(v);
+    return (isFinite(n) && Math.floor(n) === n) ? n : NaN;
+  }
+  function clip(s, max) {
+    s = String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+    if (!max || s.length <= max) return s;
+    return s.slice(0, Math.max(1, max - 1)) + "…";
+  }
+  function cleanStr(v) {
+    return (typeof v === "string" && v.trim()) ? v.trim() : "";
+  }
+  function cleanUnit(v) {
+    var u = cleanStr(v);
+    return u ? clip(u, 4) : "个";
+  }
+  function cleanEmoji(v) {
+    var e = cleanStr(v);
+    return e ? clip(e, 4) : "";
+  }
+  function stepSeconds(n) {
+    return DEFAULT_SEC[n] || 0.75;
+  }
+  function finalize(anim) {
+    var total = 0;
+    anim.steps.forEach(function (s) {
+      if (s.sec == null) s.sec = stepSeconds(anim.steps.length);
+      total += s.sec;
+    });
+    anim.totalSec = Math.round(total * 10) / 10;
+    return anim;
+  }
+  function step(title, caption, visual, focus) {
+    return {
+      title: String(title),
+      caption: String(caption),
+      sec: null,
+      focus: String(focus || ""),
+      visual: visual
+    };
+  }
+  function eqStr(nums, ops, ans) {
+    var s = String(nums[0]);
+    for (var i = 0; i < ops.length; i++) s += " " + ops[i] + " " + nums[i + 1];
+    return s + " = " + ans;
+  }
+  function evalTerms(nums, ops) {
+    var v = nums[0];
+    for (var i = 0; i < ops.length; i++) v = ops[i] === "+" ? v + nums[i + 1] : v - nums[i + 1];
+    return v;
+  }
+  /* =========================================================
+   * 1) storySteps(q)：故事算术线段图
+   * ========================================================= */
+  var STORY_NAMES = {
+    join: "合起来", take: "还剩多少", part: "求另一部分", addend: "求加数",
+    more: "比…多", less: "比…少", diff: "相差多少", ordinal: "排队第几",
+    moreRev: "反着比（多）", lessRev: "反着比（少）", twoStep: "两步运算"
+  };
+  var STORY_RULES = {
+    join: "原来有多少，又来了多少，合起来就用加法。",
+    take: "原来有多少，飞走、吃掉或去掉了多少，求还剩就用减法。",
+    part: "一共的减去已经知道的一部分，就是另一部分。",
+    addend: "总数减去已经知道的一部分，就是另一部分。",
+    more: "比一个数多几，就在这个数上再加几。",
+    less: "比一个数少几，就用这个数减去几。",
+    diff: "比多少就是求相差：大的减去小的。",
+    ordinal: "排第几要把自己数进去：前面连自己一共几，再加上后面的。",
+    moreRev: "知道多的那个数，求少的那个数，要去掉多出来的部分。",
+    lessRev: "知道少的那个数，求多的那个数，要把少的部分补回来。",
+    twoStep: "两步变化要一步一步算：先算第一次变化，再算第二次变化。"
+  };
+  var STORY_ASKS = {
+    join: { prompt: "「又来了」表示变多了还是变少了？", opts: ["变多了，用加法", "变少了，用减法"], answer: 0, explain: "又来了就是增加，用加法。" },
+    take: { prompt: "「飞走了、吃掉了」要用什么方法？", opts: ["加法", "减法"], answer: 1, explain: "去掉一部分，求剩下多少，用减法。" },
+    part: { prompt: "知道一共的数和其中一部分，求另一部分用什么方法？", opts: ["用减法", "用加法"], answer: 0, explain: "从总数里去掉已知的那部分。" },
+    addend: { prompt: "知道总数和已经知道的一部分，求另一部分用什么方法？", opts: ["用总数减去已知部分", "把两个数加起来"], answer: 0, explain: "总数＝已知部分＋另一部分，所以用减法。" },
+    more: { prompt: "一个数比另一个数多几，怎么算？", opts: ["加上多的几", "减去多的几"], answer: 0, explain: "比它多，就在它的基础上再加。" },
+    less: { prompt: "一个数比另一个数少几，怎么算？", opts: ["加上少的几", "减去少的几"], answer: 1, explain: "比它少，就从它里面减去。" },
+    diff: { prompt: "求两个数相差多少，用什么方法？", opts: ["大数减小数", "两个数相加"], answer: 0, explain: "相差多少就是大数比小数多出来的部分。" },
+    ordinal: { prompt: "排第几个，前面连自己一共有几个？", opts: ["就是第几个那么多（含自己）", "比第几个少 1 个"], answer: 0, explain: "例如排第 5 个，前面连自己一共 5 个。" },
+    moreRev: { prompt: "知道多的那个数，求少的那个数，怎么算？", opts: ["多的数减去多出来的差", "多的数加上多出来的差"], answer: 0, explain: "多的那个数去掉多出来的部分，就是少的那个数。" },
+    lessRev: { prompt: "知道少的那个数，求多的那个数，怎么算？", opts: ["少的数加上相差的几", "少的数减去相差的几"], answer: 0, explain: "把少的部分补回去，就是多的那个数。" },
+    twoStep: { prompt: "两步变化要先怎么算？", opts: ["按顺序一步一步算", "只算最后一步"], answer: 0, explain: "先算第一次变化，再用新结果算第二次变化。" }
+  };
+
+  function barVisual(unit, o, fallbackEmoji) {
+    o = o || {};
+    var v = { kind: "bar", unit: unit };
+    if (isFinite(o.total)) v.total = o.total;
+    if (isFinite(o.part)) v.part = o.part;
+    if (isFinite(o.change)) v.change = o.change;
+    if (isFinite(o.result)) v.result = o.result;
+    if (o.op) v.op = o.op;
+    if (Array.isArray(o.labels)) v.labels = o.labels.map(String);
+    if (fallbackEmoji) v.icon = fallbackEmoji;
+    return v;
+  }
+  function inferStoryType(q, nums, ops) {
+    if (q && typeof q.tname === "string") {
+      var name = q.tname.trim();
+      for (var k in STORY_NAMES) {
+        if (STORY_NAMES[k] === name) return k;
+      }
+    }
+    if (ops.length === 2) return nums.length === 3 ? "twoStep" : "";
+    if (ops.length !== 1) return "";
+    var txt = (cleanStr(q && q.text) + " " + cleanStr(q && q.ask));
+    if (ops[0] === "+") {
+      if (/排队|第\s*\d+\s*个.*后面/.test(txt)) return "ordinal";
+      if (/比/.test(txt)) return "";
+      return "join";
+    }
+    if (/飞走|抓走|吃掉|走了|还剩|剩下/.test(txt) && !/其中|已经|其他|其余/.test(txt)) return "take";
+    return "";
+  }
+  function normStory(q) {
+    if (!q || typeof q !== "object") return null;
+    var nums = Array.isArray(q.nums) ? q.nums.map(intVal) : [];
+    if (!nums.length || nums.length > 3) return null;
+    for (var i = 0; i < nums.length; i++) if (!isFinite(nums[i]) || nums[i] < 0) return null;
+    var ops = Array.isArray(q.ops) ? q.ops.map(function (o) { return o === "-" ? MINUS : o; }) : [];
+    if (ops.length !== nums.length - 1) return null;
+    for (var j = 0; j < ops.length; j++) if (ops[j] !== "+" && ops[j] !== MINUS) return null;
+    var calc = evalTerms(nums, ops);
+    if (!isFinite(calc) || calc < 0 || Math.floor(calc) !== calc) return null;
+    if (q.ans !== undefined && q.ans !== null) {
+      var qa = intVal(q.ans);
+      if (!isFinite(qa) || qa !== calc) return null;     // 与题面数字矛盾的 q 不用
+    }
+    var rawT = cleanStr(q.t);
+    if (rawT && !STORY_NAMES[rawT]) return null;
+    var t = rawT || inferStoryType(q, nums, ops);
+    if (!STORY_NAMES[t]) return null;
+    if (t !== "twoStep" && nums.length !== 2) return null;
+    if (t === "twoStep" && nums.length !== 3) return null;
+    return {
+      t: t,
+      tname: cleanStr(q.tname) || STORY_NAMES[t],
+      nums: nums, ops: ops, ans: calc,
+      unit: cleanUnit(q.unit), emoji: cleanEmoji(q.emoji),
+      text: cleanStr(q.text), ask: cleanStr(q.ask),
+      why: cleanStr(q.why)
+    };
+  }
+
+  function storyFallback(q) {
+    var safe = (q && typeof q === "object") ? q : {};
+    var unit = cleanUnit(safe.unit);
+    var t1 = cleanStr(safe.text), a1 = cleanStr(safe.ask);
+    var steps = [
+      step("先读故事",
+        t1 ? clip(t1, 44) : "先读一遍故事，看看讲了什么。",
+        barVisual(unit, { labels: ["读故事"] }), "total"),
+      step("找一找变化",
+        a1 ? "题目问：" + clip(a1, 30) : "找一找：什么变多了，什么变少了？",
+        barVisual(unit, { labels: ["找信息"] }), "change"),
+      step("列式算一算",
+        "用题里的数字列出算式，算完再检查。",
+        barVisual(unit, { labels: ["列算式"] }), "result")
+    ];
+    return finalize({
+      id: "story",
+      title: "线段图：读题找信息",
+      rule: "先读题，找出原来的数、变化和问题，再列式算一算。",
+      steps: steps,
+      ask: { prompt: "先找一找：题目问的是什么？" }
+    });
+  }
+
+  function storySteps(q) {
+    var d = normStory(q);
+    if (!d) return storyFallback(q);
+    var t = d.t, a = d.nums[0], b = d.nums[1], c = d.nums[2], ans = d.ans, u = d.unit;
+    var steps = [];
+    function add(title, caption, visual, focus) { steps.push(step(title, caption, visual, focus)); }
+    var emoji = d.emoji;
+    var S = function (title, caption, o, focus) {
+      add(title, caption, barVisual(u, o, emoji), focus);
+    };
+
+    if (t === "join") {
+      S("先看原来有多少", "原来有 " + a + " " + u + "。",
+        { total: a, labels: ["原有 " + a + " " + u] }, "total");
+      S("接着发生了什么", "又来了 " + b + " " + u + "，比原来多了。",
+        { total: a, change: b, op: "+", labels: ["原有 " + a + " " + u, "又来了 +" + b + " " + u] }, "change");
+      S("题目问什么", "问现在一共有多少" + u + "？要把两部分合起来。",
+        { total: a, change: b, op: "+", labels: ["原有 " + a + " " + u, "又来了 " + b + " " + u, "一共 ? " + u] }, "result");
+      S("列式算一算", a + " + " + b + " = " + ans + "（" + u + "）。",
+        { total: ans, part: a, change: b, op: "+", result: ans, labels: [a + " + " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "take") {
+      S("先看原来有多少", "原来有 " + a + " " + u + "。",
+        { total: a, labels: ["原有 " + a + " " + u] }, "total");
+      S("接着发生了什么", "去掉了 " + b + " " + u + "，比原来少了。",
+        { total: a, change: b, op: MINUS, labels: ["原有 " + a + " " + u, "去掉 −" + b + " " + u] }, "change");
+      S("题目问什么", "问还剩多少" + u + "？从原来的 " + a + " 里去掉 " + b + "。",
+        { total: a, change: b, op: MINUS, labels: ["原有 " + a + " " + u, "去掉 " + b + " " + u, "还剩 ? " + u] }, "result");
+      S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+        { total: a, part: ans, change: b, op: MINUS, result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "part") {
+      S("先看整体", "一共有 " + a + " " + u + "。",
+        { total: a, labels: ["一共 " + a + " " + u] }, "total");
+      S("分出一部分", "其中 " + b + " 是已经知道的一部分，把它从整体里分出来。",
+        { total: a, part: b, change: b, op: MINUS, labels: ["一共 " + a + " " + u, "其中 " + b] }, "change");
+      S("题目问什么", "问另一部分有多少" + u + "？从一共的 " + a + " 里去掉 " + b + "。",
+        { total: a, part: b, change: b, op: MINUS, labels: ["一共 " + a + " " + u, "其中 " + b, "另一部分 ? " + u] }, "result");
+      S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+        { total: a, part: ans, change: b, op: MINUS, result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "addend") {
+      var askOriginal = /原来/.test(d.ask);
+      S("先看现在一共有多少", "现在一共有 " + a + " " + u + "。",
+        { total: a, labels: ["一共 " + a + " " + u] }, "total");
+      if (askOriginal) {
+        S("已知又来的，原来不知道", "又来了 " + b + " " + u + "（已经知道），原来有多少" + u + "不知道。",
+          { total: a, part: b, op: "+", labels: ["又来了 " + b + " " + u, "原来 ? " + u] }, "change");
+        S("题目问什么", "问原来有多少" + u + "？从一共的 " + a + " 里去掉又来的 " + b + "。",
+          { total: a, part: b, op: MINUS, labels: ["一共 " + a + " " + u, "又来 " + b + " " + u, "原来 ? " + u] }, "result");
+        S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+          { total: a, part: ans, change: b, op: "+", result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+      } else {
+        S("已知原来有多少，又来的不知道", "原来有 " + b + " " + u + "，又多了一些，不知道多了多少 " + u + "。",
+          { total: a, part: b, op: "+", labels: ["原来 " + b + " " + u, "又多 ? " + u] }, "change");
+        S("题目问什么", "问多出来的部分有多少" + u + "？从一共的 " + a + " 里去掉已经知道的 " + b + "。",
+          { total: a, part: b, op: MINUS, labels: ["一共 " + a + " " + u, "已知 " + b + " " + u, "又多 ? " + u] }, "result");
+        S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+          { total: a, part: b, change: ans, op: "+", result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+      }
+    } else if (t === "more") {
+      S("先看三角龙有多少", "三角龙有 " + a + " " + u + "。",
+        { total: a, labels: ["三角龙 " + a + " " + u] }, "total");
+      S("剑龙比三角龙多", "剑龙比三角龙多 " + b + " " + u + "，要多加 " + b + "。",
+        { total: a, change: b, op: "+", labels: ["三角龙 " + a + " " + u, "多出 +" + b + " " + u] }, "change");
+      S("题目问什么", "问剑龙有多少" + u + "？把三角龙的 " + a + " 和多的 " + b + " 合起来。",
+        { total: a, change: b, op: "+", labels: ["三角龙 " + a + " " + u, "多 " + b + " " + u, "剑龙 ? " + u] }, "result");
+      S("列式算一算", a + " + " + b + " = " + ans + "（" + u + "）。",
+        { total: ans, part: a, change: b, op: "+", result: ans, labels: [a + " + " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "less") {
+      S("先看三角龙有多少", "三角龙有 " + a + " " + u + "。",
+        { total: a, labels: ["三角龙 " + a + " " + u] }, "total");
+      S("剑龙比三角龙少", "剑龙比三角龙少 " + b + " " + u + "，要从 " + a + " 里去掉 " + b + "。",
+        { total: a, change: b, op: MINUS, labels: ["三角龙 " + a + " " + u, "少 −" + b + " " + u] }, "change");
+      S("题目问什么", "问剑龙有多少" + u + "？用三角龙的 " + a + " 减去少的 " + b + "。",
+        { total: a, change: b, op: MINUS, labels: ["三角龙 " + a + " " + u, "少 " + b + " " + u, "剑龙 ? " + u] }, "result");
+      S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+        { total: a, part: ans, change: b, op: MINUS, result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "diff") {
+      S("先看两群各有多少", "甲群有 " + a + " " + u + "，乙群有 " + b + " " + u + "。",
+        { total: a, part: b, labels: ["甲群 " + a + " " + u, "乙群 " + b + " " + u] }, "total");
+      S("比一比相差多少", "把两群对齐比一比，甲群比乙群多出来的部分就是相差。",
+        { total: a, part: b, labels: ["甲群 " + a + " " + u, "乙群 " + b + " " + u, "相差 ? " + u] }, "change");
+      S("题目问什么", "问甲群比乙群多多少" + u + "？用大的 " + a + " 减去小的 " + b + "。",
+        { total: a, part: b, op: MINUS, labels: ["甲群 " + a + " " + u, "乙群 " + b + " " + u, "相差 ? " + u] }, "result");
+      S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+        { total: a, part: b, change: ans, op: MINUS, result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "ordinal") {
+      S("先看排第几", "从前面数排第 " + a + " 个——前面连它自己一共有 " + a + " " + u + "。",
+        { total: a, labels: ["前面连它 " + a + " " + u] }, "total");
+      S("后面还有多少", "它后面还有 " + b + " " + u + "，要再加上去。",
+        { total: a, change: b, op: "+", labels: ["连它 " + a + " " + u, "后面 +" + b + " " + u] }, "change");
+      S("题目问什么", "问这一队一共有多少" + u + "？把前面的 " + a + " 和后面的 " + b + " 合起来。",
+        { total: a, change: b, op: "+", labels: ["前面连它 " + a + " " + u, "后面 " + b + " " + u, "一共 ? " + u] }, "result");
+      S("列式算一算", a + " + " + b + " = " + ans + "（" + u + "）。",
+        { total: ans, part: a, change: b, op: "+", result: ans, labels: [a + " + " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "moreRev") {
+      S("先看多的那一群", "剑龙有 " + a + " " + u + "。",
+        { total: a, labels: ["剑龙 " + a + " " + u] }, "total");
+      S("反着想", "剑龙比三角龙多 " + b + " " + u + "，反过来说，三角龙比剑龙少 " + b + " " + u + "。",
+        { total: a, change: b, op: MINUS, labels: ["剑龙 " + a + " " + u, "多 " + b + " " + u] }, "change");
+      S("题目问什么", "问三角龙有多少" + u + "？从剑龙的 " + a + " 里去掉多的 " + b + "。",
+        { total: a, change: b, op: MINUS, labels: ["剑龙 " + a + " " + u, "三角龙 ? " + u] }, "result");
+      S("列式算一算", a + " " + MINUS + " " + b + " = " + ans + "（" + u + "）。",
+        { total: a, part: ans, change: b, op: MINUS, result: ans, labels: [a + " " + MINUS + " " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "lessRev") {
+      S("先看少的那一群", "剑龙有 " + a + " " + u + "。",
+        { total: a, labels: ["剑龙 " + a + " " + u] }, "total");
+      S("反着想", "剑龙比三角龙少 " + b + " " + u + "，反过来说，三角龙比剑龙多 " + b + " " + u + "。",
+        { total: a, change: b, op: "+", labels: ["剑龙 " + a + " " + u, "少 " + b + " " + u] }, "change");
+      S("题目问什么", "问三角龙有多少" + u + "？把剑龙的 " + a + " 补上少的 " + b + "。",
+        { total: a, change: b, op: "+", labels: ["剑龙 " + a + " " + u, "补上 " + b + " " + u, "三角龙 ? " + u] }, "result");
+      S("列式算一算", a + " + " + b + " = " + ans + "（" + u + "）。",
+        { total: ans, part: a, change: b, op: "+", result: ans, labels: [a + " + " + b + " = " + ans + " " + u] }, "result");
+    } else if (t === "twoStep") {
+      var mid = evalTerms([a, b], [d.ops[0]]);
+      var op1 = d.ops[0], op2 = d.ops[1];
+      S("先看原来有多少", "原来有 " + a + " " + u + "。",
+        { total: a, labels: ["原有 " + a + " " + u] }, "total");
+      var v1 = op1 === "+"
+        ? { total: mid, part: a, change: b, op: "+", result: mid, labels: [a + " " + op1 + " " + b + " = " + mid + " " + u] }
+        : { total: a, part: mid, change: b, op: MINUS, result: mid, labels: [a + " " + op1 + " " + b + " = " + mid + " " + u] };
+      S("第一次变化",
+        (op1 === "+" ? "又来了 " + b + " " + u : "先去掉 " + b + " " + u) + "：先算 " +
+          a + " " + op1 + " " + b + " = " + mid + "（" + u + "）。", v1, "change");
+      var v2 = op2 === "+"
+        ? { total: ans, part: mid, change: c, op: "+", result: ans, labels: [mid + " " + op2 + " " + c + " = " + ans + " " + u] }
+        : { total: mid, part: ans, change: c, op: MINUS, result: ans, labels: [mid + " " + op2 + " " + c + " = " + ans + " " + u] };
+      S("第二次变化",
+        (op2 === "+" ? "又来了 " + c + " " + u : "又去掉 " + c + " " + u) + "：再算 " +
+          mid + " " + op2 + " " + c + " = " + ans + "（" + u + "）。", v2, "change");
+      var vAll = op2 === "+"
+        ? { total: ans, part: mid, change: c, op: "+", result: ans, labels: [a + " " + op1 + " " + b + " " + op2 + " " + c + " = " + ans + " " + u] }
+        : { total: mid, part: ans, change: c, op: MINUS, result: ans, labels: [a + " " + op1 + " " + b + " " + op2 + " " + c + " = " + ans + " " + u] };
+      S("题目问什么，列式算一算",
+        "问现在有多少" + u + "：" + a + " " + op1 + " " + b + " " + op2 + " " + c + " = " + ans + "（" + u + "）。",
+        vAll, "result");
+    } else {
+      return storyFallback(q);
+    }
+
+    return finalize({
+      id: "story_" + t,
+      title: "线段图：" + clip(d.tname, 10),
+      rule: STORY_RULES[t],
+      steps: steps,
+      ask: STORY_ASKS[t]
+    });
+  }
+
+  /* =========================================================
+   * 2) numlineSteps(q)：数轴跳格
+   * ========================================================= */
+  function ticksDefault(start, end, stride, q) {
+    var max = finite(q && q.max);
+    if (!isFinite(max) || max < Math.max(start, end)) max = Math.max(start, end, 10);
+    if (stride > 1) max = Math.ceil(max / stride) * stride;
+    var out = [];
+    for (var v = 0; v <= max; v += stride) out.push(v);
+    if (out.indexOf(start) === -1) out.push(start);
+    if (out.indexOf(end) === -1) out.push(end);
+    out.sort(function (x, y) { return x - y; });
+    return out;
+  }
+  function normNumline(q) {
+    if (!q || typeof q !== "object") return null;
+    var rawTicks = Array.isArray(q.ticks) ? q.ticks.map(intVal) : [];
+    var stride = intVal(q.stride);
+    if (!isFinite(stride) || stride <= 0) {
+      if (rawTicks.length >= 2) {
+        var d = rawTicks[1] - rawTicks[0];
+        stride = (isFinite(d) && d > 0 && Math.floor(d) === d) ? d : 1;
+      } else stride = 1;
+    }
+    var start = intVal(q.start);
+    if (!isFinite(start) || start < 0) return null;
+    var jumps = Array.isArray(q.jumps) ? q.jumps.map(intVal) : [];
+    if (!jumps.length || jumps.length > 3) return null;
+    for (var i = 0; i < jumps.length; i++) if (!isFinite(jumps[i]) || jumps[i] <= 0) return null;
+    var signs = Array.isArray(q.signs) ? q.signs.map(function (s) {
+      if (s === "+") return "+";
+      if (s === "-" || s === MINUS || s === "\u2212") return MINUS;
+      return "";
+    }) : [];
+    if (signs.length !== jumps.length || signs.some(function (s) { return !s; })) return null;
+    var delta = 0, cur = start, path = [start];
+    for (var j = 0; j < jumps.length; j++) {
+      var d = jumps[j] * stride;
+      delta += (signs[j] === "+" ? d : -d);
+      cur += (signs[j] === "+" ? d : -d);
+      if (cur < 0) return null;
+      path.push(cur);
+    }
+    var end = cur;
+    var kind = cleanStr(q.kind);
+    var mode = cleanStr(q.mode);
+    if (q.landing !== undefined && q.landing !== null) {
+      var landingRaw = intVal(q.landing);
+      if (!isFinite(landingRaw) || landingRaw !== end) return null;
+    }
+    if (q.answerTick !== undefined && q.answerTick !== null) {
+      var at = intVal(q.answerTick);
+      var wantTick = (kind === "startAt") ? start : end;
+      if (!isFinite(at) || at !== wantTick) return null;
+    }
+    var expectAns;
+    if (kind === "step" || mode === "opts") {
+      expectAns = jumps.length === 1 ? jumps[0] : jumps.reduce(function (s, x) { return s + x; }, 0);
+    } else if (kind === "startAt") {
+      expectAns = start;
+    } else {
+      expectAns = end;
+    }
+    if (q.ans !== undefined && q.ans !== null) {
+      var qa = intVal(q.ans);
+      if (!isFinite(qa) || qa !== expectAns) return null;
+    }
+    var ticks;
+    if (rawTicks.length && rawTicks.every(function (t) { return isFinite(t); }) &&
+        rawTicks.indexOf(start) !== -1 && rawTicks.indexOf(end) !== -1) {
+      ticks = rawTicks.slice();
+    } else {
+      ticks = ticksDefault(start, end, stride, q);
+    }
+    // 跨十：8→13 / 13→8 这类跨过 10；或显式 q.cross / q.crossTen
+    var crossAt = NaN;
+    var explicit = finite(q.cross !== undefined ? q.cross : q.crossTen);
+    if (isFinite(explicit) && explicit > 0) {
+      if ((start < explicit && end > explicit) || (start > explicit && end < explicit)) {
+        if (q.ticks && ticks.indexOf(explicit) === -1) { /* keep flag even if tick absent */ }
+        crossAt = explicit;
+      }
+    }
+    if (!isFinite(crossAt) && stride === 1 && ((start < 10 && end > 10) || (start > 10 && end < 10))) crossAt = 10;
+    return {
+      kind: kind, mode: mode, stride: stride, start: start, jumps: jumps, signs: signs,
+      ans: expectAns, end: end, delta: delta, path: path, ticks: ticks,
+      crossAt: isFinite(crossAt) ? crossAt : null
+    };
+  }
+
+  function fallbackNumlineNorm() {
+    var q = {
+      kind: "fwd", start: 3, jumps: [2], signs: ["+"], ans: 5, landing: 5,
+      ticks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], stride: 1, mode: "tick"
+    };
+    var n = normNumline(q);
+    if (n) return n;
+    return {
+      kind: "fwd", mode: "tick", stride: 1, start: 3, jumps: [2], signs: ["+"],
+      ans: 5, end: 5, delta: 2, path: [3, 5],
+      ticks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], crossAt: null
+    };
+  }
+  function buildNumlineAnim(n) {
+    var start = n.start, end = n.end, stride = n.stride, ticks = n.ticks, jumps = n.jumps, signs = n.signs;
+    var word = stride === 1 ? "格" : "大格（每格 " + stride + "）";
+    var isOpts = n.kind === "step" || n.mode === "opts";
+    var isStartAt = n.kind === "startAt";
+    var steps = [];
+
+    function jumpDir(sign) { return sign; }
+    function baseVisual(from, to, stepCount, dir, markAt, extra) {
+      var v = {
+        kind: "numline", from: from, to: to, step: stepCount, dir: dir,
+        ticks: ticks.slice(), markAt: markAt
+      };
+      if (n.crossAt !== null && ((from < n.crossAt && to > n.crossAt) || (from > n.crossAt && to < n.crossAt))) {
+        v.crossTen = true; v.crossAt = n.crossAt;
+      }
+      if (extra) for (var k in extra) v[k] = extra[k];
+      return v;
+    }
+    function splitLegsIfCross(from, to, dir) {
+      if (n.crossAt === null) return null;
+      if (!((from < n.crossAt && to > n.crossAt) || (from > n.crossAt && to < n.crossAt))) return null;
+      var legs = [];
+      var midTicks = Math.abs(n.crossAt - from) / stride;
+      if (Math.floor(midTicks) === midTicks && midTicks > 0) {
+        legs.push({ from: from, to: n.crossAt, step: midTicks, dir: dir });
+        legs.push({ from: n.crossAt, to: to, step: Math.abs(to - n.crossAt) / stride, dir: dir });
+      }
+      return legs.length ? legs : null;
+    }
+
+    // 第 1 步：起点
+    steps.push(step("起点",
+      "从 " + start + " 出发。",
+      baseVisual(start, start, 0, signs[0], start), "start"));
+
+    // 中间：每次跳跃（±）；连跳时一跳一步，单跳跨十时在一步内拆成两小跳
+    var cur = start;
+    for (var i = 0; i < jumps.length; i++) {
+      var next = cur + (signs[i] === "+" ? 1 : -1) * jumps[i] * stride;
+      var dir = jumpDir(signs[i]);
+      var isLast = i === jumps.length - 1;
+      var legs = splitLegsIfCross(cur, next, dir);
+      var jumpCaption = (dir === "+" ? "往前跳 " : "往回跳 ") + jumps[i] + " " + word +
+        "：" + cur + " " + (dir === "+" ? "+" : MINUS) + " " + (jumps[i] * stride) + " = " + next + "。";
+      if (legs) {
+        jumpCaption = "先跳到 " + legs[0].to + "（" + legs[0].step + " " + word + "），再" +
+          (dir === "+" ? "往前" : "往回") + "跳 " + legs[1].step + " " + word + "，落在 " + next + "。";
+      }
+      var jumpExtra = { path: n.path.slice(0, i + 2) };
+      if (legs) jumpExtra.legs = legs;
+      steps.push(step(jumps.length === 1 ? "跳一跳" : ("第 " + (i + 1) + " 跳"),
+        jumpCaption,
+        baseVisual(cur, next, jumps[i], dir, next, jumpExtra), "jump"));
+      cur = next;
+    }
+
+    // 最后一步：落点
+    var finalDir = n.delta >= 0 ? "+" : MINUS;
+    var finalCaption, finalExtra = { path: n.path.slice(), result: n.ans };
+    if (isOpts) {
+      finalCaption = "从 " + start + " 到 " + end + "，一共跳了 " + n.ans + " " + word + "。";
+    } else if (isStartAt) {
+      finalCaption = "落在 " + end + "，往回跳了 " + jumps[0] + " " + word + "，起点是 " + start + "。";
+    } else if (jumps.length === 1) {
+      finalCaption = "落在 " + end + "：" + start + " " + signs[0] + " " + (jumps[0] * stride) + " = " + end + "。";
+    } else {
+      finalCaption = "连跳 " + jumps.length + " 下，最后落在 " + end + "。";
+    }
+    var legsAll = null;
+    if (jumps.length === 1) legsAll = splitLegsIfCross(start, end, signs[0]);
+    if (legsAll) finalExtra.legs = legsAll;
+    finalExtra.eq = strEqNumline(start, signs, jumps, stride, end);
+    steps.push(step("落点", finalCaption,
+      baseVisual(start, end, jumps.length === 1 ? jumps[0] : Math.abs(n.delta) / stride, finalDir, end, finalExtra),
+      "landing"));
+
+    var rule;
+    if (n.crossAt !== null) rule = "遇到十，可以先跳到 " + n.crossAt + "，再跳剩下的格数。";
+    else if (isOpts) rule = "从起点到落点，数一数跳了几格，就是相差多少。";
+    else if (isStartAt) rule = "知道落点和跳的格数，倒着推回去就能找到起点。";
+    else if (jumps.length > 1) rule = "连跳两下，一跳一跳算，先找到中间落点。";
+    else if (signs[0] === "+") rule = "加在数轴上是往前跳：从起点往右数格子。";
+    else rule = "减在数轴上是往回跳：从起点往左数格子。";
+
+    var ask;
+    if (isOpts) {
+      ask = {
+        prompt: "从 " + start + " 到 " + end + "，一共跳了几" + (stride === 1 ? "格" : "大格") + "？",
+        opts: uniqOpts([n.ans + " " + (stride === 1 ? "格" : "大格"), (n.ans + 1) + " " + (stride === 1 ? "格" : "大格"), Math.max(1, n.ans - 1) + " " + (stride === 1 ? "格" : "大格")]),
+        explain: "从 " + start + " 数到 " + end + "，一共 " + n.ans + " " + word + "。"
+      };
+      ask.answer = 0;
+    } else if (jumps.length > 1) {
+      ask = { prompt: "连跳两下时，每一步要先看清什么？", opts: ["这一跳的方向和格数", "只看最后落在哪"], answer: 0, explain: "一跳一跳按方向和格数走，才不会跳错。" };
+    } else if (signs[0] === "+") {
+      ask = { prompt: "加在数轴上是往哪边跳？", opts: ["往右边（前）", "往左边（后）"], answer: 0, explain: "加是往前、往右跳。" };
+    } else {
+      ask = { prompt: "减在数轴上是往哪边跳？", opts: ["往右边（前）", "往左边（后）"], answer: 1, explain: "减是往回、往左跳。" };
+    }
+    if (ask && ask.answer !== undefined && ask.opts && ask.opts.length <= 1) ask = null;
+
+    return finalize({
+      id: "numline",
+      title: "数轴：跳一跳",
+      rule: rule,
+      steps: steps,
+      ask: ask
+    });
+  }
+  function numlineSteps(q) {
+    var n = normNumline(q);
+    if (!n) n = fallbackNumlineNorm();
+    return buildNumlineAnim(n);
+  }
+  function strEqNumline(start, signs, jumps, stride, end) {
+    var s = String(start);
+    for (var i = 0; i < jumps.length; i++) s += " " + signs[i] + " " + (jumps[i] * stride);
+    return s + " = " + end;
+  }
+  function uniqOpts(arr) {
+    var out = [], seen = {};
+    for (var i = 0; i < arr.length; i++) {
+      var x = String(arr[i]);
+      if (!seen[x]) { seen[x] = 1; out.push(x); }
+    }
+    return out;
+  }
+
+  /* =========================================================
+   * 3) FOOD_ANIM：食物链能量流（4 步）
+   * ========================================================= */
+  var FOOD_ANIM = finalize({
+    id: "food",
+    title: "食物链的能量流",
+    rule: "阳光和雨水帮草生长，草食龙吃草，肉食龙捕食——能量沿着食物链往下传。",
+    steps: [
+      step("阳光和雨水", "阳光照下来，雨水落下来，给小草送来生长的能量。",
+        { kind: "flow", icons: ["☀️", "🌧️"], label: "阳光 + 雨水", labels: ["☀️ 阳光", "🌧️ 雨水"] }, "source"),
+      step("小草长大", "小草用阳光和雨水长大，把能量存进叶子里。",
+        { kind: "flow", icons: ["🌱"], label: "小草生长", from: "阳光 + 雨水", to: "小草", labels: ["🌱 小草"] }, "grow"),
+      step("草食龙吃草", "草食龙吃下小草，草里的能量就传到了它身上。",
+        { kind: "flow", icons: ["🦕", "🌿"], label: "草食龙吃草", from: "小草", to: "草食龙", labels: ["🦕 草食龙", "🌿 小草"] }, "eat"),
+      step("肉食龙捕食", "肉食龙捕食草食龙，能量继续往下传；每一环都离不开阳光和草。",
+        { kind: "flow", icons: ["🦖", "🦕"], label: "肉食龙捕食", from: "草食龙", to: "肉食龙", labels: ["🦖 肉食龙", "🦕 草食龙"] }, "transfer")
+    ],
+    ask: { prompt: "食物链里的能量，最先来自哪里？", opts: ["阳光和雨水", "石头", "肉食龙"], answer: 0, explain: "阳光和雨水帮草生长，能量从草开始往后传。" }
+  });
+
+  /* =========================================================
+   * 4) PACK_ANIM：满十进一（4 步）
+   * ========================================================= */
+  var PACK_ANIM = finalize({
+    id: "pack",
+    title: "满十进一：打包工厂",
+    rule: "满十进一：10 个小的合成 1 个大的；拆开 1 个大的，又变回 10 个小的。",
+    steps: [
+      step("10 只散装 → 1 笼", "每 10 只装一笼：10 个「1 只」合起来就是 1 笼。",
+        { kind: "pack", action: "pack", from: 10, fromUnit: "只散装", to: 1, toUnit: "笼", ratio: 10, icon: "📦", labels: ["10 只散装", "= 1 笼"] }, "pack"),
+      step("10 笼 → 1 箱", "每 10 笼装一箱：10 个「1 笼」合起来就是 1 箱。",
+        { kind: "pack", action: "pack", from: 10, fromUnit: "笼", to: 1, toUnit: "箱", ratio: 10, icon: "🧺", labels: ["10 笼", "= 1 箱"] }, "pack"),
+      step("1 箱 → 10 笼", "拆开 1 箱，又变回 10 笼。",
+        { kind: "pack", action: "unpack", from: 1, fromUnit: "箱", to: 10, toUnit: "笼", ratio: 10, icon: "📦", labels: ["1 箱", "= 10 笼"] }, "unpack"),
+      step("1 笼 → 10 只散装", "拆开 1 笼，又变回 10 只散装。",
+        { kind: "pack", action: "unpack", from: 1, fromUnit: "笼", to: 10, toUnit: "只散装", ratio: 10, icon: "🧺", labels: ["1 笼", "= 10 只散装"] }, "unpack")
+    ],
+    ask: { prompt: "10 只装 1 笼，20 只可以装几笼？", opts: ["2 笼", "10 笼", "20 笼"], answer: 0, explain: "20 里面有 2 个 10，所以是 2 笼。" }
+  });
+
+  /* =========================================================
+   * 5) OLYMPIC_ANIM / olympicSteps：运动营（心跳 / 放松）
+   * ========================================================= */
+  var OLYMPIC_ANIM = finalize({
+    id: "olympic_heart",
+    title: "心跳和呼吸的变化",
+    rule: "动起来心跳和呼吸会变快，休息后会慢慢回落；×6、×4 只是估算，只和上次的自己比。",
+    steps: [
+      step("动起来的时候", "原地踏步时，身体需要更多氧气，心跳和呼吸都会变快。",
+        { kind: "body", icon: "🏃", trend: "up", metric: "心跳 / 呼吸", labels: ["心跳加快", "呼吸加快"] }, "move"),
+      step("休息一会儿", "停下来休息，心跳和呼吸会慢慢回落；每个人恢复快慢不一样。",
+        { kind: "body", icon: "🛋️", trend: "down", metric: "心跳 / 呼吸", labels: ["休息后慢慢回落"] }, "rest"),
+      step("数一数，估一估", "10 秒脉搏 ×6，15 秒呼吸 ×4，就能大约估出 1 分钟的次数；这只是估算。",
+        { kind: "body", icon: "🫀", formula: "10 秒脉搏 ×6；15 秒呼吸 ×4", labels: ["10 秒脉搏 ×6", "15 秒呼吸 ×4", "只是估算"] }, "estimate"),
+      step("只和上次的自己比", "不排名、不比别人，只和上次的自己比；今天多坚持一点、动作更稳，就是进步。",
+        { kind: "body", icon: "📈", trend: "self", labels: ["只和上次的自己比"] }, "self")
+    ],
+    ask: { prompt: "10 秒脉搏数了 12 次，1 分钟大约跳多少次？", opts: ["18 次", "72 次", "120 次"], answer: 1, explain: "10 秒有 6 个 10 秒：12 × 6 = 72 次。这只是估算。" }
+  });
+
+  var OLYMPIC_RELAX_ANIM = finalize({
+    id: "olympic_relax",
+    title: "放松下来，呼吸变平稳",
+    rule: "慢走、拉伸和慢呼吸能帮身体慢慢平静下来；每个人恢复快慢不同，只和上次的自己比。",
+    steps: [
+      step("慢下来", "慢走、拉伸、慢慢呼吸，让身体从动慢慢平静下来。",
+        { kind: "body", icon: "🚶", trend: "calm", metric: "呼吸", labels: ["慢走", "拉伸", "慢呼吸"] }, "move"),
+      step("呼吸变平稳", "休息一会儿，呼吸会慢慢变慢、变平稳；每个人恢复快慢不一样。",
+        { kind: "body", icon: "🌿", trend: "down", metric: "呼吸", labels: ["呼吸变平稳"] }, "rest"),
+      step("数一数，估一估", "15 秒数了几次呼吸，1 分钟大约有 4 个 15 秒，所以用 ×4 来估算。",
+        { kind: "body", icon: "🫁", formula: "15 秒呼吸 ×4", labels: ["15 秒呼吸 ×4", "只是估算"] }, "estimate"),
+      step("只和上次的自己比", "不排名、不比别人，只和上次的自己比；今天呼吸更平稳一点、动作更放松一点，就是进步。",
+        { kind: "body", icon: "📈", trend: "self", labels: ["只和上次的自己比"] }, "self")
+    ],
+    ask: { prompt: "15 秒数了 5 次呼吸，1 分钟大约几次？", opts: ["9 次", "20 次", "50 次"], answer: 1, explain: "15 秒有 4 个 15 秒：5 × 4 = 20 次。这只是估算。" }
+  });
+
+  function olympicSteps(stationId) {
+    var id = "";
+    if (typeof stationId === "string") id = stationId.trim().toLowerCase();
+    else if (stationId && typeof stationId === "object" && stationId.id) id = String(stationId.id).trim().toLowerCase();
+    if (id === "relax") return OLYMPIC_RELAX_ANIM;
+    return OLYMPIC_ANIM;
+  }
+
+  /* =========================================================
+   * 6) librarySteps(poemOrReading)：图书馆古诗 / 小故事
+   * ========================================================= */
+  var JYS_LINES = ["床前明月光", "疑是地上霜", "举头望明月", "低头思故乡"];
+
+  function getDataSafe() {
+    if (typeof window !== "undefined" && window.DATA) return window.DATA;
+    if (typeof require === "function") {
+      try { return require("./data.js"); } catch (e) { return null; }
+    }
+    return null;
+  }
+  function lineText(ln) {
+    if (typeof ln === "string") return ln.trim();
+    if (ln && typeof ln.t === "string") return ln.t.trim();
+    return "";
+  }
+  function poemFromArg(item) {
+    if (!item || typeof item !== "object") return null;
+    return {
+      kind: "poem",
+      id: cleanStr(item.id),
+      title: cleanStr(item.title),
+      author: cleanStr(item.author),
+      dynasty: cleanStr(item.dynasty),
+      motif: cleanStr(item.motif),
+      lines: Array.isArray(item.lines) ? item.lines.map(lineText).filter(function (x) { return !!x; }) : []
+    };
+  }
+  function readingFromArg(item) {
+    if (!item || typeof item !== "object") return null;
+    return {
+      kind: "reading",
+      id: cleanStr(item.id),
+      title: cleanStr(item.title),
+      text: cleanStr(item.text),
+      grade: finite(item.grade)
+    };
+  }
+  function resolveLibrary(x) {
+    if (x == null) return null;
+    if (typeof x === "string") {
+      var s = x.trim();
+      if (!s) return null;
+      if (s === "静夜思" || s === "jys") {
+        var d0 = getDataSafe();
+        var p0 = d0 && Array.isArray(d0.POEMS) ? d0.POEMS.filter(function (p) { return p && (p.id === "jys" || p.title === "静夜思"); })[0] : null;
+        if (p0) return poemFromArg(p0);
+        return { kind: "poem", id: "jys", title: "静夜思", author: "李白", dynasty: "唐", motif: "🌙", lines: JYS_LINES.slice() };
+      }
+      var D = getDataSafe();
+      if (D) {
+        var poem = Array.isArray(D.POEMS) ? D.POEMS.filter(function (p) { return p && (p.id === s || p.title === s); })[0] : null;
+        if (poem) return poemFromArg(poem);
+        var rd = Array.isArray(D.READINGS) ? D.READINGS.filter(function (r) { return r && (r.id === s || r.title === s); })[0] : null;
+        if (rd) return readingFromArg(rd);
+      }
+      if (/[。！？!?，,]/.test(s) || s.length >= 16) return { kind: "reading", id: "", title: "", text: s, grade: NaN };
+      return { kind: "poem", id: "", title: s, author: "", dynasty: "", motif: "", lines: [] };
+    }
+    if (typeof x !== "object") return null;
+    if (x.poem && typeof x.poem === "object") return poemFromArg(x.poem);
+    if (x.reading && typeof x.reading === "object") return readingFromArg(x.reading);
+    if (Array.isArray(x.lines)) return poemFromArg(x);
+    if (typeof x.text === "string") return readingFromArg(x);
+    if (typeof x.passage === "string") return readingFromArg({ id: x.id, title: x.title, text: x.passage, grade: x.grade });
+    var typ = cleanStr(x.type || x.kind).toLowerCase();
+    if (typ.indexOf("read") !== -1) return readingFromArg(x);
+    if (typ.indexOf("poem") !== -1 || cleanStr(x.title)) return poemFromArg(x);
+    return null;
+  }
+  function buildJingYeSi() {
+    var steps = [
+      step("月光洒在床前", "床前明月光：月光照在床前，白白的，像地上的霜。",
+        { kind: "scene", icon: "🌙", scene: "moonlight", poemLine: "床前明月光", labels: ["床前明月光"] }, "scene"),
+      step("抬头望明月", "举头望明月：抬起头，望向天上的明月。",
+        { kind: "scene", icon: "🌕", scene: "look_up", poemLine: "举头望明月", labels: ["举头望明月"] }, "scene"),
+      step("低头思故乡", "低头思故乡：低下头，想起了远方的家乡。",
+        { kind: "scene", icon: "🏠", scene: "miss_home", poemLine: "低头思故乡", labels: ["低头思故乡"] }, "scene")
+    ];
+    return finalize({
+      id: "library_jys",
+      title: "《静夜思》的三幅画面",
+      rule: "看到月光，抬头望明月，低头想起故乡——三幅画面连起来，就是《静夜思》。",
+      steps: steps,
+      ask: { prompt: "《静夜思》里，诗人抬头看到了什么？", opts: ["太阳", "明月", "小鸟"], answer: 1, explain: "「举头望明月」：抬头看见的是明月。" }
+    });
+  }
+  function buildPoem(item) {
+    var title = cleanStr(item.title) || "古诗";
+    var motif = cleanStr(item.motif);
+    if (motif === "⭐") motif = "🌠";      // 夜宿山寺：星夜画面，避免与奖励星星混淆
+    var lines = item.lines || [];
+    var author = cleanStr(item.author), dynasty = cleanStr(item.dynasty);
+    var icon = motif || "📖";
+    var who = (dynasty ? dynasty + " · " : "") + author;
+    var line1 = lines[0] || "", lineLast = lines.length > 1 ? lines[lines.length - 1] : "";
+    var steps = [
+      step("先看题目和画面",
+        "《" + title + "》" + (who ? " · " + who : "") + (motif ? "。看到 " + motif + "，先想想诗里的画面。" : "。先想想诗里画了什么。"),
+        { kind: "scene", icon: icon, scene: "title", motif: motif, labels: [title] }, "scene"),
+      step("跟着诗句读",
+        line1 ? "读第一句：「" + clip(line1, 18) + "」" : "一句一句读清楚，读出节奏。",
+        { kind: "scene", icon: icon, scene: "line", line: line1, labels: [line1 ? clip(line1, 18) : "读诗句"] }, "scene"),
+      step("把画面记在心里",
+        lineLast ? "再读最后一句：「" + clip(lineLast, 18) + "」，把画面连起来。" : "把诗里的画面连起来，试着自己读一遍。",
+        { kind: "scene", icon: icon, scene: "remember", line: lineLast, labels: [lineLast ? clip(lineLast, 18) : "记住画面"] }, "scene")
+    ];
+    var safeId = cleanStr(item.id).replace(/[^a-zA-Z0-9_-]/g, "");
+    return finalize({
+      id: "library_" + (safeId || "poem"),
+      title: "《" + clip(title, 12) + "》的画面",
+      rule: "读古诗先想画面：题目想一想，诗句读一读，最后把画面连起来。",
+      steps: steps
+    });
+  }
+  function splitSentences(text) {
+    if (!text) return [];
+    var m = text.match(/[^。！？!?]+[。！？!?]+[”’」』"']?|[^。！？!?]+$/g) || [];
+    return m.map(function (s) { return s.trim(); }).filter(function (s) { return !!s; });
+  }
+  function buildReading(item) {
+    var title = cleanStr(item.title) || "小故事";
+    var text = cleanStr(item.text);
+    var ss = splitSentences(text);
+    var icon = "📖";
+    var cap1, cap2, cap3;
+    if (ss.length >= 3) {
+      cap1 = clip(ss[0], 44);
+      cap2 = clip(ss.slice(1, -1).join(""), 44);
+      cap3 = clip(ss[ss.length - 1], 44);
+    } else if (ss.length === 2) {
+      cap1 = clip(ss[0], 44);
+      cap2 = clip(ss[1], 44);
+      cap3 = "后来怎么样了？试着用自己的话说说故事的结尾。";
+    } else if (ss.length === 1) {
+      cap1 = clip(ss[0], 44);
+      cap2 = "想一想：这句话里发生了什么事？";
+      cap3 = "把开头、经过、结尾连起来，说给家人听。";
+    } else {
+      cap1 = "故事开头：看看谁出场了，他在哪里。";
+      cap2 = "中间发生了什么事？";
+      cap3 = "后来怎么样了？试着说说故事的结尾。";
+    }
+    var steps = [
+      step("开头", cap1,
+        { kind: "scene", icon: icon, scene: "begin", part: "begin", text: ss[0] ? clip(ss[0], 80) : "", labels: ["开头"] }, "begin"),
+      step("经过", cap2,
+        { kind: "scene", icon: icon, scene: "middle", part: "middle", text: ss.length >= 2 ? clip(ss.slice(1, -1).join("") || ss[1], 80) : "", labels: ["经过"] }, "middle"),
+      step("结尾", cap3,
+        { kind: "scene", icon: icon, scene: "end", part: "end", text: ss.length >= 3 ? clip(ss[ss.length - 1], 80) : "", labels: ["结尾"] }, "end")
+    ];
+    var safeId = cleanStr(item.id).replace(/[^a-zA-Z0-9_-]/g, "");
+    var hasTitle = !!cleanStr(item.title);
+    return finalize({
+      id: "library_" + (safeId || "reading"),
+      title: hasTitle ? "小故事《" + clip(title, 12) + "》的三步" : "小故事的三步",
+      rule: "读小故事：先看开头，再看经过，最后看结尾，三句话就能记住一件事。",
+      steps: steps
+    });
+  }
+  function buildLibraryFallback() {
+    var steps = [
+      step("开头", "读一读开头，看看讲了谁、在哪里。",
+        { kind: "scene", icon: "📖", scene: "begin", labels: ["开头"] }, "begin"),
+      step("经过", "中间发生了什么事？",
+        { kind: "scene", icon: "📖", scene: "middle", labels: ["经过"] }, "middle"),
+      step("结尾", "后来怎么样了？把故事连起来说一说。",
+        { kind: "scene", icon: "📖", scene: "end", labels: ["结尾"] }, "end")
+    ];
+    return finalize({
+      id: "library",
+      title: "读一读，想一想画面",
+      rule: "读古诗或小故事，先想画面，再按开头、经过、结尾把内容连起来。",
+      steps: steps
+    });
+  }
+  function librarySteps(poemOrReading) {
+    var item = resolveLibrary(poemOrReading);
+    if (!item) return buildLibraryFallback();
+    if (item.kind === "poem") {
+      if (item.id === "jys" || item.title === "静夜思" ||
+          (item.lines && item.lines[0] === "床前明月光" && item.lines[1] === "疑是地上霜")) {
+        return buildJingYeSi();
+      }
+      return buildPoem(item);
+    }
+    return buildReading(item);
+  }
+
+  /* ---------- 对外导出 ---------- */
+  var API = {
+    storySteps: storySteps,
+    numlineSteps: numlineSteps,
+    librarySteps: librarySteps,
+    olympicSteps: olympicSteps,
+    FOOD_ANIM: FOOD_ANIM,
+    PACK_ANIM: PACK_ANIM,
+    OLYMPIC_ANIM: OLYMPIC_ANIM,
+    OLYMPIC_RELAX_ANIM: OLYMPIC_RELAX_ANIM
+  };
+  if (typeof window !== "undefined") window.ExplainData = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : this);
+
+;
 /* ===== 存档 / 判定 / 经济模块 =====
  * 红线：
  * 1. Judge.grantPass 是唯一发奖入口 —— 星星只从这里进账；
@@ -5992,10 +6863,10 @@
     });
     var list = S.listPalettes();
     if (!list.length) {
-      host.innerHTML = '<div class="sub" style="font-size:11px;margin-bottom:4px">还没有方案 · 调好后点「存成方案」，以后可以套给别的恐龙</div>';
+      host.innerHTML = '<div class="sub" style="font-size:12px;margin-bottom:4px">还没有方案 · 调好后点「存成方案」，以后可以套给别的恐龙</div>';
       return;
     }
-    host.innerHTML = '<div class="sub" style="font-size:11px;margin-bottom:4px">我的配色方案（点一下套用）</div>' +
+    host.innerHTML = '<div class="sub" style="font-size:12px;margin-bottom:4px">我的配色方案（点一下套用）</div>' +
       '<div class="paint-swatches">' +
       list.map(function (p, i) {
         return '<div class="paint-swatch" data-i="' + i + '" title="套用方案 ' + (i + 1) + '">' +
@@ -7149,7 +8020,7 @@
     var g = ctx.g, d = ctx.def, isBug = ctx.kind === "bug";
     var ch = isBug ? null : chapterOf(d.chapterId);
     var title = isBug ? ("🔧 " + (d.name || d.id)) : ((ch ? (ch.icon || "📘") + " " + (ch.name || "") + " · " : "") + (d.name || d.id));
-    var meta = isBug ? ("Bug 实验室 · 第 " + (allBugs().indexOf(d) + 1) + " / " + allBugs().length + " 个") : ((ch ? (ch.icon || "") + " " + (ch.name || "") : "") + " · " + bandLabel(d.band) + " · 指令槽最多 " + slots() + " 块");
+    var meta = isBug ? ("Bug 实验室 · 第 " + (allBugs().indexOf(d) + 1) + " / " + allBugs().length + " 个") : ((ch ? (ch.icon || "") + " " + (ch.name || "") : "") + " · " + bandLabel(d.band) + " · " + slots() + " 槽");
     var cells = [];
     for (var y = 0; y < g.h; y++) {
       for (var x = 0; x < g.w; x++) {
@@ -11177,7 +12048,7 @@
           '<div class="sub">四片原野，四种数字。去哪片、练多大的数，你自己走。</div>' +
         "</div>" +
         '<div class="card">' +
-          '<div class="sub" style="font-size:11px;margin-bottom:8px">选对才能吃；停下算题会被比你大的恐龙咬。</div>' +
+          '<div class="sub" style="font-size:12px;margin-bottom:8px">选对才能吃；停下算题会被比你大的恐龙咬。</div>' +
           '<div class="eg-zones">' +
             ZONES.map(function (z) {
               var g = r.grad[z.id] || 0;
@@ -11201,7 +12072,7 @@
                 "<i>" + (done ? "✓" : c + "/" + KIND_NEED) + "</i></div>";
             }).join("") +
           "</div>" +
-          '<div class="sub" style="font-size:10px;margin-top:8px">同一类题答对 ' + KIND_NEED + ' 次就打勾 —— 打勾代表真的会了，不是做过</div>' +
+          '<div class="sub" style="font-size:12px;margin-top:8px">同一类题答对 ' + KIND_NEED + ' 次就打勾 —— 打勾代表真的会了，不是做过</div>' +
         "</div>" +
         '<div class="card eg-rec">' +
           '<div class="eg-rec-i"><span>最长连对</span><b>' + r.streakBest + "</b></div>" +
@@ -14078,7 +14949,7 @@
         "<u>" + (n ? "✅ 练过 " + n + " 轮" : "没练过") + "</u></button>";
     }).join("");
     return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🔎 先读懂（读题三关）</div>' +
-      '<div class="sub" style="text-align:left;font-size:11px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
+      '<div class="sub" style="text-align:left;font-size:12px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
       '<b>② 题目问的是什么</b> → <b>③ 要用哪两个数</b>（题里故意多放一个用不上的数）。</div>' +
       '<div class="wp-levels">' + rows + "</div></div>";
   }
@@ -14099,15 +14970,15 @@
         '<div class="card" style="text-align:center">' +
           "<h2>📖 故事算术</h2>" +
           '<div class="sub">把一句话听成一个算式</div>' +
-          '<div class="sub" style="font-size:11px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · " +
+          '<div class="sub" style="font-size:12px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · " +
             "会了 " + masteredCount() + "/" + TYPES.length + " 类" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
         wpCard() +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">题型清单 · 第一次就算对 3 次才打勾</div>' +
+        '<div class="card"><div class="sub" style="font-size:12px;margin-bottom:6px">题型清单 · 第一次就算对 3 次才打勾</div>' +
           kindChips() + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">「又来了」是加，「飞走了」是减 —— 先想清楚再动笔</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">「又来了」是加，「飞走了」是减 —— 先想清楚再动笔</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level[data-lv]"), function (el) {
       el.addEventListener("click", function () {
@@ -14166,7 +15037,7 @@
 
     var r = rec();
     view.innerHTML = '<div class="view">' + head + storyCard(q) + body +
-      '<div class="sub" style="font-size:10px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
+      '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".pk-opt"), function (el) {
       el.addEventListener("click", function () {
@@ -14781,16 +15652,16 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🔎 读题三关</h2>" +
           '<div class="sub">先弄清题目在说什么，再动手算</div>' +
-          '<div class="sub" style="font-size:11px">① 讲什么事 → ② 问什么 → ③ 用哪两个数<br>' +
+          '<div class="sub" style="font-size:12px">① 讲什么事 → ② 问什么 → ③ 用哪两个数<br>' +
             "三步都<b>不算数</b> —— 算得好不代表读懂了</div>" +
-          '<div class="sub" style="font-size:11px">读懂了 <b style="color:var(--gold)">' + r.right + "</b> 题 · 会了 " +
+          '<div class="sub" style="font-size:12px">读懂了 <b style="color:var(--gold)">' + r.right + "</b> 题 · 会了 " +
             masteredCount() + "/" + TYPES.length + " 类" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">题型清单 · 第一次就读对 3 次才打勾</div>' +
+        '<div class="card"><div class="sub" style="font-size:12px;margin-bottom:6px">题型清单 · 第一次就读对 3 次才打勾</div>' +
           kindChips() + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">点错了不要紧 —— 每一句都会告诉你文章里是怎么写的</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">点错了不要紧 —— 每一句都会告诉你文章里是怎么写的</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -14864,7 +15735,7 @@
       "</div>" + feedHTML() + nextHTML() + "</div>";
     } else {
       body = '<div class="card">' +
-        '<div class="sub" style="font-size:11px;text-align:left">' +
+        '<div class="sub" style="font-size:12px;text-align:left">' +
           (q.twoStep ? "两步题：先用哪两个数？（第一步）" : "点出这道题要用到的两个数") + "</div>" +
         '<div class="wp-chips">' + q.chips.map(function (c, i) {
           var on = live.tapped.indexOf(c.num) !== -1;
@@ -14879,7 +15750,7 @@
     }
 
     view.innerHTML = '<div class="view">' + head + textCard + body +
-      '<div class="sub" style="font-size:10px;text-align:center">这一关不让你算数 —— 只把题目读明白</div></div>';
+      '<div class="sub" style="font-size:12px;text-align:center">这一关不让你算数 —— 只把题目读明白</div></div>';
 
     Array.prototype.forEach.call(view.querySelectorAll("[data-o1]"), function (el) {
       el.addEventListener("click", function () { pick(+el.getAttribute("data-o1")); });
@@ -15419,15 +16290,15 @@
         '<div class="card" style="text-align:center">' +
           "<h2>📏 数轴跳跃</h2>" +
           '<div class="sub">加就是往前跳，减就是往回跳</div>' +
-          '<div class="sub" style="font-size:11px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · 答错 " + r.wrong + " 次" +
+          '<div class="sub" style="font-size:12px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · 答错 " + r.wrong + " 次" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">0~20 会了 ' + masteredCount(1) + "/" + kindsFor(1).length +
+        '<div class="card"><div class="sub" style="font-size:12px;margin-bottom:6px">0~20 会了 ' + masteredCount(1) + "/" + kindsFor(1).length +
           " 类 · 0~100 会了 " + masteredCount(2) + "/" + kindsFor(2).length + " 类</div>" +
-          '<div class="sub" style="font-size:11px;margin:2px 0 6px">0~20</div>' + kindChips(LEVELS[0]) +
-          '<div class="sub" style="font-size:11px;margin:8px 0 6px">0~100</div>' + kindChips(LEVELS[1]) + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">眼睛跟着格子数，比在脑子里硬算更容易对</div>' +
+          '<div class="sub" style="font-size:12px;margin:2px 0 6px">0~20</div>' + kindChips(LEVELS[0]) +
+          '<div class="sub" style="font-size:12px;margin:8px 0 6px">0~100</div>' + kindChips(LEVELS[1]) + "</div>" +
+        '<div class="sub" style="font-size:12px;text-align:center">眼睛跟着格子数，比在脑子里硬算更容易对</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -15483,13 +16354,13 @@
         (live.pickedOk ? "🎉 对了！" + (q.review ? "这道错题也补上了 ✅" : "") : "再看一眼：") + esc(q.hint) + "</div>" +
         '<button class="btn green block" id="nlNext">' + (live.i + 1 < live.qs.length ? "下一题 ▶" : "看看结果 ▶") + "</button>";
     } else {
-      body += '<div class="sub" style="font-size:10px;text-align:center">' +
+      body += '<div class="sub" style="font-size:12px;text-align:center">' +
         (q.mode === "opts" ? "选一选跳了几格" : "点一下它会落到的格子") + "</div>";
     }
     body += "</div>";
 
     view.innerHTML = '<div class="view">' + head + body +
-      '<div class="sub" style="font-size:10px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
+      '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".nl-tick"), function (el) {
       el.addEventListener("click", function () {
@@ -15997,7 +16868,7 @@
     if (!view) return;
     var cards = LEVELS.map(function (L) {
       var n = Math.min(OK_NEED, okCount(L.id));
-      var mark = n >= OK_NEED ? '<b style="color:#7be3a9">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "");
+      var mark = n >= OK_NEED ? '<b style="color:#1a6b42">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "");
       return '<button class="pk-level" data-lv="' + L.id + '">' +
         '<i>' + ["🚶", "🖐️", "🧭", "➡️", "🚫"][L.id - 1] + "</i>" +
         '<div><b>' + esc(L.name) + "</b><span>" + esc(L.sub) + "</span></div>" +
@@ -16008,10 +16879,10 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🧭 指挥官</h2>" +
           '<div class="sub">读懂了，恐龙才听你的</div>' +
-          '<div class="sub" style="font-size:11px">一档只多学一样东西 —— 想练哪一样，你自己挑</div>' +
+          '<div class="sub" style="font-size:12px">一档只多学一样东西 —— 想练哪一样，你自己挑</div>' +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">先读那句话，再点地图；走错了不要紧，清单会告诉你还差哪一件</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">先读那句话，再点地图；走错了不要紧，清单会告诉你还差哪一件</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -16081,7 +16952,7 @@
       "</div></div></div>";
 
     view.innerHTML = '<div class="view">' + head + sentence + board +
-      '<div class="sub" style="font-size:10px;text-align:center">这一档在练：' + esc(q.learned) + "</div></div>";
+      '<div class="sub" style="font-size:12px;text-align:center">这一档在练：' + esc(q.learned) + "</div></div>";
 
     /* v127：指令可朗读——不认识字的孩子听一遍就知道要做什么 */
     function c2Speak(txt) { if (window.Speak) window.Speak.speak(txt, { onFail: function () { if (window.App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); }
@@ -16917,7 +17788,7 @@
   function levelCards() {
     return LEVELS.map(function (L) {
       var n = Math.min(OK_NEED, okCount(L.id));
-      var mark = n >= OK_NEED ? '<b style="color:#7be3a9">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "没练过 ");
+      var mark = n >= OK_NEED ? '<b style="color:#1a6b42">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "没练过 ");
       return '<button class="pk-level" data-lv="' + L.id + '">' +
         "<i>" + L.icon + "</i>" +
         "<div><b>" + esc(L.name) + "</b><span>" + esc(L.sub) + "</span></div>" +
@@ -16934,13 +17805,13 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🔍 谁在说谎</h2>" +
           '<div class="sub">读一段话，找出对不上的那一句</div>' +
-          '<div class="sub" style="font-size:11px">三句里只有一句和文章不一样 —— 要回去一句一句核对</div>' +
-          '<div class="sub" style="font-size:11px">找出 <b style="color:var(--gold)">' + r.right + "</b> 句 · 会了 " +
+          '<div class="sub" style="font-size:12px">三句里只有一句和文章不一样 —— 要回去一句一句核对</div>' +
+          '<div class="sub" style="font-size:12px">找出 <b style="color:var(--gold)">' + r.right + "</b> 句 · 会了 " +
             masteredCount() + "/" + LEVELS.length + " 档" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 篇" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + levelCards() + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">点错了不要紧，文章里那句话会亮出来给你看</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">点错了不要紧，文章里那句话会亮出来给你看</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -17014,7 +17885,7 @@
             (live.i + 1 >= live.qs.length ? "看看结果 ▶" : "下一篇 ▶") + "</button>"
           : "") +
       "</div>" +
-      '<div class="sub" style="font-size:10px;text-align:center">这一档在练：' + esc(L.learn) + "</div>" +
+      '<div class="sub" style="font-size:12px;text-align:center">这一档在练：' + esc(L.learn) + "</div>" +
     "</div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".dt-opt"), function (el) {
@@ -17584,7 +18455,7 @@
         '<div class="tk-from">来自 · ' + esc(it.fromName) + "</div>" +
         '<div class="tk-title">' + esc(it.title) + "</div>" +
         '<div class="tk-ask">' + esc(it.ask) + "</div>" +
-        '<div class="sub" style="font-size:11px;text-align:left;margin-top:6px">先在心里想一会儿，然后用你自己的话讲 —— 不用背，讲得像给同桌听就行。</div>' +
+        '<div class="sub" style="font-size:12px;text-align:left;margin-top:6px">先在心里想一会儿，然后用你自己的话讲 —— 不用背，讲得像给同桌听就行。</div>' +
       "</div>";
 
     /* ---- 第一步：怎么讲 ---- */
@@ -17596,15 +18467,15 @@
           '<button class="btn blue block" id="tkType">⌨️ 我打给你看</button>' +
           '<button class="btn ghost block" id="tkPeek">👀 我先看老师的讲法</button>' +
         "</div>" +
-        (canVoice ? "" : '<div class="sub" style="font-size:11px;text-align:left;margin-top:6px">这台设备现在不能听写，用打字讲也一样算数。</div>') +
-        (live.voiceNote ? '<div class="sub" style="font-size:11px;text-align:left;color:#9a5700">' + esc(live.voiceNote) + "</div>" : "") +
+        (canVoice ? "" : '<div class="sub" style="font-size:12px;text-align:left;margin-top:6px">这台设备现在不能听写，用打字讲也一样算数。</div>') +
+        (live.voiceNote ? '<div class="sub" style="font-size:12px;text-align:left;color:#9a5700">' + esc(live.voiceNote) + "</div>" : "") +
       "</div>";
     }
 
     /* ---- 第二步：讲（打字） ---- */
     if (live.phase === "text") {
       html += '<div class="card">' +
-        '<div class="sub" style="font-size:11px;text-align:left">用你自己的话写下来（写多少都行，写完点下面的按钮）</div>' +
+        '<div class="sub" style="font-size:12px;text-align:left">用你自己的话写下来（写多少都行，写完点下面的按钮）</div>' +
         '<textarea id="tkArea" class="tk-area" rows="4" placeholder="我觉得……">' + esc(live.typed) + "</textarea>" +
         '<div class="tk-btns">' +
           '<button class="btn green block" id="tkSubmitText">讲完了</button>' +
@@ -17616,8 +18487,8 @@
     /* ---- 第三步：对照要点（材料说话） ---- */
     if (live.phase === "judge") {
       html += '<div class="card">' +
-        (live.heard ? '<div class="sub" style="font-size:11px;text-align:left">🎧 我听到你说：</div><div class="tk-heard">' + esc(live.heard) + "</div>" : "") +
-        '<div class="sub" style="font-size:11px;text-align:left;margin-top:8px">你讲到下面这几句了吗？讲到就点亮它（讲漏了也别改，正好知道下次补哪儿）。</div>' +
+        (live.heard ? '<div class="sub" style="font-size:12px;text-align:left">🎧 我听到你说：</div><div class="tk-heard">' + esc(live.heard) + "</div>" : "") +
+        '<div class="sub" style="font-size:12px;text-align:left;margin-top:8px">你讲到下面这几句了吗？讲到就点亮它（讲漏了也别改，正好知道下次补哪儿）。</div>' +
         '<div class="tk-keys">' +
           it.keys.map(function (k, i) {
             return '<button class="tk-key' + (live.ticks[i] ? " is-on" : "") + '" data-key="' + i + '">' +
@@ -20279,14 +21150,14 @@
         "<h2>" + esc(spec.name) + "</h2>" +
         (d ? '<div class="nick-row"><input id="nickInput" class="nick-input" maxlength="8" placeholder="给它起个名字" value="' + esc(S.nickOf(id) || "") + '">' +
              '<button class="btn green sm" id="nickSave">保存</button></div>' +
-             '<div class="sub" style="font-size:11px;margin-top:2px">名字最多 8 个字 · 学名始终保留</div>' : "") +
+             '<div class="sub" style="font-size:12px;margin-top:2px">名字最多 8 个字 · 学名始终保留</div>' : "") +
         '<div class="sub">点击下面的文字，可以听语音朗读</div>' +
         '<button class="btn blue block" id="spReadAll" style="margin-top:8px">🔊 朗读全部档案</button>' +
       "</div>" +
       (d ? '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🧬 形象</div>' +
-        '<div class="sub" style="text-align:left;font-size:11px">它已经解锁的样子都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
+        '<div class="sub" style="text-align:left;font-size:12px">它已经解锁的样子都能拿来用 —— 想看小时候的样子就选「幼年」。</div>' +
         formChipsHTML(id) +
-        '<div class="sub" style="text-align:left;font-size:10px" id="formNow">' +
+        '<div class="sub" style="text-align:left;font-size:12px" id="formNow">' +
           (S.formOf(id) === null ? "现在跟着长大变样子" : "现在固定用「" + esc(D.STAGES[S.formOf(id)].name) + "」的样子") + "</div></div>" : "") +
       '<div class="card" style="padding:10px">' +
         (rowsHtml || '<div class="sub">档案准备中…</div>') +
@@ -21407,7 +22278,7 @@
       var ids = D.MYTH_LIST.filter(function (id) { return D.MYTH[id].group === g.id; });
       return '<div class="card">' +
         '<div class="section-title" style="margin-top:0;text-align:left">' + g.icon + " " + esc(g.title) + "</div>" +
-        '<div class="sub" style="text-align:left;font-size:11px">' + esc(g.sub) + "</div>" +
+        '<div class="sub" style="text-align:left;font-size:12px">' + esc(g.sub) + "</div>" +
         '<div class="my-list">' + ids.map(cardHTML).join("") + "</div>" +
       "</div>";
     }).join("");
@@ -21416,9 +22287,9 @@
       '<div class="card" style="text-align:center;margin-top:10px">' +
         "<h2>🌟 神兽阁</h2>" +
         '<div class="sub">四象 · 龙生九子 · 上古凶兽</div>' +
-        '<div class="sub" style="font-size:11px">已唤醒 <b style="color:var(--gold)">' + own + " / " + D.MYTH_LIST.length + "</b> 位" +
+        '<div class="sub" style="font-size:12px">已唤醒 <b style="color:var(--gold)">' + own + " / " + D.MYTH_LIST.length + "</b> 位" +
           " · 唤醒后成为你的恐龙（可出战 / 装扮 / 换形象）</div>" +
-        '<div class="sub" style="font-size:11px;color:#62737d">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
+        '<div class="sub" style="font-size:12px;color:#4f5d66">这里不用星星抽 —— 任务完成了，它自己就来了</div>' +
       "</div>" +
       rows +
     "</div>";
@@ -21483,15 +22354,15 @@
         '<div class="sub" style="text-align:left;font-size:12px">进度：<b style="color:var(--gold)">' +
           Math.min(m.raw, m.need) + " / " + m.need + "</b> " + esc(m.unit) +
           (!has && m.raw < m.need ? " · 还差 " + (m.need - m.raw) + " " + esc(m.unit) : "") + "</div>" +
-        (has ? '<div class="sub" style="text-align:left;color:#7be3a9">✅ 已唤醒</div>' : "") +
+        (has ? '<div class="sub" style="text-align:left;color:#1a6b42">✅ 已唤醒</div>' : "") +
         (ready ? '<button class="btn green block" id="myWake" style="margin-top:10px">✨ 唤醒它</button>' : "") +
         (!has ? '<button class="btn ghost block" id="myGoTrain" style="margin-top:10px">📚 去练一练</button>' : "") +
         (!has && def.group === "凶兽" ? '<button class="btn red block" id="myFight" style="margin-top:10px">⚔️ 跟它打一场（神话级）</button>' : "") +
-        (has && fought(id) ? '<div class="sub" style="text-align:left;font-size:11px;color:#7be3a9">🏆 你打赢过它</div>' : "") +
+        (has && fought(id) ? '<div class="sub" style="text-align:left;font-size:12px;color:#1a6b42">🏆 你打赢过它</div>' : "") +
         (has ? '<button class="btn blue block" id="myUse" style="margin-top:10px">🐾 设为出战</button>' : "") +
       "</div>" +
       '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🌱 它的四个阶段</div>' +
-        '<div class="sub" style="text-align:left;font-size:11px">唤醒之后慢慢养，每个阶段都有专属立绘。</div>' +
+        '<div class="sub" style="text-align:left;font-size:12px">唤醒之后慢慢养，每个阶段都有专属立绘。</div>' +
         '<div class="my-stages">' +
           ["幼年", "成年", "机甲", "究极"].map(function (name, i) {
             return '<div class="my-stage" data-stage-box="' + i + '"><span>' + name + "</span></div>";
@@ -21750,7 +22621,7 @@
         if (window.Dino && Dino.gearSVG) thumb = '<span class="gear-chip-svg">' + Dino.gearSVG(slot.id, it.tier, it.color) + "</span>";
         html += '<button class="gear-chip ' + (D.rarityClass ? D.rarityClass(it.tier) : "tier-common") + (equipped ? " equipped" : "") +
           '" data-slot="' + slot.id + '" data-id="' + it.id + '">' + thumb + esc(it.name) + (equipped ? " ✓" : "") +
-          (it.tier >= 3 ? '<span style="font-size:10px;opacity:.85"> · ' + esc(it.rarity) + "</span>" : "") + "</button>";
+          (it.tier >= 3 ? '<span style="font-size:12px"> · ' + esc(it.rarity) + "</span>" : "") + "</button>";
       });
       html += "</div></div>";
     });
@@ -21932,7 +22803,7 @@
           partyBtn +
           '<div class="album-svg" id="alb-' + my + '"></div>' +
           '<div class="album-name">' + (d && d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span>" : esc(spec.name)) + "</div>" +
-          (d && d.nick ? '<div class="album-name" style="font-size:9px;opacity:.65;font-weight:600">' + esc(spec.name) + "</div>" : "") +
+          (d && d.nick ? '<div class="album-name" style="font-size:12px;font-weight:600">' + esc(spec.name) + "</div>" : "") +
           '<div class="tier-tag">' + esc(D.TIERS[spec.tier].name) + (d ? " ✓" : "") + "</div>" +
         "</div>";
       }).join("");
@@ -22543,7 +23414,7 @@
         '<div class="q-prompt">👂 听词语，选出拼音</div>' +
         '<button class="btn blue sm" id="sayBtn">🔊 听一听</button>' +
         '<div class="sub" style="margin-top:6px">例词：<b style="color:var(--gold);font-size:20px">' + esc(syl.w) + "</b>" +
-        '<br><span style="font-size:11px">听不到声音？家长读一读例词也可以</span></div>' +
+        '<br><span style="font-size:12px">听不到声音？家长读一读例词也可以</span></div>' +
         '<div class="opt-grid" style="margin-top:10px">' +
           q.opts.map(function (i) {
             return '<button class="opt" data-i="' + i + '">' + esc(D.SYLLABLES[i].s) + "</button>";
@@ -27953,12 +28824,12 @@
       g.textBaseline = "middle";
       g.fillText(b.icon || "🏛️", bx, by);
       /* 名字写在图标下面：带深色描边，压在草色上也看得清 */
-      g.font = "9.5px system-ui, sans-serif";
+      g.font = "12px system-ui, sans-serif";
       g.lineWidth = 2.5;
       g.strokeStyle = "rgba(6,12,20,.85)";
-      g.strokeText(b.name || "", bx, by + 10);
+      g.strokeText(b.name || "", bx, by + 12);
       g.fillStyle = b.visited ? "rgba(210,220,235,.62)" : "#fff6dc";
-      g.fillText(b.name || "", bx, by + 10);
+      g.fillText(b.name || "", bx, by + 12);
     });
     G.fossils.forEach(function (f) {
       if (!near(f.x, f.y)) return;
@@ -28015,7 +28886,7 @@
     if (nb && nb.d > R) {
       var p1 = edgeAt(nb.e);
       g.globalAlpha = 0.85;
-      g.font = "10px system-ui, sans-serif";
+      g.font = "12px system-ui, sans-serif";
       g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(nb.e.icon || "🏛️", p1.x, p1.y);
       g.globalAlpha = 1;
@@ -29088,7 +29959,7 @@
     }).join("");
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🎛️ 自定义（家长说了算）</div>' +
-      '<div class="sub" style="text-align:left;font-size:11px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
       '<div class="pn-chips">' + chips + "</div>" +
       '<label class="f">⭐ 奖励倍率（星星/经验）</label>' +
       '<select id="fStarRate">' +
@@ -29103,7 +29974,7 @@
           return '<option value="' + v + '"' + (set.dailyGoal === v ? " selected" : "") + ">" + v + " 次</option>";
         }).join("") +
       "</select>" +
-      '<div class="sub" style="text-align:left;font-size:11px;margin-top:8px">奖励只影响星星与经验，不影响题目难度；难度让孩子自己在各玩法里选。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:8px">奖励只影响星星与经验，不影响题目难度；难度让孩子自己在各玩法里选。</div>' +
     "</div>";
   }
 
@@ -29199,7 +30070,7 @@
     if (!rows) return "";
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
-      '<div class="sub" style="text-align:left;font-size:11px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
       rows + "</div>";
   }
 
@@ -29218,7 +30089,7 @@
     var fails = stats ? ((stats.fails.realistic || 0) + (stats.fails.bitmap || 0)) : 0;
     return '<div class="sub" style="margin-top:10px">🖥️ 渲染引擎：<b>' + (nameMap[eng] || eng) + "</b>" +
       (fails > 0 ? " · 渲染层已降级 " + fails + " 次（若持续降级请反馈设备型号）" : "") +
-      '<br><span style="font-size:11px;opacity:.75">写实恐龙立绘由 AI 生成（Pollinations 免费生图通道），仅用于本应用的非商业展示。</span></div>';
+      '<br><span style="font-size:12px;opacity:.75">写实恐龙立绘由 AI 生成（Pollinations 免费生图通道），仅用于本应用的非商业展示。</span></div>';
   }
 
   /* ---------- PIN 门 ---------- */  function gate() {
@@ -29286,7 +30157,7 @@
         '<button class="close-x" id="expClose">✕</button>' +
         "<h3>📤 导出存档</h3>" +
         '<div class="sub">文件已下载。也可以复制下面的文字保存：</div>' +
-        '<textarea id="expText" readonly style="width:100%;height:120px;font-size:11px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px">' +
+        '<textarea id="expText" readonly style="width:100%;height:120px;font-size:12px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px">' +
         esc(json) + "</textarea>" +
         '<button class="btn blue block" id="expCopy" style="margin-top:10px">复制到剪贴板</button>' +
       "</div></div>";
@@ -29311,7 +30182,7 @@
         '<button class="close-x" id="impClose">✕</button>' +
         "<h3>📥 导入存档</h3>" +
         '<div class="sub">粘贴之前导出的 JSON 存档文字（会覆盖当前进度，请先导出备份）</div>' +
-        '<textarea id="impText" style="width:100%;height:150px;font-size:11px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px"></textarea>' +
+        '<textarea id="impText" style="width:100%;height:150px;font-size:12px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px"></textarea>' +
         '<button class="btn blue block" id="impGo" style="margin-top:10px">校验并导入</button>' +
       "</div></div>";
     ov.querySelector("#impClose").addEventListener("click", function () { ov.innerHTML = ""; });
@@ -38870,7 +39741,7 @@
   }
   function feedHTML() {
     var g = S.state.growth || [];
-    if (!g.length) return '<div class="sub" style="font-size:11px">这里会记录你的每一次小进步 ✨</div>';
+    if (!g.length) return '<div class="sub" style="font-size:12px">这里会记录你的每一次小进步 ✨</div>';
     return g.slice(0, 5).map(function (x) {
       return '<div class="feed-item"><span class="fi">' + x.icon + "</span><em>" + esc(x.t) + "</em></div>";
     }).join("");

@@ -124,10 +124,10 @@
     });
     var list = S.listPalettes();
     if (!list.length) {
-      host.innerHTML = '<div class="sub" style="font-size:11px;margin-bottom:4px">还没有方案 · 调好后点「存成方案」，以后可以套给别的恐龙</div>';
+      host.innerHTML = '<div class="sub" style="font-size:12px;margin-bottom:4px">还没有方案 · 调好后点「存成方案」，以后可以套给别的恐龙</div>';
       return;
     }
-    host.innerHTML = '<div class="sub" style="font-size:11px;margin-bottom:4px">我的配色方案（点一下套用）</div>' +
+    host.innerHTML = '<div class="sub" style="font-size:12px;margin-bottom:4px">我的配色方案（点一下套用）</div>' +
       '<div class="paint-swatches">' +
       list.map(function (p, i) {
         return '<div class="paint-swatch" data-i="' + i + '" title="套用方案 ' + (i + 1) + '">' +

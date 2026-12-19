@@ -339,15 +339,15 @@
         '<div class="card" style="text-align:center">' +
           "<h2>📏 数轴跳跃</h2>" +
           '<div class="sub">加就是往前跳，减就是往回跳</div>' +
-          '<div class="sub" style="font-size:11px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · 答错 " + r.wrong + " 次" +
+          '<div class="sub" style="font-size:12px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · 答错 " + r.wrong + " 次" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">0~20 会了 ' + masteredCount(1) + "/" + kindsFor(1).length +
+        '<div class="card"><div class="sub" style="font-size:12px;margin-bottom:6px">0~20 会了 ' + masteredCount(1) + "/" + kindsFor(1).length +
           " 类 · 0~100 会了 " + masteredCount(2) + "/" + kindsFor(2).length + " 类</div>" +
-          '<div class="sub" style="font-size:11px;margin:2px 0 6px">0~20</div>' + kindChips(LEVELS[0]) +
-          '<div class="sub" style="font-size:11px;margin:8px 0 6px">0~100</div>' + kindChips(LEVELS[1]) + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">眼睛跟着格子数，比在脑子里硬算更容易对</div>' +
+          '<div class="sub" style="font-size:12px;margin:2px 0 6px">0~20</div>' + kindChips(LEVELS[0]) +
+          '<div class="sub" style="font-size:12px;margin:8px 0 6px">0~100</div>' + kindChips(LEVELS[1]) + "</div>" +
+        '<div class="sub" style="font-size:12px;text-align:center">眼睛跟着格子数，比在脑子里硬算更容易对</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -403,13 +403,13 @@
         (live.pickedOk ? "🎉 对了！" + (q.review ? "这道错题也补上了 ✅" : "") : "再看一眼：") + esc(q.hint) + "</div>" +
         '<button class="btn green block" id="nlNext">' + (live.i + 1 < live.qs.length ? "下一题 ▶" : "看看结果 ▶") + "</button>";
     } else {
-      body += '<div class="sub" style="font-size:10px;text-align:center">' +
+      body += '<div class="sub" style="font-size:12px;text-align:center">' +
         (q.mode === "opts" ? "选一选跳了几格" : "点一下它会落到的格子") + "</div>";
     }
     body += "</div>";
 
     view.innerHTML = '<div class="view">' + head + body +
-      '<div class="sub" style="font-size:10px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
+      '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".nl-tick"), function (el) {
       el.addEventListener("click", function () {

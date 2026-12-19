@@ -764,7 +764,7 @@
           '<div class="sub">四片原野，四种数字。去哪片、练多大的数，你自己走。</div>' +
         "</div>" +
         '<div class="card">' +
-          '<div class="sub" style="font-size:11px;margin-bottom:8px">选对才能吃；停下算题会被比你大的恐龙咬。</div>' +
+          '<div class="sub" style="font-size:12px;margin-bottom:8px">选对才能吃；停下算题会被比你大的恐龙咬。</div>' +
           '<div class="eg-zones">' +
             ZONES.map(function (z) {
               var g = r.grad[z.id] || 0;
@@ -788,7 +788,7 @@
                 "<i>" + (done ? "✓" : c + "/" + KIND_NEED) + "</i></div>";
             }).join("") +
           "</div>" +
-          '<div class="sub" style="font-size:10px;margin-top:8px">同一类题答对 ' + KIND_NEED + ' 次就打勾 —— 打勾代表真的会了，不是做过</div>' +
+          '<div class="sub" style="font-size:12px;margin-top:8px">同一类题答对 ' + KIND_NEED + ' 次就打勾 —— 打勾代表真的会了，不是做过</div>' +
         "</div>" +
         '<div class="card eg-rec">' +
           '<div class="eg-rec-i"><span>最长连对</span><b>' + r.streakBest + "</b></div>" +

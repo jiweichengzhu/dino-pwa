@@ -1388,12 +1388,12 @@
       g.textBaseline = "middle";
       g.fillText(b.icon || "🏛️", bx, by);
       /* 名字写在图标下面：带深色描边，压在草色上也看得清 */
-      g.font = "9.5px system-ui, sans-serif";
+      g.font = "12px system-ui, sans-serif";
       g.lineWidth = 2.5;
       g.strokeStyle = "rgba(6,12,20,.85)";
-      g.strokeText(b.name || "", bx, by + 10);
+      g.strokeText(b.name || "", bx, by + 12);
       g.fillStyle = b.visited ? "rgba(210,220,235,.62)" : "#fff6dc";
-      g.fillText(b.name || "", bx, by + 10);
+      g.fillText(b.name || "", bx, by + 12);
     });
     G.fossils.forEach(function (f) {
       if (!near(f.x, f.y)) return;
@@ -1450,7 +1450,7 @@
     if (nb && nb.d > R) {
       var p1 = edgeAt(nb.e);
       g.globalAlpha = 0.85;
-      g.font = "10px system-ui, sans-serif";
+      g.font = "12px system-ui, sans-serif";
       g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(nb.e.icon || "🏛️", p1.x, p1.y);
       g.globalAlpha = 1;

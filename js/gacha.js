@@ -177,7 +177,7 @@
         if (window.Dino && Dino.gearSVG) thumb = '<span class="gear-chip-svg">' + Dino.gearSVG(slot.id, it.tier, it.color) + "</span>";
         html += '<button class="gear-chip ' + (D.rarityClass ? D.rarityClass(it.tier) : "tier-common") + (equipped ? " equipped" : "") +
           '" data-slot="' + slot.id + '" data-id="' + it.id + '">' + thumb + esc(it.name) + (equipped ? " ✓" : "") +
-          (it.tier >= 3 ? '<span style="font-size:10px;opacity:.85"> · ' + esc(it.rarity) + "</span>" : "") + "</button>";
+          (it.tier >= 3 ? '<span style="font-size:12px"> · ' + esc(it.rarity) + "</span>" : "") + "</button>";
       });
       html += "</div></div>";
     });
@@ -359,7 +359,7 @@
           partyBtn +
           '<div class="album-svg" id="alb-' + my + '"></div>' +
           '<div class="album-name">' + (d && d.nick ? '<span class="partner-nick">' + esc(d.nick) + "</span>" : esc(spec.name)) + "</div>" +
-          (d && d.nick ? '<div class="album-name" style="font-size:9px;opacity:.65;font-weight:600">' + esc(spec.name) + "</div>" : "") +
+          (d && d.nick ? '<div class="album-name" style="font-size:12px;font-weight:600">' + esc(spec.name) + "</div>" : "") +
           '<div class="tier-tag">' + esc(D.TIERS[spec.tier].name) + (d ? " ✓" : "") + "</div>" +
         "</div>";
       }).join("");

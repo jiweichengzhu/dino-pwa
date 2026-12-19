@@ -380,7 +380,7 @@
     if (!view) return;
     var cards = LEVELS.map(function (L) {
       var n = Math.min(OK_NEED, okCount(L.id));
-      var mark = n >= OK_NEED ? '<b style="color:#7be3a9">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "");
+      var mark = n >= OK_NEED ? '<b style="color:#1a6b42">会了 ✓</b> ' : (n > 0 ? n + "/" + OK_NEED + " " : "");
       return '<button class="pk-level" data-lv="' + L.id + '">' +
         '<i>' + ["🚶", "🖐️", "🧭", "➡️", "🚫"][L.id - 1] + "</i>" +
         '<div><b>' + esc(L.name) + "</b><span>" + esc(L.sub) + "</span></div>" +
@@ -391,10 +391,10 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🧭 指挥官</h2>" +
           '<div class="sub">读懂了，恐龙才听你的</div>' +
-          '<div class="sub" style="font-size:11px">一档只多学一样东西 —— 想练哪一样，你自己挑</div>' +
+          '<div class="sub" style="font-size:12px">一档只多学一样东西 —— 想练哪一样，你自己挑</div>' +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">先读那句话，再点地图；走错了不要紧，清单会告诉你还差哪一件</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">先读那句话，再点地图；走错了不要紧，清单会告诉你还差哪一件</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -464,7 +464,7 @@
       "</div></div></div>";
 
     view.innerHTML = '<div class="view">' + head + sentence + board +
-      '<div class="sub" style="font-size:10px;text-align:center">这一档在练：' + esc(q.learned) + "</div></div>";
+      '<div class="sub" style="font-size:12px;text-align:center">这一档在练：' + esc(q.learned) + "</div></div>";
 
     /* v127：指令可朗读——不认识字的孩子听一遍就知道要做什么 */
     function c2Speak(txt) { if (window.Speak) window.Speak.speak(txt, { onFail: function () { if (window.App) App.toast("没有声音？检查静音开关或系统中文语音包；家长也可以读一读。"); } }); }

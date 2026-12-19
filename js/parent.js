@@ -248,7 +248,7 @@
     }).join("");
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🎛️ 自定义（家长说了算）</div>' +
-      '<div class="sub" style="text-align:left;font-size:11px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
       '<div class="pn-chips">' + chips + "</div>" +
       '<label class="f">⭐ 奖励倍率（星星/经验）</label>' +
       '<select id="fStarRate">' +
@@ -263,7 +263,7 @@
           return '<option value="' + v + '"' + (set.dailyGoal === v ? " selected" : "") + ">" + v + " 次</option>";
         }).join("") +
       "</select>" +
-      '<div class="sub" style="text-align:left;font-size:11px;margin-top:8px">奖励只影响星星与经验，不影响题目难度；难度让孩子自己在各玩法里选。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:8px">奖励只影响星星与经验，不影响题目难度；难度让孩子自己在各玩法里选。</div>' +
     "</div>";
   }
 
@@ -359,7 +359,7 @@
     if (!rows) return "";
     return '<div class="card">' +
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
-      '<div class="sub" style="text-align:left;font-size:11px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
       rows + "</div>";
   }
 
@@ -378,7 +378,7 @@
     var fails = stats ? ((stats.fails.realistic || 0) + (stats.fails.bitmap || 0)) : 0;
     return '<div class="sub" style="margin-top:10px">🖥️ 渲染引擎：<b>' + (nameMap[eng] || eng) + "</b>" +
       (fails > 0 ? " · 渲染层已降级 " + fails + " 次（若持续降级请反馈设备型号）" : "") +
-      '<br><span style="font-size:11px;opacity:.75">写实恐龙立绘由 AI 生成（Pollinations 免费生图通道），仅用于本应用的非商业展示。</span></div>';
+      '<br><span style="font-size:12px;opacity:.75">写实恐龙立绘由 AI 生成（Pollinations 免费生图通道），仅用于本应用的非商业展示。</span></div>';
   }
 
   /* ---------- PIN 门 ---------- */  function gate() {
@@ -446,7 +446,7 @@
         '<button class="close-x" id="expClose">✕</button>' +
         "<h3>📤 导出存档</h3>" +
         '<div class="sub">文件已下载。也可以复制下面的文字保存：</div>' +
-        '<textarea id="expText" readonly style="width:100%;height:120px;font-size:11px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px">' +
+        '<textarea id="expText" readonly style="width:100%;height:120px;font-size:12px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px">' +
         esc(json) + "</textarea>" +
         '<button class="btn blue block" id="expCopy" style="margin-top:10px">复制到剪贴板</button>' +
       "</div></div>";
@@ -471,7 +471,7 @@
         '<button class="close-x" id="impClose">✕</button>' +
         "<h3>📥 导入存档</h3>" +
         '<div class="sub">粘贴之前导出的 JSON 存档文字（会覆盖当前进度，请先导出备份）</div>' +
-        '<textarea id="impText" style="width:100%;height:150px;font-size:11px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px"></textarea>' +
+        '<textarea id="impText" style="width:100%;height:150px;font-size:12px;margin-top:8px;background:#0c1226;color:#9aa7c7;border:1px solid var(--line);border-radius:12px;padding:8px"></textarea>' +
         '<button class="btn blue block" id="impGo" style="margin-top:10px">校验并导入</button>' +
       "</div></div>";
     ov.querySelector("#impClose").addEventListener("click", function () { ov.innerHTML = ""; });

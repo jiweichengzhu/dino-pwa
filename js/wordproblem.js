@@ -492,16 +492,16 @@
         '<div class="card" style="text-align:center">' +
           "<h2>🔎 读题三关</h2>" +
           '<div class="sub">先弄清题目在说什么，再动手算</div>' +
-          '<div class="sub" style="font-size:11px">① 讲什么事 → ② 问什么 → ③ 用哪两个数<br>' +
+          '<div class="sub" style="font-size:12px">① 讲什么事 → ② 问什么 → ③ 用哪两个数<br>' +
             "三步都<b>不算数</b> —— 算得好不代表读懂了</div>" +
-          '<div class="sub" style="font-size:11px">读懂了 <b style="color:var(--gold)">' + r.right + "</b> 题 · 会了 " +
+          '<div class="sub" style="font-size:12px">读懂了 <b style="color:var(--gold)">' + r.right + "</b> 题 · 会了 " +
             masteredCount() + "/" + TYPES.length + " 类" +
             (r.wb.length ? " · 错题本 " + r.wb.length + " 道" : "") + "</div>" +
         "</div>" +
         '<div class="card pk-levels">' + cards + "</div>" +
-        '<div class="card"><div class="sub" style="font-size:11px;margin-bottom:6px">题型清单 · 第一次就读对 3 次才打勾</div>' +
+        '<div class="card"><div class="sub" style="font-size:12px;margin-bottom:6px">题型清单 · 第一次就读对 3 次才打勾</div>' +
           kindChips() + "</div>" +
-        '<div class="sub" style="font-size:10px;text-align:center">点错了不要紧 —— 每一句都会告诉你文章里是怎么写的</div>' +
+        '<div class="sub" style="font-size:12px;text-align:center">点错了不要紧 —— 每一句都会告诉你文章里是怎么写的</div>' +
       "</div>";
     Array.prototype.forEach.call(view.querySelectorAll(".pk-level"), function (el) {
       el.addEventListener("click", function () {
@@ -575,7 +575,7 @@
       "</div>" + feedHTML() + nextHTML() + "</div>";
     } else {
       body = '<div class="card">' +
-        '<div class="sub" style="font-size:11px;text-align:left">' +
+        '<div class="sub" style="font-size:12px;text-align:left">' +
           (q.twoStep ? "两步题：先用哪两个数？（第一步）" : "点出这道题要用到的两个数") + "</div>" +
         '<div class="wp-chips">' + q.chips.map(function (c, i) {
           var on = live.tapped.indexOf(c.num) !== -1;
@@ -590,7 +590,7 @@
     }
 
     view.innerHTML = '<div class="view">' + head + textCard + body +
-      '<div class="sub" style="font-size:10px;text-align:center">这一关不让你算数 —— 只把题目读明白</div></div>';
+      '<div class="sub" style="font-size:12px;text-align:center">这一关不让你算数 —— 只把题目读明白</div></div>';
 
     Array.prototype.forEach.call(view.querySelectorAll("[data-o1]"), function (el) {
       el.addEventListener("click", function () { pick(+el.getAttribute("data-o1")); });

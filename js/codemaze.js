@@ -686,7 +686,7 @@
     var g = ctx.g, d = ctx.def, isBug = ctx.kind === "bug";
     var ch = isBug ? null : chapterOf(d.chapterId);
     var title = isBug ? ("🔧 " + (d.name || d.id)) : ((ch ? (ch.icon || "📘") + " " + (ch.name || "") + " · " : "") + (d.name || d.id));
-    var meta = isBug ? ("Bug 实验室 · 第 " + (allBugs().indexOf(d) + 1) + " / " + allBugs().length + " 个") : ((ch ? (ch.icon || "") + " " + (ch.name || "") : "") + " · " + bandLabel(d.band) + " · 指令槽最多 " + slots() + " 块");
+    var meta = isBug ? ("Bug 实验室 · 第 " + (allBugs().indexOf(d) + 1) + " / " + allBugs().length + " 个") : ((ch ? (ch.icon || "") + " " + (ch.name || "") : "") + " · " + bandLabel(d.band) + " · " + slots() + " 槽");
     var cells = [];
     for (var y = 0; y < g.h; y++) {
       for (var x = 0; x < g.w; x++) {

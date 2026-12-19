@@ -571,7 +571,7 @@
   }
   function feedHTML() {
     var g = S.state.growth || [];
-    if (!g.length) return '<div class="sub" style="font-size:11px">这里会记录你的每一次小进步 ✨</div>';
+    if (!g.length) return '<div class="sub" style="font-size:12px">这里会记录你的每一次小进步 ✨</div>';
     return g.slice(0, 5).map(function (x) {
       return '<div class="feed-item"><span class="fi">' + x.icon + "</span><em>" + esc(x.t) + "</em></div>";
     }).join("");

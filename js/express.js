@@ -451,7 +451,7 @@
         '<div class="tk-from">来自 · ' + esc(it.fromName) + "</div>" +
         '<div class="tk-title">' + esc(it.title) + "</div>" +
         '<div class="tk-ask">' + esc(it.ask) + "</div>" +
-        '<div class="sub" style="font-size:11px;text-align:left;margin-top:6px">先在心里想一会儿，然后用你自己的话讲 —— 不用背，讲得像给同桌听就行。</div>' +
+        '<div class="sub" style="font-size:12px;text-align:left;margin-top:6px">先在心里想一会儿，然后用你自己的话讲 —— 不用背，讲得像给同桌听就行。</div>' +
       "</div>";
 
     /* ---- 第一步：怎么讲 ---- */
@@ -463,15 +463,15 @@
           '<button class="btn blue block" id="tkType">⌨️ 我打给你看</button>' +
           '<button class="btn ghost block" id="tkPeek">👀 我先看老师的讲法</button>' +
         "</div>" +
-        (canVoice ? "" : '<div class="sub" style="font-size:11px;text-align:left;margin-top:6px">这台设备现在不能听写，用打字讲也一样算数。</div>') +
-        (live.voiceNote ? '<div class="sub" style="font-size:11px;text-align:left;color:#9a5700">' + esc(live.voiceNote) + "</div>" : "") +
+        (canVoice ? "" : '<div class="sub" style="font-size:12px;text-align:left;margin-top:6px">这台设备现在不能听写，用打字讲也一样算数。</div>') +
+        (live.voiceNote ? '<div class="sub" style="font-size:12px;text-align:left;color:#9a5700">' + esc(live.voiceNote) + "</div>" : "") +
       "</div>";
     }
 
     /* ---- 第二步：讲（打字） ---- */
     if (live.phase === "text") {
       html += '<div class="card">' +
-        '<div class="sub" style="font-size:11px;text-align:left">用你自己的话写下来（写多少都行，写完点下面的按钮）</div>' +
+        '<div class="sub" style="font-size:12px;text-align:left">用你自己的话写下来（写多少都行，写完点下面的按钮）</div>' +
         '<textarea id="tkArea" class="tk-area" rows="4" placeholder="我觉得……">' + esc(live.typed) + "</textarea>" +
         '<div class="tk-btns">' +
           '<button class="btn green block" id="tkSubmitText">讲完了</button>' +
@@ -483,8 +483,8 @@
     /* ---- 第三步：对照要点（材料说话） ---- */
     if (live.phase === "judge") {
       html += '<div class="card">' +
-        (live.heard ? '<div class="sub" style="font-size:11px;text-align:left">🎧 我听到你说：</div><div class="tk-heard">' + esc(live.heard) + "</div>" : "") +
-        '<div class="sub" style="font-size:11px;text-align:left;margin-top:8px">你讲到下面这几句了吗？讲到就点亮它（讲漏了也别改，正好知道下次补哪儿）。</div>' +
+        (live.heard ? '<div class="sub" style="font-size:12px;text-align:left">🎧 我听到你说：</div><div class="tk-heard">' + esc(live.heard) + "</div>" : "") +
+        '<div class="sub" style="font-size:12px;text-align:left;margin-top:8px">你讲到下面这几句了吗？讲到就点亮它（讲漏了也别改，正好知道下次补哪儿）。</div>' +
         '<div class="tk-keys">' +
           it.keys.map(function (k, i) {
             return '<button class="tk-key' + (live.ticks[i] ? " is-on" : "") + '" data-key="' + i + '">' +

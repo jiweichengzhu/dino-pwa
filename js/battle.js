@@ -454,7 +454,7 @@
         '<div class="q-prompt">👂 听词语，选出拼音</div>' +
         '<button class="btn blue sm" id="sayBtn">🔊 听一听</button>' +
         '<div class="sub" style="margin-top:6px">例词：<b style="color:var(--gold);font-size:20px">' + esc(syl.w) + "</b>" +
-        '<br><span style="font-size:11px">听不到声音？家长读一读例词也可以</span></div>' +
+        '<br><span style="font-size:12px">听不到声音？家长读一读例词也可以</span></div>' +
         '<div class="opt-grid" style="margin-top:10px">' +
           q.opts.map(function (i) {
             return '<button class="opt" data-i="' + i + '">' + esc(D.SYLLABLES[i].s) + "</button>";
