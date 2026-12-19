@@ -12,6 +12,11 @@
   function setApp(a) { App = a; }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
 
   /* ---------- 主面板 ---------- */
   function render() {
@@ -24,22 +29,22 @@
     view.innerHTML =
       '<div class="view">' +
       '<div class="card">' +
-        '<h2>📖 学习学院</h2>' +
+        '<h2>' + ic("book", "📖") + ' 学习学院</h2>' +
         '<div class="sub">一年级 · 每学会一样，恐龙就变强一点（当前：' + esc(D.stageName(S.getActive().stage)) + '）</div>' +
         '<div class="bar-label"><span>已掌握音节</span><b>' + mastered + ' / ' + total + '</b></div>' +
         '<div class="bar green"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="sub" style="margin-top:6px">👂 听力 <b>' + st.listen.ok + '</b> · 🔢 数学 <b>' + st.math.ok + '</b> · 🈶 识字 <b>' + S.charMasteryCount() + '</b> · 📖 阅读 <b>' + S.readingCount() + '</b> · 今日进步 <b>' + st.today.ok + '</b> 次</div>' +
+        '<div class="sub acad-stats" style="margin-top:6px"><span class="acad-stat">' + ic("ear", "👂") + ' 听力 <b>' + st.listen.ok + '</b></span><span class="acad-stat">' + ic("numbers", "🔢") + ' 数学 <b>' + st.math.ok + '</b></span><span class="acad-stat">' + ic("pencil", "✏") + ' 识字 <b>' + S.charMasteryCount() + '</b></span><span class="acad-stat">' + ic("book", "📖") + ' 阅读 <b>' + S.readingCount() + '</b></span><span class="acad-stat">今日进步 <b>' + st.today.ok + '</b> 次</span></div>' +
       '</div>' +
       '<div class="section-title">今天学什么？</div>' +
       '<div class="academy-grid">' +
-        modeCard("🗣️", "拼读练习", "看拼音大声读", "btnRead") +
-        modeCard("👂", "听力闯关", "听音选拼音", "btnListen") +
-        modeCard("🈶", "识字乐园", "看字认拼音", "btnChar") +
-        modeCard("🔢", "数学乐园", lvl === 1 ? "20 以内加减" : "100 以内加减", "btnMath") +
-        modeCard("⌨️", "拼音输入", "自己拼写并判定", "btnSpell") +
-        modeCard("🎤", "朗读判定", "读出来，AI 听", "btnSpeakCheck") +
+        modeCard("speaker", "拼读练习", "看拼音大声读", "btnRead", "已掌握 " + mastered + "/" + total) +
+        modeCard("ear", "听力闯关", "听音选拼音", "btnListen", "答对 " + st.listen.ok + " 次") +
+        modeCard("character", "识字乐园", "看字认拼音", "btnChar", "已认 " + S.charMasteryCount() + " 字") +
+        modeCard("numbers", "数学乐园", lvl === 1 ? "20 以内加减" : "100 以内加减", "btnMath", (lvl === 1 ? "20 以内" : "100 以内") + " · 答对 " + st.math.ok + " 次") +
+        modeCard("keyboard", "拼音输入", "自己拼写并判定", "btnSpell", "自己拼写") +
+        modeCard("mic", "朗读判定", "读出来，AI 听", "btnSpeakCheck", "读出来听") +
       "</div>" +
-      '<button class="btn purple block" id="btnReadBook" style="margin-top:10px">📖 阅读闯关<br><small style="font-weight:600;opacity:.8">读短文，回答问题，练阅读与思考</small></button>' +
+      '<button class="btn purple block" id="btnReadBook" style="margin-top:10px"><span class="ui-btn-ico">' + ic("book", "📖") + '</span> 阅读闯关<br><small style="font-weight:600;opacity:.8">读短文，回答问题，练阅读与思考</small></button>' +
       '<div id="acadLibSlot"></div>' +
             '</div>';
     view.querySelector("#btnRead").addEventListener("click", readStart);
@@ -51,8 +56,9 @@
     view.querySelector("#btnSpeakCheck").addEventListener("click", speakCheckStart);
     mountLibraryCard(view);
   }
-  function modeCard(ico, name, desc, id) {
-    return '<div class="mode-card" id="' + id + '"><div class="mi">' + ico + "</div><b>" + esc(name) + "</b><span>" + esc(desc) + "</span></div>";
+  function modeCard(ico, name, desc, id, meta) {
+    return '<div class="mode-card" id="' + id + '" role="button" tabindex="0"><div class="mi" aria-hidden="true">' + ic(ico, "") + "</div><b>" + esc(name) + "</b><span>" + esc(desc) + "</span>" +
+      (meta ? '<span class="mc-meta">' + esc(meta) + "</span>" : "") + '<span class="mc-go">去练习 ›</span></div>';
   }
 
   /* ---------- 拼读练习 ---------- */
@@ -75,7 +81,7 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="readBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="readBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">先自己拼一拼，再大声读出来！</div>' +
         '<div class="syl-big tone' + syl.t + '">' + esc(syl.s) + "</div>" +
@@ -88,12 +94,12 @@
         (readQ.streak >= 3 ? '<div class="sub" style="margin-top:8px;color:var(--gold)">🔥 连续读对 ' + readQ.streak + " 个！</div>" : "") +
       "</div>" +
       '<div class="btn-row">' +
-        '<button class="btn blue" id="readSay">🔊 听标准音</button>' +
+        '<button class="btn blue" id="readSay">' + ic("speaker", "🔊") + ' 听标准音</button>' +
         '<button class="btn ghost" id="readNext">换一个</button>' +
       "</div>" +
       '<div class="btn-row" style="margin-top:10px">' +
-        '<button class="btn green" id="readOk">✅ 我读对了！</button>' +
-        '<button class="btn ghost" id="readNo">🙈 还不太会</button>' +
+        '<button class="btn green" id="readOk">' + ic("check", "✅") + ' 我读对了！</button>' +
+        '<button class="btn ghost" id="readNo">' + ic("eye", "🙈") + ' 还不太会</button>' +
       "</div>" +
       '<div class="sub" style="text-align:center;margin-top:12px">读对 +1 ⭐ · 由孩子诚实自评，家长可在旁核对</div>' +
       "</div>";
@@ -124,7 +130,7 @@
     });
     view.querySelector("#readNo").addEventListener("click", function () {
       SFX.click();
-      App.toast("没关系，点 🔊 再听一遍，多读几次就会啦！");
+      App.toast("没关系，点「听标准音」再听一遍，多读几次就会啦！");
       Speak.speak(syl.w + "。" + syl.c);
     });
   }
@@ -141,10 +147,10 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="lisBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="lisBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (lis.round + 1) + " / 10 题 · 听词语，选拼音</div>" +
-        '<button class="btn blue" id="lisSay" style="font-size:26px;padding:16px 30px">🔊 听一听</button>' +
+        '<button class="btn blue" id="lisSay" style="font-size:22px;padding:14px 26px">' + ic("speaker", "🔊") + ' 听一听</button>' +
         '<div class="sub" style="margin-top:10px">例字提示：<b style="font-size:26px;color:var(--gold)">' + esc(syl.c) + "</b></div>" +
       "</div>" +
       '<div class="opt-grid">' +
@@ -195,7 +201,7 @@
       view.innerHTML =
         '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>👂 本轮完成！</h2>" +
+          "<h2>" + ic("ear", "👂") + " 本轮完成！</h2>" +
           '<div class="char-big">' + lis.ok + " / 10</div>" +
           '<div class="sub">听得越认真，耳朵越厉害！</div>' +
           (lis.ok >= 8 ? '<div class="sub" style="color:var(--gold)">🎉 太厉害了，继续加油！</div>' : "") +
@@ -227,7 +233,7 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="matBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="matBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (mat.round + 1) + " / 10 题 · " + (st.mathLevel === 1 ? "20 以内" : "100 以内") + "</div>" +
         '<div style="font-size:44px;font-weight:900;letter-spacing:2px;margin:12px 0">' +
@@ -290,7 +296,7 @@
       view.innerHTML =
         '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>🔢 本轮完成！</h2>" +
+          "<h2>" + ic("numbers", "🔢") + " 本轮完成！</h2>" +
           '<div class="char-big">' + mat.ok + " / 10</div>" +
           '<div class="sub">每天算一算，头脑更灵活！</div>' +
           (mat.ok >= 8 ? '<div class="sub" style="color:var(--gold)">🎉 数学小达人！</div>' : "") +
@@ -317,7 +323,7 @@
       var view = document.getElementById("view");
       view.innerHTML =
         '<div class="view"><div class="card" style="text-align:center">' +
-        "<h2>🈶 识字完成！</h2><div class=\"char-big\">" + chq.ok + " / 10</div>" +
+        "<h2>" + ic("character", "🈶") + " 识字完成！</h2><div class=\"char-big\">" + chq.ok + " / 10</div>" +
         '<div class="sub">认得越多字，读故事就越轻松！</div>' +
         (chq.ok >= 8 ? '<div class="sub" style="color:var(--gold)">🎉 识字小能手！</div>' : "") +
         "</div>" +
@@ -341,12 +347,12 @@
     var show = q.kind === "char_word" ? "❓" : q.show;
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="chBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="chBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (chq.round + 1) + " / 10 题 · 识字挑战</div>" +
         '<div class="q-prompt">' + esc(q.prompt) + "</div>" +
         (show === "❓" ? "" : '<div class="char-big">' + esc(show) + "</div>") +
-        (q.speak ? '<button class="btn blue' + (q.kind === "char_listen" ? "" : " sm") + '" id="chSay" style="margin-top:8px">🔊 听一听</button>' + (q.kind === "char_listen" ? '<div class="sub tiny-note">点喇叭听读音，再选是哪个字</div>' : "") : "") +
+        (q.speak ? '<button class="btn blue' + (q.kind === "char_listen" ? "" : " sm") + '" id="chSay" style="margin-top:8px">' + ic("speaker", "🔊") + ' 听一听</button>' + (q.kind === "char_listen" ? '<div class="sub tiny-note">点喇叭听读音，再选是哪个字</div>' : "") : "") +
       "</div>" +
       '<div class="opt-grid">' + q.opts.map(function (o, i) {
         return '<button class="opt big" data-o="' + i + '">' + esc(o.text) + "</button>";
@@ -408,12 +414,12 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="rdBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="rdBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">阅读第 ' + (rdq.idx + 1) + " / " + rdq.list.length + " 篇 · " + esc(r.title) + "</div>" +
-        '<div class="passage"><div class="pt">📖 ' + esc(r.title) + ' <span class="pt-hint">· 点一下听</span></div>' + esc(r.text) + "</div>" +
+        '<div class="passage"><div class="pt">' + ic("book", "📖") + ' ' + esc(r.title) + ' <span class="pt-hint">· 点一下听</span></div>' + esc(r.text) + "</div>" +
         '<div class="q-prompt" style="margin-top:6px">' + esc(q.q) + "</div>" +
-        '<button class="btn blue sm" id="rdRead" style="margin-top:6px">🔊 读短文和题目</button>' +
+        '<button class="btn blue sm" id="rdRead" style="margin-top:6px">' + ic("speaker", "🔊") + ' 读短文和题目</button>' +
       "</div>" +
       '<div class="opt-grid">' + q.opts.map(function (o, i) {
         return '<button class="opt" data-o="' + i + '">' + esc(o) + "</button>";
@@ -475,7 +481,7 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view"><div class="card" style="text-align:center">' +
-      "<h2>📖 阅读完成！</h2><div class=\"char-big\">" + rdq.ok + "</div>" +
+      "<h2>" + ic("book", "📖") + " 阅读完成！</h2><div class=\"char-big\">" + rdq.ok + "</div>" +
       '<div class="sub">读得越多，越会思考，恐龙也跟着变强了！</div>' +
       '<div class="sub" style="color:var(--good,#7fd6a4)">已读短文：' + S.readingCount() + " 篇</div>" +
       "</div>" +
@@ -486,7 +492,7 @@
   }
   function feedbackHTML(ok, explain) {
     return '<div class="feedback ' + (ok ? "ok" : "no") + '">' +
-      (ok ? "✅ 答对啦！" : "💡 再想想～") + (explain ? " " + esc(explain) : "") + "</div>";
+      (ok ? ic("check", "✅") + " 答对啦！" : ic("bulb", "💡") + " 再想想～") + (explain ? " " + esc(explain) : "") + "</div>";
   }
 
   /* ---------- 拼音输入判定：孩子自己拼写，系统判定拼写 + 声调 ---------- */
@@ -509,7 +515,7 @@
       var view = document.getElementById("view");
       view.innerHTML =
         '<div class="view"><div class="card" style="text-align:center">' +
-        "<h2>⌨️ 拼音输入完成！</h2><div class=\"char-big\">" + spq.ok + " / 10</div>" +
+        "<h2>" + ic("keyboard", "⌨️") + " 拼音输入完成！</h2><div class=\"char-big\">" + spq.ok + " / 10</div>" +
         '<div class="sub">拼写和声调都练到了，读拼音也会更准！</div></div>' +
         '<button class="btn block" id="spAgain">再来一轮</button>' +
         '<button class="btn ghost block" id="spDone" style="margin-top:10px">回学院</button></div>';
@@ -522,13 +528,13 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="spBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="spBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (spq.round + 1) + ' / 10 题 · 拼写挑战</div>' +
         '<div class="word-big" style="font-size:30px;color:var(--txt);letter-spacing:2px">' + esc(syl.w) + "</div>" +
         '<div class="char-big">' + esc(syl.c) + "</div>" +
         '<div class="sub">请为「' + esc(syl.c) + '」输入拼音（可以写声调，如 bà，也可以写数字，如 ba4）</div>' +
-        '<button class="btn blue sm" id="spSay">🔊 听一听</button>' +
+        '<button class="btn blue sm" id="spSay">' + ic("speaker", "🔊") + ' 听一听</button>' +
         '<input id="spInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
           'placeholder="在这里输入拼音…" style="margin-top:10px;text-align:center;font-size:22px;letter-spacing:2px">' +
         '<button class="btn green block" id="spOk" style="margin-top:10px">判定我的拼音</button>' +
@@ -582,7 +588,7 @@
       var view = document.getElementById("view");
       view.innerHTML =
         '<div class="view"><div class="card" style="text-align:center">' +
-        "<h2>🎤 朗读判定完成！</h2><div class=\"char-big\">" + skq.ok + " / 8</div>" +
+        "<h2>" + ic("mic", "🎤") + " 朗读判定完成！</h2><div class=\"char-big\">" + skq.ok + " / 8</div>" +
         '<div class="sub">读得越多，口齿越清楚，拼音也会越来越准！</div></div>' +
         '<button class="btn block" id="skAgain">再来一轮</button>' +
         '<button class="btn ghost block" id="skDone" style="margin-top:10px">回学院</button></div>';
@@ -596,20 +602,20 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="skBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="skBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (skq.round + 1) + ' / 8 轮 · 朗读判定</div>' +
         '<div class="word-big" style="font-size:30px;color:var(--txt)">' + esc(syl.w) + "</div>" +
         '<div class="char-big">' + esc(syl.c) + "</div>" +
         '<div class="sub">先听标准音，再点麦克风大声读出来</div>' +
-        '<button class="btn blue sm" id="skSay">🔊 听标准音</button>' +
+        '<button class="btn blue sm" id="skSay">' + ic("speaker", "🔊") + ' 听标准音</button>' +
         (supported
-          ? '<button class="btn block" id="skMic" style="margin-top:12px;font-size:18px">🎤 点我后大声读</button>' +
+          ? '<button class="btn block" id="skMic" style="margin-top:12px;font-size:18px">' + ic("mic", "🎤") + ' 点我后大声读</button>' +
             '<div class="sub" id="skStatus" style="margin-top:6px">读完会自动判断（需要麦克风权限/联网）</div>'
           : '<div class="feedback no" style="margin-top:10px">这台设备浏览器不支持语音识别，可用下面的「诚实自评」，或让家长核对。</div>') +
         '<div class="btn-row" style="margin-top:10px">' +
-          '<button class="btn green" id="skSelfOk">✅ 我读对了（家长核对）</button>' +
-          '<button class="btn ghost" id="skSkip">🙈 再练练</button>' +
+          '<button class="btn green" id="skSelfOk">' + ic("check", "✅") + ' 我读对了（家长核对）</button>' +
+          '<button class="btn ghost" id="skSkip">' + ic("eye", "🙈") + ' 再练练</button>' +
         "</div>" +
       "</div></div>";
     view.querySelector("#skBack").addEventListener("click", render);
@@ -647,7 +653,7 @@
         skq.busy = true;
         SFX.click();
         var status = view.querySelector("#skStatus");
-        if (status) status.textContent = "🎤 正在听……请大声读「" + syl.w + "」";
+        if (status) status.textContent = "正在听……请大声读「" + syl.w + "」";
         mic.disabled = true;
         window.Speech.listenOnce({ lang: "zh-CN", timeout: 9000 }).then(function (res) {
           if (mic) mic.disabled = false;
@@ -676,9 +682,9 @@
     var poems = (D.POEMS || []).length;
     var reads = (D.READINGS || []).length;
     return '<div class="card" style="text-align:center;margin-top:10px">' +
-      '<div style="font-size:34px">🏛️</div><h3>图书馆 · 古诗与阅读</h3>' +
+      '<div class="acad-lib-ico" aria-hidden="true">' + ic("library", "🏛️") + '</div><h3>图书馆 · 古诗与阅读</h3>' +
       '<div class="sub">' + poems + ' 首古诗 · ' + reads + ' 篇阅读 · 按年级开放，读对得星</div>' +
-      '<button class="btn purple block" id="toLibrary" style="margin-top:8px">进入图书馆</button>' +
+      '<button class="btn purple block" id="toLibrary" style="margin-top:8px">' + ic("arrowRight", "") + ' 进入图书馆</button>' +
       "</div>";
   }
   function mountLibraryCard(view) {

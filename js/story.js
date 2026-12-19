@@ -17,6 +17,11 @@
   var App = null;
   function setApp(a) { App = a; }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function ri(rnd, lo, hi) { var DD = typeof window !== "undefined" && window.DATA; if (DD && DD.ri) return DD.ri(rnd, lo, hi); if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
   var MINUS = "\u2212";                       // 真减号，不用 ASCII 的 -
@@ -504,7 +509,7 @@
         '<div><b>' + esc(L.name) + " · 先读懂</b><span>讲什么事 · 问什么 · 用哪两个数（都不算数）</span></div>" +
         "<u>" + (n ? "✅ 练过 " + n + " 轮" : "没练过") + "</u></button>";
     }).join("");
-    return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🔎 先读懂（读题三关）</div>' +
+    return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">' + ic("search", "🔎") + ' 先读懂（读题三关）</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
       '<b>② 题目问的是什么</b> → <b>③ 要用哪两个数</b>（题里故意多放一个用不上的数）。</div>' +
       '<div class="wp-levels">' + rows + "</div></div>";
@@ -518,14 +523,14 @@
     var cards = LEVELS.map(function (L) {
       var done = r.done[L.id] ? "✅ 练过 " + r.done[L.id] + " 轮" : "没练过";
       return '<button class="pk-level" data-lv="' + L.id + '">' +
-        '<i>' + (L.id === 1 ? "🌱" : "🌳") + "</i>" +
+        '<i>' + ic(L.id === 1 ? "seedling" : "story", L.id === 1 ? "🌱" : "🌳") + "</i>" +
         '<div><b>' + esc(L.name) + "</b><span>" + TYPES.length + " 类题型，各不相同</span></div>" +
         "<u>" + done + "</u></button>";
     }).join("");
     view.innerHTML =
       '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>📖 故事算术</h2>" +
+          "<h2>" + ic("book", "📖") + " 故事算术</h2>" +
           '<div class="sub">把一句话听成一个算式</div>' +
           '<div class="sub" style="font-size:12px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · " +
             "会了 " + masteredCount() + "/" + TYPES.length + " 类" +
@@ -588,14 +593,14 @@
         (live.pickedOk
           ? '<div class="pk-msg good">🎉 两步都对了！' + (q.review ? "这道错题也补上了 ✅" : "") + "</div>"
           : '<div class="pk-msg bad">答案是 ' + q.ans + " " + esc(q.unit) + " —— 这一题已经放进错题本，" + "下一轮开头会再问你一次</div>") +
-        '<button class="btn green block" id="stNext">' + (live.i + 1 < live.qs.length ? "下一题 ▶" : "看看结果 ▶") + "</button>" +
+        '<button class="btn green block" id="stNext">' + (live.i + 1 < live.qs.length ? ("下一题 " + ic("play", "▶")) : ("看看结果 " + ic("play", "▶"))) + "</button>" +
       "</div>";
     }
 
     var r = rec();
     /* v172c：首次提交前不显示；答完（done）或任一步首次提交错误后（attempted）显示「看原理」，不剧透未作答题目 */
     var stExplainHtml = (live.step === "done" || live.attempted === true)
-      ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="story" id="stExplain">🧠 看原理</button></div>'
+      ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="story" id="stExplain">' + ic("bulb", "🧠") + ' 看原理</button></div>'
       : "";
     view.innerHTML = '<div class="view">' + head + storyCard(q) + stExplainHtml + body +
       '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
@@ -725,7 +730,7 @@
           "会了 " + masteredCount() + "/" + TYPES.length + " 类" +
           (r.wb.length ? " · 错题本还有 " + r.wb.length + " 道" : " · 错题本清空了 🎉") + "</div>" +
         '<div class="pk-award">+' + award + " ⭐</div>" +
-        '<button class="btn green block" id="stAgain">再来一轮 ▶</button>' +
+        '<button class="btn green block" id="stAgain">再来一轮 ' + ic("play", "▶") + '</button>' +
         (window.Express ? window.Express.linkHTML("story") : "") +
         '<button class="btn ghost block" id="stHome" style="margin-top:8px">换一档</button>' +
       "</div></div>";

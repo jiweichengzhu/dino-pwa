@@ -14,6 +14,11 @@
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d == null ? 0 : d); }
   function int(v, d) { return Math.round(num(v, d)); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -501,7 +506,7 @@
     uiToken++; uiRootEl = null;
     var D = PD();
     if (!D || !levels().length) {
-      view.innerHTML = '<div class="view pf-view" id="pfRoot"><div class="card"><h2>📦 恐龙打包工厂</h2>' +
+      view.innerHTML = '<div class="view pf-view" id="pfRoot"><div class="card"><h2>' + ic("box", "📦") + ' 恐龙打包工厂</h2>' +
         '<div class="sub">工厂数据还没准备好，请稍后再进来看看～</div></div></div>';
       uiRootEl = $("pfRoot");
       return;
@@ -535,11 +540,11 @@
     view.innerHTML =
       '<div class="view pf-view" id="pfRoot">' +
         '<div class="pf-head-card">' +
-          '<div class="pf-head-top"><h2>📦 恐龙打包工厂</h2><div class="pf-head-badges">🏅 <b>' + total + "</b> / " + PF_MAX_BADGES + "</div></div>" +
+          '<div class="pf-head-top"><h2>' + ic("box", "📦") + ' 恐龙打包工厂</h2><div class="pf-head-badges">🏅 <b>' + total + "</b> / " + PF_MAX_BADGES + "</div></div>" +
           '<div class="pf-head-sub">亲手把 10 只装成一笼、10 笼装成一箱，按客户订单拆封发货！</div>' +
           '<div class="pf-head-progress">已通过 <b>' + done + " / " + list.length + "</b> 关 · 每关 3 枚操作徽章（达标 / 零失误 / 最优操作）</div>" +
         "</div>" +
-        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
+        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">' + ic("bulb", "🧠") + ' 看原理：满十进一</button></div>' +
         '<div class="pf-mission-list" id="pfMissionList">' + cards + "</div>" +
         '<div class="pf-foot-note">发货篮最多放 9 只散只、9 笼；发错了不扣，可以继续调整或撤回上一步。首次通关给 XP，不发星。</div>' +
       "</div>";
@@ -632,7 +637,7 @@
         '<div class="pf-stamp-ico">' + (info.done ? "🎉" : "📦") + "</div>" +
         '<div class="pf-stamp-title">' + (info.done ? "全部订单发完啦！" : "这一单发货成功！") + "</div>" +
         '<div class="pf-stamp-sub">' + esc(stampSub(info)) + "</div>" +
-        '<button type="button" class="pf-mini-btn" id="pfSkipAnim">跳过 ▶</button>' +
+        '<button type="button" class="pf-mini-btn" id="pfSkipAnim">跳过 ' + ic("play", "▶") + '</button>' +
       "</div>" +
     "</div>";
   }
@@ -651,11 +656,11 @@
     var shipItems = shipItemsHTML(sh);
     var eqCls = "pf-eq" + (match ? " is-match" : (sv > target ? " is-over" : ""));
     view.innerHTML =
-      '<div class="view pf-view" id="pfRoot">' +
+      '<div class="view pf-view pf-play" id="pfRoot">' +
         '<div class="pf-topline">' +
-          '<button type="button" class="pf-back-btn" id="pfBackList"' + (animating ? " disabled" : "") + ">← 任务列表</button>" +
+          '<button type="button" class="pf-back-btn" id="pfBackList"' + (animating ? " disabled" : "") + ">" + ic("arrowLeft", "←") + " 任务列表</button>" +
           '<div class="pf-title-mini"><b>' + (level.icon || "📦") + " " + esc(level.name || level.id) + '</b><span id="pfOrderChip">订单 ' + orderNo + " / " + total + "</span></div>" +
-          '<button type="button" class="pf-back-btn pf-restart-btn' + (restartArmed ? " is-armed" : "") + '" id="pfRestart" aria-label="' + (restartArmed ? "再点一次确认重来本关" : "重来本关") + '" title="' + (restartArmed ? "再点一次清空本关进度，徽章记录保留" : "重来本关") + '"' + (animating ? " disabled" : "") + ">" + (restartArmed ? "确认重来？再点一次" : "↺ 重来本关") + "</button>" +
+          '<button type="button" class="pf-back-btn pf-restart-btn' + (restartArmed ? " is-armed" : "") + '" id="pfRestart" aria-label="' + (restartArmed ? "再点一次确认重来本关" : "重来本关") + '" title="' + (restartArmed ? "再点一次清空本关进度，徽章记录保留" : "重来本关") + '"' + (animating ? " disabled" : "") + ">" + (restartArmed ? "确认重来？再点一次" : (ic("restart", "↺") + " 重来本关")) + "</button>" +
         "</div>" +
         (restartArmed ? '<div class="pf-confirm-tip" id="pfRestartTip"><span>再点一次「确认重来」会清空本关进度（徽章记录保留）</span><button type="button" class="pf-mini-btn" id="pfRestartCancel">取消</button></div>' : "") +
         '<div class="pf-goal-card" id="pfGoal">' +
@@ -665,7 +670,7 @@
         '<div class="pf-rulebar" id="pfRules" title="' + esc((level.ruleText || "") + " · " + BASE_RULE) + '">' +
           '<b>10 只 = 1 笼 · 10 笼 = 1 箱</b><span class="pf-rule-new">' + esc(ruleTitle) + "</span>" +
         "</div>" +
-        '<div class="xa-explain-row pf-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
+        '<div class="xa-explain-row pf-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">' + ic("bulb", "🧠") + ' 看原理：满十进一</button></div>' +
         '<div class="pf-card pf-warehouse" id="pfWarehouse">' +
           '<div class="pf-card-head"><b>🏭 仓库</b><span class="pf-stock-total">共 <b>' + wv + "</b> 只</span></div>" +
           '<div class="pf-stock-row">' +
@@ -734,7 +739,7 @@
     view.innerHTML =
       '<div class="view pf-view" id="pfRoot">' +
         '<div class="pf-topline">' +
-          '<button type="button" class="pf-back-btn" id="pfSummaryTopBack">← 任务列表</button>' +
+          '<button type="button" class="pf-back-btn" id="pfSummaryTopBack">' + ic("arrowLeft", "←") + ' 任务列表</button>' +
           '<div class="pf-title-mini"><b>' + (s.icon || "📦") + " " + esc(s.levelName) + '</b><span>全部订单发完</span></div>' +
           '<span class="pf-icon-space"></span>' +
         "</div>" +
@@ -748,7 +753,7 @@
           '<div class="pf-summary-btns">' +
             (nextOk ? '<button type="button" class="pf-main-btn green" id="pfNextLevel">下一关 ▶</button>' : "") +
             '<button type="button" class="pf-main-btn" id="pfReplay">🔁 重玩本关</button>' +
-            '<button type="button" class="pf-main-btn ghost" id="pfSummaryBack">← 任务列表</button>' +
+            '<button type="button" class="pf-main-btn ghost" id="pfSummaryBack">' + ic("arrowLeft", "←") + ' 任务列表</button>' +
           "</div>" +
         "</div>" +
       "</div>";

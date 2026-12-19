@@ -10,6 +10,11 @@
   function setApp(a) { App = a; }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（诗 motif/年级/已读 chip 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
 
   function render() {
     try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
@@ -21,27 +26,28 @@
     var view = document.getElementById("view");
     var html =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="libBack" style="margin-bottom:8px">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="libBack" style="margin-bottom:8px">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card">' +
-        "<h2>🏛️ 图书馆</h2>" +
+        "<h2>" + ic("library", "🏛️") + " 图书馆</h2>" +
         '<div class="sub">当前难度：<b style="color:var(--gold)">' + grade + " 年级" + (allowAdv ? "（允许超前）" : "") + "</b> · 可读古诗 <b>" + visible.length + " / " + D.POEMS.length + "</b> 首 · 读对只记成长，不产星</div>" +
         '<div class="bar green"><i style="width:' + Math.round(visible.length / D.POEMS.length * 100) + '%"></i></div>' +
         '<div class="sub" style="font-size:12px;margin-top:4px">年级越高，会解锁更多古诗；家长可在家长面板调整年级</div>' +
       "</div>" +
-      '<div class="section-title">📖 阅读闯关（练阅读与思考）</div>' +
+      '<div class="section-title">' + ic("book", "📖") + ' 阅读闯关（练阅读与思考）</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="sub" style="margin-bottom:8px">读一篇短文，回答理解题。已读 <b style="color:var(--gold)">' + S.readingCount() + " / " + (D.READINGS || []).length + "</b> 篇" +
-        '<button class="btn purple sm" id="btnReadMode" style="display:block;margin-top:8px">开始阅读闯关</button>' +
+        '<button class="btn ghost sm lib-read-btn" id="btnReadMode" style="display:block;margin-top:8px">' + ic("play", "▶") + ' 开始阅读闯关</button>' +
       "</div>" +
       '<div class="section-title">古诗（当前可读 ' + visible.length + ' 首）</div>';
     visible.forEach(function (p) {
       var isDone = !!st.poems[p.id];
       html +=
-        '<div class="list-item" data-poem="' + p.id + '">' +
-          '<span style="font-size:30px">' + p.motif + "</span>" +
+        '<div class="list-item lib-item" data-poem="' + p.id + '">' +
+          '<span class="lib-motif" aria-hidden="true">' + p.motif + "</span>" +
           '<div class="info"><div class="name">' + esc(p.title) + "</div>" +
-          '<div class="desc">' + esc(p.dynasty) + " · " + esc(p.author) + " · " + (p.g || 2) + "年级" + (isDone ? " · ✅ 已读" : "") + "</div></div>" +
-          '<span style="color:var(--gold);font-weight:800">' + (isDone ? "★5" : "▶") + "</span>" +
+          '<div class="desc">' + esc(p.dynasty) + " · " + esc(p.author) + "</div>" +
+          '<div class="lib-chips"><span class="chip lib-chip">' + (p.g || 2) + '年级</span><span class="chip lib-chip' + (isDone ? " ok" : "") + '">' + (isDone ? "已读" : "未读") + "</span></div></div>" +
+          '<span class="lib-go' + (isDone ? " done" : "") + '">' + (isDone ? ic("check", "✓") + " 已读" : ic("play", "▶") + " 去读") + "</span>" +
         "</div>";
     });
     view.innerHTML = html + "</div>";
@@ -78,22 +84,22 @@
     }).join("");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="poemBack">← 返回图书馆</button>' +
+      '<button class="btn ghost sm" id="poemBack">' + ic("arrowLeft", "←") + ' 返回图书馆</button>' +
       '<div class="card poem-card" id="poemCard" style="margin-top:10px;text-align:center">' +
         '<div class="poem-motif" aria-hidden="true">' + p.motif + "</div>" +
         '<h2 class="poem-title">' + esc(p.title) + "</h2>" +
         '<div class="poem-author">' + esc(p.dynasty) + " · " + esc(p.author) + (earned ? ' · <span class="poem-earned">已得 ★' + earned + "</span>" : "") + "</div>" +
         '<div class="poem-lines">' + linesHtml + "</div>" +
       "</div>" +
-      '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="library" id="poemExplain">🧠 看原理</button></div>' +
+      '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="library" id="poemExplain">' + ic("bulb", "🧠") + ' 看原理</button></div>' +
       '<div class="btn-row">' +
-        '<button class="btn blue" id="poemSay">🔊 朗读整首</button>' +
-        '<button class="btn ghost" id="poemStop">⏹ 停止</button>' +
+        '<button class="btn blue" id="poemSay">' + ic("speaker", "🔊") + ' 朗读整首</button>' +
+        '<button class="btn ghost" id="poemStop">' + ic("stop", "⏹") + ' 停止</button>' +
       "</div>" +
       (earned
-        ? '<div class="sub" style="text-align:center;margin-top:12px;color:var(--green)">✅ 这首已经读过了，真棒！</div>'
-        : '<button class="btn green block" id="poemOk" style="margin-top:12px">✅ 我读对了</button>' +
-          '<div class="sub" style="text-align:center;margin-top:8px">先听 🔊，再跟读一遍，由孩子诚实自评</div>') +
+        ? '<div class="sub lib-done-line" style="text-align:center;margin-top:12px;color:var(--green)">' + ic("check", "✅") + ' 这首已经读过了，真棒！</div>'
+        : '<button class="btn green block" id="poemOk" style="margin-top:12px">' + ic("check", "✅") + ' 我读对了</button>' +
+          '<div class="sub" style="text-align:center;margin-top:8px">先听 ' + ic("speaker", "🔊") + '，再跟读一遍，由孩子诚实自评</div>') +
       "</div>";
     view.querySelector("#poemBack").addEventListener("click", function () { Speak.stop(); render(); });
     var poemEx = view.querySelector("#poemExplain");

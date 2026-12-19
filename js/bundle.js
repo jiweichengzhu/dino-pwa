@@ -2530,6 +2530,82 @@
     return buildReading(item);
   }
 
+  /* =========================================================
+   * 7) v176 生态原理动画 3 套（复用 flow 视觉，前端无需新 kind）
+   *    ECO_PREDATION_ANIM  捕食—繁殖—种群平衡（5 步 ×0.6 = 3.0s）
+   *    ECO_DEFEND_ANIM     食草群避敌护幼（4 步 ×0.7 = 2.8s）
+   *    ECO_INJURY_CYCLE_ANIM 受伤/恢复/自然循环（5 步 ×0.6 = 3.0s）
+   * ========================================================= */
+  var ECO_PREDATION_ANIM = finalize({
+    id: "eco_predation",
+    title: "捕食、繁殖和种群平衡",
+    rule: "草食龙繁殖幼崽，凶龙捕猎弱小或离群的目标，幼崽长大补充数量，植物、草食龙和凶龙一起保持平衡。",
+    steps: [
+      step("阳光和植物", "阳光和雨水帮植物生长，植物是草食龙群的食物。",
+        { kind: "flow", icons: ["☀️", "🌿"], label: "阳光 → 植物", from: "阳光和雨水", to: "植物", labels: ["☀️ 阳光", "🌿 植物"] }, "plant"),
+      step("草食群和幼崽", "草食龙群一起吃草、繁殖幼崽，小幼崽在群里慢慢长大。",
+        { kind: "flow", icons: ["🦕", "🐣"], label: "草食群 + 幼崽", from: "植物", to: "草食群", labels: ["🦕 草食龙", "🐣 幼崽"] }, "herd"),
+      step("凶龙捕猎", "凶龙通常先挑离群、幼小或受伤的草食龙，健康的领头龙会保护群体并反击。",
+        { kind: "flow", icons: ["🦖", "🦕"], label: "凶龙捕猎", from: "草食群", to: "凶龙", labels: ["🦖 凶龙", "🦕 离群或幼小的目标"] }, "hunt"),
+      step("幼崽长大", "躲过危险的幼崽慢慢长大，变成成年草食龙，加入繁殖、补充群体数量。",
+        { kind: "flow", icons: ["🐣", "🦕"], label: "幼崽成长为成年", from: "幼崽", to: "成年草食龙", labels: ["🐣 幼崽", "🦕 成年草食龙"] }, "grow"),
+      step("数量回到平衡", "凶龙每天捕猎次数有限，草食龙在春夏繁殖，数量不会太多也不会太少。",
+        { kind: "flow", icons: ["🌱", "🦕", "🦖"], label: "生态平衡", from: "出生和成长", to: "捕猎与死亡", labels: ["🌱 食物充足", "🦕 草食群", "🦖 凶龙"] }, "balance")
+    ],
+    ask: { prompt: "凶龙通常先挑什么样的草食龙？", opts: ["离群、幼小或受伤的", "最强壮的领头龙", "已经驯服的伙伴"], answer: 0, explain: "离群、幼小或受伤的草食龙更容易得手，健康的领头龙会反击。" }
+  });
+
+  var ECO_DEFEND_ANIM = finalize({
+    id: "eco_defend",
+    title: "草食群避敌护幼",
+    rule: "发现凶龙，领头龙提醒大家：成年龙多时把幼崽护在中间慢慢退开，成年龙少时整群朝远离凶龙的安全方向逃跑。",
+    steps: [
+      step("发现凶龙", "草食群发现附近有凶龙，领头龙立刻警觉并提醒同伴。",
+        { kind: "flow", icons: ["🦖", "👀"], label: "发现凶龙", from: "凶龙靠近", to: "领头龙警戒", labels: ["🦖 凶龙", "👀 领头龙放哨"] }, "spot"),
+      step("整群警戒", "草食群停止吃草，成年龙把幼崽叫到身边，准备逃跑或护幼。",
+        { kind: "flow", icons: ["🦕", "🐣"], label: "整群警戒", from: "吃草休息", to: "逃跑或护幼", labels: ["🦕 成年龙", "🐣 幼崽靠近"] }, "alert"),
+      step("逃跑或护幼", "成年龙少时朝远离凶龙的方向跑；成年龙多时围在幼崽外面，挡在凶龙那一侧慢慢后退。",
+        { kind: "flow", icons: ["🦖", "🦕", "🐣"], label: "逃跑 / 护幼", from: "危险方向", to: "安全方向", labels: ["🦖 凶龙", "🦕 成年龙挡在外侧", "🐣 幼崽在中间"] }, "guard"),
+      step("安全后恢复", "凶龙走远后，草食群慢慢平静下来，回到吃草或继续迁徙。",
+        { kind: "flow", icons: ["🌿", "🦕"], label: "恢复平静", from: "警戒状态", to: "取食或迁徙", labels: ["🌿 回到草地", "🦕 继续迁徙"] }, "calm")
+    ],
+    ask: { prompt: "草食群进入护幼状态时，幼崽在哪里？", opts: ["被成年龙护在群体中间", "自己跑到最前面", "离开群体到处乱跑"], answer: 0, explain: "成年龙挡在凶龙一侧，幼崽待在中间更安全。" }
+  });
+
+  var ECO_INJURY_CYCLE_ANIM = finalize({
+    id: "eco_injury",
+    title: "受伤、恢复和自然循环",
+    rule: "受伤的恐龙会找安静地方休息，吃到足够食物后慢慢恢复；如果伤得太重或太久没食物，它会结束生命，遗骸回到泥土，帮助新植物和新生命成长。",
+    steps: [
+      step("受伤了", "捕猎失败、同类竞争或饿得太久，恐龙可能受伤，动作变慢、体力下降。",
+        { kind: "flow", icons: ["🦕", "💤"], label: "受伤需要休息", from: "健康", to: "受伤或重伤", labels: ["🦕 受伤的恐龙", "💤 需要安静休息"] }, "hurt"),
+      step("安静休息", "受伤的恐龙离开危险的地方，找安静角落休息，不再剧烈奔跑。",
+        { kind: "flow", icons: ["🌿", "🦕"], label: "休息恢复", from: "受伤", to: "慢慢恢复", labels: ["🌿 安静休息", "🦕 慢慢恢复"] }, "rest"),
+      step("恢复或倒下", "吃到足够食物后伤会慢慢好起来；如果伤太重或太久没食物，它会结束生命。",
+        { kind: "flow", icons: ["🦕", "🌱"], label: "恢复或结束生命", from: "重伤", to: "恢复或自然结束", labels: ["🦕 恢复后回到群体", "🌱 生命回到自然"] }, "outcome"),
+      step("遗骸回到自然", "留下的遗骸会慢慢消失，分解后的养分回到泥土，变成植物的食物。",
+        { kind: "flow", icons: ["🍂", "🌱"], label: "遗骸回归自然", from: "遗骸", to: "泥土养分", labels: ["🍂 遗骸慢慢消失", "🌱 养分回到泥土"] }, "cycle"),
+      step("新生命成长", "植物吸收养分重新长大，草食龙幼崽出生、长大，生态系统继续循环。",
+        { kind: "flow", icons: ["🌱", "🐣", "🦕"], label: "新的生命", from: "泥土养分", to: "植物和幼崽", labels: ["🌱 植物长大", "🐣 幼崽出生", "🦕 新生命"] }, "renew")
+    ],
+    ask: { prompt: "受伤的恐龙最需要什么？", opts: ["安静休息、吃到足够食物", "马上继续奔跑捕猎", "一直站在水里"], answer: 0, explain: "休息和食物能帮身体恢复，伤好了再回到群体或领地。" }
+  });
+
+  var ECO_ANIMS = {
+    predation: ECO_PREDATION_ANIM,
+    defend: ECO_DEFEND_ANIM,
+    injury: ECO_INJURY_CYCLE_ANIM
+  };
+  function ecoSteps(id) {
+    var key = "";
+    if (typeof id === "string") key = id.trim().toLowerCase();
+    else if (id && typeof id === "object" && id.id) key = String(id.id).trim().toLowerCase();
+    if (key === "defend" || key === "defense" || key === "flee" || key === "eco_defend") return ECO_DEFEND_ANIM;
+    if (key === "injury" || key === "injury_cycle" || key === "cycle" || key === "eco_injury") return ECO_INJURY_CYCLE_ANIM;
+    if (key === "predation" || key === "predator" || key === "hunt" || key === "eco_predation") return ECO_PREDATION_ANIM;
+    return ECO_PREDATION_ANIM;
+  }
+
   /* ---------- 对外导出 ---------- */
   var API = {
     storySteps: storySteps,
@@ -2539,7 +2615,12 @@
     FOOD_ANIM: FOOD_ANIM,
     PACK_ANIM: PACK_ANIM,
     OLYMPIC_ANIM: OLYMPIC_ANIM,
-    OLYMPIC_RELAX_ANIM: OLYMPIC_RELAX_ANIM
+    OLYMPIC_RELAX_ANIM: OLYMPIC_RELAX_ANIM,
+    ECO_PREDATION_ANIM: ECO_PREDATION_ANIM,
+    ECO_DEFEND_ANIM: ECO_DEFEND_ANIM,
+    ECO_INJURY_CYCLE_ANIM: ECO_INJURY_CYCLE_ANIM,
+    ECO_ANIMS: ECO_ANIMS,
+    ecoSteps: ecoSteps
   };
   if (typeof window !== "undefined") window.ExplainData = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -7912,6 +7993,11 @@
 
   function setApp(a) { App = a; }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
   function int(v, d) { var n = Math.round(Number(v)); return isFinite(n) ? n : (d == null ? 0 : d); }
@@ -8443,7 +8529,7 @@
     var view = $("view"); if (!view) return;
     var X = Data();
     if (!X || !chapters().length || !allLevels().length) {
-      view.innerHTML = '<div class="view cm-view" id="cmRoot"><div class="card cm-fallback"><h2>🧩 编程训练营</h2><div class="sub">训练营内容还没准备好，请稍后再进来看看～</div></div></div>';
+      view.innerHTML = '<div class="view cm-view" id="cmRoot"><div class="card cm-fallback"><h2>' + ic("puzzle", "🧩") + ' 编程训练营</h2><div class="sub">训练营内容还没准备好，请稍后再进来看看～</div></div></div>';
       return;
     }
     var r = rec();
@@ -8475,7 +8561,7 @@
           '<div class="cm-ch-info"><b>' + esc(ch.name || ch.id) + '</b><span class="cm-ch-prog">' + doneInCh + " / " + ls.length + " 关" + (unlocked ? "" : " · 🔒 先完成上一章") + '</span></div>' +
           '<span class="cm-ch-badge' + (badgeOn ? " on" : "") + '" title="' + esc(badge.name || "") + '">' + (badgeOn ? esc(badge.icon || "🏅") : "○") + '</span>' +
         '</div>' +
-        '<div class="cm-ch-concept">💡 ' + esc(ch.concept || "") + '</div>' +
+        '<div class="cm-ch-concept">' + ic("bulb", "💡") + ' ' + esc(ch.concept || "") + '</div>' +
         '<div class="cm-ch-badge-line">' + (badgeOn ? "🏅 已获得概念徽章：" : "🏅 概念徽章：") + esc((badge.icon || "🏅") + " " + (badge.name || "")) + "</div>" +
         '<div class="cm-levels">' + nodes + '</div>' +
       '</div>';
@@ -8496,30 +8582,30 @@
     view.innerHTML =
       '<div class="view cm-view" id="cmRoot">' +
         '<div class="cm-hero" id="cmHero">' +
-          '<h2>🧩 编程训练营</h2>' +
+          '<h2>' + ic("puzzle", "🧩") + ' 编程训练营</h2>' +
           '<div class="cm-hero-sub">主线课 · Bug 实验室 · 敢试敢改</div>' +
           '<div class="cm-stats" id="cmStats">' +
-            '<span class="cm-stat">🏅 概念徽章 <b>' + badges + "/" + chs.length + '</b></span>' +
-            '<span class="cm-stat">🔧 修复徽章 <b>' + fixed + "/" + bgs.length + '</b></span>' +
-            '<span class="cm-stat">✅ 主线 <b>' + doneLevels + "/" + lvs.length + '</b></span>' +
-            '<button type="button" class="cm-disc-btn" id="cmDiscoveriesBtn" aria-expanded="' + (discOpen ? "true" : "false") + '">📓 我的发现本 <b>' + discoveries.length + '</b></button>' +
+            '<span class="cm-stat">' + ic("star", "🏅") + ' 概念徽章 <b>' + badges + "/" + chs.length + '</b></span>' +
+            '<span class="cm-stat">' + ic("check", "🔧") + ' 修复徽章 <b>' + fixed + "/" + bgs.length + '</b></span>' +
+            '<span class="cm-stat">' + ic("book", "✅") + ' 主线 <b>' + doneLevels + "/" + lvs.length + '</b></span>' +
+            '<button type="button" class="cm-disc-btn" id="cmDiscoveriesBtn" aria-expanded="' + (discOpen ? "true" : "false") + '">' + ic("bulb", "📓") + ' 我的发现本 <b>' + discoveries.length + '</b></button>' +
           '</div>' +
         '</div>' +
         '<div class="cm-discoveries" id="cmDiscoveries"' + (discOpen ? "" : " hidden") + '>' +
-          '<div class="cm-disc-head"><b>📓 我的发现本</b><button type="button" class="cm-mini-btn" id="cmDiscClose">收起</button></div>' +
+          '<div class="cm-disc-head"><b>' + ic("bulb", "📓") + ' 我的发现本</b><button type="button" class="cm-mini-btn" id="cmDiscClose">收起</button></div>' +
           '<div class="cm-disc-sub">只记录验证过的发现：概念、不同解法、修好的 Bug。发现 ' + discoveries.length + ' 条。</div>' +
           '<div class="cm-disc-list">' + discItems + '</div>' +
         '</div>' +
         '<div class="cm-mode-tabs" role="tablist">' +
-          '<button type="button" class="cm-mode' + (uiMode === "main" ? " on" : "") + '" data-mode="main" role="tab" aria-selected="' + (uiMode === "main" ? "true" : "false") + '">📚 主线训练营</button>' +
-          '<button type="button" class="cm-mode' + (uiMode === "bug" ? " on" : "") + '" data-mode="bug" role="tab" aria-selected="' + (uiMode === "bug" ? "true" : "false") + '">🔧 Bug 实验室</button>' +
+          '<button type="button" class="cm-mode' + (uiMode === "main" ? " on" : "") + '" data-mode="main" role="tab" aria-selected="' + (uiMode === "main" ? "true" : "false") + '">' + ic("book", "📚") + ' 主线训练营</button>' +
+          '<button type="button" class="cm-mode' + (uiMode === "bug" ? " on" : "") + '" data-mode="bug" role="tab" aria-selected="' + (uiMode === "bug" ? "true" : "false") + '">' + ic("puzzle", "🔧") + ' Bug 实验室</button>' +
         '</div>' +
         '<div id="cmMainPanel"' + (uiMode === "main" ? "" : " hidden") + '>' +
-          '<div class="cm-section-title">📚 主线：4 章 · 一次只学一个新想法</div>' +
+          '<div class="cm-section-title">' + ic("book", "📚") + ' 主线：4 章 · 一次只学一个新想法</div>' +
           chapterHTML +
         '</div>' +
         '<div id="cmBugPanel"' + (uiMode === "bug" ? "" : " hidden") + '>' +
-          '<div class="cm-section-title">🔧 Bug 实验室：先试跑，找出第几步出问题，再改一块修好它</div>' +
+          '<div class="cm-section-title">' + ic("puzzle", "🔧") + ' Bug 实验室：先试跑，找出第几步出问题，再改一块修好它</div>' +
           '<div class="cm-bug-list" id="cmBugList">' + bugHTML + '</div>' +
         '</div>' +
         '<div class="cm-foot">每关首次通关 +3 XP · 每章集齐概念徽章 +5 XP · 每个 Bug 首次修好 +2 XP + 修复徽章；全程不发星、不排名。发现本只记录验证过的发现，不奖励盲目尝试。</div>' +
@@ -8589,14 +8675,14 @@
     view.innerHTML =
       '<div class="view cm-view cm-play" id="cmRoot">' +
         '<div class="cm-top" id="cmTop">' +
-          '<button type="button" class="cm-back-btn" id="cmBackHome">← ' + (isBug ? "Bug 实验室" : "训练营") + '</button>' +
+          '<button type="button" class="cm-back-btn" id="cmBackHome">' + ic("arrowLeft", "←") + ' ' + (isBug ? "Bug 实验室" : "训练营") + '</button>' +
           '<div class="cm-top-title"><b id="cmLevelName">' + esc(title) + '</b><span id="cmLevelMeta">' + esc(meta) + '</span></div>' +
-          '<button type="button" class="cm-hint-btn" id="cmHintBtn">💡 提示</button>' +
+          '<button type="button" class="cm-hint-btn" id="cmHintBtn">' + ic("bulb", "💡") + ' 提示</button>' +
         '</div>' +
         (isBug
           ? '<div class="cm-story" id="cmStory"><b>🐞 故事：</b>' + esc(d.story || "") + '</div>'
           : '<button type="button" class="cm-teach-card" id="cmTeachCard" aria-expanded="' + (ui && ui.whyOpen ? "true" : "false") + '">' +
-              '<span class="cm-teach-head"><span class="cm-teach-label">💡 概念卡</span><span class="cm-why-toggle" id="cmWhyToggle">' + (ui && ui.whyOpen ? "收起 ▴" : "为什么？▾") + '</span></span>' +
+              '<span class="cm-teach-head"><span class="cm-teach-label">' + ic("bulb", "💡") + ' 概念卡</span><span class="cm-why-toggle" id="cmWhyToggle">' + (ui && ui.whyOpen ? "收起 ▴" : "为什么？▾") + '</span></span>' +
               '<span class="cm-teach" id="cmTeach"><span class="cm-concept-short" id="cmConceptShort">' + esc(conceptShortOf(d)) + '</span>' +
               '<span class="cm-why-box" id="cmWhyBox"' + (ui && ui.whyOpen ? "" : " hidden") + '>' + esc(d.teach || conceptShortOf(d)) + '</span></span>' +
             '</button>') +
@@ -8621,10 +8707,10 @@
           '<button type="button" class="btn ghost" data-cmd="right">↱ 右转</button>' +
         '</div>' +
         '<div class="cm-actions">' +
-          '<button type="button" class="btn blue" id="cmRun">▶ ' + (isBug ? "试跑" : "出发") + '</button>' +
-          '<button type="button" class="btn ghost" id="cmStep">⏭ 单步</button>' +
-          '<button type="button" class="btn ghost" id="cmReset">↺ 重置</button>' +
-          '<button type="button" class="btn ghost" id="cmClear">清空</button>' +
+          '<button type="button" class="btn blue" id="cmRun">' + ic("play", "▶") + ' ' + (isBug ? "试跑" : "出发") + '</button>' +
+          '<button type="button" class="btn ghost" id="cmStep">' + ic("step", "⏭") + ' 单步</button>' +
+          '<button type="button" class="btn ghost" id="cmReset">' + ic("restart", "↺") + ' 重置</button>' +
+          '<button type="button" class="btn ghost" id="cmClear">' + ic("trash", "") + ' 清空</button>' +
         '</div>' +
         '<div class="cm-fb" id="cmFb" role="status"></div>' +
         '<div class="cm-success" id="cmSuccess" hidden></div>' +
@@ -8692,7 +8778,7 @@
       return '<span class="cm-blk' + (selIdx === i ? " sel" : "") + '" data-i="' + i + '">' +
         '<button type="button" class="cm-c" data-sel="' + i + '" aria-label="第 ' + (i + 1) + ' 块：' + cmdLabel(b.c) + '，点一下选中修改">' + cmdIcon(b.c) + '</button>' +
         '<button type="button" class="cm-n" data-n="' + i + '" aria-label="重复次数 ' + b.n + ' 次，点一下加一">' + b.n + '×</button>' +
-        '<button type="button" class="cm-x" data-x="' + i + '" aria-label="删除第 ' + (i + 1) + ' 块指令">✕</button>' +
+        '<button type="button" class="cm-x" data-x="' + i + '" aria-label="删除第 ' + (i + 1) + ' 块指令">' + ic("close", "✕") + '</button>' +
       '</span>';
     }).join("");
     Array.prototype.forEach.call(host.querySelectorAll(".cm-c"), function (b) {
@@ -8839,7 +8925,7 @@
     renderHintBox();
     applyFocusMarks();
     var btn = $("cmHintBtn");
-    if (btn) btn.textContent = "💡 提示 " + Math.min(ui.hintLevel, arr.length) + "/" + arr.length;
+    if (btn) btn.innerHTML = ic("bulb", "💡") + " 提示 " + Math.min(ui.hintLevel, arr.length) + "/" + arr.length;
     return true;
   }
   function renderHintBox() {
@@ -8858,7 +8944,7 @@
       box.innerHTML = hh;
     }
     var btn = $("cmHintBtn");
-    if (btn) btn.textContent = shown ? ("💡 提示 " + shown + "/" + arr.length) : "💡 提示";
+    if (btn) btn.innerHTML = shown ? (ic("bulb", "💡") + " 提示 " + shown + "/" + arr.length) : (ic("bulb", "💡") + " 提示");
   }
 
   /* ---------- 恐龙立绘（沿用旧版抠灰底 / 包围盒裁切 / 懒加载） ---------- */
@@ -8975,7 +9061,7 @@
   function setRunLabel() {
     var b = $("cmRun"); if (!b) return;
     var go = ctx && ctx.kind === "bug" ? "试跑" : "出发";
-    b.textContent = running ? "⏸ 暂停" : (exec && exec.i > 0 && exec.i < exec.res.path.length ? "▶ 继续" : "▶ " + go);
+    b.innerHTML = running ? (ic("pause", "⏸") + " 暂停") : (exec && exec.i > 0 && exec.i < exec.res.path.length ? (ic("play", "▶") + " 继续") : (ic("play", "▶") + " " + go));
   }
   function beginExec() {
     if (!ctx) return null;
@@ -10123,6 +10209,11 @@
   function setApp(a) { App = a; }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function int(v, d) { var n = Math.round(Number(v)); return isFinite(n) ? n : (d == null ? 0 : d); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
@@ -10857,7 +10948,7 @@
   }
   function stationHeaderHTML(st, rightHTML) {
     return '<div class="oly-topline">' +
-      '<button type="button" class="oly-back-btn" id="olBackList">← 任务列表</button>' +
+      '<button type="button" class="oly-back-btn" id="olBackList">' + ic("arrowLeft", "←") + ' 任务列表</button>' +
       '<div class="oly-st-title"><b>' + esc((st.icon || "") + " " + (st.name || "")) + "</b><span>" + esc(st.ability || "运动 · 身体") + "</span></div>" +
       (rightHTML || "") +
     "</div>";
@@ -10935,7 +11026,7 @@
   }
   function explainRowHTML(st, id) {
     if (!hasExplain(st)) return "";
-    return '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="' + esc(st.id) + '"' + (id ? ' id="' + id + '"' : "") + '>🧠 看原理：' + esc(explainLabelFor(st)) + "</button></div>";
+    return '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="' + esc(st.id) + '"' + (id ? ' id="' + id + '"' : "") + '>' + ic("bulb", "🧠") + ' 看原理：' + esc(explainLabelFor(st)) + "</button></div>";
   }
   function bindExplain(view, st) {
     if (!view) return;
@@ -10959,7 +11050,7 @@
     uiToken++; uiRoot = null;
     var D = Data();
     if (!D || !stations().length) {
-      view.innerHTML = '<div class="view oly-view" id="olRoot"><div class="card oly-fallback"><h2>🏃 恐龙运动营</h2><div class="sub">运动营内容还没准备好，请稍后再进来看看～</div></div></div>';
+      view.innerHTML = '<div class="view oly-view" id="olRoot"><div class="card oly-fallback"><h2>' + ic("run", "🏃") + ' 恐龙运动营</h2><div class="sub">运动营内容还没准备好，请稍后再进来看看～</div></div></div>';
       uiRoot = $("olRoot"); return;
     }
     if (page === "predict" && active && run) paintPredict(view);
@@ -10991,18 +11082,18 @@
             '<span class="oly-card-status">' + status + (p.clears ? " · 练过 " + p.clears + " 次" : "") + "</span>" +
           "</span>" +
         "</button>" +
-        '<button type="button" class="oly-look-btn" data-look="' + esc(st.id) + '" aria-label="只看看 ' + esc(st.name || st.id) + ' 的科学卡">👀 只看看</button>' +
+        '<button type="button" class="oly-look-btn" data-look="' + esc(st.id) + '" aria-label="只看看 ' + esc(st.name || st.id) + ' 的科学卡">' + ic("eye", "👀") + ' 只看看</button>' +
       "</div>";
     }).join("");
     view.innerHTML =
       '<div class="view oly-view" id="olRoot">' +
         '<div class="oly-hero" id="olHero">' +
-          '<div class="oly-hero-top"><h2>🏃 恐龙运动营</h2>' +
-            '<div class="oly-hero-stats"><span>✅ 已完成 <b>' + done + "</b>/5</span><span>🏅 身体徽章 <b>" + done + "</b>/5</span><span>🔬 科学问答 <b>" + sci.ok + "</b>/" + sci.n + "</span></div>" +
+          '<div class="oly-hero-top"><h2>' + ic("run", "🏃") + ' 恐龙运动营</h2>' +
+            '<div class="oly-hero-stats"><span>' + ic("check", "✅") + ' 已完成 <b>' + done + '</b>/5</span><span>' + ic("star", "🏅") + ' 身体徽章 <b>' + done + '</b>/5</span><span>' + ic("bulb", "🔬") + ' 科学问答 <b>' + sci.ok + "</b>/" + sci.n + "</span></div>" +
           "</div>" +
           '<div class="oly-hero-sub">身体陪练 · 先猜再动</div>' +
           '<div class="oly-hero-intro">这不是看恐龙比赛，是和你身体一起做的小实验：先猜一猜、动一动、量一量，只和上次的自己比。</div>' +
-          '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="heart" id="olListExplain">🧠 看原理：心跳和呼吸</button></div>' +
+          '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="heart" id="olListExplain">' + ic("bulb", "🧠") + ' 看原理：心跳和呼吸</button></div>' +
         "</div>" +
         '<div class="oly-safety-card" id="olSafety">' +
           '<div class="oly-safety-title">🛡️ 安全第一 · 先热身</div>' +
@@ -11030,7 +11121,7 @@
     }).join("");
     view.innerHTML =
       '<div class="view oly-view" id="olRoot">' +
-        stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>') +
+        stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">' + ic("eye", "👀") + ' 只看看</button>') +
         stepperHTML(0) +
         '<div class="oly-card oly-intro-card">' +
           '<div class="oly-intro-title">' + esc((st.icon || "") + " " + (st.name || "")) + '<span class="oly-ability">' + esc(st.ability || "") + "</span></div>" +
@@ -11039,11 +11130,11 @@
         /* v172b：先猜页未提交预测前不显示「看原理」，避免动画规律直接泄露预测答案；选任一预测后立即显示 */
         (run.predictSelected != null ? explainRowHTML(st, "olExplainBtn") : "") +
         '<div class="oly-card oly-predict" id="olPredictCard">' +
-          '<div class="oly-card-head"><b>🤔 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
+          '<div class="oly-card-head"><b>' + ic("quiz", "🤔") + ' 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
           '<div class="oly-prompt" id="olPredictPrompt">' + esc(p.prompt || "先猜一猜结果会怎样？") + "</div>" +
           '<div class="oly-opts" id="olPredOpts">' + opts + "</div>" +
           '<div class="oly-fb' + (run.predictMsg ? " ok" : "") + '" id="olPredFb" role="status">' + esc(run.predictMsg || "") + "</div>" +
-          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olStartPhases"' + (run.predictSolved ? "" : " disabled") + ">开始动一动 ▶</button></div>" +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olStartPhases"' + (run.predictSolved ? "" : " disabled") + ">开始动一动 " + ic("play", "▶") + "</button></div>" +
         "</div>" +
         '<div class="oly-safety-line" id="olPredSafety"><b>🛡️ 安全提示：</b>' + esc(st.safety || "不舒服马上停下来告诉大人；可以扶墙、坐下或放慢速度。") + "</div>" +
         '<div class="oly-foot">接下来会按真实秒数计时；可以随时暂停；今天不想动也可以点右上「只看看」。</div>' +
@@ -11200,7 +11291,7 @@
     var p = currentPhase();
     if (!p) { enterScience(); return; }
     var step = phaseStepIndex(p);
-    var head = stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>');
+    var head = stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">' + ic("eye", "👀") + ' 只看看</button>');
     var card = "";
     if (p.measure) {
       var defs = phaseMeasures(p);
@@ -11382,7 +11473,7 @@
         '<div class="oly-pc-note">' + esc(note) + "</div>" +
       "</div>";
     }
-    var rightHTML = look ? '<span class="oly-look-tag">👀 只看看</span>' : '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>';
+    var rightHTML = look ? '<span class="oly-look-tag">' + ic("eye", "👀") + ' 只看看</span>' : '<button type="button" class="oly-look-btn" id="olLookBtn">' + ic("eye", "👀") + ' 只看看</button>';
     var opts = q ? q.opts.map(function (o, i) {
       var pickedWrong = run.quizPicked.indexOf(i) !== -1;
       var solvedRight = run.quizSolved && o.ok;
@@ -11402,9 +11493,9 @@
     if (look) {
       finishHTML =
         '<div class="oly-card oly-look-box">' +
-          '<div class="oly-look-title">👀 只看看模式</div>' +
+          '<div class="oly-look-title">' + ic("eye", "👀") + ' 只看看模式</div>' +
           '<div class="oly-look-text">这次没有做动作和测量，所以不记录完成、不发徽章和 XP，也不算失败。想试的时候随时可以开始。</div>' +
-          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olLookStart">我想动一动，开始这一站 ▶</button><button type="button" class="oly-main-btn ghost" id="olLookBack">← 任务列表</button></div>' +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olLookStart">我想动一动，开始这一站 ' + ic("play", "▶") + '</button><button type="button" class="oly-main-btn ghost" id="olLookBack">' + ic("arrowLeft", "←") + ' 任务列表</button></div>' +
         "</div>";
     } else if (run.quizSolved) {
       finishHTML =
@@ -11419,9 +11510,9 @@
     view.innerHTML =
       '<div class="view oly-view" id="olRoot">' +
         stationHeaderHTML(st, rightHTML) + stepperHTML(3) +
-        (look ? '<div class="oly-look-banner">👀 只看看：不记录完成、不发徽章/XP，也不算失败；看看科学卡和小测验吧。</div>' : "") +
-        (!look ? '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>🔬 看发现 · 我的小实验</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>" :
-          '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>🔬 科学卡</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>") +
+        (look ? '<div class="oly-look-banner">' + ic("eye", "👀") + ' 只看看：不记录完成、不发徽章/XP，也不算失败；看看科学卡和小测验吧。</div>' : "") +
+        (!look ? '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>' + ic("bulb", "🔬") + ' 看发现 · 我的小实验</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>" :
+          '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>' + ic("bulb", "🔬") + ' 科学卡</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>") +
           (!look && lines.length ? '<div class="oly-summary-lines" id="olSummaryLines">' + lines.map(function (ln) { return "<div>• " + esc(ln) + "</div>"; }).join("") + "</div>" : "") +
           pcmpHTML +
           (look ? '<div class="oly-empty">只看看模式没有做动作和测量，所以这里不显示你的实测对比；下面直接看科学卡和题目。</div>' : "") +
@@ -14218,6 +14309,11 @@
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d == null ? 0 : d); }
   function int(v, d) { return Math.round(num(v, d)); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -14705,7 +14801,7 @@
     uiToken++; uiRootEl = null;
     var D = PD();
     if (!D || !levels().length) {
-      view.innerHTML = '<div class="view pf-view" id="pfRoot"><div class="card"><h2>📦 恐龙打包工厂</h2>' +
+      view.innerHTML = '<div class="view pf-view" id="pfRoot"><div class="card"><h2>' + ic("box", "📦") + ' 恐龙打包工厂</h2>' +
         '<div class="sub">工厂数据还没准备好，请稍后再进来看看～</div></div></div>';
       uiRootEl = $("pfRoot");
       return;
@@ -14739,11 +14835,11 @@
     view.innerHTML =
       '<div class="view pf-view" id="pfRoot">' +
         '<div class="pf-head-card">' +
-          '<div class="pf-head-top"><h2>📦 恐龙打包工厂</h2><div class="pf-head-badges">🏅 <b>' + total + "</b> / " + PF_MAX_BADGES + "</div></div>" +
+          '<div class="pf-head-top"><h2>' + ic("box", "📦") + ' 恐龙打包工厂</h2><div class="pf-head-badges">🏅 <b>' + total + "</b> / " + PF_MAX_BADGES + "</div></div>" +
           '<div class="pf-head-sub">亲手把 10 只装成一笼、10 笼装成一箱，按客户订单拆封发货！</div>' +
           '<div class="pf-head-progress">已通过 <b>' + done + " / " + list.length + "</b> 关 · 每关 3 枚操作徽章（达标 / 零失误 / 最优操作）</div>" +
         "</div>" +
-        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
+        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">' + ic("bulb", "🧠") + ' 看原理：满十进一</button></div>' +
         '<div class="pf-mission-list" id="pfMissionList">' + cards + "</div>" +
         '<div class="pf-foot-note">发货篮最多放 9 只散只、9 笼；发错了不扣，可以继续调整或撤回上一步。首次通关给 XP，不发星。</div>' +
       "</div>";
@@ -14836,7 +14932,7 @@
         '<div class="pf-stamp-ico">' + (info.done ? "🎉" : "📦") + "</div>" +
         '<div class="pf-stamp-title">' + (info.done ? "全部订单发完啦！" : "这一单发货成功！") + "</div>" +
         '<div class="pf-stamp-sub">' + esc(stampSub(info)) + "</div>" +
-        '<button type="button" class="pf-mini-btn" id="pfSkipAnim">跳过 ▶</button>' +
+        '<button type="button" class="pf-mini-btn" id="pfSkipAnim">跳过 ' + ic("play", "▶") + '</button>' +
       "</div>" +
     "</div>";
   }
@@ -14855,11 +14951,11 @@
     var shipItems = shipItemsHTML(sh);
     var eqCls = "pf-eq" + (match ? " is-match" : (sv > target ? " is-over" : ""));
     view.innerHTML =
-      '<div class="view pf-view" id="pfRoot">' +
+      '<div class="view pf-view pf-play" id="pfRoot">' +
         '<div class="pf-topline">' +
-          '<button type="button" class="pf-back-btn" id="pfBackList"' + (animating ? " disabled" : "") + ">← 任务列表</button>" +
+          '<button type="button" class="pf-back-btn" id="pfBackList"' + (animating ? " disabled" : "") + ">" + ic("arrowLeft", "←") + " 任务列表</button>" +
           '<div class="pf-title-mini"><b>' + (level.icon || "📦") + " " + esc(level.name || level.id) + '</b><span id="pfOrderChip">订单 ' + orderNo + " / " + total + "</span></div>" +
-          '<button type="button" class="pf-back-btn pf-restart-btn' + (restartArmed ? " is-armed" : "") + '" id="pfRestart" aria-label="' + (restartArmed ? "再点一次确认重来本关" : "重来本关") + '" title="' + (restartArmed ? "再点一次清空本关进度，徽章记录保留" : "重来本关") + '"' + (animating ? " disabled" : "") + ">" + (restartArmed ? "确认重来？再点一次" : "↺ 重来本关") + "</button>" +
+          '<button type="button" class="pf-back-btn pf-restart-btn' + (restartArmed ? " is-armed" : "") + '" id="pfRestart" aria-label="' + (restartArmed ? "再点一次确认重来本关" : "重来本关") + '" title="' + (restartArmed ? "再点一次清空本关进度，徽章记录保留" : "重来本关") + '"' + (animating ? " disabled" : "") + ">" + (restartArmed ? "确认重来？再点一次" : (ic("restart", "↺") + " 重来本关")) + "</button>" +
         "</div>" +
         (restartArmed ? '<div class="pf-confirm-tip" id="pfRestartTip"><span>再点一次「确认重来」会清空本关进度（徽章记录保留）</span><button type="button" class="pf-mini-btn" id="pfRestartCancel">取消</button></div>' : "") +
         '<div class="pf-goal-card" id="pfGoal">' +
@@ -14869,7 +14965,7 @@
         '<div class="pf-rulebar" id="pfRules" title="' + esc((level.ruleText || "") + " · " + BASE_RULE) + '">' +
           '<b>10 只 = 1 笼 · 10 笼 = 1 箱</b><span class="pf-rule-new">' + esc(ruleTitle) + "</span>" +
         "</div>" +
-        '<div class="xa-explain-row pf-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
+        '<div class="xa-explain-row pf-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">' + ic("bulb", "🧠") + ' 看原理：满十进一</button></div>' +
         '<div class="pf-card pf-warehouse" id="pfWarehouse">' +
           '<div class="pf-card-head"><b>🏭 仓库</b><span class="pf-stock-total">共 <b>' + wv + "</b> 只</span></div>" +
           '<div class="pf-stock-row">' +
@@ -14938,7 +15034,7 @@
     view.innerHTML =
       '<div class="view pf-view" id="pfRoot">' +
         '<div class="pf-topline">' +
-          '<button type="button" class="pf-back-btn" id="pfSummaryTopBack">← 任务列表</button>' +
+          '<button type="button" class="pf-back-btn" id="pfSummaryTopBack">' + ic("arrowLeft", "←") + ' 任务列表</button>' +
           '<div class="pf-title-mini"><b>' + (s.icon || "📦") + " " + esc(s.levelName) + '</b><span>全部订单发完</span></div>' +
           '<span class="pf-icon-space"></span>' +
         "</div>" +
@@ -14952,7 +15048,7 @@
           '<div class="pf-summary-btns">' +
             (nextOk ? '<button type="button" class="pf-main-btn green" id="pfNextLevel">下一关 ▶</button>' : "") +
             '<button type="button" class="pf-main-btn" id="pfReplay">🔁 重玩本关</button>' +
-            '<button type="button" class="pf-main-btn ghost" id="pfSummaryBack">← 任务列表</button>' +
+            '<button type="button" class="pf-main-btn ghost" id="pfSummaryBack">' + ic("arrowLeft", "←") + ' 任务列表</button>' +
           "</div>" +
         "</div>" +
       "</div>";
@@ -15074,6 +15170,11 @@
   var App = null;
   function setApp(a) { App = a; }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function ri(rnd, lo, hi) { var DD = typeof window !== "undefined" && window.DATA; if (DD && DD.ri) return DD.ri(rnd, lo, hi); if (hi < lo) hi = lo; return lo + Math.floor(rnd() * (hi - lo + 1)); }
   var MINUS = "\u2212";                       // 真减号，不用 ASCII 的 -
@@ -15561,7 +15662,7 @@
         '<div><b>' + esc(L.name) + " · 先读懂</b><span>讲什么事 · 问什么 · 用哪两个数（都不算数）</span></div>" +
         "<u>" + (n ? "✅ 练过 " + n + " 轮" : "没练过") + "</u></button>";
     }).join("");
-    return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">🔎 先读懂（读题三关）</div>' +
+    return '<div class="card"><div class="section-title" style="margin-top:0;text-align:left">' + ic("search", "🔎") + ' 先读懂（读题三关）</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">会算不等于读懂了。这里三步都不用算数：<b>① 这题在讲什么事</b>（变多 / 变少 / 比多少 / 变两次）→ ' +
       '<b>② 题目问的是什么</b> → <b>③ 要用哪两个数</b>（题里故意多放一个用不上的数）。</div>' +
       '<div class="wp-levels">' + rows + "</div></div>";
@@ -15575,14 +15676,14 @@
     var cards = LEVELS.map(function (L) {
       var done = r.done[L.id] ? "✅ 练过 " + r.done[L.id] + " 轮" : "没练过";
       return '<button class="pk-level" data-lv="' + L.id + '">' +
-        '<i>' + (L.id === 1 ? "🌱" : "🌳") + "</i>" +
+        '<i>' + ic(L.id === 1 ? "seedling" : "story", L.id === 1 ? "🌱" : "🌳") + "</i>" +
         '<div><b>' + esc(L.name) + "</b><span>" + TYPES.length + " 类题型，各不相同</span></div>" +
         "<u>" + done + "</u></button>";
     }).join("");
     view.innerHTML =
       '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>📖 故事算术</h2>" +
+          "<h2>" + ic("book", "📖") + " 故事算术</h2>" +
           '<div class="sub">把一句话听成一个算式</div>' +
           '<div class="sub" style="font-size:12px">答对 <b style="color:var(--gold)">' + r.right + "</b> 题 · " +
             "会了 " + masteredCount() + "/" + TYPES.length + " 类" +
@@ -15645,14 +15746,14 @@
         (live.pickedOk
           ? '<div class="pk-msg good">🎉 两步都对了！' + (q.review ? "这道错题也补上了 ✅" : "") + "</div>"
           : '<div class="pk-msg bad">答案是 ' + q.ans + " " + esc(q.unit) + " —— 这一题已经放进错题本，" + "下一轮开头会再问你一次</div>") +
-        '<button class="btn green block" id="stNext">' + (live.i + 1 < live.qs.length ? "下一题 ▶" : "看看结果 ▶") + "</button>" +
+        '<button class="btn green block" id="stNext">' + (live.i + 1 < live.qs.length ? ("下一题 " + ic("play", "▶")) : ("看看结果 " + ic("play", "▶"))) + "</button>" +
       "</div>";
     }
 
     var r = rec();
     /* v172c：首次提交前不显示；答完（done）或任一步首次提交错误后（attempted）显示「看原理」，不剧透未作答题目 */
     var stExplainHtml = (live.step === "done" || live.attempted === true)
-      ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="story" id="stExplain">🧠 看原理</button></div>'
+      ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="story" id="stExplain">' + ic("bulb", "🧠") + ' 看原理</button></div>'
       : "";
     view.innerHTML = '<div class="view">' + head + storyCard(q) + stExplainHtml + body +
       '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
@@ -15782,7 +15883,7 @@
           "会了 " + masteredCount() + "/" + TYPES.length + " 类" +
           (r.wb.length ? " · 错题本还有 " + r.wb.length + " 道" : " · 错题本清空了 🎉") + "</div>" +
         '<div class="pk-award">+' + award + " ⭐</div>" +
-        '<button class="btn green block" id="stAgain">再来一轮 ▶</button>' +
+        '<button class="btn green block" id="stAgain">再来一轮 ' + ic("play", "▶") + '</button>' +
         (window.Express ? window.Express.linkHTML("story") : "") +
         '<button class="btn ghost block" id="stHome" style="margin-top:8px">换一档</button>' +
       "</div></div>";
@@ -21922,6 +22023,11 @@
   function setApp(a) { App = a; }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
 
   /* ---------- 主面板 ---------- */
   function render() {
@@ -21934,22 +22040,22 @@
     view.innerHTML =
       '<div class="view">' +
       '<div class="card">' +
-        '<h2>📖 学习学院</h2>' +
+        '<h2>' + ic("book", "📖") + ' 学习学院</h2>' +
         '<div class="sub">一年级 · 每学会一样，恐龙就变强一点（当前：' + esc(D.stageName(S.getActive().stage)) + '）</div>' +
         '<div class="bar-label"><span>已掌握音节</span><b>' + mastered + ' / ' + total + '</b></div>' +
         '<div class="bar green"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="sub" style="margin-top:6px">👂 听力 <b>' + st.listen.ok + '</b> · 🔢 数学 <b>' + st.math.ok + '</b> · 🈶 识字 <b>' + S.charMasteryCount() + '</b> · 📖 阅读 <b>' + S.readingCount() + '</b> · 今日进步 <b>' + st.today.ok + '</b> 次</div>' +
+        '<div class="sub acad-stats" style="margin-top:6px"><span class="acad-stat">' + ic("ear", "👂") + ' 听力 <b>' + st.listen.ok + '</b></span><span class="acad-stat">' + ic("numbers", "🔢") + ' 数学 <b>' + st.math.ok + '</b></span><span class="acad-stat">' + ic("pencil", "✏") + ' 识字 <b>' + S.charMasteryCount() + '</b></span><span class="acad-stat">' + ic("book", "📖") + ' 阅读 <b>' + S.readingCount() + '</b></span><span class="acad-stat">今日进步 <b>' + st.today.ok + '</b> 次</span></div>' +
       '</div>' +
       '<div class="section-title">今天学什么？</div>' +
       '<div class="academy-grid">' +
-        modeCard("🗣️", "拼读练习", "看拼音大声读", "btnRead") +
-        modeCard("👂", "听力闯关", "听音选拼音", "btnListen") +
-        modeCard("🈶", "识字乐园", "看字认拼音", "btnChar") +
-        modeCard("🔢", "数学乐园", lvl === 1 ? "20 以内加减" : "100 以内加减", "btnMath") +
-        modeCard("⌨️", "拼音输入", "自己拼写并判定", "btnSpell") +
-        modeCard("🎤", "朗读判定", "读出来，AI 听", "btnSpeakCheck") +
+        modeCard("speaker", "拼读练习", "看拼音大声读", "btnRead", "已掌握 " + mastered + "/" + total) +
+        modeCard("ear", "听力闯关", "听音选拼音", "btnListen", "答对 " + st.listen.ok + " 次") +
+        modeCard("character", "识字乐园", "看字认拼音", "btnChar", "已认 " + S.charMasteryCount() + " 字") +
+        modeCard("numbers", "数学乐园", lvl === 1 ? "20 以内加减" : "100 以内加减", "btnMath", (lvl === 1 ? "20 以内" : "100 以内") + " · 答对 " + st.math.ok + " 次") +
+        modeCard("keyboard", "拼音输入", "自己拼写并判定", "btnSpell", "自己拼写") +
+        modeCard("mic", "朗读判定", "读出来，AI 听", "btnSpeakCheck", "读出来听") +
       "</div>" +
-      '<button class="btn purple block" id="btnReadBook" style="margin-top:10px">📖 阅读闯关<br><small style="font-weight:600;opacity:.8">读短文，回答问题，练阅读与思考</small></button>' +
+      '<button class="btn purple block" id="btnReadBook" style="margin-top:10px"><span class="ui-btn-ico">' + ic("book", "📖") + '</span> 阅读闯关<br><small style="font-weight:600;opacity:.8">读短文，回答问题，练阅读与思考</small></button>' +
       '<div id="acadLibSlot"></div>' +
             '</div>';
     view.querySelector("#btnRead").addEventListener("click", readStart);
@@ -21961,8 +22067,9 @@
     view.querySelector("#btnSpeakCheck").addEventListener("click", speakCheckStart);
     mountLibraryCard(view);
   }
-  function modeCard(ico, name, desc, id) {
-    return '<div class="mode-card" id="' + id + '"><div class="mi">' + ico + "</div><b>" + esc(name) + "</b><span>" + esc(desc) + "</span></div>";
+  function modeCard(ico, name, desc, id, meta) {
+    return '<div class="mode-card" id="' + id + '" role="button" tabindex="0"><div class="mi" aria-hidden="true">' + ic(ico, "") + "</div><b>" + esc(name) + "</b><span>" + esc(desc) + "</span>" +
+      (meta ? '<span class="mc-meta">' + esc(meta) + "</span>" : "") + '<span class="mc-go">去练习 ›</span></div>';
   }
 
   /* ---------- 拼读练习 ---------- */
@@ -21985,7 +22092,7 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="readBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="readBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">先自己拼一拼，再大声读出来！</div>' +
         '<div class="syl-big tone' + syl.t + '">' + esc(syl.s) + "</div>" +
@@ -21998,12 +22105,12 @@
         (readQ.streak >= 3 ? '<div class="sub" style="margin-top:8px;color:var(--gold)">🔥 连续读对 ' + readQ.streak + " 个！</div>" : "") +
       "</div>" +
       '<div class="btn-row">' +
-        '<button class="btn blue" id="readSay">🔊 听标准音</button>' +
+        '<button class="btn blue" id="readSay">' + ic("speaker", "🔊") + ' 听标准音</button>' +
         '<button class="btn ghost" id="readNext">换一个</button>' +
       "</div>" +
       '<div class="btn-row" style="margin-top:10px">' +
-        '<button class="btn green" id="readOk">✅ 我读对了！</button>' +
-        '<button class="btn ghost" id="readNo">🙈 还不太会</button>' +
+        '<button class="btn green" id="readOk">' + ic("check", "✅") + ' 我读对了！</button>' +
+        '<button class="btn ghost" id="readNo">' + ic("eye", "🙈") + ' 还不太会</button>' +
       "</div>" +
       '<div class="sub" style="text-align:center;margin-top:12px">读对 +1 ⭐ · 由孩子诚实自评，家长可在旁核对</div>' +
       "</div>";
@@ -22034,7 +22141,7 @@
     });
     view.querySelector("#readNo").addEventListener("click", function () {
       SFX.click();
-      App.toast("没关系，点 🔊 再听一遍，多读几次就会啦！");
+      App.toast("没关系，点「听标准音」再听一遍，多读几次就会啦！");
       Speak.speak(syl.w + "。" + syl.c);
     });
   }
@@ -22051,10 +22158,10 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="lisBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="lisBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (lis.round + 1) + " / 10 题 · 听词语，选拼音</div>" +
-        '<button class="btn blue" id="lisSay" style="font-size:26px;padding:16px 30px">🔊 听一听</button>' +
+        '<button class="btn blue" id="lisSay" style="font-size:22px;padding:14px 26px">' + ic("speaker", "🔊") + ' 听一听</button>' +
         '<div class="sub" style="margin-top:10px">例字提示：<b style="font-size:26px;color:var(--gold)">' + esc(syl.c) + "</b></div>" +
       "</div>" +
       '<div class="opt-grid">' +
@@ -22105,7 +22212,7 @@
       view.innerHTML =
         '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>👂 本轮完成！</h2>" +
+          "<h2>" + ic("ear", "👂") + " 本轮完成！</h2>" +
           '<div class="char-big">' + lis.ok + " / 10</div>" +
           '<div class="sub">听得越认真，耳朵越厉害！</div>' +
           (lis.ok >= 8 ? '<div class="sub" style="color:var(--gold)">🎉 太厉害了，继续加油！</div>' : "") +
@@ -22137,7 +22244,7 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="matBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="matBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (mat.round + 1) + " / 10 题 · " + (st.mathLevel === 1 ? "20 以内" : "100 以内") + "</div>" +
         '<div style="font-size:44px;font-weight:900;letter-spacing:2px;margin:12px 0">' +
@@ -22200,7 +22307,7 @@
       view.innerHTML =
         '<div class="view">' +
         '<div class="card" style="text-align:center">' +
-          "<h2>🔢 本轮完成！</h2>" +
+          "<h2>" + ic("numbers", "🔢") + " 本轮完成！</h2>" +
           '<div class="char-big">' + mat.ok + " / 10</div>" +
           '<div class="sub">每天算一算，头脑更灵活！</div>' +
           (mat.ok >= 8 ? '<div class="sub" style="color:var(--gold)">🎉 数学小达人！</div>' : "") +
@@ -22227,7 +22334,7 @@
       var view = document.getElementById("view");
       view.innerHTML =
         '<div class="view"><div class="card" style="text-align:center">' +
-        "<h2>🈶 识字完成！</h2><div class=\"char-big\">" + chq.ok + " / 10</div>" +
+        "<h2>" + ic("character", "🈶") + " 识字完成！</h2><div class=\"char-big\">" + chq.ok + " / 10</div>" +
         '<div class="sub">认得越多字，读故事就越轻松！</div>' +
         (chq.ok >= 8 ? '<div class="sub" style="color:var(--gold)">🎉 识字小能手！</div>' : "") +
         "</div>" +
@@ -22251,12 +22358,12 @@
     var show = q.kind === "char_word" ? "❓" : q.show;
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="chBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="chBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (chq.round + 1) + " / 10 题 · 识字挑战</div>" +
         '<div class="q-prompt">' + esc(q.prompt) + "</div>" +
         (show === "❓" ? "" : '<div class="char-big">' + esc(show) + "</div>") +
-        (q.speak ? '<button class="btn blue' + (q.kind === "char_listen" ? "" : " sm") + '" id="chSay" style="margin-top:8px">🔊 听一听</button>' + (q.kind === "char_listen" ? '<div class="sub tiny-note">点喇叭听读音，再选是哪个字</div>' : "") : "") +
+        (q.speak ? '<button class="btn blue' + (q.kind === "char_listen" ? "" : " sm") + '" id="chSay" style="margin-top:8px">' + ic("speaker", "🔊") + ' 听一听</button>' + (q.kind === "char_listen" ? '<div class="sub tiny-note">点喇叭听读音，再选是哪个字</div>' : "") : "") +
       "</div>" +
       '<div class="opt-grid">' + q.opts.map(function (o, i) {
         return '<button class="opt big" data-o="' + i + '">' + esc(o.text) + "</button>";
@@ -22318,12 +22425,12 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="rdBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="rdBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">阅读第 ' + (rdq.idx + 1) + " / " + rdq.list.length + " 篇 · " + esc(r.title) + "</div>" +
-        '<div class="passage"><div class="pt">📖 ' + esc(r.title) + ' <span class="pt-hint">· 点一下听</span></div>' + esc(r.text) + "</div>" +
+        '<div class="passage"><div class="pt">' + ic("book", "📖") + ' ' + esc(r.title) + ' <span class="pt-hint">· 点一下听</span></div>' + esc(r.text) + "</div>" +
         '<div class="q-prompt" style="margin-top:6px">' + esc(q.q) + "</div>" +
-        '<button class="btn blue sm" id="rdRead" style="margin-top:6px">🔊 读短文和题目</button>' +
+        '<button class="btn blue sm" id="rdRead" style="margin-top:6px">' + ic("speaker", "🔊") + ' 读短文和题目</button>' +
       "</div>" +
       '<div class="opt-grid">' + q.opts.map(function (o, i) {
         return '<button class="opt" data-o="' + i + '">' + esc(o) + "</button>";
@@ -22385,7 +22492,7 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view"><div class="card" style="text-align:center">' +
-      "<h2>📖 阅读完成！</h2><div class=\"char-big\">" + rdq.ok + "</div>" +
+      "<h2>" + ic("book", "📖") + " 阅读完成！</h2><div class=\"char-big\">" + rdq.ok + "</div>" +
       '<div class="sub">读得越多，越会思考，恐龙也跟着变强了！</div>' +
       '<div class="sub" style="color:var(--good,#7fd6a4)">已读短文：' + S.readingCount() + " 篇</div>" +
       "</div>" +
@@ -22396,7 +22503,7 @@
   }
   function feedbackHTML(ok, explain) {
     return '<div class="feedback ' + (ok ? "ok" : "no") + '">' +
-      (ok ? "✅ 答对啦！" : "💡 再想想～") + (explain ? " " + esc(explain) : "") + "</div>";
+      (ok ? ic("check", "✅") + " 答对啦！" : ic("bulb", "💡") + " 再想想～") + (explain ? " " + esc(explain) : "") + "</div>";
   }
 
   /* ---------- 拼音输入判定：孩子自己拼写，系统判定拼写 + 声调 ---------- */
@@ -22419,7 +22526,7 @@
       var view = document.getElementById("view");
       view.innerHTML =
         '<div class="view"><div class="card" style="text-align:center">' +
-        "<h2>⌨️ 拼音输入完成！</h2><div class=\"char-big\">" + spq.ok + " / 10</div>" +
+        "<h2>" + ic("keyboard", "⌨️") + " 拼音输入完成！</h2><div class=\"char-big\">" + spq.ok + " / 10</div>" +
         '<div class="sub">拼写和声调都练到了，读拼音也会更准！</div></div>' +
         '<button class="btn block" id="spAgain">再来一轮</button>' +
         '<button class="btn ghost block" id="spDone" style="margin-top:10px">回学院</button></div>';
@@ -22432,13 +22539,13 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="spBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="spBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (spq.round + 1) + ' / 10 题 · 拼写挑战</div>' +
         '<div class="word-big" style="font-size:30px;color:var(--txt);letter-spacing:2px">' + esc(syl.w) + "</div>" +
         '<div class="char-big">' + esc(syl.c) + "</div>" +
         '<div class="sub">请为「' + esc(syl.c) + '」输入拼音（可以写声调，如 bà，也可以写数字，如 ba4）</div>' +
-        '<button class="btn blue sm" id="spSay">🔊 听一听</button>' +
+        '<button class="btn blue sm" id="spSay">' + ic("speaker", "🔊") + ' 听一听</button>' +
         '<input id="spInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ' +
           'placeholder="在这里输入拼音…" style="margin-top:10px;text-align:center;font-size:22px;letter-spacing:2px">' +
         '<button class="btn green block" id="spOk" style="margin-top:10px">判定我的拼音</button>' +
@@ -22492,7 +22599,7 @@
       var view = document.getElementById("view");
       view.innerHTML =
         '<div class="view"><div class="card" style="text-align:center">' +
-        "<h2>🎤 朗读判定完成！</h2><div class=\"char-big\">" + skq.ok + " / 8</div>" +
+        "<h2>" + ic("mic", "🎤") + " 朗读判定完成！</h2><div class=\"char-big\">" + skq.ok + " / 8</div>" +
         '<div class="sub">读得越多，口齿越清楚，拼音也会越来越准！</div></div>' +
         '<button class="btn block" id="skAgain">再来一轮</button>' +
         '<button class="btn ghost block" id="skDone" style="margin-top:10px">回学院</button></div>';
@@ -22506,20 +22613,20 @@
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="skBack">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="skBack">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card" style="text-align:center;margin-top:10px">' +
         '<div class="sub">第 ' + (skq.round + 1) + ' / 8 轮 · 朗读判定</div>' +
         '<div class="word-big" style="font-size:30px;color:var(--txt)">' + esc(syl.w) + "</div>" +
         '<div class="char-big">' + esc(syl.c) + "</div>" +
         '<div class="sub">先听标准音，再点麦克风大声读出来</div>' +
-        '<button class="btn blue sm" id="skSay">🔊 听标准音</button>' +
+        '<button class="btn blue sm" id="skSay">' + ic("speaker", "🔊") + ' 听标准音</button>' +
         (supported
-          ? '<button class="btn block" id="skMic" style="margin-top:12px;font-size:18px">🎤 点我后大声读</button>' +
+          ? '<button class="btn block" id="skMic" style="margin-top:12px;font-size:18px">' + ic("mic", "🎤") + ' 点我后大声读</button>' +
             '<div class="sub" id="skStatus" style="margin-top:6px">读完会自动判断（需要麦克风权限/联网）</div>'
           : '<div class="feedback no" style="margin-top:10px">这台设备浏览器不支持语音识别，可用下面的「诚实自评」，或让家长核对。</div>') +
         '<div class="btn-row" style="margin-top:10px">' +
-          '<button class="btn green" id="skSelfOk">✅ 我读对了（家长核对）</button>' +
-          '<button class="btn ghost" id="skSkip">🙈 再练练</button>' +
+          '<button class="btn green" id="skSelfOk">' + ic("check", "✅") + ' 我读对了（家长核对）</button>' +
+          '<button class="btn ghost" id="skSkip">' + ic("eye", "🙈") + ' 再练练</button>' +
         "</div>" +
       "</div></div>";
     view.querySelector("#skBack").addEventListener("click", render);
@@ -22557,7 +22664,7 @@
         skq.busy = true;
         SFX.click();
         var status = view.querySelector("#skStatus");
-        if (status) status.textContent = "🎤 正在听……请大声读「" + syl.w + "」";
+        if (status) status.textContent = "正在听……请大声读「" + syl.w + "」";
         mic.disabled = true;
         window.Speech.listenOnce({ lang: "zh-CN", timeout: 9000 }).then(function (res) {
           if (mic) mic.disabled = false;
@@ -22586,9 +22693,9 @@
     var poems = (D.POEMS || []).length;
     var reads = (D.READINGS || []).length;
     return '<div class="card" style="text-align:center;margin-top:10px">' +
-      '<div style="font-size:34px">🏛️</div><h3>图书馆 · 古诗与阅读</h3>' +
+      '<div class="acad-lib-ico" aria-hidden="true">' + ic("library", "🏛️") + '</div><h3>图书馆 · 古诗与阅读</h3>' +
       '<div class="sub">' + poems + ' 首古诗 · ' + reads + ' 篇阅读 · 按年级开放，读对得星</div>' +
-      '<button class="btn purple block" id="toLibrary" style="margin-top:8px">进入图书馆</button>' +
+      '<button class="btn purple block" id="toLibrary" style="margin-top:8px">' + ic("arrowRight", "") + ' 进入图书馆</button>' +
       "</div>";
   }
   function mountLibraryCard(view) {
@@ -22618,6 +22725,11 @@
   function setApp(a) { App = a; }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（诗 motif/年级/已读 chip 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
 
   function render() {
     try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
@@ -22629,27 +22741,28 @@
     var view = document.getElementById("view");
     var html =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="libBack" style="margin-bottom:8px">← 返回学院</button>' +
+      '<button class="btn ghost sm" id="libBack" style="margin-bottom:8px">' + ic("arrowLeft", "←") + ' 返回学院</button>' +
       '<div class="card">' +
-        "<h2>🏛️ 图书馆</h2>" +
+        "<h2>" + ic("library", "🏛️") + " 图书馆</h2>" +
         '<div class="sub">当前难度：<b style="color:var(--gold)">' + grade + " 年级" + (allowAdv ? "（允许超前）" : "") + "</b> · 可读古诗 <b>" + visible.length + " / " + D.POEMS.length + "</b> 首 · 读对只记成长，不产星</div>" +
         '<div class="bar green"><i style="width:' + Math.round(visible.length / D.POEMS.length * 100) + '%"></i></div>' +
         '<div class="sub" style="font-size:12px;margin-top:4px">年级越高，会解锁更多古诗；家长可在家长面板调整年级</div>' +
       "</div>" +
-      '<div class="section-title">📖 阅读闯关（练阅读与思考）</div>' +
+      '<div class="section-title">' + ic("book", "📖") + ' 阅读闯关（练阅读与思考）</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="sub" style="margin-bottom:8px">读一篇短文，回答理解题。已读 <b style="color:var(--gold)">' + S.readingCount() + " / " + (D.READINGS || []).length + "</b> 篇" +
-        '<button class="btn purple sm" id="btnReadMode" style="display:block;margin-top:8px">开始阅读闯关</button>' +
+        '<button class="btn ghost sm lib-read-btn" id="btnReadMode" style="display:block;margin-top:8px">' + ic("play", "▶") + ' 开始阅读闯关</button>' +
       "</div>" +
       '<div class="section-title">古诗（当前可读 ' + visible.length + ' 首）</div>';
     visible.forEach(function (p) {
       var isDone = !!st.poems[p.id];
       html +=
-        '<div class="list-item" data-poem="' + p.id + '">' +
-          '<span style="font-size:30px">' + p.motif + "</span>" +
+        '<div class="list-item lib-item" data-poem="' + p.id + '">' +
+          '<span class="lib-motif" aria-hidden="true">' + p.motif + "</span>" +
           '<div class="info"><div class="name">' + esc(p.title) + "</div>" +
-          '<div class="desc">' + esc(p.dynasty) + " · " + esc(p.author) + " · " + (p.g || 2) + "年级" + (isDone ? " · ✅ 已读" : "") + "</div></div>" +
-          '<span style="color:var(--gold);font-weight:800">' + (isDone ? "★5" : "▶") + "</span>" +
+          '<div class="desc">' + esc(p.dynasty) + " · " + esc(p.author) + "</div>" +
+          '<div class="lib-chips"><span class="chip lib-chip">' + (p.g || 2) + '年级</span><span class="chip lib-chip' + (isDone ? " ok" : "") + '">' + (isDone ? "已读" : "未读") + "</span></div></div>" +
+          '<span class="lib-go' + (isDone ? " done" : "") + '">' + (isDone ? ic("check", "✓") + " 已读" : ic("play", "▶") + " 去读") + "</span>" +
         "</div>";
     });
     view.innerHTML = html + "</div>";
@@ -22686,22 +22799,22 @@
     }).join("");
     view.innerHTML =
       '<div class="view">' +
-      '<button class="btn ghost sm" id="poemBack">← 返回图书馆</button>' +
+      '<button class="btn ghost sm" id="poemBack">' + ic("arrowLeft", "←") + ' 返回图书馆</button>' +
       '<div class="card poem-card" id="poemCard" style="margin-top:10px;text-align:center">' +
         '<div class="poem-motif" aria-hidden="true">' + p.motif + "</div>" +
         '<h2 class="poem-title">' + esc(p.title) + "</h2>" +
         '<div class="poem-author">' + esc(p.dynasty) + " · " + esc(p.author) + (earned ? ' · <span class="poem-earned">已得 ★' + earned + "</span>" : "") + "</div>" +
         '<div class="poem-lines">' + linesHtml + "</div>" +
       "</div>" +
-      '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="library" id="poemExplain">🧠 看原理</button></div>' +
+      '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="library" id="poemExplain">' + ic("bulb", "🧠") + ' 看原理</button></div>' +
       '<div class="btn-row">' +
-        '<button class="btn blue" id="poemSay">🔊 朗读整首</button>' +
-        '<button class="btn ghost" id="poemStop">⏹ 停止</button>' +
+        '<button class="btn blue" id="poemSay">' + ic("speaker", "🔊") + ' 朗读整首</button>' +
+        '<button class="btn ghost" id="poemStop">' + ic("stop", "⏹") + ' 停止</button>' +
       "</div>" +
       (earned
-        ? '<div class="sub" style="text-align:center;margin-top:12px;color:var(--green)">✅ 这首已经读过了，真棒！</div>'
-        : '<button class="btn green block" id="poemOk" style="margin-top:12px">✅ 我读对了</button>' +
-          '<div class="sub" style="text-align:center;margin-top:8px">先听 🔊，再跟读一遍，由孩子诚实自评</div>') +
+        ? '<div class="sub lib-done-line" style="text-align:center;margin-top:12px;color:var(--green)">' + ic("check", "✅") + ' 这首已经读过了，真棒！</div>'
+        : '<button class="btn green block" id="poemOk" style="margin-top:12px">' + ic("check", "✅") + ' 我读对了</button>' +
+          '<div class="sub" style="text-align:center;margin-top:8px">先听 ' + ic("speaker", "🔊") + '，再跟读一遍，由孩子诚实自评</div>') +
       "</div>";
     view.querySelector("#poemBack").addEventListener("click", function () { Speak.stop(); render(); });
     var poemEx = view.querySelector("#poemExplain");
@@ -30608,6 +30721,11 @@
   function setApp(a) { App = a; }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
 
   function render() {
     if (!unlocked) { gate(); return; }
@@ -30617,7 +30735,7 @@
     view.innerHTML =
       '<div class="view">' +
       '<div class="card">' +
-        "<h2>🛡️ 家长面板</h2>" +
+        "<h2>" + ic("lock", "🛡️") + " 家长面板</h2>" +
         '<div class="sub">这里可以调整孩子的进度与账号设置（默认 PIN：0000）</div>' +
       "</div>" +
       '<div class="card">' +
@@ -30633,7 +30751,7 @@
         "</div>" +
       "</div>" +
       '<div class="card">' +
-        '<div class="section-title" style="margin-top:0">🎓 学习难度（小学年级）</div>' +
+        '<div class="section-title" style="margin-top:0">' + ic("book", "🎓") + ' 学习难度（小学年级）</div>' +
         '<div class="sub" style="text-align:left">按孩子实际阅读水平选年级；题目会覆盖拼音、识字、数学、古诗、阅读理解。</div>' +
         '<label class="f">当前年级</label>' +
         '<select id="fGrade">' +
@@ -30648,8 +30766,9 @@
       "</div>" +
       customCard() +
       progressCard() +
+      ecoLifeCard() +
       '<div class="card">' +
-        '<div class="section-title" style="margin-top:0">📊 学习统计</div>' +
+        '<div class="section-title" style="margin-top:0">' + ic("chart", "📊") + ' 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
           statCell("已掌握汉字", S.charMasteryCount() + " 字") +
           statCell("读过的古诗", S.poemCount() + " 首") +
@@ -30721,7 +30840,7 @@
         renderEngineInfo() +
       "</div>" +
       '<div class="card" style="border-color:#6b5320">' +
-        '<div class="section-title" style="margin-top:0">🧪 调试模式（给家长测试用）</div>' +
+        '<div class="section-title" style="margin-top:0">' + ic("bulb", "🧪") + ' 调试模式（给家长测试用）</div>' +
         '<div class="sub" style="text-align:left">开启「无敌模式」会一次性解锁：<b>全部 ' + D.SPECIES_LIST.length + ' 只恐龙图鉴</b>、<b>全部恐龙满级（究极进化体）</b>、<b>全部装备装扮</b>、全部古诗/识字/阅读、星星充足。仅用于测试体验，不影响正常游玩。</div>' +
         '<div class="settings-row" style="margin-top:8px"><div><div class="sl">无敌模式</div><div class="sd">' + (st.godMode ? "已开启（全图鉴/满级/全装扮）" : "未开启") + '</div></div>' +
           '<button class="btn ' + (st.godMode ? "ghost" : "green") + ' sm" id="btnGodMode">' + (st.godMode ? "关闭调试标记" : "开启无敌模式") + "</button></div>" +
@@ -30730,12 +30849,12 @@
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">数据</div>' +
         '<div class="btn-row">' +
-          '<button class="btn blue sm" id="btnExport">📤 导出存档</button>' +
-          '<button class="btn ghost sm" id="btnImport">📥 导入存档</button>' +
+          '<button class="btn blue sm" id="btnExport">' + ic("download", "📤") + ' 导出存档</button>' +
+          '<button class="btn ghost sm" id="btnImport">' + ic("upload", "📥") + ' 导入存档</button>' +
         "</div>" +
         '<div class="btn-row" style="margin-top:10px">' +
-          '<button class="btn red sm" id="btnReset">🗑️ 清空重开</button>' +
-          '<button class="btn ghost sm" id="btnPin">🔑 修改 PIN</button>' +
+          '<button class="btn red sm" id="btnReset">' + ic("restart", "🗑️") + ' 清空重开</button>' +
+          '<button class="btn ghost sm" id="btnPin">' + ic("lock", "🔑") + ' 修改 PIN</button>' +
         "</div>" +
       "</div>" +
       "</div>";
@@ -30845,7 +30964,7 @@
         esc(t[1]) + (off ? " · 已隐藏" : "") + "</button>";
     }).join("");
     return '<div class="card">' +
-      '<div class="section-title" style="margin-top:0">🎛️ 自定义（家长说了算）</div>' +
+      '<div class="section-title" style="margin-top:0">' + ic("layers", "🎛️") + ' 自定义（家长说了算）</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
       '<div class="pn-chips">' + chips + "</div>" +
       '<label class="f">⭐ 奖励倍率（星星/经验）</label>' +
@@ -30979,9 +31098,20 @@
     if (window.SandboxCore) {
       var Cobs = window.SandboxCore, sbO = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null, obsSm = null;
       if (sbO && Cobs) { try { if (typeof Cobs.observationSummary === "function") obsSm = Cobs.observationSummary(sbO); } catch (eObs) {} }
-      var obsTotal = 6, obsDone = 0, obsRec = 0, obsRecent = "";
+      var obsTotal = 39, obsDone = 0, obsRec = 0, obsRecent = "";
+      var obsRegLine = "";
+      if (sbO && obsSm && obsSm.byRegion && Cobs) {
+        try {
+          var zidO = typeof Cobs.zoneOf === "function" ? Cobs.zoneOf(Number(sbO.px) || 0, Number(sbO.pz) || 0) : "";
+          var zrO = obsSm.byRegion[zidO];
+          if (zrO) {
+            var rgO = (Cobs.REGIONS && Cobs.REGIONS[zidO]) || {};
+            obsRegLine = " · 当前区 " + (rgO.name || zidO) + " " + (zrO.done || 0) + "/" + (zrO.total || 0);
+          }
+        } catch (eZr) {}
+      }
       if (obsSm && typeof obsSm === "object") {
-        obsTotal = obsSm.total != null ? Number(obsSm.total) : (Array.isArray(obsSm.tasks) ? obsSm.tasks.length : 6);
+        obsTotal = obsSm.total != null ? Number(obsSm.total) : (Array.isArray(obsSm.tasks) ? obsSm.tasks.length : 39);
         if (obsSm.done != null && typeof obsSm.done === "number") obsDone = Number(obsSm.done);
         else if (obsSm.doneCount != null) obsDone = Number(obsSm.doneCount);
         else if (obsSm.completed != null) obsDone = Number(obsSm.completed);
@@ -31001,7 +31131,7 @@
       }
       if (!obsRecent) Object.keys(obsMap).forEach(function (k) { if (obsMap[k] && obsMap[k].note) obsRecent = String(obsMap[k].note); });
       rows += '<div class="settings-row"><div><div class="sl">🌿 生态观察</div><div class="sd">完成 ' +
-        Math.min(obsDone, obsTotal) + "/" + obsTotal + " · 发现记录 " + obsRec +
+        Math.min(obsDone, obsTotal) + "/" + obsTotal + obsRegLine + " · 发现记录 " + obsRec +
         (obsRecent ? " · 最近发现：" + esc(String(obsRecent).slice(0, 36)) : "") + "</div></div></div>";
     }
     if (!rows) return "";
@@ -31009,6 +31139,82 @@
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
       rows + "</div>";
+  }
+
+  /* v176：家长面板 · 真实生态统计（观察 39 / 野龙 / 今日捕猎出生 / 遗骸 / 近期事件） */
+  function ecoLifeCard() {
+    var st = S.state || {};
+    var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+    var C = window.SandboxCore;
+    var D = window.DATA || {};
+    var obsDone = 0, obsTotal = 39, obsRec = 0, obsReg = "", curRegName = "森林";
+    var counts = null, today = {}, remainsN = 0, evs = [];
+    var EVTYPE = { hunt: "🦖 捕猎", birth: "🐣 出生", death: "🦴 自然循环", injury: "🩹 受伤", recover: "💚 恢复", competition: "🦖 同类竞争", mature: "🌱 幼崽长大", flee: "🏃 逃跑", defend: "🛡️ 护幼", migrate_start: "🚶 出发迁徙", migrate_arrive: "🚶 到达新区域" };
+    if (sb && C) {
+      try {
+        if (typeof C.ensureEco === "function") C.ensureEco(sb, Date.now());
+        if (typeof C.applyOfflineEco === "function") C.applyOfflineEco(sb, Date.now());
+      } catch (e0) {}
+      try {
+        var ob = typeof C.observationSummary === "function" ? C.observationSummary(sb) : null;
+        if (ob) {
+          obsTotal = Number(ob.total) || 39;
+          obsDone = Number(ob.done != null ? ob.done : (ob.doneCount != null ? ob.doneCount : ob.completed || 0)) || 0;
+          var om = (sb.seen && sb.seen.observations && typeof sb.seen.observations === "object") ? sb.seen.observations : {};
+          obsRec = Object.keys(om).length;
+          var zid = "";
+          try { if (typeof C.zoneOf === "function") zid = C.zoneOf(Number(sb.px) || 0, Number(sb.pz) || 0) || ""; } catch (eZ) {}
+          var rg = (C.REGIONS && C.REGIONS[zid]) || {};
+          curRegName = (rg.icon ? rg.icon + " " : "") + (rg.name || zid || "森林");
+          var zs = (ob.byRegion && typeof ob.byRegion === "object") ? ob.byRegion[zid] : null;
+          if (!zs && Array.isArray(ob.items)) {
+            var ztot = 0, zdn = 0;
+            ob.items.forEach(function (it) { if (it && it.region === zid) { ztot++; if (it.done) zdn++; } });
+            zs = { done: zdn, total: ztot };
+          }
+          if (zs) obsReg = "当前区 " + curRegName + " " + (Number(zs.done) || 0) + "/" + (Number(zs.total) || 0);
+        }
+      } catch (e1) {}
+      try {
+        var es = typeof C.ecoSummary === "function" ? C.ecoSummary(sb, Date.now()) : null;
+        if (es) {
+          counts = es.counts || {};
+          today = es.dayCounters || es.today || {};
+          remainsN = Array.isArray(es.remains) ? es.remains.length : 0;
+          evs = Array.isArray(es.events) ? es.events : [];
+        }
+      } catch (e2) {}
+    }
+    var wildsN = counts ? (Number(counts.wilds) || 0) : 0;
+    var gentleN = counts ? (Number(counts.gentle) || 0) : 0;
+    var predN = counts ? (Number(counts.predators) || 0) : 0;
+    var juvN = counts ? (Number(counts.juveniles) || 0) : 0;
+    var hurtN = counts ? ((Number(counts.injured) || 0) + (Number(counts.critical) || 0)) : 0;
+    var eventsHtml = "";
+    if (evs.length) {
+      eventsHtml = '<div class="parent-eco-events" id="parentEcoEvents">' + evs.slice(-3).reverse().map(function (ev) {
+        var tp = ev && ev.type ? String(ev.type) : "";
+        var label = EVTYPE[tp] || "✨ 生态变化";
+        var dayTxt = (ev && ev.day != null) ? ("第 " + (Number(ev.day) + 1) + " 日") : "";
+        return '<div class="pe-row" data-eco-event="' + esc(tp) + '">' + esc(label) + (dayTxt ? " · " + esc(dayTxt) : "") + "</div>";
+      }).join("") + "</div>";
+    } else {
+      eventsHtml = '<div class="parent-eco-events" id="parentEcoEvents"><div class="pe-row">还没有生态事件记录，进入大世界走走吧。</div></div>';
+    }
+    return '<div class="card" id="parentEcoCard">' +
+      '<div class="section-title" style="margin-top:0">' + ic("seedling", "🌿") + ' 生态世界（真实统计）</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">观察完成 ' + Math.min(obsDone, obsTotal) + "/" + obsTotal + (obsReg ? "（" + esc(obsReg) + "）" : "") + " · 发现记录 " + obsRec + " 条；不刷星、不夸大。</div>" +
+      '<div class="parent-eco-kpis">' +
+        '<div class="parent-eco-kpi" data-parent-eco="observation"><b>' + Math.min(obsDone, obsTotal) + "/" + obsTotal + '</b>观察任务' + (obsReg ? " · " + esc(obsReg) : "") + "</div>" +
+        '<div class="parent-eco-kpi" data-parent-eco="wilds"><b>' + wildsN + '</b>现有野龙 · 草食 ' + gentleN + " / 凶龙 " + predN + "</div>" +
+        '<div class="parent-eco-kpi" data-parent-eco="juveniles"><b>' + juvN + '</b>幼崽 · 受伤休息 ' + hurtN + " 只</div>" +
+        '<div class="parent-eco-kpi" data-parent-eco="today"><b>' + (Number(today.hunts) || 0) + " / " + (Number(today.births) || 0) + '</b>今日捕猎 / 出生</div>' +
+        '<div class="parent-eco-kpi" data-parent-eco="compete"><b>' + (Number(today.competitions) || 0) + " / " + (Number(today.injuries) || 0) + '</b>今日竞争 / 受伤</div>' +
+        '<div class="parent-eco-kpi" data-parent-eco="remains"><b>' + remainsN + '</b>现有遗骸（回归自然）</div>' +
+      "</div>" +
+      eventsHtml +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：捕猎、竞争、繁殖、伤病与遗骸来自生态世界实时状态；幼崽会成长，死亡后留下遗骸慢慢回归自然，不血腥、不发星。</div>' +
+    "</div>";
   }
 
   function statCell(label, value) {
@@ -31034,7 +31240,7 @@
     view.innerHTML =
       '<div class="view">' +
       '<div class="card" style="text-align:center">' +
-        "<h2>🛡️ 家长入口</h2>" +
+        "<h2>" + ic("lock", "🛡️") + " 家长入口</h2>" +
         '<div class="sub">请输入 4 位数字 PIN（默认 0000）</div>' +
         '<input type="password" id="pinInput" inputmode="numeric" maxlength="4" style="text-align:center;font-size:26px;letter-spacing:12px">' +
         '<button class="btn block" id="pinOk" style="margin-top:12px">进入</button>' +
@@ -33036,21 +33242,50 @@
       if (w.id && tamedIdSet[w.id]) return;
       var sp = D.SPECIES[w.speciesId];
       var wx = fin(w.x) ? w.x : 0, wz = fin(w.z) ? w.z : 0;
+      var wDanger = typeof w.danger === "boolean" ? w.danger : isCarnivoreSpecies(w.speciesId);
       var out = {
         id: typeof w.id === "string" && w.id ? w.id : "wild_" + Math.random(),
         speciesId: w.speciesId, name: w.name || sp.name, plan: w.plan || sp.plan,
         tier: int(w.tier, sp.tier || 1, 1), x: wx, z: wz,
         homeX: fin(w.homeX) ? w.homeX : wx, homeZ: fin(w.homeZ) ? w.homeZ : wz,
         tameGot: int(w.tameGot, 0, 0),
-        danger: typeof w.danger === "boolean" ? w.danger : isCarnivoreSpecies(w.speciesId),
+        danger: wDanger,
         scaredUntil: fin(w.scaredUntil) ? w.scaredUntil : 0,
         warnUntil: fin(w.warnUntil) ? w.warnUntil : 0,
         chaseStart: fin(w.chaseStart) ? w.chaseStart : 0,
         calmUntil: fin(w.calmUntil) ? w.calmUntil : 0,
         holdUntil: fin(w.holdUntil) ? w.holdUntil : 0,
         herdId: (typeof w.herdId === "string" && w.herdId) ? w.herdId : null,
-        leader: !!w.leader, juvenile: !!w.juvenile
+        leader: !!w.leader, juvenile: !!w.juvenile,
+        /* v176 活生态字段（白名单保留；缺省由 ecoDeriveWildLife 补齐） */
+        role: (w.role === "predator" || w.role === "herbivore") ? w.role : (wDanger ? "predator" : "herbivore"),
+        ageDays: (fin(w.ageDays) && w.ageDays >= 0) ? w.ageDays : undefined,
+        ageStage: typeof w.ageStage === "string" ? w.ageStage : "",
+        health: fin(w.health) ? w.health : undefined,
+        condition: typeof w.condition === "string" ? w.condition : "",
+        injuryReason: typeof w.injuryReason === "string" ? w.injuryReason : "",
+        injuredAtMs: fin(w.injuredAtMs) ? w.injuredAtMs : 0,
+        recoverAtMs: fin(w.recoverAtMs) ? w.recoverAtMs : 0,
+        hunger: fin(w.hunger) ? w.hunger : undefined,
+        stamina: fin(w.stamina) ? w.stamina : undefined,
+        huntState: typeof w.huntState === "string" ? w.huntState : "idle",
+        nextHuntAtMs: fin(w.nextHuntAtMs) ? w.nextHuntAtMs : undefined,
+        lastHuntMs: fin(w.lastHuntMs) ? w.lastHuntMs : 0,
+        feedUntilMs: fin(w.feedUntilMs) ? w.feedUntilMs : 0,
+        huntsToday: fin(w.huntsToday) ? w.huntsToday : 0,
+        huntDay: fin(w.huntDay) ? w.huntDay : undefined,
+        attemptsToday: fin(w.attemptsToday) ? w.attemptsToday : 0,
+        territoryX: fin(w.territoryX) ? w.territoryX : undefined,
+        territoryZ: fin(w.territoryZ) ? w.territoryZ : undefined,
+        territoryR: fin(w.territoryR) ? w.territoryR : undefined,
+        generation: fin(w.generation) ? w.generation : undefined,
+        bornAtMs: fin(w.bornAtMs) ? w.bornAtMs : undefined,
+        parentId: typeof w.parentId === "string" ? w.parentId : "",
+        customName: typeof w.customName === "string" ? w.customName.slice(0, 24) : "",
+        favorite: !!w.favorite, tracked: !!w.tracked,
+        lod: w.lod === "near" ? "near" : "far"
       };
+      ecoDeriveWildLife(state, out);
       // 原地复用对象（保持外部持有的 wild 引用有效；tickCrisis 每帧不会分配新对象）
       for (var k in out) if (Object.prototype.hasOwnProperty.call(out, k)) w[k] = out[k];
       keptWilds.push(w);
@@ -33262,7 +33497,9 @@
     }
     if (!oldWorldOk || !Array.isArray(old.wilds)) st.wilds = genWilds(sd);
     st.worldV = oldWorldOk ? (fin(old.worldV) ? old.worldV : 2) : 3;
-    return normalizeState(st);
+    normalizeState(st);
+    assignEcoLod(st);
+    return st;
   }
 
   /* ---------- 采集 ---------- */
@@ -34795,6 +35032,223 @@
     { lake: 12, grove: 11, forest: 10, badlands: 5, highland: 4, peak: 2, obsidian_volcano: -2, snow_peak: -8, star_archipelago: 6 }
   ];
 
+  /* ---------- v176：活生态二期（捕食/竞争/繁殖/伤病死亡/避敌护幼/LOD） ---------- */
+  var ECO_LIFE_V = 2;
+  var ECO_MATURE_DAYS = 6;
+  var ECO_BABY_DAYS = 0.8;
+  var ECO_HERD_MAX = 6;
+  var ECO_MAX_WILDS = 60;
+  var ECO_MAX_GENTLE = 48;
+  var ECO_MAX_PREDATORS = 10;
+  var ECO_REGION_CAP = 12;
+  var ECO_REGION_MIN_GENTLE = 2;
+  var ECO_MIN_GENTLE_TOTAL = 12;
+  var ECO_DAY_MAX_BIRTHS = 3;
+  var ECO_HUNTS_PER_DAY = 2;
+  var ECO_HERD_BREED_COOLDOWN_MS = 2 * GAME_DAY_MS;
+  var ECO_PREDATOR_BREED_COOLDOWN_MS = 4 * GAME_DAY_MS;
+  var ECO_HUNT_RANGE = 85;
+  var ECO_THREAT_RADIUS = 38;
+  var ECO_THREAT_CLEAR_RADIUS = 46;
+  var ECO_DEFEND_MIN_DIST = 12;
+  var ECO_COMPETE_RADIUS = 70;
+  var ECO_COMPETE_EVERY_MS = Math.round(0.45 * GAME_DAY_MS);
+  var ECO_DAY_MAX_COMPETITIONS = 2;
+  var ECO_REMAIN_TTL_MS = Math.round(1.5 * GAME_DAY_MS);
+  var ECO_MAX_REMAINS = 12;
+  var ECO_MAX_EVENTS = 18;
+  var ECO_LOD_NEAR_RADIUS = 60;
+  var ECO_LOD_NEAR_MAX = 30;
+  var ECO_LIMITS = {
+    maxWilds: ECO_MAX_WILDS, maxGentle: ECO_MAX_GENTLE, maxPredators: ECO_MAX_PREDATORS,
+    regionCap: ECO_REGION_CAP, regionMinGentle: ECO_REGION_MIN_GENTLE, minGentleTotal: ECO_MIN_GENTLE_TOTAL,
+    dayMaxBirths: ECO_DAY_MAX_BIRTHS, huntsPerDay: ECO_HUNTS_PER_DAY, herdMax: ECO_HERD_MAX,
+    matureDays: ECO_MATURE_DAYS, huntRange: ECO_HUNT_RANGE, threatRadius: ECO_THREAT_RADIUS,
+    competeRadius: ECO_COMPETE_RADIUS, maxRemains: ECO_MAX_REMAINS, lodNearRadius: ECO_LOD_NEAR_RADIUS, lodNearMax: ECO_LOD_NEAR_MAX
+  };
+
+  function ecoNowMs(state) { return (state && state.eco && fin(state.eco.timeMs)) ? state.eco.timeMs : 0; }
+  function wildAgeStage(days) { return days < ECO_BABY_DAYS ? "baby" : (days < ECO_MATURE_DAYS ? "juvenile" : "adult"); }
+  function wildConditionFor(hp) { return hp >= 65 ? "healthy" : (hp >= 30 ? "injured" : "critical"); }
+  function isEcoJuvenile(w) {
+    if (!w || typeof w !== "object") return false;
+    if (fin(w.ageDays)) return w.ageDays < ECO_MATURE_DAYS;
+    return !!w.juvenile;
+  }
+  function ecoFreshDayCounters(day) {
+    return { day: fin(day) ? day : 0, hunts: 0, huntAttempts: 0, births: 0, deaths: 0, competitions: 0, injuries: 0 };
+  }
+  function ecoRngFor(state, tag) {
+    var eco = (state && state.eco) ? state.eco : {};
+    var nowMs = fin(eco.timeMs) ? eco.timeMs : 0;
+    var day = fin(eco.day) ? eco.day : Math.floor(nowMs / GAME_DAY_MS);
+    var bucket = Math.floor(nowMs / 500);
+    return mulberry32(ecoStrHash(String(state.seed) + "|" + tag + "|" + day + "|" + bucket) || 1);
+  }
+  function ecoDeriveWildLife(state, w) {
+    if (!w || typeof w !== "object") return w;
+    var h = ecoStrHash(String(state && state.seed != null ? state.seed : 0) + "|" + String(w.id || "") + "|life");
+    if (!fin(w.ageDays) || w.ageDays < 0) {
+      if (w.juvenile) w.ageDays = round2(2.4 + (h % 15) / 10);
+      else w.ageDays = round2(10 + (h % 180) / 10);
+    }
+    w.ageDays = Math.max(0, w.ageDays);
+    w.ageStage = wildAgeStage(w.ageDays);
+    w.juvenile = w.ageStage !== "adult";
+    if (!fin(w.health) || w.health < 0) w.health = 100;
+    w.health = clamp(w.health, 0, 100);
+    w.condition = wildConditionFor(w.health);
+    if (typeof w.injuryReason !== "string") w.injuryReason = "";
+    if (w.condition === "healthy") w.injuryReason = "";
+    if (!fin(w.injuredAtMs) || w.injuredAtMs < 0) w.injuredAtMs = 0;
+    if (!fin(w.recoverAtMs) || w.recoverAtMs < 0) w.recoverAtMs = 0;
+    if (w.condition !== "healthy" && !(w.injuredAtMs > 0)) w.injuredAtMs = ecoNowMs(state);
+    if (w.condition !== "healthy" && !(w.recoverAtMs > 0)) w.recoverAtMs = ecoNowMs(state) + Math.round((0.25 + Math.max(0, 65 - w.health) / 28) * GAME_DAY_MS);
+    if (!fin(w.hunger)) w.hunger = w.danger ? round1(30 + (h % 21)) : 35;
+    w.hunger = clamp(w.hunger, 0, 100);
+    if (!fin(w.stamina)) w.stamina = round1(68 + (h % 33));
+    w.stamina = clamp(w.stamina, 0, 100);
+    if (typeof w.huntState !== "string" || !w.huntState) w.huntState = "idle";
+    if (!fin(w.nextHuntAtMs) || w.nextHuntAtMs < 0) w.nextHuntAtMs = Math.round((0.25 + (h % 25) / 100) * GAME_DAY_MS);
+    if (!fin(w.lastHuntMs)) w.lastHuntMs = 0;
+    if (!fin(w.feedUntilMs)) w.feedUntilMs = 0;
+    if (!fin(w.huntsToday)) w.huntsToday = 0;
+    if (!fin(w.attemptsToday)) w.attemptsToday = 0;
+    var ecoDay = (state && state.eco && fin(state.eco.day)) ? state.eco.day : 0;
+    if (!fin(w.huntDay)) w.huntDay = ecoDay;
+    if (!fin(w.territoryX)) w.territoryX = fin(w.homeX) ? w.homeX : (fin(w.x) ? w.x : 0);
+    if (!fin(w.territoryZ)) w.territoryZ = fin(w.homeZ) ? w.homeZ : (fin(w.z) ? w.z : 0);
+    if (!fin(w.territoryR) || w.territoryR <= 0) w.territoryR = w.danger ? 34 : 20;
+    if (!fin(w.generation) || w.generation < 1) w.generation = 1;
+    if (!fin(w.bornAtMs) || w.bornAtMs < 0) w.bornAtMs = 0;
+    if (typeof w.parentId !== "string") w.parentId = "";
+    if (typeof w.customName !== "string") w.customName = "";
+    w.favorite = !!w.favorite;
+    w.tracked = !!w.tracked;
+    if (typeof w.role !== "string") w.role = w.danger ? "predator" : "herbivore";
+    if (w.lod === "near") w.lod = "near"; else if (w.lod === "far") w.lod = "far"; else w.lod = "far";
+    return w;
+  }
+  function ecoEnsureWildFields(state) {
+    if (!state || !Array.isArray(state.wilds)) return;
+    state.wilds.forEach(function (w) { if (w && typeof w === "object") ecoDeriveWildLife(state, w); });
+  }
+  function ecoWildInitAge(w, idx) {
+    if (!w) return;
+    w.ageDays = round2(2.4 + idx * 0.45 + ((ecoStrHash(String(w.id || idx)) % 5) / 10));
+    w.ageStage = wildAgeStage(w.ageDays);
+    w.juvenile = w.ageStage !== "adult";
+  }
+  function assignEcoLod(state) {
+    if (!state || !Array.isArray(state.wilds)) return;
+    var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
+    var arr = state.wilds.map(function (w, idx) {
+      return { w: w, idx: idx, d: Math.hypot((fin(w.x) ? w.x : 0) - px, (fin(w.z) ? w.z : 0) - pz) };
+    });
+    arr.sort(function (a, b) { return a.d !== b.d ? a.d - b.d : (a.idx - b.idx); });
+    var nearN = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var w = arr[i].w;
+      if (!w) continue;
+      if (arr[i].d <= ECO_LOD_NEAR_RADIUS && nearN < ECO_LOD_NEAR_MAX) { w.lod = "near"; nearN++; }
+      else w.lod = "far";
+    }
+  }
+  function ecoNextWildId(state) {
+    var eco = state && state.eco ? state.eco : {};
+    var used = {};
+    (state && state.wilds || []).forEach(function (w) { if (w && w.id) used[w.id] = 1; });
+    (state && state.tamed || []).forEach(function (t) { if (t && t.id) used[t.id] = 1; });
+    var seq = fin(eco.seq) ? Math.floor(eco.seq) : 0;
+    Object.keys(used).forEach(function (id) {
+      var m = /^wild_(\d+)$/.exec(id);
+      if (m) seq = Math.max(seq, parseInt(m[1], 10));
+    });
+    if (seq < 26) seq = 26;
+    var n = seq + 1;
+    while (used["wild_" + n]) n++;
+    eco.seq = n;
+    return "wild_" + n;
+  }
+  function ecoSyncSeq(state) {
+    var eco = state && state.eco ? state.eco : null;
+    if (!eco) return 0;
+    var seq = fin(eco.seq) ? Math.max(0, Math.floor(eco.seq)) : 0;
+    (state.wilds || []).forEach(function (w) {
+      var m = /^wild_(\d+)$/.exec((w && w.id) || "");
+      if (m) seq = Math.max(seq, parseInt(m[1], 10));
+    });
+    (state.tamed || []).forEach(function (t) {
+      var m = /^wild_(\d+)$/.exec((t && t.id) || "");
+      if (m) seq = Math.max(seq, parseInt(m[1], 10));
+    });
+    if (seq < 26) seq = 26;
+    eco.seq = seq;
+    return seq;
+  }
+  function createEcoWild(state, spec) {
+    spec = spec || {};
+    var sid = spec.speciesId || "tuojiang";
+    var sp = (D.SPECIES || {})[sid] || {};
+    var danger = spec.danger === true;
+    var nowMs = ecoNowMs(state);
+    var id = spec.id || ecoNextWildId(state);
+    var h = ecoStrHash(String(state.seed) + "|" + id + "|" + nowMs);
+    var x = fin(spec.x) ? round1(spec.x) : 0, z = fin(spec.z) ? round1(spec.z) : 0;
+    var w = {
+      id: id, speciesId: sid, name: sp.name || sid, plan: sp.plan || "rapt", tier: sp.tier || 1,
+      x: x, z: z, homeX: x, homeZ: z, tameGot: 0, danger: danger,
+      scaredUntil: 0, warnUntil: 0, chaseStart: 0, calmUntil: 0, holdUntil: 0,
+      herdId: null, leader: false, juvenile: true, ageDays: fin(spec.ageDays) ? spec.ageDays : 0, ageStage: "baby",
+      health: fin(spec.health) ? spec.health : 100, condition: "healthy", injuryReason: "", injuredAtMs: 0, recoverAtMs: 0,
+      hunger: fin(spec.hunger) ? spec.hunger : (danger ? 26 : 35), stamina: 85,
+      huntState: "idle", nextHuntAtMs: Math.round((0.35 + (h % 25) / 100) * GAME_DAY_MS), lastHuntMs: 0, feedUntilMs: 0,
+      huntsToday: 0, huntDay: (state.eco && fin(state.eco.day)) ? state.eco.day : 0, attemptsToday: 0,
+      territoryX: x, territoryZ: z, territoryR: danger ? 34 : 20,
+      generation: fin(spec.generation) ? spec.generation : 1,
+      bornAtMs: fin(spec.bornAtMs) ? spec.bornAtMs : nowMs,
+      parentId: spec.parentId || "", customName: spec.customName || "", favorite: !!spec.favorite, tracked: !!spec.tracked,
+      role: danger ? "predator" : "herbivore", lod: "far"
+    };
+    return ecoDeriveWildLife(state, w);
+  }
+  function ecoAnimalSpotOk(state, x, z, selfId) {
+    if (!fin(x) || !fin(z)) return false;
+    if (Math.abs(x) > WORLD_LIMIT - 2 || Math.abs(z) > WORLD_LIMIT - 2) return false;
+    if (waterAt(x, z) || !isLandAt(x, z)) return false;
+    if (inSafeZone(state, x, z)) return false;
+    for (var bi = 0; bi < WORLD_BUILDINGS.length; bi++) {
+      if (Math.hypot(x - WORLD_BUILDINGS[bi].x, z - WORLD_BUILDINGS[bi].z) < WORLD_BUILDINGS[bi].r + 1.5) return false;
+    }
+    for (var li = 0; li < LANDMARKS.length; li++) {
+      if (Math.hypot(x - LANDMARKS[li].x, z - LANDMARKS[li].z) < LANDMARKS[li].r + 1) return false;
+    }
+    var bs = state.buildings || [];
+    for (var b = 0; b < bs.length; b++) {
+      if (Math.hypot(x - bs[b].x, z - bs[b].z) < 6) return false;
+    }
+    var ws = state.wilds || [];
+    for (var i = 0; i < ws.length; i++) {
+      if (!ws[i] || ws[i].id === selfId) continue;
+      if (Math.hypot(x - ws[i].x, z - ws[i].z) < 1.5) return false;
+    }
+    return true;
+  }
+  function ecoBirthSpot(state, cx, cz, rMin, rMax, rng) {
+    var r0 = fin(rMin) ? rMin : 1.5, r1 = fin(rMax) ? rMax : 3.5;
+    for (var i = 0; i < 24; i++) {
+      var ang = rng() * Math.PI * 2, rad = r0 + rng() * (r1 - r0);
+      var x = round1(cx + Math.cos(ang) * rad), z = round1(cz + Math.sin(ang) * rad);
+      if (ecoAnimalSpotOk(state, x, z, "")) return { x: x, z: z };
+    }
+    for (var deg = 0; deg < 360; deg += 30) {
+      var a = deg * Math.PI / 180, rr = 2.2;
+      var x2 = round1(cx + Math.cos(a) * rr), z2 = round1(cz + Math.sin(a) * rr);
+      if (ecoAnimalSpotOk(state, x2, z2, "")) return { x: x2, z: z2 };
+    }
+    return { x: round1(cx), z: round1(cz) };
+  }
+
   function ecoStrHash(str) {
     var h = 2166136261;
     str = String(str == null ? "" : str);
@@ -35222,6 +35676,295 @@
       note: "把你看到的取食痕迹和你的发现记下来。",
       concept: "取食与植物再生",
       explainAnimId: "food"
+    },
+    /* ---------- v176：其余 8 区观察任务（每区 4 项；森林 7 项原样保留） ---------- */
+    {
+      id: "obs_peak_season", region: "peak", title: "云顶现在是什么季节？",
+      predict: { prompt: "猜一猜：云顶现在最可能是什么季节？", opts: ["春", "夏", "秋", "冬"] },
+      observeKey: "clock.seasonName",
+      observePrompt: "看看云顶的植物、天气和动物，现在是什么季节？",
+      explainPrompt: "季节变化会怎样影响云顶的植物和动物？",
+      explainOptions: ["季节改变温度和雨水，植物和草食群会跟着调整", "季节对云顶的植物和动物没有影响"],
+      note: "记下云顶现在的季节和一条你看到的线索。", concept: "季节与生态"
+    },
+    {
+      id: "obs_peak_weather", region: "peak", title: "云顶今天的天气",
+      predict: { prompt: "猜一猜：今天云顶会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.peak.label",
+      observePrompt: "抬头看看天空和远处的云，云顶现在是什么天气？",
+      explainPrompt: "为什么高处常常有雾或云？",
+      explainOptions: ["高处空气更凉，水汽遇冷会变成雾或云", "高处和山下天气完全一样"],
+      note: "记下云顶今天的天气，过一天再来比一比。", concept: "天气与地形"
+    },
+    {
+      id: "obs_peak_plant_biomass", region: "peak", title: "云顶的植物多不多？",
+      predict: { prompt: "猜一猜：云顶的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.peak.avgBiomass",
+      observePrompt: "看看云顶的草、灌木和树，估计它们的平均生物量。",
+      explainPrompt: "植物多不多，对草食龙有什么影响？",
+      explainOptions: ["植物多，草食龙更容易找到食物", "植物多少和草食龙没有关系"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。", concept: "植物量与食物"
+    },
+    {
+      id: "obs_peak_herd_count", region: "peak", title: "云顶有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：云顶会住着温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.peak.count",
+      observePrompt: "数一数云顶现在有几只温和的草食龙。",
+      explainPrompt: "草食龙为什么喜欢成群生活？",
+      explainOptions: ["成群更容易找到食物、互相提醒危险", "成群只是因为它们喜欢挤在一起"],
+      note: "把你在云顶看到的草食龙数量和样子记下来。", concept: "群居生活"
+    },
+    {
+      id: "obs_highland_weather", region: "highland", title: "高地今天的天气",
+      predict: { prompt: "猜一猜：今天高地会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.highland.label",
+      observePrompt: "看看高地的天空和石头，现在是什么天气？",
+      explainPrompt: "高地的石头和天气有什么关系？",
+      explainOptions: ["石头白天吸热、晚上放热，早晚温差更明显", "石头会决定每天下不下雨"],
+      note: "记下高地今天的天气和你的感觉。", concept: "天气与地形"
+    },
+    {
+      id: "obs_highland_plant_biomass", region: "highland", title: "高地的植物多不多？",
+      predict: { prompt: "猜一猜：高地的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.highland.avgBiomass",
+      observePrompt: "看看石缝和空地上的草与灌木，估计它们的平均生物量。",
+      explainPrompt: "植物多不多，对草食龙有什么影响？",
+      explainOptions: ["植物多，草食龙更容易找到食物", "植物多少和草食龙没有关系"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。", concept: "植物量与食物"
+    },
+    {
+      id: "obs_highland_herd_count", region: "highland", title: "高地有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：高地上会有温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.highland.count",
+      observePrompt: "数一数高地现在有几只温和的草食龙。",
+      explainPrompt: "草食龙为什么喜欢成群生活？",
+      explainOptions: ["成群更容易找到食物、互相提醒危险", "成群只是因为它们喜欢挤在一起"],
+      note: "把你在高地看到的草食龙数量和样子记下来。", concept: "群居生活"
+    },
+    {
+      id: "obs_highland_flee", region: "highland", title: "高地的草食群在躲避凶龙吗？",
+      predict: { prompt: "猜一猜：附近有凶龙时，草食群会怎么做？", opts: ["有群会逃跑或护幼", "所有群都不动，继续吃草"] },
+      observeKey: "herd.fleeing.count",
+      observePrompt: "看看草食群的状态：有没有群在逃跑或护幼？",
+      explainPrompt: "草食群为什么要逃跑或保护幼崽？",
+      explainOptions: ["逃跑能远离危险，成年龙护幼能保护跑不快的幼崽", "逃跑和护幼都没有用"],
+      note: "如果你看到草食群在躲避凶龙，记下它们往哪个方向走。", concept: "避敌与护幼", explainAnimId: "eco_defend"
+    },
+    {
+      id: "obs_badlands_weather", region: "badlands", title: "化石谷今天的天气",
+      predict: { prompt: "猜一猜：今天化石谷会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.badlands.label",
+      observePrompt: "看看红土和岩壁上的天空，化石谷现在是什么天气？",
+      explainPrompt: "化石谷为什么常常晴朗干燥，也会起雾？",
+      explainOptions: ["谷地地形和空气湿度会影响雾和晴雨", "化石谷每天天气都一模一样"],
+      note: "记下化石谷今天的天气和看到的样子。", concept: "天气与地形"
+    },
+    {
+      id: "obs_badlands_plant_stage", region: "badlands", title: "化石谷的植物在哪个阶段？",
+      predict: { prompt: "猜一猜：化石谷大多数植物在哪个阶段？", opts: ["萌芽或生长", "茁壮或开花结果", "凋零"] },
+      observeKey: "plant.badlands.dominantStageName",
+      observePrompt: "看看红土里的草和灌木，它们主要在哪个阶段？",
+      explainPrompt: "植物为什么会经历萌芽、生长、开花结果和凋零？",
+      explainOptions: ["植物有自己的生长循环，也会受季节影响", "植物一直停在一个阶段不变"],
+      note: "找一株植物，记下它现在的阶段和样子。", concept: "植物生长循环"
+    },
+    {
+      id: "obs_badlands_herd_count", region: "badlands", title: "化石谷有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：化石谷现在会有温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.badlands.count",
+      observePrompt: "数一数化石谷现在有几只温和的草食龙。",
+      explainPrompt: "草食龙为什么会跟着植物迁徙？",
+      explainOptions: ["它们会跟着季节、天气和食物寻找合适的地方", "它们只是随便乱跑"],
+      note: "把你看到的草食龙数量和它们在做的事记下来。", concept: "迁徙"
+    },
+    {
+      id: "obs_badlands_hunt", region: "badlands", title: "今天有凶龙捕到猎物吗？",
+      predict: { prompt: "猜一猜：凶龙捕猎是不是每次都能成功？", opts: ["有，今天可能有捕猎成功", "没有，捕猎每天都不会发生"] },
+      observeKey: "hunt.today.count",
+      observePrompt: "看看生态事件：今天凶龙成功捕猎了吗？",
+      explainPrompt: "凶龙捕猎为什么有成功也有失败？",
+      explainOptions: ["猎物会跑、会反击，天气季节也会影响成功率", "凶龙只要想抓就一定能抓到"],
+      note: "记下今天有没有捕猎成功，以及你的想法。", concept: "捕食与平衡", explainAnimId: "eco_predation"
+    },
+    {
+      id: "obs_grove_weather", region: "grove", title: "萤火秘境今天的天气",
+      predict: { prompt: "猜一猜：今天萤火秘境会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.grove.label",
+      observePrompt: "看看安静树林里的天空和潮湿地面，现在是什么天气？",
+      explainPrompt: "树林里为什么雨水和雾气都不少？",
+      explainOptions: ["落叶和枯枝保水，空气比较湿润", "树林里从来不下雨也不起雾"],
+      note: "记下萤火秘境今天的天气和空气的感觉。", concept: "天气与生态"
+    },
+    {
+      id: "obs_grove_plant_biomass", region: "grove", title: "萤火秘境的植物多不多？",
+      predict: { prompt: "猜一猜：萤火秘境的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.grove.avgBiomass",
+      observePrompt: "看看林间的草、灌木和树，估计它们的平均生物量。",
+      explainPrompt: "植物多不多，对草食龙有什么影响？",
+      explainOptions: ["植物多，草食龙更容易找到食物", "植物多少和草食龙没有关系"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。", concept: "植物量与食物"
+    },
+    {
+      id: "obs_grove_herd_count", region: "grove", title: "萤火秘境有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：萤火秘境会有温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.grove.count",
+      observePrompt: "数一数萤火秘境现在有几只温和的草食龙。",
+      explainPrompt: "草食龙为什么喜欢成群生活？",
+      explainOptions: ["成群更容易找到食物、互相提醒危险", "成群只是因为它们喜欢挤在一起"],
+      note: "把你在萤火秘境看到的草食龙数量和样子记下来。", concept: "群居生活"
+    },
+    {
+      id: "obs_grove_juveniles", region: "grove", title: "萤火秘境有多少只草食幼崽？",
+      predict: { prompt: "猜一猜：萤火秘境里会有草食幼崽吗？", opts: ["有，至少 1 只幼崽", "一只幼崽也没有"] },
+      observeKey: "herd.grove.juveniles",
+      observePrompt: "仔细看看草食群里的小个子，数一数有几只幼崽。",
+      explainPrompt: "幼崽在群体里怎样被保护？",
+      explainOptions: ["成年龙把幼崽护在群体中间", "幼崽被赶出群体独自生活"],
+      note: "记下你看到的幼崽数量，以及它们在群体里的位置。", concept: "幼崽与成长"
+    },
+    {
+      id: "obs_lake_weather", region: "lake", title: "星光湖今天的天气",
+      predict: { prompt: "猜一猜：今天星光湖会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.lake.label",
+      observePrompt: "看看湖面和远处的天空，星光湖现在是什么天气？",
+      explainPrompt: "星光湖为什么早上容易起雾？",
+      explainOptions: ["湖水附近水汽多，早上空气变冷，水汽变成小水滴", "湖水会自己制造大雾，和空气温度无关"],
+      note: "记下星光湖今天的天气和湖面的样子。", concept: "天气与水域"
+    },
+    {
+      id: "obs_lake_plant_biomass", region: "lake", title: "星光湖边的植物多不多？",
+      predict: { prompt: "猜一猜：星光湖边的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.lake.avgBiomass",
+      observePrompt: "看看湖边的草、芦苇和灌木，估计它们的平均生物量。",
+      explainPrompt: "植物多不多，对草食龙有什么影响？",
+      explainOptions: ["植物多，草食龙更容易找到食物", "植物多少和草食龙没有关系"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。", concept: "植物量与食物"
+    },
+    {
+      id: "obs_lake_herd_count", region: "lake", title: "星光湖有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：星光湖边会有温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.lake.count",
+      observePrompt: "数一数星光湖一带现在有几只温和的草食龙。",
+      explainPrompt: "会游水的恐龙为什么喜欢待在湖边？",
+      explainOptions: ["湖边有水和食物，也方便它们下水活动", "它们只是碰巧路过，湖边没有用处"],
+      note: "把你在湖边看到的草食龙数量和样子记下来。", concept: "水域与生活"
+    },
+    {
+      id: "obs_lake_remains", region: "lake", title: "附近有动物留下的遗骸吗？",
+      predict: { prompt: "猜一猜：动物倒下后留下的遗骸会怎样？", opts: ["会慢慢消失，养分回到自然", "会一直留在原地不消失"] },
+      observeKey: "remains.count",
+      observePrompt: "看看生态记录：现在有几处遗骸？",
+      explainPrompt: "遗骸为什么会慢慢消失？",
+      explainOptions: ["分解者把遗骸变成养分，回到泥土帮助植物生长", "遗骸被风吹到天上去了"],
+      note: "记下遗骸的数量，想一想生命怎样回到自然。", concept: "自然循环", explainAnimId: "eco_injury"
+    },
+    {
+      id: "obs_snow_peak_weather", region: "snow_peak", title: "云顶雪山今天的天气",
+      predict: { prompt: "猜一猜：今天云顶雪山会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.snow_peak.label",
+      observePrompt: "看看雪山上的天空和积雪，现在是什么天气？",
+      explainPrompt: "为什么云顶雪山春天也可能下雪？",
+      explainOptions: ["雪山海拔高、气温低，水汽会凝成雪", "春天到了，雪山上一定不会下雪"],
+      note: "记下雪峰今天的天气和看到的样子。", concept: "天气与海拔"
+    },
+    {
+      id: "obs_snow_peak_plant_biomass", region: "snow_peak", title: "云顶雪山的植物多不多？",
+      predict: { prompt: "猜一猜：云顶雪山的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.snow_peak.avgBiomass",
+      observePrompt: "看看雪地边耐寒的草、灌木和树，估计它们的平均生物量。",
+      explainPrompt: "为什么雪峰植物长得慢？",
+      explainOptions: ["气温低、下雪多，植物生长放慢或休眠", "雪峰植物不喜欢太阳"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。", concept: "植物与严寒"
+    },
+    {
+      id: "obs_snow_peak_herd_count", region: "snow_peak", title: "云顶雪山有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：云顶雪山会有温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.snow_peak.count",
+      observePrompt: "数一数云顶雪山现在有几只温和的草食龙。",
+      explainPrompt: "天气寒冷时草食龙会怎么做？",
+      explainOptions: ["它们会找背风处或往暖和的低处迁徙", "它们会一直站在雪地里不动"],
+      note: "把你在雪峰看到的草食龙数量和样子记下来。", concept: "迁徙与气候"
+    },
+    {
+      id: "obs_snow_peak_predator", region: "snow_peak", title: "云顶雪山有几只凶龙？",
+      predict: { prompt: "猜一猜：云顶雪山会有凶龙吗？", opts: ["有 1 只以上", "一只也没有"] },
+      observeKey: "predator.snow_peak.count",
+      observePrompt: "看看生态记录：云顶雪山现在有几只凶龙？",
+      explainPrompt: "凶龙在这么冷的地方捕猎容易吗？",
+      explainOptions: ["寒冷和积雪让猎物更警觉，捕猎会更难一些", "天气越冷凶龙越容易抓到猎物"],
+      note: "记下雪峰凶龙的数量和你的发现。", concept: "捕食者与猎物"
+    },
+    {
+      id: "obs_obsidian_volcano_weather", region: "obsidian_volcano", title: "黑曜火山今天的天气",
+      predict: { prompt: "猜一猜：今天黑曜火山会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.obsidian_volcano.label",
+      observePrompt: "看看火山附近的天空和岩石，现在是什么天气？",
+      explainPrompt: "黑曜火山为什么常常晴朗干燥？",
+      explainOptions: ["这里地形和空气比较干爽，晴朗的日子多", "火山每天都会下雨"],
+      note: "记下火山今天的天气和你的感觉。", concept: "天气与地形"
+    },
+    {
+      id: "obs_obsidian_volcano_plant_stage", region: "obsidian_volcano", title: "黑曜火山的植物在哪个阶段？",
+      predict: { prompt: "猜一猜：黑曜火山大多数植物在哪个阶段？", opts: ["萌芽或生长", "茁壮或开花结果", "凋零"] },
+      observeKey: "plant.obsidian_volcano.dominantStageName",
+      observePrompt: "看看岩石缝和山坡上的植物，它们主要在哪个阶段？",
+      explainPrompt: "植物为什么会经历萌芽、生长、开花结果和凋零？",
+      explainOptions: ["植物有自己的生长循环，也会受季节影响", "植物一直停在一个阶段不变"],
+      note: "找一株植物，记下它现在的阶段和样子。", concept: "植物生长循环"
+    },
+    {
+      id: "obs_obsidian_volcano_predator", region: "obsidian_volcano", title: "黑曜火山有几只凶龙？",
+      predict: { prompt: "猜一猜：黑曜火山会有凶龙活动吗？", opts: ["有 1 只以上", "一只也没有"] },
+      observeKey: "predator.obsidian_volcano.count",
+      observePrompt: "看看生态记录：黑曜火山现在有几只凶龙？",
+      explainPrompt: "凶龙为什么也要有自己的领地？",
+      explainOptions: ["领地能提供食物和空间，避免大家挤在一起", "领地只是凶龙随便画的线"],
+      note: "记下黑曜火山凶龙的数量和你的发现。", concept: "领地与竞争"
+    },
+    {
+      id: "obs_obsidian_volcano_injury", region: "obsidian_volcano", title: "现在有恐龙受伤在休息吗？",
+      predict: { prompt: "猜一猜：受伤的恐龙会怎样？", opts: ["有，受伤的会找安静地方休息恢复", "没有恐龙会受伤"] },
+      observeKey: "wild.injured.count",
+      observePrompt: "看看生态记录：现在有几只恐龙受伤或重伤？",
+      explainPrompt: "恐龙受伤后最需要什么？",
+      explainOptions: ["安静休息、吃到足够食物，让身体慢慢恢复", "马上继续剧烈奔跑和捕猎"],
+      note: "记下受伤恐龙的数量，想一想怎样保护它们。", concept: "受伤与恢复", explainAnimId: "eco_injury"
+    },
+    {
+      id: "obs_star_archipelago_weather", region: "star_archipelago", title: "星落群岛今天的天气",
+      predict: { prompt: "猜一猜：今天星落群岛会是什么天气？", opts: ["晴朗", "下雨或有雾", "下雪"] },
+      observeKey: "weather.star_archipelago.label",
+      observePrompt: "看看岛上的天空和海面，现在是什么天气？",
+      explainPrompt: "星落群岛为什么常常下雨？",
+      explainOptions: ["群岛被海水包围，空气湿润，水汽容易变成雨", "海岛上的雨是海浪飞到天上的"],
+      note: "记下群岛今天的天气和看到的样子。", concept: "天气与海洋"
+    },
+    {
+      id: "obs_star_archipelago_plant_biomass", region: "star_archipelago", title: "星落群岛的植物多不多？",
+      predict: { prompt: "猜一猜：星落群岛的植物现在有多茂盛？", opts: ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"] },
+      observeKey: "plant.star_archipelago.avgBiomass",
+      observePrompt: "看看岛上的草、灌木和树，估计它们的平均生物量。",
+      explainPrompt: "植物多不多，对草食龙有什么影响？",
+      explainOptions: ["植物多，草食龙更容易找到食物", "植物多少和草食龙没有关系"],
+      note: "记下你看到的植物多少，和观察到的数字比一比。", concept: "植物量与食物"
+    },
+    {
+      id: "obs_star_archipelago_herd_count", region: "star_archipelago", title: "星落群岛有多少只温和草食龙？",
+      predict: { prompt: "猜一猜：星落群岛会有温和的草食龙吗？", opts: ["会，有1只以上", "不会，一只也没有"] },
+      observeKey: "herd.star_archipelago.count",
+      observePrompt: "数一数星落群岛现在有几只温和的草食龙。",
+      explainPrompt: "群岛上的草食龙为什么待在陆地附近？",
+      explainOptions: ["它们需要陆地活动和吃植物，不能一直待在海里", "它们会一直游到深海里生活"],
+      note: "把你在群岛看到的草食龙数量和样子记下来。", concept: "水域与生活"
+    },
+    {
+      id: "obs_star_archipelago_juveniles", region: "star_archipelago", title: "星落群岛有多少只草食幼崽？",
+      predict: { prompt: "猜一猜：星落群岛的草食群里会有幼崽吗？", opts: ["有，至少 1 只幼崽", "一只幼崽也没有"] },
+      observeKey: "herd.star_archipelago.juveniles",
+      observePrompt: "仔细看看草食群里的小个子，数一数有几只幼崽。",
+      explainPrompt: "幼崽长大需要什么？",
+      explainOptions: ["足够的食物、安全的群体和慢慢成长的时间", "幼崽一出生就能独自捕猎"],
+      note: "记下你看到的幼崽数量，以及它们在群体里的位置。", concept: "幼崽与成长"
     }
   ];
   var OBSERVE_BY_ID = {};
@@ -35232,10 +35975,18 @@
     if (!task) return null;
     ensureEco(state);
     var k = String(task.observeKey || "");
+    var wilds = Array.isArray(state.wilds) ? state.wilds : [];
+    var dc = state.eco.dayCounters || ecoFreshDayCounters(state.eco.day);
     if (k === "clock.seasonName") return ecoClock(state).seasonName;
-    if (k === "weather.forest.label" || k === "clock.weather:forest") {
-      var w = state.eco.weather.forest;
+    var wm = /^weather\.([a-z_]+)\.label$/.exec(k);
+    if (wm) {
+      var w = state.eco.weather[wm[1]];
       return w ? w.label : "";
+    }
+    if (k.indexOf("clock.weather:") === 0) {
+      var wrid = k.slice("clock.weather:".length);
+      var ww = state.eco.weather[wrid];
+      return ww ? ww.label : "";
     }
     var pm = /^plant\.([a-z_]+)\.(.+)$/.exec(k);
     if (pm) {
@@ -35245,16 +35996,46 @@
       if (pm[2] === "avgBiomass") return round1(sum.avgBiomass);
       return sum[pm[2]];
     }
+    if (k === "herd.migrating.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "migrating"; }).length;
+    if (k === "herd.grazing.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "grazing"; }).length;
+    if (k === "herd.fleeing.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "flee"; }).length;
+    if (k === "herd.defending.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "defend"; }).length;
+    if (k === "herd.total.count") return wilds.filter(function (w) { return w && !isDangerousWild(w); }).length;
+    var hjm = /^herd\.([a-z_]+)\.juveniles$/.exec(k);
+    if (hjm) {
+      return wilds.filter(function (w) {
+        return w && !isDangerousWild(w) && isEcoJuvenile(w) && zoneOf(w.x, w.z) === hjm[1];
+      }).length;
+    }
     var hm = /^herd\.([a-z_]+)\.count$/.exec(k);
     if (hm) {
-      if (k === "herd.migrating.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "migrating"; }).length;
-      if (k === "herd.grazing.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "grazing"; }).length;
-      return (state.wilds || []).filter(function (w) {
+      return wilds.filter(function (w) {
         return w && !isDangerousWild(w) && zoneOf(w.x, w.z) === hm[1];
       }).length;
     }
-    if (k === "herd.migrating.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "migrating"; }).length;
-    if (k === "herd.grazing.count") return (state.eco.herds || []).filter(function (h) { return h && h.state === "grazing"; }).length;
+    var prm = /^predator\.([a-z_]+)\.count$/.exec(k);
+    if (prm) {
+      return wilds.filter(function (w) {
+        return w && isDangerousWild(w) && zoneOf(w.x, w.z) === prm[1];
+      }).length;
+    }
+    if (k === "predator.count") return wilds.filter(function (w) { return w && isDangerousWild(w); }).length;
+    if (k === "predator.injured.count" || k === "wild.injured.count") return wilds.filter(function (w) { return w && w.condition && w.condition !== "healthy"; }).length;
+    if (k === "predator.critical.count" || k === "wild.critical.count") return wilds.filter(function (w) { return w && w.condition === "critical"; }).length;
+    if (k === "wild.healthy.count") return wilds.filter(function (w) { return w && (!w.condition || w.condition === "healthy"); }).length;
+    if (k === "wild.total.count") return wilds.length;
+    if (k === "wild.gentle.count") return wilds.filter(function (w) { return w && !isDangerousWild(w); }).length;
+    if (k === "wild.predator.count") return wilds.filter(function (w) { return w && isDangerousWild(w); }).length;
+    if (k === "wild.juvenile.count") return wilds.filter(function (w) { return w && isEcoJuvenile(w); }).length;
+    if (k === "wild.adult.count") return wilds.filter(function (w) { return w && !isEcoJuvenile(w); }).length;
+    if (k === "remains.count") return Array.isArray(state.eco.remains) ? state.eco.remains.length : 0;
+    if (k === "hunt.today.count") return dc.hunts || 0;
+    if (k === "hunt.attempts.today" || k === "huntAttemptsToday") return dc.huntAttempts || 0;
+    if (k === "death.today.count") return dc.deaths || 0;
+    if (k === "birth.today.count") return dc.births || 0;
+    if (k === "competition.today.count") return dc.competitions || 0;
+    if (k === "injury.today.count") return dc.injuries || 0;
+    if (k === "herd.count") return (state.eco.herds || []).length;
     return null;
   }
   function observationNormalizeValue(v) {
@@ -35458,19 +36239,38 @@
     });
     return out;
   }
-  function createEcoHerd(state, id, type, members) {
+  function ecoHerdMemberJuveniles(h, byId) {
+    var out = [];
+    (h.members || []).forEach(function (id) {
+      var w = byId[id];
+      if (w && isEcoJuvenile(w) && id !== h.leader) out.push(id);
+    });
+    return out;
+  }
+  function createEcoHerd(state, id, type, members, legacyInit) {
     var eco = state.eco;
     var leader = members[0];
     var size = members.length;
-    var juvCount = size >= 5 ? 3 : (size >= 3 ? 2 : (size === 2 ? 1 : 0));
-    if (juvCount > size - 1) juvCount = Math.max(0, size - 1);
-    var juvs = [];
-    for (var i = size - juvCount; i < size; i++) if (i > 0) juvs.push(members[i].id);
     var region = zoneOf(leader.x, leader.z) || "forest";
     var speciesIds = [], seen = {};
     members.forEach(function (w) {
       if (w.speciesId && !seen[w.speciesId]) { seen[w.speciesId] = 1; speciesIds.push(w.speciesId); }
     });
+    var juvs = [];
+    members.forEach(function (w) { if (w.id !== leader.id && isEcoJuvenile(w)) juvs.push(w.id); });
+    /* 首次组团（新档/旧 v174 档补生态）沿用 v175 的 2 只幼崽构图；之后一律按年龄判断 */
+    if (!juvs.length && legacyInit && size >= 2) {
+      var juvCount = size >= 5 ? 3 : (size >= 3 ? 2 : 1);
+      if (juvCount > size - 1) juvCount = size - 1;
+      var jidx = 0;
+      for (var i = size - juvCount; i < size; i++) {
+        if (i <= 0) continue;
+        var jw = members[i];
+        ecoWildInitAge(jw, jidx++);
+        jw.juvenile = true;
+        juvs.push(jw.id);
+      }
+    }
     var numId = parseInt(String(id).replace(/[^0-9]/g, ""), 10) || 1;
     var hunger = 34 + ((state.seed + numId * 37) % 27);
     var h = {
@@ -35481,16 +36281,20 @@
       state: "grazing", targetRegion: region,
       targetX: round2(leader.x), targetZ: round2(leader.z),
       corridor: [region], hunger: hunger, lastSeason: eco.seasonIndex,
-      x: round2(leader.x), z: round2(leader.z)
+      x: round2(leader.x), z: round2(leader.z),
+      preThreatState: "grazing", threatId: null, threatX: 0, threatZ: 0,
+      lastBirthMs: 0, nextBirthCheckMs: Math.round(0.35 * GAME_DAY_MS), births: 0, lastAlertEventMs: 0,
+      migrateCooldownUntil: 0
     };
     members.forEach(function (w) {
       w.herdId = id;
       w.leader = (w.id === leader.id);
-      w.juvenile = (juvs.indexOf(w.id) !== -1);
+      w.ageStage = wildAgeStage(fin(w.ageDays) ? w.ageDays : 10);
+      w.juvenile = w.ageStage !== "adult";
     });
     return h;
   }
-  function addNewEcoHerds(state, list) {
+  function addNewEcoHerds(state, list, legacyInit) {
     var eco = state.eco;
     if (!list || !list.length) return;
     var maxNo = 0;
@@ -35516,14 +36320,15 @@
     groups.forEach(function (g) {
       if (!g.members || !g.members.length) return;
       maxNo++;
-      eco.herds.push(createEcoHerd(state, "herd_" + maxNo, g.type, g.members));
+      eco.herds.push(createEcoHerd(state, "herd_" + maxNo, g.type, g.members, !!legacyInit));
     });
   }
-  function ensureEcoHerds(state) {
+  function ensureEcoHerds(state, legacyInit) {
     var eco = state.eco;
     if (!eco) return [];
     if (!Array.isArray(eco.herds)) eco.herds = [];
     var wilds = Array.isArray(state.wilds) ? state.wilds : [];
+    wilds.forEach(function (w) { if (w && typeof w === "object") ecoDeriveWildLife(state, w); });
     var gentle = [], gentleById = {};
     wilds.forEach(function (w) {
       if (w && w.id && !isDangerousWild(w)) { gentle.push(w); gentleById[w.id] = w; }
@@ -35540,38 +36345,52 @@
       if (!ms.length) return;
       h.members = ms;
       var leaderId = gentleById[h.leader] ? h.leader : ms[0];
-      var juvs = Array.isArray(h.juveniles) ? h.juveniles.filter(function (id) { return id !== leaderId && ms.indexOf(id) !== -1; }) : [];
-      var targetJ = ms.length >= 5 ? 3 : (ms.length >= 3 ? 2 : (ms.length === 2 ? 1 : 0));
-      if (juvs.length > 3) juvs = juvs.slice(0, 3);
-      for (var mi = ms.length - 1; mi >= 0 && juvs.length < targetJ; mi--) {
-        if (ms[mi] !== leaderId && juvs.indexOf(ms[mi]) === -1) juvs.push(ms[mi]);
-      }
-      h.leader = leaderId; h.juveniles = juvs;
+      h.leader = leaderId;
+      h.juveniles = ecoHerdMemberJuveniles(h, gentleById);
       h.speciesIds = uniqueSpeciesInMembers(ms, gentleById);
       ms.forEach(function (id) {
         var w = gentleById[id];
-        w.herdId = h.id; w.leader = (id === leaderId); w.juvenile = (juvs.indexOf(id) !== -1);
+        w.herdId = h.id; w.leader = (id === leaderId);
       });
       var lw = gentleById[leaderId];
-      h.x = round2(lw.x); h.z = round2(lw.z); h.region = zoneOf(lw.x, lw.z) || "forest";
+      h.x = round2(lw.x); h.z = round2(lw.z); h.region = zoneOf(lw.x, lw.z) || h.region || "forest";
       if (!Array.isArray(h.corridor) || !h.corridor.length) h.corridor = [h.region];
       if (!fin(h.hunger)) h.hunger = 45;
       h.hunger = clamp(h.hunger, 0, 100);
       if (!h.homeRegion || !REGIONS[h.homeRegion]) h.homeRegion = h.region;
-      if (h.state !== "migrating") h.state = "grazing";
+      if (["grazing", "migrating", "flee", "defend"].indexOf(h.state) === -1) h.state = "grazing";
       if (h.state === "migrating" && (!fin(h.targetX) || !fin(h.targetZ) || !REGIONS[h.targetRegion])) h.state = "grazing";
       if (!fin(h.targetX) || !fin(h.targetZ)) { h.targetX = h.x; h.targetZ = h.z; }
       if (!h.targetRegion || !REGIONS[h.targetRegion]) h.targetRegion = h.region;
       if (!fin(h.lastSeason)) h.lastSeason = eco.seasonIndex;
       if (!h.type) h.type = "land";
+      if (h.preThreatState !== "migrating" && h.preThreatState !== "grazing") h.preThreatState = "grazing";
+      if (typeof h.threatId !== "string") h.threatId = null;
+      if (!fin(h.threatX)) h.threatX = 0;
+      if (!fin(h.threatZ)) h.threatZ = 0;
+      if (!fin(h.lastBirthMs)) h.lastBirthMs = 0;
+      if (!fin(h.nextBirthCheckMs) || h.nextBirthCheckMs < 0) h.nextBirthCheckMs = Math.round(0.35 * GAME_DAY_MS);
+      if (!fin(h.births)) h.births = 0;
+      if (!fin(h.lastAlertEventMs) || h.lastAlertEventMs < 0) h.lastAlertEventMs = 0;
+      if (!fin(h.migrateCooldownUntil) || h.migrateCooldownUntil < 0) h.migrateCooldownUntil = 0;
       kept.push(h);
     });
     eco.herds = kept;
     var unassigned = gentle.filter(function (w) { return !memberAssigned[w.id]; });
-    if (unassigned.length) addNewEcoHerds(state, unassigned);
+    if (unassigned.length) addNewEcoHerds(state, unassigned, legacyInit);
+    /* 同步所有个体的年龄/幼崽/领头标记；凶龙不参与群居；新出生凶龙可保留 juvenile */
     wilds.forEach(function (w) {
       if (!w || typeof w !== "object") return;
-      if (isDangerousWild(w) || !w.herdId) { w.herdId = null; w.leader = false; w.juvenile = false; }
+      var stg = wildAgeStage(fin(w.ageDays) ? w.ageDays : 10);
+      w.ageStage = stg;
+      w.juvenile = stg !== "adult";
+      if (isDangerousWild(w) || !w.herdId) { w.herdId = null; w.leader = false; }
+    });
+    eco.herds.forEach(function (h) {
+      (h.members || []).forEach(function (id) {
+        var w = gentleById[id];
+        if (w) { w.herdId = h.id; w.leader = (id === h.leader); }
+      });
     });
     return eco.herds;
   }
@@ -35593,18 +36412,14 @@
       var lw = byId[h.leader] || byId[h.members[0]];
       if (!lw) return;
       h.leader = lw.id;
-      var juvs = (h.juveniles || []).filter(function (id) { return h.members.indexOf(id) !== -1 && id !== h.leader; });
-      var targetJ = h.members.length >= 5 ? 3 : (h.members.length >= 3 ? 2 : (h.members.length === 2 ? 1 : 0));
-      for (var mi = h.members.length - 1; mi >= 0 && juvs.length < targetJ; mi--) {
-        if (h.members[mi] !== h.leader && juvs.indexOf(h.members[mi]) === -1) juvs.push(h.members[mi]);
-      }
-      if (juvs.length > 3) juvs = juvs.slice(0, 3);
-      h.juveniles = juvs;
+      /* v176：幼崽按年龄判断，不把成年龙硬塞成幼崽 */
+      h.juveniles = ecoHerdMemberJuveniles(h, byId);
       h.speciesIds = uniqueSpeciesInMembers(h.members, byId);
       h.members.forEach(function (id) {
         var w = byId[id];
         if (!w) return;
-        w.herdId = h.id; w.leader = (id === h.leader); w.juvenile = (juvs.indexOf(id) !== -1);
+        w.herdId = h.id; w.leader = (id === h.leader); w.juvenile = isEcoJuvenile(w);
+        w.ageStage = wildAgeStage(fin(w.ageDays) ? w.ageDays : 10);
       });
       h.x = round2(lw.x); h.z = round2(lw.z); h.region = zoneOf(lw.x, lw.z) || h.region;
       out.push(h);
@@ -35618,7 +36433,24 @@
     ev.day = eco.day;
     ev.timeMs = round1(eco.timeMs);
     eco.events.push(ev);
-    if (eco.events.length > 12) eco.events.splice(0, eco.events.length - 12);
+    while (eco.events.length > ECO_MAX_EVENTS) {
+      var dropIdx = -1;
+      for (var i = 0; i < eco.events.length; i++) {
+        var tp = eco.events[i] && eco.events[i].type;
+        if (tp === "flee" || tp === "defend" || tp === "mature" || tp === "recover") { dropIdx = i; break; }
+      }
+      if (dropIdx === -1) dropIdx = 0;
+      eco.events.splice(dropIdx, 1);
+    }
+  }
+  function ecoNearestPredatorDist(state, x, z) {
+    var min = Infinity;
+    (state.wilds || []).forEach(function (w) {
+      if (!w || !isDangerousWild(w) || w.health <= 0) return;
+      var d = Math.hypot((w.x || 0) - x, (w.z || 0) - z);
+      if (d < min) min = d;
+    });
+    return min;
   }
   function chooseHerdTargetRegion(state, herd, curRegion, summaries) {
     var neighbors = REGION_NEIGHBORS[curRegion] || [];
@@ -35630,8 +36462,16 @@
       var w = state.eco.weather[rid];
       var wt = w ? w.type : "sunny";
       var wBonus = wt === "rain" ? 8 : (wt === "fog" ? 4 : (wt === "sunny" ? 2 : -12));
-      var score = (sm ? sm.avgBiomass : 40) * 0.55 + (bias[rid] || 0) + wBonus;
-      score += (ecoStrHash(String(state.seed) + ":" + herd.id + ":" + rid + ":" + state.eco.day) % 100) / 1000;
+      var predCount = 0, gentleHere = 0;
+      (state.wilds || []).forEach(function (w) {
+        if (!w || w.health <= 0) return;
+        if (zoneOf(w.x, w.z) !== rid) return;
+        if (isDangerousWild(w)) predCount++; else gentleHere++;
+      });
+      /* 迁入走廊：草食龙较少的区域略加分，避免区域长期空掉 */
+      var lowPopBonus = Math.max(0, ECO_REGION_MIN_GENTLE - gentleHere) * 5;
+      var score = (sm ? sm.avgBiomass : 40) * 0.55 + (bias[rid] || 0) + wBonus - predCount * 14 + lowPopBonus;
+      score += (ecoStrHash(String(state.seed) + ":" + herd.id + ":" + rid + ":" + state.eco.day) % 1000) / 1000;
       if (score > bestScore) { bestScore = score; best = rid; }
     });
     return best;
@@ -35643,30 +36483,548 @@
       if (!fin(p.biomass) || p.biomass < 4) return;
       var d = Math.hypot(p.x - x, p.z - z);
       var pref = (p.stage === 2 || p.stage === 3) ? -4 : 0;
-      var score = d + pref;
+      var pd = ecoNearestPredatorDist(state, p.x, p.z);
+      /* 凶龙附近的植物少吃：优先远离凶龙的斑块 */
+      var dangerPenalty = pd < 44 ? (44 - pd) * 2.2 : 0;
+      var score = d + pref + dangerPenalty;
       if (score < bestScore) { bestScore = score; best = p; }
     });
     return best;
   }
   function chooseHerdWaypoint(state, regionId, fromX, fromZ) {
     var best = null, bestD = Infinity, any = null, anyD = Infinity;
+    var safest = null, safestScore = -Infinity;
     (state.eco.plants || []).forEach(function (p) {
       if (!p || p.region !== regionId) return;
       var d = Math.hypot(p.x - fromX, p.z - fromZ);
       if (d < anyD) { anyD = d; any = p; }
-      if (fin(p.biomass) && p.biomass >= 4 && d < bestD) { bestD = d; best = p; }
+      var pd = ecoNearestPredatorDist(state, p.x, p.z);
+      var safe = pd >= 44;
+      if (fin(p.biomass) && p.biomass >= 4 && d < bestD && (safe || !best)) {
+        if (safe) { bestD = d; best = p; }
+      }
+      var sc = pd * 1.2 - d * 0.35;
+      if (sc > safestScore) { safestScore = sc; safest = p; }
     });
-    return best || any;
+    if (best) return best;
+    return safest || any;
+  }
+  function resetEcoDayCounters(state) {
+    var eco = state && state.eco;
+    if (!eco) return null;
+    var d = fin(eco.day) ? eco.day : 0;
+    if (!eco.dayCounters || typeof eco.dayCounters !== "object" || Array.isArray(eco.dayCounters) || eco.dayCounters.day !== d) {
+      eco.dayCounters = ecoFreshDayCounters(d);
+    } else {
+      ["hunts", "huntAttempts", "births", "deaths", "competitions", "injuries"].forEach(function (k) {
+        eco.dayCounters[k] = Math.max(0, int(eco.dayCounters[k], 0, 0));
+      });
+    }
+    return eco.dayCounters;
+  }
+  function removeFromHerdJuveniles(state, wildId) {
+    if (!state || !state.eco || !Array.isArray(state.eco.herds)) return;
+    state.eco.herds.forEach(function (h) {
+      if (!h || !Array.isArray(h.juveniles)) return;
+      var i = h.juveniles.indexOf(wildId);
+      if (i !== -1) h.juveniles.splice(i, 1);
+    });
+  }
+  function addEcoRemains(state, w, cause) {
+    var eco = state && state.eco;
+    if (!eco || !w) return null;
+    if (!Array.isArray(eco.remains)) eco.remains = [];
+    if (!fin(eco.remainSeq) || eco.remainSeq < 0) eco.remainSeq = 0;
+    eco.remainSeq++;
+    var nowMs = ecoNowMs(state);
+    var x = fin(w.x) ? round1(w.x) : 0, z = fin(w.z) ? round1(w.z) : 0;
+    var rem = {
+      id: "rem_" + eco.remainSeq, wildId: typeof w.id === "string" ? w.id : "",
+      speciesId: w.speciesId, name: w.name || w.speciesId,
+      x: x, z: z, region: zoneOf(x, z) || "forest",
+      cause: cause || "natural", juvenile: isEcoJuvenile(w),
+      createdAtMs: nowMs, expiresAtMs: nowMs + ECO_REMAIN_TTL_MS
+    };
+    eco.remains.push(rem);
+    if (eco.remains.length > ECO_MAX_REMAINS) eco.remains.splice(0, eco.remains.length - ECO_MAX_REMAINS);
+    return rem;
+  }
+  function ecoRemoveWild(state, wildId, cause, opts) {
+    if (!state || !Array.isArray(state.wilds)) return null;
+    var idx = -1;
+    for (var i = 0; i < state.wilds.length; i++) if (state.wilds[i] && state.wilds[i].id === wildId) { idx = i; break; }
+    if (idx === -1) return null;
+    var w = state.wilds[idx];
+    var eco = state.eco;
+    var wasJuvenile = isEcoJuvenile(w);
+    var region = zoneOf(w.x, w.z) || "forest";
+    state.wilds.splice(idx, 1);
+    removeWildFromHerds(state, wildId);
+    var rem = null;
+    if (!opts || opts.remains !== false) rem = addEcoRemains(state, w, cause);
+    if (eco) {
+      if (eco.dayCounters && fin(eco.dayCounters.deaths)) eco.dayCounters.deaths++;
+      pushEcoEvent(state, {
+        type: "death", wildId: wildId, speciesId: w.speciesId, name: w.name || w.speciesId,
+        cause: cause || "natural", region: region, x: round1(w.x), z: round1(w.z),
+        juvenile: wasJuvenile,
+        predatorId: (opts && opts.predatorId) || "",
+        byId: (opts && opts.byId) || ""
+      });
+    }
+    return w;
+  }
+  function ecoInjureWild(state, w, dmg, cause, nowMs, extra) {
+    if (!w || typeof w !== "object" || !state || !state.eco) return false;
+    if (!fin(w.health)) w.health = 100;
+    if (!fin(dmg) || dmg <= 0) return false;
+    var before = w.health;
+    var isComp = cause === "competition";
+    var floorHp = isComp ? 25 : ((before <= 30) ? 0 : 1);
+    var next = Math.max(floorHp, before - dmg);
+    if (next >= before) return false;
+    w.health = round1(next);
+    w.condition = wildConditionFor(w.health);
+    if (w.condition === "healthy") return false;
+    w.injuryReason = cause || "injury";
+    w.injuredAtMs = fin(nowMs) ? nowMs : ecoNowMs(state);
+    w.recoverAtMs = w.injuredAtMs + Math.round((0.25 + Math.max(0, 65 - w.health) / 28) * GAME_DAY_MS);
+    var dc = state.eco.dayCounters;
+    if (dc && fin(dc.injuries)) dc.injuries++;
+    pushEcoEvent(state, {
+      type: "injury", wildId: w.id, speciesId: w.speciesId, cause: cause || "injury",
+      health: round1(w.health), condition: w.condition, region: zoneOf(w.x, w.z) || "forest",
+      byId: (extra && extra.byId) || ""
+    });
+    return true;
+  }
+  function ecoProtectedPrey(state, w) {
+    if (!w) return true;
+    if (w.tamed || w.pet || w.protected || w.favorite || w.tracked || w.named === true) return true;
+    if (typeof w.customName === "string" && w.customName.trim()) return true;
+    if (Array.isArray(state.tamed)) {
+      for (var i = 0; i < state.tamed.length; i++) if (state.tamed[i] && state.tamed[i].id === w.id) return true;
+    }
+    if (inSafeZone(state, w.x, w.z)) return true;
+    var bs = state.buildings || [];
+    for (var b = 0; b < bs.length; b++) {
+      if (Math.hypot((w.x || 0) - bs[b].x, (w.z || 0) - bs[b].z) < 9) return true;
+    }
+    return false;
+  }
+  function ecoIsIsolatedPrey(state, w) {
+    if (!w || !w.herdId) return true;
+    var near = Infinity, cnt = 0;
+    (state.wilds || []).forEach(function (o) {
+      if (!o || o.id === w.id || o.herdId !== w.herdId) return;
+      cnt++;
+      var d = Math.hypot((o.x || 0) - (w.x || 0), (o.z || 0) - (w.z || 0));
+      if (d < near) near = d;
+    });
+    if (!cnt) return true;
+    return near > 10;
+  }
+  function ecoHerdGuardianCount(state, target) {
+    if (!target || !target.herdId) return 0;
+    var n = 0;
+    (state.wilds || []).forEach(function (w) {
+      if (!w || w.id === target.id || w.herdId !== target.herdId) return;
+      if (!isEcoJuvenile(w) && w.condition !== "critical") n++;
+    });
+    return n;
+  }
+  function ecoRegionGentleCounts(state) {
+    var counts = {};
+    REGION_IDS.forEach(function (rid) { counts[rid] = 0; });
+    (state.wilds || []).forEach(function (w) {
+      if (!w || isDangerousWild(w)) return;
+      var rid = zoneOf(w.x, w.z) || "forest";
+      if (counts[rid] === undefined) counts[rid] = 0;
+      counts[rid]++;
+    });
+    return counts;
+  }
+  function updateEcoWildLife(state, gameDeltaMs, coarse) {
+    var eco = state && state.eco;
+    if (!eco || !(gameDeltaMs > 0)) return;
+    var gameDays = gameDeltaMs / GAME_DAY_MS;
+    var nowMs = ecoNowMs(state);
+    var snapshot = (state.wilds || []).slice();
+    var predTotal = 0;
+    for (var pi0 = 0; pi0 < snapshot.length; pi0++) if (snapshot[pi0] && isDangerousWild(snapshot[pi0]) && snapshot[pi0].health > 0) predTotal++;
+    for (var i = 0; i < snapshot.length; i++) {
+      var w = snapshot[i];
+      if (!w || typeof w !== "object") continue;
+      if (state.wilds.indexOf(w) === -1) continue;
+      if (w.health <= 0) { ecoRemoveWild(state, w.id, "injury", {}); continue; }
+      /* 年龄增长与成年 */
+      w.ageDays = Math.max(0, (fin(w.ageDays) ? w.ageDays : 10) + gameDays);
+      var newStage = wildAgeStage(w.ageDays);
+      if (newStage !== w.ageStage) {
+        var oldStage = w.ageStage;
+        w.ageStage = newStage;
+        w.juvenile = newStage !== "adult";
+        if (newStage === "adult" && oldStage !== "adult") {
+          removeFromHerdJuveniles(state, w.id);
+          pushEcoEvent(state, { type: "mature", wildId: w.id, speciesId: w.speciesId, region: zoneOf(w.x, w.z) || "forest" });
+        }
+      } else {
+        w.juvenile = newStage !== "adult";
+      }
+      /* 伤势恢复 */
+      if (w.condition !== "healthy" && w.health > 0) {
+        if (nowMs >= (w.injuredAtMs || 0) + Math.round(0.25 * GAME_DAY_MS) && w.hunger < 88) {
+          w.health = clamp(w.health + 28 * gameDays, 0, 100);
+        }
+        var nc = wildConditionFor(w.health);
+        if (nc === "healthy") {
+          w.health = Math.max(w.health, 65);
+          w.condition = "healthy";
+          w.injuryReason = "";
+          w.injuredAtMs = 0;
+          w.recoverAtMs = 0;
+          pushEcoEvent(state, { type: "recover", wildId: w.id, speciesId: w.speciesId, region: zoneOf(w.x, w.z) || "forest" });
+        } else {
+          w.condition = nc;
+          w.recoverAtMs = nowMs + Math.round((0.25 + Math.max(0, 65 - w.health) / 28) * GAME_DAY_MS);
+        }
+      }
+      /* 饥饿 / 体力 / 饿倒 */
+      if (isDangerousWild(w)) {
+        var feeding = w.huntState === "feeding" && nowMs < (w.feedUntilMs || 0);
+        w.hunger = clamp((fin(w.hunger) ? w.hunger : 40) + gameDays * (feeding ? 3 : 12), 0, 100);
+        if (!fin(w.stamina)) w.stamina = 80;
+        w.stamina = clamp(w.stamina + gameDays * (feeding ? 18 : 8), 0, 100);
+        if (w.hunger >= 92 && predTotal <= 2) w.hunger = 85; /* 最低种群保护：凶龙只剩 2 只时不再饿死 */
+        if (w.hunger >= 92) {
+          var hpPrev = w.health;
+          w.health = clamp(w.health - gameDays * 7, 0, 100);
+          if (w.health <= 0) { ecoRemoveWild(state, w.id, "starvation", {}); continue; }
+          if (hpPrev >= 65 && w.health < 65) {
+            w.condition = wildConditionFor(w.health);
+            if (w.condition !== "healthy") {
+              w.injuryReason = w.injuryReason || "starvation";
+              if (!(w.injuredAtMs > 0)) w.injuredAtMs = nowMs;
+              w.recoverAtMs = nowMs + Math.round((0.25 + Math.max(0, 65 - w.health) / 28) * GAME_DAY_MS);
+            }
+          }
+        }
+      } else {
+        var herd = null;
+        if (w.herdId) {
+          for (var hi = 0; hi < eco.herds.length; hi++) if (eco.herds[hi].id === w.herdId) { herd = eco.herds[hi]; break; }
+        }
+        if (herd && fin(herd.hunger) && herd.hunger >= 95) {
+          var gPrev = w.health;
+          w.health = clamp(w.health - gameDays * 3, 0, 100);
+          if (w.health <= 0) { ecoRemoveWild(state, w.id, "starvation", {}); continue; }
+          if (gPrev >= 65 && w.health < 65) {
+            w.condition = wildConditionFor(w.health);
+            if (w.condition !== "healthy") {
+              w.injuryReason = w.injuryReason || "starvation";
+              if (!(w.injuredAtMs > 0)) w.injuredAtMs = nowMs;
+              w.recoverAtMs = nowMs + Math.round((0.25 + Math.max(0, 65 - w.health) / 28) * GAME_DAY_MS);
+            }
+          }
+        }
+      }
+    }
+    if (Array.isArray(eco.remains) && eco.remains.length) {
+      eco.remains = eco.remains.filter(function (r) { return r && fin(r.expiresAtMs) && r.expiresAtMs > nowMs; });
+    }
+  }
+  function chooseHuntTarget(state, p) {
+    var regionCounts = ecoRegionGentleCounts(state);
+    var rng = ecoRngFor(state, "pick|" + p.id + "|" + (p.attemptsToday || 0));
+    var best = null, bestScore = -Infinity;
+    (state.wilds || []).forEach(function (w) {
+      if (!w || w.id === p.id || isDangerousWild(w) || w.health <= 0) return;
+      if (ecoProtectedPrey(state, w)) return;
+      var d = Math.hypot((w.x || 0) - (p.x || 0), (w.z || 0) - (p.z || 0));
+      if (d > ECO_HUNT_RANGE) return;
+      var juv = isEcoJuvenile(w);
+      if (w.leader && !juv && w.condition === "healthy") return; /* 不猎领群健康成年 */
+      var wr = zoneOf(w.x, w.z) || "forest";
+      if ((regionCounts[wr] || 0) <= ECO_REGION_MIN_GENTLE) return; /* 每区最低种群保护 */
+      var inTerritory = d <= (fin(p.territoryR) ? p.territoryR : 34) + 12;
+      var isolated = ecoIsIsolatedPrey(state, w);
+      var guardN = ecoHerdGuardianCount(state, w);
+      var score = 0;
+      if (juv) score += (isolated || guardN < 1) ? 60 : (guardN >= 2 ? 24 : 36);
+      if (w.condition === "critical") score += 55;
+      else if (w.condition === "injured") score += 35;
+      if (isolated) score += 30;
+      if ((w.stamina || 100) < 45) score += 8;
+      score -= d * 0.35;
+      if (!inTerritory) score -= 15;
+      score += rng() * 8;
+      if (score > bestScore) { bestScore = score; best = w; }
+    });
+    return best;
+  }
+  function huntSuccessChance(state, p, target) {
+    var juv = isEcoJuvenile(target);
+    var guardN0 = ecoHerdGuardianCount(state, target);
+    var guardedJuv = juv && !ecoIsIsolatedPrey(state, target) && guardN0 >= 1;
+    var base;
+    if (juv) base = guardedJuv ? (guardN0 >= 2 ? 0.34 : 0.44) : 0.62;
+    else if (target.condition === "critical") base = 0.78;
+    else if (target.condition === "injured") base = 0.68;
+    else base = 0.34;
+    if (ecoIsIsolatedPrey(state, target)) base += 0.12;
+    if (p.condition === "injured") base *= 0.68;
+    else if (p.condition === "critical") base *= 0.42;
+    var seasonBias = [0.95, 1.05, 1.0, 0.82][state.eco.seasonIndex] || 1;
+    var wr = zoneOf(target.x, target.z) || "forest";
+    var wt = state.eco.weather && state.eco.weather[wr] ? state.eco.weather[wr].type : "sunny";
+    var wBias = { sunny: 1.06, rain: 0.9, fog: 0.86, snow: 0.78 }[wt] || 1;
+    var ps = regionPlantSummaryRaw(state, wr);
+    var pBias = 1;
+    if (ps) pBias = ps.avgBiomass < 30 ? 1.12 : (ps.avgBiomass >= 65 ? 0.9 : 1.0);
+    var guard = ecoHerdGuardianCount(state, target);
+    if (guard >= 2) base *= 0.88;
+    return clamp(base * seasonBias * wBias * pBias, 0.04, 0.95);
+  }
+  function updateEcoCompetition(state) {
+    var eco = state && state.eco;
+    if (!eco) return;
+    var nowMs = ecoNowMs(state);
+    if (nowMs < (fin(eco.nextCompeteAtMs) ? eco.nextCompeteAtMs : 0)) return;
+    eco.nextCompeteAtMs = nowMs + ECO_COMPETE_EVERY_MS;
+    var dc = resetEcoDayCounters(state);
+    if (dc.competitions >= ECO_DAY_MAX_COMPETITIONS) return;
+    var preds = (state.wilds || []).filter(function (w) {
+      return w && isDangerousWild(w) && w.health > 0 && w.condition !== "critical";
+    });
+    if (preds.length < 2) return;
+    var bestA = null, bestB = null, bestD = Infinity;
+    for (var i = 0; i < preds.length; i++) {
+      for (var j = i + 1; j < preds.length; j++) {
+        var d = Math.hypot((preds[i].x || 0) - (preds[j].x || 0), (preds[i].z || 0) - (preds[j].z || 0));
+        if (d <= ECO_COMPETE_RADIUS && d < bestD) { bestD = d; bestA = preds[i]; bestB = preds[j]; }
+      }
+    }
+    if (!bestA || !bestB) return;
+    var rng = ecoRngFor(state, "compete|" + bestA.id + "|" + bestB.id);
+    var sa = bestA.health + (ecoStrHash(bestA.id) % 11);
+    var sb = bestB.health + (ecoStrHash(bestB.id) % 11);
+    var winner = sa >= sb ? bestA : bestB;
+    var loser = winner === bestA ? bestB : bestA;
+    var mode = rng() < 0.4 ? "chase" : "display";
+    var injured = false;
+    if (mode === "chase") {
+      var dmg = 36 + Math.floor(rng() * 15);
+      injured = ecoInjureWild(state, loser, dmg, "competition", nowMs, { byId: winner.id });
+    }
+    dc.competitions++;
+    winner.stamina = clamp((fin(winner.stamina) ? winner.stamina : 80) - 6, 0, 100);
+    loser.stamina = clamp((fin(loser.stamina) ? loser.stamina : 80) - 10, 0, 100);
+    pushEcoEvent(state, {
+      type: "competition", aId: bestA.id, bId: bestB.id,
+      winnerId: winner.id, loserId: loser.id, mode: mode, injured: injured,
+      region: zoneOf(winner.x, winner.z) || "forest"
+    });
+  }
+  function updateEcoPredatorBirths(state, gameDeltaMs, coarse) {
+    var eco = state && state.eco;
+    if (!eco) return;
+    if (eco.seasonIndex !== 0 && eco.seasonIndex !== 1) return;
+    var nowMs = ecoNowMs(state);
+    if (nowMs < (fin(eco.nextPredatorBirthCheckMs) ? eco.nextPredatorBirthCheckMs : 0)) return;
+    eco.nextPredatorBirthCheckMs = nowMs + Math.round(0.35 * GAME_DAY_MS);
+    var dc = resetEcoDayCounters(state);
+    if (dc.births >= ECO_DAY_MAX_BIRTHS) return;
+    if (state.wilds.length >= ECO_MAX_WILDS) return;
+    var allPreds = state.wilds.filter(function (w) { return w && isDangerousWild(w) && w.health > 0; });
+    if (allPreds.length >= ECO_MAX_PREDATORS || allPreds.length < 2) return;
+    if (nowMs - (fin(eco.predatorBirthMs) ? eco.predatorBirthMs : 0) < ECO_PREDATOR_BREED_COOLDOWN_MS) return;
+    var eligible = allPreds.filter(function (p) { return p.condition === "healthy" && !isEcoJuvenile(p) && p.hunger <= 80; });
+    if (eligible.length < 2) return;
+    eligible.sort(function (a, b) { if (a.hunger !== b.hunger) return a.hunger - b.hunger; return String(a.id) < String(b.id) ? -1 : 1; });
+    var regionPred = {};
+    allPreds.forEach(function (p) { var r = zoneOf(p.x, p.z) || "forest"; regionPred[r] = (regionPred[r] || 0) + 1; });
+    var cand = eligible.filter(function (p) { return (regionPred[zoneOf(p.x, p.z) || "forest"] || 0) < 3; });
+    if (!cand.length) return;
+    var pa = cand[0];
+    var pb = null;
+    for (var i = 0; i < eligible.length; i++) if (eligible[i].id !== pa.id) { pb = eligible[i]; break; }
+    if (!pb) return;
+    var rng = ecoRngFor(state, "predbirth|" + pa.id + "|" + pb.id);
+    var sid = rng() < 0.5 ? pa.speciesId : pb.speciesId;
+    var spot = ecoBirthSpot(state, pa.x, pa.z, 3.0, 8.0, rng);
+    var maxGen = Math.max(fin(pa.generation) ? pa.generation : 1, fin(pb.generation) ? pb.generation : 1);
+    var baby = createEcoWild(state, {
+      speciesId: sid, danger: true, x: spot.x, z: spot.z, ageDays: 0, hunger: 22,
+      generation: maxGen + 1, parentId: pa.id, bornAtMs: nowMs
+    });
+    state.wilds.push(baby);
+    eco.predatorBirthMs = nowMs;
+    dc.births++;
+    pushEcoEvent(state, {
+      type: "birth", wildId: baby.id, speciesId: sid, kind: "predator",
+      parentId: pa.id, parent2Id: pb.id, region: zoneOf(baby.x, baby.z) || "forest",
+      x: round1(baby.x), z: round1(baby.z)
+    });
+  }
+  function ecoDailyHuntCap(state) {
+    var gentle = 0;
+    (state.wilds || []).forEach(function (w) { if (w && !isDangerousWild(w)) gentle++; });
+    if (gentle <= ECO_MIN_GENTLE_TOTAL) return 0;
+    if (gentle <= ECO_MIN_GENTLE_TOTAL + 4) return 1;
+    return ECO_HUNTS_PER_DAY;
+  }
+  function updateEcoPredators(state, gameDeltaMs, coarse) {
+    var eco = state && state.eco;
+    if (!eco) return;
+    var nowMs = ecoNowMs(state);
+    var day = fin(eco.day) ? eco.day : 0;
+    var dc = resetEcoDayCounters(state);
+    var preds = (state.wilds || []).filter(function (w) { return w && isDangerousWild(w) && w.health > 0; });
+    preds.forEach(function (p) {
+      if (p.huntDay !== day) { p.huntDay = day; p.huntsToday = 0; p.attemptsToday = 0; }
+    });
+    for (var i = 0; i < preds.length; i++) {
+      var p = preds[i];
+      if (!p || (state.wilds || []).indexOf(p) === -1) continue;
+      if (p.huntState === "feeding" && nowMs < (p.feedUntilMs || 0)) continue;
+      if (p.condition === "critical") continue; /* 重伤先休息 */
+      if (nowMs < (fin(p.nextHuntAtMs) ? p.nextHuntAtMs : 0)) continue;
+      if ((p.attemptsToday || 0) >= 2) { p.nextHuntAtMs = nowMs + Math.round(0.25 * GAME_DAY_MS); continue; }
+      if ((fin(p.hunger) ? p.hunger : 50) < 38) { p.nextHuntAtMs = nowMs + Math.round(0.2 * GAME_DAY_MS); continue; }
+      var huntCap = ecoDailyHuntCap(state);
+      if (dc.hunts >= huntCap) { p.nextHuntAtMs = nowMs + Math.round(0.3 * GAME_DAY_MS); continue; }
+      var target = chooseHuntTarget(state, p);
+      p.attemptsToday = (p.attemptsToday || 0) + 1;
+      p.lastHuntMs = nowMs;
+      p.nextHuntAtMs = nowMs + Math.round((0.32 + ((ecoStrHash(p.id) % 9) / 100)) * GAME_DAY_MS);
+      dc.huntAttempts++;
+      if (!target) { p.huntState = "idle"; continue; }
+      var rng = ecoRngFor(state, "hunt|" + p.id + "|" + p.attemptsToday);
+      var chance = huntSuccessChance(state, p, target);
+      if (rng() < chance) {
+        var tid = target.id, tsid = target.speciesId;
+        var wasJuv = isEcoJuvenile(target);
+        var tx = target.x, tz = target.z;
+        var treg = zoneOf(target.x, target.z) || "forest";
+        dc.hunts++;
+        p.huntState = "feeding";
+        p.feedUntilMs = nowMs + Math.round(0.12 * GAME_DAY_MS);
+        p.hunger = clamp((fin(p.hunger) ? p.hunger : 50) - (wasJuv ? 42 : 54), 0, 100);
+        p.stamina = clamp((fin(p.stamina) ? p.stamina : 80) + 18, 0, 100);
+        p.huntsToday = (p.huntsToday || 0) + 1;
+        p.nextHuntAtMs = nowMs + Math.round(0.45 * GAME_DAY_MS);
+        ecoRemoveWild(state, tid, "hunt", { predatorId: p.id });
+        pushEcoEvent(state, {
+          type: "hunt", outcome: "kill", predatorId: p.id, predatorSpeciesId: p.speciesId,
+          targetId: tid, targetSpeciesId: tsid, juvenile: wasJuv, region: treg,
+          x: round1(tx), z: round1(tz)
+        });
+      } else {
+        p.huntState = "idle";
+        p.stamina = clamp((fin(p.stamina) ? p.stamina : 80) - 12, 0, 100);
+        var fr = ecoRngFor(state, "huntfail|" + p.id + "|" + p.attemptsToday);
+        if (fr() < 0.6) {
+          var dmg = 36 + Math.floor(fr() * 20) + ((target.leader && !isEcoJuvenile(target)) ? 6 : 0);
+          ecoInjureWild(state, p, dmg, "hunt", nowMs, { byId: target.id });
+          if (p.health <= 0) {
+            ecoRemoveWild(state, p.id, "injury", { byId: target.id });
+            continue;
+          }
+        }
+        if (fr() < 0.3 && !isEcoJuvenile(target)) {
+          ecoInjureWild(state, target, 22 + Math.floor(fr() * 18), "hunt", nowMs, { byId: p.id });
+          if (target.health <= 0) ecoRemoveWild(state, target.id, "injury", { byId: p.id });
+        }
+        pushEcoEvent(state, {
+          type: "hunt", outcome: "fail", predatorId: p.id, targetId: target.id,
+          targetSpeciesId: target.speciesId, juvenile: isEcoJuvenile(target),
+          region: zoneOf(target.x, target.z) || "forest"
+        });
+      }
+    }
+    updateEcoCompetition(state);
+    updateEcoPredatorBirths(state, gameDeltaMs, coarse);
+  }
+  function tryHerdBirth(state, h, byId, members) {
+    var eco = state && state.eco;
+    if (!eco || !h) return null;
+    if (eco.seasonIndex !== 0 && eco.seasonIndex !== 1) return null;
+    if (h.state === "flee" || h.state === "defend" || h.state === "migrating") return null;
+    var nowMs = ecoNowMs(state);
+    if (nowMs < (fin(h.nextBirthCheckMs) ? h.nextBirthCheckMs : 0)) return null;
+    h.nextBirthCheckMs = nowMs + Math.round(0.35 * GAME_DAY_MS);
+    var dc = resetEcoDayCounters(state);
+    if (dc.births >= ECO_DAY_MAX_BIRTHS) return null;
+    if (state.wilds.length >= ECO_MAX_WILDS) return null;
+    if (h.members.length >= ECO_HERD_MAX) return null;
+    var adults = 0, juvs = 0;
+    (members || []).forEach(function (w) {
+      if (!w) return;
+      if (isEcoJuvenile(w)) juvs++;
+      else if (w.condition !== "critical" && w.health >= 40) adults++;
+    });
+    if (adults < 2) return null;
+    if (nowMs - (fin(h.lastBirthMs) ? h.lastBirthMs : 0) < ECO_HERD_BREED_COOLDOWN_MS) return null;
+    if ((fin(h.hunger) ? h.hunger : 0) > 72) return null;
+    var lead = byId[h.leader] || (members && members[0]);
+    if (!lead) return null;
+    var region = zoneOf(lead.x, lead.z) || h.region || "forest";
+    var ps = regionPlantSummaryRaw(state, region);
+    if (ps && ps.avgBiomass < 32) return null;
+    var gentleAll = state.wilds.filter(function (w) { return w && !isDangerousWild(w); });
+    if (gentleAll.length >= ECO_MAX_GENTLE) return null;
+    var regionCount = gentleAll.filter(function (w) { return (zoneOf(w.x, w.z) || "forest") === region; }).length;
+    if (regionCount >= ECO_REGION_CAP) return null;
+    var rng = ecoRngFor(state, "herdbirth|" + h.id);
+    var pool = [];
+    (members || []).forEach(function (w) { if (w && w.speciesId && pool.indexOf(w.speciesId) === -1) pool.push(w.speciesId); });
+    if (!pool.length && h.speciesIds && h.speciesIds.length) pool = h.speciesIds.slice();
+    if (!pool.length) return null;
+    var sid = pool[Math.floor(rng() * pool.length) % pool.length];
+    var spot = ecoBirthSpot(state, lead.x, lead.z, 1.5, 3.4, rng);
+    var maxGen = 1, parent = null;
+    (members || []).forEach(function (w) {
+      if (!w) return;
+      if (fin(w.generation) && w.generation > maxGen) maxGen = w.generation;
+      if (!parent && !isEcoJuvenile(w)) parent = w;
+    });
+    var baby = createEcoWild(state, {
+      speciesId: sid, danger: false, x: spot.x, z: spot.z, ageDays: 0, hunger: 35,
+      generation: maxGen + 1, parentId: parent ? parent.id : "", bornAtMs: nowMs
+    });
+    baby.herdId = h.id; baby.leader = false;
+    state.wilds.push(baby);
+    if (byId) byId[baby.id] = baby;
+    h.members.push(baby.id);
+    if (!Array.isArray(h.juveniles)) h.juveniles = [];
+    h.juveniles.push(baby.id);
+    if (h.speciesIds.indexOf(sid) === -1) h.speciesIds.push(sid);
+    h.lastBirthMs = nowMs;
+    h.births = (fin(h.births) ? h.births : 0) + 1;
+    dc.births++;
+    pushEcoEvent(state, {
+      type: "birth", wildId: baby.id, speciesId: sid, kind: "herbivore",
+      herdId: h.id, region: region, x: round1(baby.x), z: round1(baby.z)
+    });
+    return baby;
   }
   function updateEcoHerds(state, gameDeltaMs, realDeltaMs, coarse) {
     var eco = state.eco;
-    if (!eco || !Array.isArray(eco.herds) || !eco.herds.length || gameDeltaMs <= 0) return;
+    if (!eco || !fin(gameDeltaMs) || gameDeltaMs <= 0) return;
+    if (!Array.isArray(eco.herds)) eco.herds = [];
+    if (!Array.isArray(state.wilds)) state.wilds = [];
+    resetEcoDayCounters(state);
+    var gameDays = gameDeltaMs / GAME_DAY_MS;
+    /* v176：先做个体生命（年龄/恢复/饥饿），再做捕猎/竞争/繁殖，最后草食群避敌与移动 */
+    updateEcoWildLife(state, gameDeltaMs, coarse);
+    updateEcoPredators(state, gameDeltaMs, coarse);
+    if (!eco.herds.length) { assignEcoLod(state); return; }
     var wilds = Array.isArray(state.wilds) ? state.wilds : [];
     var byId = {};
     wilds.forEach(function (w) { if (w && w.id) byId[w.id] = w; });
+    var predators = wilds.filter(function (w) { return w && isDangerousWild(w) && w.health > 0; });
     var zones = safeZones(state);
     var buildings = (state.buildings || []).slice();
-    var gameDays = gameDeltaMs / GAME_DAY_MS;
     var steps = coarse ? Math.max(1, Math.min(3, Math.ceil(gameDays * 2))) : Math.max(1, Math.min(8, Math.ceil(gameDeltaMs / 1000)));
     var stepGameMs = gameDeltaMs / steps;
     var summaries = {};
@@ -35701,6 +37059,47 @@
       }
       return false;
     }
+    /* v176：非警戒移动避开凶龙活动圈（绕开而不是反复踩进警戒半径） */
+    function stepMoveAvoid(w, tx, tz, maxStep, avoidR) {
+      if (!fin(tx) || !fin(tz) || maxStep <= 0) return false;
+      var dx = tx - w.x, dz = tz - w.z;
+      var d = Math.hypot(dx, dz);
+      if (d < 0.05) return false;
+      var step = Math.min(d, maxStep);
+      var base = Math.atan2(dz, dx);
+      var offs = [0, 0.5, -0.5, 0.9, -0.9, 1.3, -1.3, 1.7, -1.7, 2.2, -2.2, 2.7, -2.7];
+      var fallback = null, fallbackD = -Infinity;
+      for (var i = 0; i < offs.length; i++) {
+        var a = base + offs[i];
+        var nx = round2(w.x + Math.cos(a) * step), nz = round2(w.z + Math.sin(a) * step);
+        if (blocked(nx, nz)) continue;
+        var pdist = ecoNearestPredatorDist(state, nx, nz);
+        if (pdist >= avoidR) { w.x = nx; w.z = nz; return true; }
+        if (pdist > fallbackD) { fallbackD = pdist; fallback = { x: nx, z: nz }; }
+      }
+      if (fallback) { w.x = fallback.x; w.z = fallback.z; return true; }
+      return false;
+    }
+    /* v176：逃跑方向同时远离所有附近凶龙（避免在两只凶龙之间来回摆动） */
+    function bestEscapePoint(w, preds) {
+      var best = null, bestScore = -Infinity;
+      for (var k = 0; k < 16; k++) {
+        var a = k * Math.PI / 8;
+        var tx = round2(w.x + Math.cos(a) * 16), tz = round2(w.z + Math.sin(a) * 16);
+        if (blocked(tx, tz)) continue;
+        var mx = round2(w.x + Math.cos(a) * 6), mz = round2(w.z + Math.sin(a) * 6);
+        if (blocked(mx, mz)) continue;
+        var minD = Infinity;
+        for (var pi = 0; pi < preds.length; pi++) {
+          var pr = preds[pi];
+          if (!pr) continue;
+          var pd = Math.hypot((pr.x || 0) - tx, (pr.z || 0) - tz);
+          if (pd < minD) minD = pd;
+        }
+        if (minD > bestScore) { bestScore = minD; best = { x: tx, z: tz }; }
+      }
+      return best;
+    }
     eco.herds.forEach(function (h) {
       if (!h || !Array.isArray(h.members)) return;
       var members = [];
@@ -35711,29 +37110,92 @@
       h.hunger = clamp((fin(h.hunger) ? h.hunger : 45) + gameDays * (coarse ? 8 : 14), 0, 100);
       var curRegion = zoneOf(leader.x, leader.z) || "forest";
       h.region = curRegion;
-      var curSummary = summaries[curRegion] || regionPlantSummaryRaw(state, curRegion);
-      if (h.state !== "migrating") {
-        var seasonChanged = fin(h.lastSeason) && h.lastSeason !== eco.seasonIndex;
-        var lowFood = curSummary && curSummary.avgBiomass < 36;
-        var hungry = h.hunger >= 78;
-        if (seasonChanged || lowFood || hungry) {
-          var target = chooseHerdTargetRegion(state, h, curRegion, summaries);
-          if (target) {
-            var wp = chooseHerdWaypoint(state, target, leader.x, leader.z);
-            if (wp) {
-              h.state = "migrating";
-              h.targetRegion = target;
-              h.targetX = round2(wp.x);
-              h.targetZ = round2(wp.z);
-              h.corridor = [curRegion, target];
-              h.lastSeason = eco.seasonIndex;
-              pushEcoEvent(state, { type: "migrate_start", herdId: h.id, from: curRegion, to: target });
+      /* v176：发现附近凶龙 → 整群进入 flee 或 defend（带迟滞，避免在边界来回抖动） */
+      var wasAlert = h.state === "flee" || h.state === "defend";
+      var threat = null, threatDist = Infinity;
+      var threatLimit = wasAlert ? ECO_THREAT_CLEAR_RADIUS : ECO_THREAT_RADIUS;
+      for (var pi = 0; pi < predators.length; pi++) {
+        var pr = predators[pi];
+        if (!pr || (state.wilds || []).indexOf(pr) === -1) continue;
+        var pd = Math.hypot((pr.x || 0) - leader.x, (pr.z || 0) - leader.z);
+        for (var mi = 0; mi < members.length; mi++) {
+          var md = Math.hypot((pr.x || 0) - members[mi].x, (pr.z || 0) - members[mi].z);
+          if (md < pd) pd = md;
+        }
+        if (pd <= threatLimit && pd < threatDist) { threatDist = pd; threat = pr; }
+      }
+      if (threat) {
+        var adultCount = 0, juvCount = 0;
+        members.forEach(function (w) { if (isEcoJuvenile(w)) juvCount++; else adultCount++; });
+        var mode = (adultCount >= 2 && juvCount > 0 && threatDist >= ECO_DEFEND_MIN_DIST) ? "defend" : "flee";
+        if (!wasAlert) {
+          h.preThreatState = (h.state === "migrating") ? "migrating" : "grazing";
+          h.threatId = threat.id;
+          h.threatX = round2(threat.x); h.threatZ = round2(threat.z);
+          var nowAlert = ecoNowMs(state);
+          var lastAlert = (fin(h.lastAlertEventMs) ? h.lastAlertEventMs : 0);
+          if (lastAlert <= 0 || nowAlert - lastAlert >= Math.round(0.2 * GAME_DAY_MS)) {
+            h.lastAlertEventMs = nowAlert;
+            pushEcoEvent(state, {
+              type: mode, herdId: h.id, threatId: threat.id, threatSpeciesId: threat.speciesId,
+              region: curRegion, mode: mode
+            });
+          }
+        } else {
+          h.threatId = threat.id;
+          h.threatX = round2(threat.x); h.threatZ = round2(threat.z);
+        }
+        h.state = mode;
+      } else if (wasAlert) {
+        var backState = h.preThreatState === "migrating" ? "migrating" : "grazing";
+        if (backState === "migrating" && (!fin(h.targetX) || !fin(h.targetZ) || !REGIONS[h.targetRegion])) backState = "grazing";
+        if (backState === "migrating" && ecoNearestPredatorDist(state, h.targetX, h.targetZ) < 44) {
+          var safeWp = chooseHerdWaypoint(state, h.targetRegion, leader.x, leader.z);
+          if (safeWp && ecoNearestPredatorDist(state, safeWp.x, safeWp.z) >= 44) {
+            h.targetX = round2(safeWp.x); h.targetZ = round2(safeWp.z);
+          } else {
+            var safeReg = chooseHerdTargetRegion(state, h, curRegion, summaries);
+            var safeWp2 = safeReg ? chooseHerdWaypoint(state, safeReg, leader.x, leader.z) : null;
+            if (safeReg && safeWp2) {
+              h.targetRegion = safeReg;
+              h.targetX = round2(safeWp2.x); h.targetZ = round2(safeWp2.z);
+              h.corridor = [curRegion, safeReg];
+            } else {
+              backState = "grazing";
             }
-          } else if (seasonChanged) h.lastSeason = eco.seasonIndex;
-        } else if (h.lastSeason !== eco.seasonIndex) h.lastSeason = eco.seasonIndex;
+          }
+        }
+        h.state = backState;
+        h.preThreatState = "grazing";
+        h.threatId = null; h.threatX = 0; h.threatZ = 0;
+      }
+      var alert = h.state === "flee" || h.state === "defend";
+      var curSummary = summaries[curRegion] || regionPlantSummaryRaw(state, curRegion);
+      if (!alert) {
+        if (h.state !== "migrating") {
+          var seasonChanged = fin(h.lastSeason) && h.lastSeason !== eco.seasonIndex;
+          var lowFood = curSummary && curSummary.avgBiomass < 36;
+          var hungry = h.hunger >= 78;
+          var canMigrate = ecoNowMs(state) >= (fin(h.migrateCooldownUntil) ? h.migrateCooldownUntil : 0);
+          if (canMigrate && (seasonChanged || lowFood || hungry)) {
+            var targetRegion = chooseHerdTargetRegion(state, h, curRegion, summaries);
+            if (targetRegion) {
+              var wp = chooseHerdWaypoint(state, targetRegion, leader.x, leader.z);
+              if (wp) {
+                h.state = "migrating";
+                h.targetRegion = targetRegion;
+                h.targetX = round2(wp.x);
+                h.targetZ = round2(wp.z);
+                h.corridor = [curRegion, targetRegion];
+                h.lastSeason = eco.seasonIndex;
+                pushEcoEvent(state, { type: "migrate_start", herdId: h.id, from: curRegion, to: targetRegion });
+              }
+            } else if (seasonChanged) h.lastSeason = eco.seasonIndex;
+          } else if (h.lastSeason !== eco.seasonIndex) h.lastSeason = eco.seasonIndex;
+        }
       }
       var grazingTarget = null;
-      if (h.state !== "migrating") {
+      if (!alert && h.state !== "migrating") {
         grazingTarget = findHerdPatch(state, curRegion, leader.x, leader.z);
         if (grazingTarget) {
           h.targetX = round2(grazingTarget.x);
@@ -35744,6 +37206,36 @@
       }
       for (var stp = 0; stp < steps; stp++) {
         leader = byId[leader.id] || members[0];
+        var alertNow = h.state === "flee" || h.state === "defend";
+        if (alertNow && threat) {
+          var away = Math.atan2(leader.z - threat.z, leader.x - threat.x);
+          var spdA = h.state === "flee" ? 1.15 : 0.55;
+          var maxStepA = Math.min(1.25, Math.max(0.05, spdA * (stepGameMs / 1000)));
+          var esc = bestEscapePoint(leader, predators);
+          if (esc) stepMove(leader, esc.x, esc.z, maxStepA);
+          var predAng = Math.atan2(threat.z - leader.z, threat.x - leader.x);
+          var nm = members.length;
+          for (var fi = 1; fi < nm; fi++) {
+            var fw = byId[members[fi].id];
+            if (!fw) continue;
+            var txx, tzz;
+            if (h.state === "defend") {
+              if (isEcoJuvenile(fw)) {
+                var jAng = away + ((fi % 2 === 0 ? 1 : -1) * 0.55);
+                txx = leader.x + Math.cos(jAng) * 1.35; tzz = leader.z + Math.sin(jAng) * 1.35;
+              } else {
+                var aAng = predAng + ((fi % 2 === 0 ? -1 : 1) * (0.55 + 0.2 * Math.floor(fi / 2)));
+                txx = leader.x + Math.cos(aAng) * 2.4; tzz = leader.z + Math.sin(aAng) * 2.4;
+              }
+            } else {
+              var ang = (fi - 1) * (2 * Math.PI / Math.max(1, nm - 1)) + (ecoStrHash(String(h.id)) % 628) / 100;
+              var radius = isEcoJuvenile(fw) ? 1.5 : 2.1;
+              txx = leader.x + Math.cos(ang) * radius; tzz = leader.z + Math.sin(ang) * radius;
+            }
+            if (Math.hypot(txx - fw.x, tzz - fw.z) > 0.3) stepMove(fw, txx, tzz, Math.min(1.2, maxStepA));
+          }
+          continue;
+        }
         var migrating = h.state === "migrating";
         var tx = h.targetX, tz = h.targetZ;
         if (!fin(tx) || !fin(tz)) { tx = leader.x; tz = leader.z; }
@@ -35751,23 +37243,23 @@
         var targetSpeed = migrating ? 0.95 : (grazingTarget && ldist > 24 ? 0.62 : 0.45);
         var maxStep = Math.min(1.25, Math.max(0.05, targetSpeed * (stepGameMs / 1000)));
         if (migrating) {
-          if (ldist > 0.35) stepMove(leader, tx, tz, maxStep);
+          if (ldist > 0.35) stepMoveAvoid(leader, tx, tz, maxStep, 42);
         } else if (grazingTarget) {
           var pdist = Math.hypot(grazingTarget.x - leader.x, grazingTarget.z - leader.z);
-          if (pdist > 9.5) stepMove(leader, grazingTarget.x, grazingTarget.z, maxStep);
+          if (pdist > 9.5) stepMoveAvoid(leader, grazingTarget.x, grazingTarget.z, maxStep, 42);
           if (pdist <= 24) {
             var eaten = consumePlantPatch(grazingTarget, 0.85);
             if (eaten > 0) h.hunger = Math.max(0, h.hunger - 1.5);
           }
         }
         var n = members.length;
-        for (var fi = 1; fi < n; fi++) {
-          var fw = byId[members[fi].id];
-          if (!fw) continue;
-          var ang = (fi - 1) * (2 * Math.PI / Math.max(1, n - 1)) + (ecoStrHash(String(h.id)) % 628) / 100;
-          var radius = fw.juvenile ? 2.6 : 2.2;
-          var dxp = leader.x + Math.cos(ang) * radius, dzp = leader.z + Math.sin(ang) * radius;
-          if (Math.hypot(dxp - fw.x, dzp - fw.z) > 0.35) stepMove(fw, dxp, dzp, Math.min(1.2, maxStep));
+        for (var fj = 1; fj < n; fj++) {
+          var fw2 = byId[members[fj].id];
+          if (!fw2) continue;
+          var ang2 = (fj - 1) * (2 * Math.PI / Math.max(1, n - 1)) + (ecoStrHash(String(h.id)) % 628) / 100;
+          var radius2 = fw2.juvenile ? 2.6 : 2.2;
+          var dxp = leader.x + Math.cos(ang2) * radius2, dzp = leader.z + Math.sin(ang2) * radius2;
+          if (Math.hypot(dxp - fw2.x, dzp - fw2.z) > 0.35) stepMoveAvoid(fw2, dxp, dzp, Math.min(1.2, maxStep), 39.5);
         }
         if (h.state === "migrating") {
           var arrDist = Math.hypot((h.targetX || 0) - leader.x, (h.targetZ || 0) - leader.z);
@@ -35780,6 +37272,7 @@
             h.corridor = [fromR, toR];
             h.targetX = round2(leader.x);
             h.targetZ = round2(leader.z);
+            h.migrateCooldownUntil = ecoNowMs(state) + Math.round(0.3 * GAME_DAY_MS);
             pushEcoEvent(state, { type: "migrate_arrive", herdId: h.id, from: fromR, to: h.region });
             grazingTarget = findHerdPatch(state, h.region, leader.x, leader.z);
             if (grazingTarget) { h.targetX = round2(grazingTarget.x); h.targetZ = round2(grazingTarget.z); }
@@ -35791,8 +37284,10 @@
       h.region = zoneOf(leader.x, leader.z) || h.region;
       h.hunger = clamp(h.hunger, 0, 100);
       if (coarse && h.hunger > 90) h.hunger = 90;
+      if (h.state !== "flee" && h.state !== "defend") tryHerdBirth(state, h, byId, members);
     });
-    if (Array.isArray(eco.events) && eco.events.length > 12) eco.events.splice(0, eco.events.length - 12);
+    if (Array.isArray(eco.events) && eco.events.length > ECO_MAX_EVENTS) eco.events.splice(0, eco.events.length - ECO_MAX_EVENTS);
+    assignEcoLod(state);
   }
 
   /* ---------- 时间 / 季节 / 气候 / 存档初始化 ---------- */
@@ -35801,17 +37296,24 @@
     var eco = state.eco;
     if (!eco || typeof eco !== "object" || Array.isArray(eco)) {
       eco = state.eco = {
-        v: ECO_V, day: 0, timeMs: 0, seasonIndex: 0, year: 1,
+        v: ECO_V, lifeV: ECO_LIFE_V, day: 0, timeMs: 0, seasonIndex: 0, year: 1,
         clockSpeed: 1, paused: false, lastTs: fin(now) ? now : 0,
         weather: {}, plants: [], herds: [], events: [],
-        herdAccMs: 0, herdAccGameMs: 0, lastHerdSimAt: 0
+        herdAccMs: 0, herdAccGameMs: 0, lastHerdSimAt: 0,
+        seq: 0, remains: [], remainSeq: 0, dayCounters: ecoFreshDayCounters(0),
+        predatorBirthMs: 0, nextPredatorBirthCheckMs: Math.round(0.35 * GAME_DAY_MS),
+        nextCompeteAtMs: Math.round(0.45 * GAME_DAY_MS), herdsInit: false
       };
+      ecoEnsureWildFields(state);
+      ecoSyncSeq(state);
       refreshWeather(state, true);
       generateEcoPlants(state);
-      ensureEcoHerds(state);
+      ensureEcoHerds(state, true);
+      eco.herdsInit = true;
       return eco;
     }
     eco.v = ECO_V;
+    eco.lifeV = ECO_LIFE_V;
     if (!fin(eco.timeMs) || eco.timeMs < 0) {
       if (fin(eco.day) && eco.day >= 0) eco.timeMs = eco.day * GAME_DAY_MS;
       else eco.timeMs = 0;
@@ -35841,8 +37343,41 @@
       if (!p0 || !PLANT_KINDS[p0.kind] || !fin(p0.ageDays) || !p0.stageName || !p0.cyclePhase) normalizeEcoPlants(state);
     }
     if (!Array.isArray(eco.events)) eco.events = [];
-    else if (eco.events.length > 12) eco.events = eco.events.slice(eco.events.length - 12);
-    ensureEcoHerds(state);
+    else if (eco.events.length > ECO_MAX_EVENTS) eco.events = eco.events.slice(eco.events.length - ECO_MAX_EVENTS);
+    /* v176：活生态二期字段归一（旧档补默认，幂等） */
+    ecoEnsureWildFields(state);
+    ecoSyncSeq(state);
+    if (!fin(eco.remainSeq) || eco.remainSeq < 0) eco.remainSeq = 0;
+    if (!Array.isArray(eco.remains)) eco.remains = [];
+    eco.remains = eco.remains.filter(function (r) {
+      return r && typeof r === "object" && typeof r.speciesId === "string" && fin(r.x) && fin(r.z) && fin(r.expiresAtMs);
+    }).map(function (r) {
+      return {
+        id: (typeof r.id === "string" && r.id) ? r.id : "rem_" + (Math.abs(Math.round(fin(r.createdAtMs) ? r.createdAtMs : 0)) % 100000 + 1),
+        wildId: typeof r.wildId === "string" ? r.wildId : "",
+        speciesId: r.speciesId, name: r.name || r.speciesId,
+        x: round1(r.x), z: round1(r.z),
+        region: REGIONS[r.region] ? r.region : (zoneOf(r.x, r.z) || "forest"),
+        cause: typeof r.cause === "string" ? r.cause : "natural",
+        juvenile: !!r.juvenile,
+        createdAtMs: fin(r.createdAtMs) ? r.createdAtMs : 0,
+        expiresAtMs: r.expiresAtMs
+      };
+    }).slice(-ECO_MAX_REMAINS);
+    if (!eco.dayCounters || typeof eco.dayCounters !== "object" || Array.isArray(eco.dayCounters) || eco.dayCounters.day !== eco.day) {
+      eco.dayCounters = ecoFreshDayCounters(eco.day);
+    } else {
+      ["hunts", "huntAttempts", "births", "deaths", "competitions", "injuries"].forEach(function (ck) {
+        eco.dayCounters[ck] = Math.max(0, int(eco.dayCounters[ck], 0, 0));
+      });
+    }
+    if (!fin(eco.predatorBirthMs) || eco.predatorBirthMs < 0) eco.predatorBirthMs = 0;
+    if (!fin(eco.nextPredatorBirthCheckMs) || eco.nextPredatorBirthCheckMs < 0) eco.nextPredatorBirthCheckMs = Math.round(0.35 * GAME_DAY_MS);
+    if (!fin(eco.nextCompeteAtMs) || eco.nextCompeteAtMs < 0) eco.nextCompeteAtMs = Math.round(0.45 * GAME_DAY_MS);
+    if (eco.herdsInit === undefined) eco.herdsInit = (Array.isArray(eco.herds) && eco.herds.length > 0);
+    var ecoLegacyInit = !eco.herdsInit;
+    ensureEcoHerds(state, ecoLegacyInit);
+    if (ecoLegacyInit) eco.herdsInit = true;
     return eco;
   }
   function advanceEcoClock(state, gameDeltaMs) {
@@ -35997,7 +37532,8 @@
     var plantSummaryByRegion = {};
     REGION_IDS.forEach(function (rid) { plantSummaryByRegion[rid] = regionPlantSummaryRaw(state, rid); });
     var byId = {};
-    (state.wilds || []).forEach(function (w) { if (w && w.id) byId[w.id] = w; });
+    var wilds = Array.isArray(state.wilds) ? state.wilds : [];
+    wilds.forEach(function (w) { if (w && w.id) byId[w.id] = w; });
     var herds = (eco.herds || []).map(function (h) {
       var members = Array.isArray(h.members) ? h.members : [];
       var leader = byId[h.leader];
@@ -36012,29 +37548,108 @@
         var sp = D.SPECIES && D.SPECIES[w.speciesId];
         speciesNames.push((sp && sp.name) || w.name || w.speciesId);
       });
+      var juvCount = 0;
+      members.forEach(function (id) { var w = byId[id]; if (w && isEcoJuvenile(w)) juvCount++; });
+      var hState = h.state;
+      if (["grazing", "migrating", "flee", "defend"].indexOf(hState) === -1) hState = "grazing";
       return {
         id: h.id, herdId: h.id, type: h.type || "land",
         species: species, speciesIds: species, speciesNames: speciesNames,
         count: members.length,
-        juveniles: (h.juveniles || []).length, juvenileIds: (h.juveniles || []).slice(),
+        adults: Math.max(0, members.length - juvCount),
+        juveniles: juvCount, juvenileIds: (h.juveniles || []).slice(),
         region: region, homeRegion: h.homeRegion || region,
         x: round2(x), z: round2(z),
-        state: h.state === "migrating" ? "migrating" : "grazing",
+        state: hState, mode: hState,
+        alert: hState === "flee" || hState === "defend",
+        threatId: (typeof h.threatId === "string" && h.threatId) ? h.threatId : null,
+        preThreatState: h.preThreatState === "migrating" ? "migrating" : "grazing",
         targetRegion: h.targetRegion || region,
         targetX: fin(h.targetX) ? round2(h.targetX) : round2(x),
         targetZ: fin(h.targetZ) ? round2(h.targetZ) : round2(z),
         corridor: Array.isArray(h.corridor) ? h.corridor.slice() : [region],
-        hunger: fin(h.hunger) ? round1(h.hunger) : 0
+        hunger: fin(h.hunger) ? round1(h.hunger) : 0,
+        births: fin(h.births) ? h.births : 0
       };
     });
+    /* v176：凶龙状态、遗骸、种群计数与今日事件计数 */
+    var predators = [];
+    var counts = {
+      wilds: wilds.length, gentle: 0, predators: 0, adults: 0, juveniles: 0,
+      injured: 0, critical: 0, healthy: 0, herds: herds.length,
+      fleeing: 0, defending: 0, migrating: 0, grazing: 0,
+      plants: Array.isArray(eco.plants) ? eco.plants.length : 0,
+      remains: Array.isArray(eco.remains) ? eco.remains.length : 0,
+      near: 0, far: 0
+    };
+    herds.forEach(function (h) {
+      if (h.state === "flee") counts.fleeing++;
+      else if (h.state === "defend") counts.defending++;
+      else if (h.state === "migrating") counts.migrating++;
+      else counts.grazing++;
+    });
+    wilds.forEach(function (w) {
+      if (!w || typeof w !== "object") return;
+      var isPred = isDangerousWild(w);
+      if (isPred) counts.predators++; else counts.gentle++;
+      if (w.lod === "near") counts.near++; else counts.far++;
+      var juv = isEcoJuvenile(w);
+      if (juv) counts.juveniles++; else counts.adults++;
+      if (w.condition === "injured") counts.injured++;
+      else if (w.condition === "critical") counts.critical++;
+      else counts.healthy++;
+      if (isPred) {
+        var pr = zoneOf(w.x, w.z) || "forest";
+        predators.push({
+          id: w.id, speciesId: w.speciesId, name: w.name || w.speciesId, plan: w.plan || "",
+          x: round2(fin(w.x) ? w.x : 0), z: round2(fin(w.z) ? w.z : 0), region: pr,
+          hunger: round1(fin(w.hunger) ? w.hunger : 0),
+          stamina: round1(fin(w.stamina) ? w.stamina : 0),
+          health: round1(fin(w.health) ? w.health : 100),
+          condition: w.condition || wildConditionFor(fin(w.health) ? w.health : 100),
+          injuryReason: w.injuryReason || "",
+          recoverAtMs: fin(w.recoverAtMs) ? w.recoverAtMs : 0,
+          recoverInMs: (w.condition && w.condition !== "healthy" && fin(w.recoverAtMs)) ? Math.max(0, Math.round(w.recoverAtMs - eco.timeMs)) : 0,
+          huntState: w.huntState || "idle",
+          huntsToday: fin(w.huntsToday) ? w.huntsToday : 0,
+          attemptsToday: fin(w.attemptsToday) ? w.attemptsToday : 0,
+          ageDays: round1(fin(w.ageDays) ? w.ageDays : 0),
+          ageStage: w.ageStage || wildAgeStage(fin(w.ageDays) ? w.ageDays : 10),
+          juvenile: juv,
+          territoryX: round2(fin(w.territoryX) ? w.territoryX : (fin(w.x) ? w.x : 0)),
+          territoryZ: round2(fin(w.territoryZ) ? w.territoryZ : (fin(w.z) ? w.z : 0)),
+          territoryR: fin(w.territoryR) ? w.territoryR : 34,
+          generation: fin(w.generation) ? w.generation : 1,
+          lod: w.lod === "near" ? "near" : "far"
+        });
+      }
+    });
+    var remains = (eco.remains || []).map(function (r) {
+      return {
+        id: r.id, wildId: r.wildId || "", speciesId: r.speciesId, name: r.name || r.speciesId,
+        x: round2(r.x), z: round2(r.z), region: r.region || zoneOf(r.x, r.z) || "forest",
+        cause: r.cause || "natural", juvenile: !!r.juvenile,
+        createdAtMs: fin(r.createdAtMs) ? r.createdAtMs : 0,
+        expiresAtMs: fin(r.expiresAtMs) ? r.expiresAtMs : 0,
+        remainingMs: Math.max(0, Math.round((fin(r.expiresAtMs) ? r.expiresAtMs : 0) - eco.timeMs))
+      };
+    });
+    var dc = eco.dayCounters || ecoFreshDayCounters(eco.day);
+    var dayCounters = {
+      day: dc.day, hunts: dc.hunts || 0, huntAttempts: dc.huntAttempts || 0,
+      births: dc.births || 0, deaths: dc.deaths || 0,
+      competitions: dc.competitions || 0, injuries: dc.injuries || 0
+    };
     return {
-      ok: true, clock: clock,
+      ok: true, ecoPhase: ECO_LIFE_V, clock: clock,
       year: clock.year, seasonIndex: clock.seasonIndex, seasonId: clock.seasonId, seasonName: clock.seasonName,
       dayInSeason: clock.dayInSeason, dayPhase: clock.dayPhase, timeOfDay: clock.timeOfDay,
       weatherSummary: clock.weatherSummary,
       weatherByRegion: weatherByRegion, weather: weatherByRegion,
       plantSummaryByRegion: plantSummaryByRegion, plantSummary: plantSummaryByRegion,
-      herds: herds, events: (eco.events || []).slice()
+      herds: herds, predators: predators, remains: remains, counts: counts,
+      dayCounters: dayCounters, today: dayCounters,
+      events: (eco.events || []).slice()
     };
   }
 
@@ -36223,7 +37838,7 @@
     MOVE_SPEEDS: MOVE_SPEEDS, FLY_MAX_ALT: FLY_MAX_ALT, SWIM_DEPTH: SWIM_DEPTH,
     WORLD_SEA_LIMIT: WORLD_SEA_LIMIT, FLY_LIMIT: FLY_LIMIT, SWIM_LIMIT: SWIM_LIMIT, WATER_EDGE_R: WATER_EDGE_R, STAR_LAKE: STAR_LAKE,
     WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT, WORLD_V: WORLD_V,
-    ECO_V: ECO_V, GAME_DAY_MS: GAME_DAY_MS, DAYS_PER_SEASON: DAYS_PER_SEASON,
+    ECO_V: ECO_V, ECO_LIFE_V: ECO_LIFE_V, ECO_LIMITS: ECO_LIMITS, GAME_DAY_MS: GAME_DAY_MS, DAYS_PER_SEASON: DAYS_PER_SEASON,
     SEASONS: SEASONS, SEASON_IDS: SEASON_IDS, WEATHERS: WEATHERS, WEATHER_TYPES: WEATHER_TYPES,
     PLANT_STAGES: PLANT_STAGES, PLANT_KINDS: PLANT_KINDS, OBSERVE_TASKS: OBSERVE_TASKS, OBSERVE_TASK_IDS: OBSERVE_TASK_IDS,
     REGION_NEIGHBORS: REGION_NEIGHBORS,
@@ -36481,6 +38096,127 @@
     ["plant_summary", "plantSummary", "植物概况", "植物量", "avgBiomass", "biomass", "dominantStage", "plantSummaryByRegion"],
     "一个区域的植物概况会看植物数量、平均生物量和主要处在哪个生长阶段。植物多、处在茁壮和开花结果阶段的区域，通常能为草食恐龙提供更多食物。");
 
+  E("hunt_how_what", "what", { kind: "eco", id: "hunt_how_what" }, ["怎么捕猎", "捕猎方法", "hunt_how", "捕猎成功率", "how_hunt", "hunt_how_what"],
+    "凶龙通常会先观察草食群，挑离群、幼小或受伤的草食龙慢慢靠近。靠近后短距离冲刺扑过去，成功率会受到天气、季节和猎物状态影响。捕猎并不容易，很多次都会失败。");
+  E("hunt_why_weak", "why", { kind: "eco", id: "hunt_why_weak" }, ["为什么抓小动物", "为什么不抓大的", "捕猎挑弱的", "hunt_weak", "weak_prey", "hunt_why_weak"],
+    "年幼、离群或受伤的草食龙跑得慢、抵抗弱，凶龙更容易成功。健康的领头成年龙力气大，还可能反击让凶龙受伤，所以凶龙一般不挑它们。");
+  E("hunt_fail_what", "what", { kind: "eco", id: "hunt_fail_what" }, ["捕猎失败会怎样", "捕猎失败", "hunt_fail", "猎不到怎么办", "hunt_fail_what"],
+    "凶龙捕猎失败时，可能会被草食龙用角或尾巴反击而受伤，也可能什么都没发生。受伤的凶龙会先休息恢复，等伤好了再继续找食物。");
+  E("hunt_daily_why", "why", { kind: "eco", id: "hunt_daily_why" }, ["为什么不是天天捕猎", "捕猎有上限吗", "hunt_limit", "不会一直捕猎", "hunt_daily_why"],
+    "凶龙捕到猎物后会吃饱一阵子，不会马上再捕猎；一个地区每天能成功的捕猎次数也有限。这样草食龙群不会一下子减少太多，生态才能保持平衡。");
+  E("hunt_weather_why", "why", { kind: "eco", id: "hunt_weather_why" }, ["天气影响捕猎吗", "下雨天好捕猎吗", "hunt_weather", "雾天捕猎", "hunt_weather_why"],
+    "下雨、起雾或下雪时，视线和气味会被遮住，凶龙捕猎会更难一些。晴朗的天气里看得更清楚，捕猎成功率会高一点。");
+  E("hunt_plants_why", "why", { kind: "eco", id: "hunt_plants_why" }, ["植物多少影响捕猎吗", "草多凶龙好抓吗", "hunt_plants", "植物和捕食", "hunt_plants_why"],
+    "植物少的时候，草食龙可能更饿、更虚弱，凶龙更容易得手。植物茂盛、草食龙吃得饱时，猎物更有力气，捕猎会难一些。");
+  E("hunt_target_why", "why", { kind: "eco", id: "hunt_target_why" }, ["凶龙为什么追幼崽", "为什么先抓幼崽", "hunt_juvenile", "幼崽被捕", "hunt_target_why"],
+    "幼崽个头小、跑不快，遇到危险时常常被成年龙护在中间。只要离群或落在后面，凶龙就可能把幼崽当作更容易得手的目标。");
+  E("hunt_whatif_what", "whatIf", { kind: "eco", id: "hunt_whatif_what" }, ["如果凶龙抓不到猎物会怎样", "如果一直抓不到", "hunt_starve", "凶龙饿肚子", "hunt_whatif_what"],
+    "如果凶龙很久都抓不到猎物，它会越来越饿，体力下降，最后可能饿得倒下。那时它的身体会回到自然里，成为植物和其他动物的养分。");
+  E("hunt_leader_why", "why", { kind: "eco", id: "hunt_leader_why" }, ["凶龙为什么不抓领头龙", "为什么不抓成年领头", "hunt_leader", "领头龙反击", "hunt_leader_why"],
+    "领头成年草食龙身体强壮，通常站在群体前面保护大家，被逼急了会用角、尾巴或身体反击。凶龙挑它们容易受伤，所以一般会避开健康的领头龙。");
+  E("hunt_pet_why", "why", { kind: "eco", id: "hunt_pet_why" }, ["凶龙会抓牧场里的龙吗", "凶龙会抓好朋友吗", "hunt_pet", "驯服的龙安全吗", "hunt_pet_why"],
+    "已经驯服的伙伴和住在营地、牧场附近的龙不会成为凶龙捕猎的目标。营地、围栏和巢附近是受保护的地方，凶龙不会到那里抓猎物。");
+  E("compete_what", "what", { kind: "eco", id: "compete_what" }, ["凶龙会打架吗", "同类竞争是什么", "competition_what", "凶龙之间有竞争吗", "compete_what"],
+    "凶龙之间会有领地竞争，通常先互相盯着、发出声音威吓，或者短距离追逐把对方赶走。它们很少真的拼到两败俱伤，更多是靠气势决定谁先退开。");
+  E("compete_why", "why", { kind: "eco", id: "compete_why" }, ["凶龙为什么不拼命", "为什么只是威吓", "领地竞争为什么", "compete_why"],
+    "拼得太凶会让两只凶龙都受伤，捕猎和生存都会变难。所以它们更常用威吓和追逐来解决，只有在少数时候才会受一点轻伤。");
+  E("compete_whatif", "whatIf", { kind: "eco", id: "compete_whatif" }, ["如果两只凶龙碰面会怎样", "两只凶龙遇到", "compete_whatif", "凶龙抢地盘"],
+    "两只凶龙碰面时，可能会先威吓，再有一方慢慢退开；有时也会发生短暂追逐。即使打起来，它们也不会一直拼下去，更不会两只都倒下。");
+  E("compete_injury_what", "what", { kind: "eco", id: "compete_injury_what" }, ["凶龙竞争会受伤吗", "竞争受伤怎么办", "compete_injury", "打架受伤", "compete_injury_what"],
+    "领地威吓大多不会受伤，少数追逐中输的一方可能擦伤或撞伤。受伤的凶龙会找安静的地方休息，等体力恢复后再活动。");
+  E("territory_what", "what", { kind: "eco", id: "territory_what" }, ["领地是什么", "凶龙有家吗", "凶龙的活动范围", "territory_what"],
+    "领地就是一只凶龙平常活动、找食物和休息的范围。它会在自己熟悉的区域附近转悠，遇到别的凶龙靠近时会警戒或驱赶。");
+  E("territory_why", "why", { kind: "eco", id: "territory_why" }, ["为什么要有领地", "领地有什么用", "圈地盘", "territory_why"],
+    "每只凶龙都需要足够的空间找食物，领地能让它知道哪里比较安全、哪里可能有猎物。领地分散开来，也避免大家挤在一起抢同样的食物。");
+  E("breed_season_what", "what", { kind: "eco", id: "breed_season_what" }, ["什么时候繁殖", "恐龙繁殖季", "breed_season", "春夏生宝宝", "breed_season_what"],
+    "草食龙和凶龙通常在春天和夏天繁殖，这时植物多、天气也比较温和，幼崽更容易找到食物。到了秋天和冬天，它们会先休息、积蓄体力。");
+  E("breed_why", "why", { kind: "eco", id: "breed_why" }, ["为什么要到春天繁殖", "为什么春夏繁殖", "breed_why", "繁殖和季节"],
+    "春天和夏天植物长得快，雨水也多，成年草食龙能吃到更多食物。幼崽出生后更容易活下来，等长大再迎接下一个季节。");
+  E("breed_how_what", "what", { kind: "eco", id: "breed_how_what" }, ["恐龙怎么生宝宝", "繁殖过程", "breed_how", "下蛋还是生宝宝", "breed_how_what"],
+    "恐龙会通过繁殖留下后代，通常由成年的爸爸妈妈一起照顾蛋或幼崽。幼崽刚出生时很小，会待在群体或父母身边学习找食物和躲避危险。");
+  E("breed_need_what", "what", { kind: "eco", id: "breed_need_what" }, ["繁殖需要什么", "什么条件才生宝宝", "breed_need", "繁殖条件", "breed_need_what"],
+    "繁殖需要成年、健康的恐龙，还需要足够的食物和空间。群体或领地太挤、食物太少时，它们会先不繁殖，等环境合适再要宝宝。");
+  E("baby_grow_what", "what", { kind: "eco", id: "baby_grow_what" }, ["幼崽怎么长大", "小恐龙长大", "baby_grow", "幼崽成年", "baby_grow_what"],
+    "幼崽出生后每天都会长大一点，先是吃奶或跟着妈妈学吃东西，再练习奔跑和躲藏。经过一段时间的成长，它就会变成成年恐龙。");
+  E("baby_herd_why", "why", { kind: "eco", id: "baby_herd_why" }, ["幼崽为什么在中间", "幼崽为什么跟着群", "baby_herd", "幼崽被保护", "baby_herd_why"],
+    "幼崽个头小，容易被凶龙盯上，待在群体中间能被成年龙挡住。群体里的成年龙也会轮流注意周围的动静，一有危险就提醒大家。");
+  E("baby_predator_what", "what", { kind: "eco", id: "baby_predator_what" }, ["凶龙宝宝怎么长大", "小凶龙长大", "baby_predator", "凶龙幼崽", "baby_predator_what"],
+    "凶龙幼崽出生后也会跟着爸爸妈妈在领地附近活动，从玩耍和观察中学习捕猎。长大以后，它才会离开家，寻找自己的领地。");
+  E("breed_limit_why", "why", { kind: "eco", id: "breed_limit_why" }, ["为什么恐龙不会生太多", "恐龙数量怎么控制", "breed_limit", "繁殖上限", "breed_limit_why"],
+    "每个区域能容纳的恐龙数量有限，食物和空间也不够养活太多。当数量接近上限时，繁殖会变慢，这样植物和草食龙群就不会被吃光。");
+  E("baby_where_what", "what", { kind: "eco", id: "baby_where_what" }, ["幼崽出生在哪里", "宝宝在哪里出生", "baby_where", "幼崽加入群体", "baby_where_what"],
+    "草食龙幼崽出生后会加入妈妈的群体，成为群里最小的成员；凶龙幼崽则留在父母领地附近。出生时它们都会在陆地或安全的窝边，不会掉进水里。");
+  E("injury_what", "what", { kind: "eco", id: "injury_what" }, ["受伤了会怎样", "恐龙受伤怎么办", "injury_what", "受伤状态"],
+    "恐龙受伤后会变得虚弱，动作变慢，需要找安全的地方休息。休息一段时间、吃到足够的食物后，伤势会慢慢恢复。");
+  E("injury_why_rest", "why", { kind: "eco", id: "injury_why_rest" }, ["受伤为什么要休息", "受伤为什么不动", "injury_rest", "养伤", "injury_why_rest"],
+    "休息能让身体把力气留给恢复伤口，不再消耗在奔跑和捕猎上。如果受伤后还一直剧烈活动，身体会越来越虚弱，所以安静休息很重要。");
+  E("injury_recover_how", "what", { kind: "eco", id: "injury_recover_how" }, ["受伤多久能好", "伤势怎么恢复", "injury_recover", "重伤恢复", "injury_recover_how"],
+    "轻伤休息一段时间就能恢复，重伤需要更久。恢复的速度和食物、休息有关，等健康慢慢回到正常，它就会重新加入群体或继续活动。");
+  E("injury_hunt_why", "why", { kind: "eco", id: "injury_hunt_why" }, ["为什么捕猎会受伤", "凶龙受伤原因", "injury_hunt", "被猎物反击", "injury_hunt_why"],
+    "草食龙被逼急时会用角、尾巴或者身体反击，凶龙扑得太近就可能被撞伤。捕猎本来就有风险，所以凶龙会挑更容易得手的目标。");
+  E("death_what", "what", { kind: "eco", id: "death_what" }, ["恐龙会死吗", "死亡是什么", "death_what", "生命结束是什么"],
+    "恐龙也会经历生命结束，可能因为年老、受伤太重、饿得太久，或者在捕猎中失去生命。死亡是自然循环的一部分，不是可怕的事。");
+  E("death_why", "why", { kind: "eco", id: "death_why" }, ["为什么会死亡", "恐龙为什么会死", "death_why", "生命循环"],
+    "每个生命都有开始和结束，食物不够、受伤、年老或被更强的动物捕食都可能让恐龙结束生命。死去以后，它们的身体会回到土壤，帮助新的植物生长。");
+  E("remains_what", "what", { kind: "eco", id: "remains_what" }, ["遗骸是什么", "恐龙死后留下什么", "remains_what", "遗骸去哪了"],
+    "动物倒下后留下的身体叫遗骸。遗骸会安静地留在原地慢慢变小、消失，分解后的养分回到泥土里，变成小草和大树的食物。");
+  E("remains_why", "why", { kind: "eco", id: "remains_why" }, ["遗骸为什么消失", "遗骸有什么用", "remains_why", "遗骸回归自然"],
+    "遗骸会被土壤里的小分解者慢慢分解，变成养分回到泥土里。植物吸收这些养分重新长大，新的草食龙又有食物，生命就这样循环下去。");
+  E("death_whatif", "whatIf", { kind: "eco", id: "death_whatif" }, ["如果恐龙死了会怎样", "如果动物少了", "death_whatif", "生态会怎样变化"],
+    "如果某一种恐龙减少，吃它的凶龙可能会去别处找食物，植物也会因为被吃得少而长得更密。过一段时间，新的幼崽成长起来，数量又会慢慢恢复平衡。");
+  E("remains_count_what", "what", { kind: "eco", id: "remains_count_what" }, ["怎么知道有遗骸", "观察遗骸", "remains_observe", "自然循环观察", "remains_count_what"],
+    "在生态观察里可以看到遗骸的数量和位置，它们过一段时间会自然消失。看到遗骸不用害怕，它说明这里的生命正在回到自然循环中。");
+  E("flee_what", "what", { kind: "eco", id: "flee_what" }, ["草食龙遇到凶龙怎么办", "怎么躲避凶龙", "flee_what", "逃跑"],
+    "草食群发现附近有凶龙时，会一起进入警戒状态。有的群会快速远离凶龙，有的群会让成年龙围在外面，把幼崽护在中间。");
+  E("flee_why", "why", { kind: "eco", id: "flee_why" }, ["为什么要逃跑", "逃跑还是护幼", "flee_why", "避敌"],
+    "逃跑能让大家离危险远一点，护幼则能保护跑不快的幼崽。选择哪种方式和群体大小有关，成年龙多、幼崽也多时，它们更可能围成一圈保护幼崽。");
+  E("defend_what", "what", { kind: "eco", id: "defend_what" }, ["成年龙怎么保护幼崽", "护幼是什么", "defend_what", "保护幼崽"],
+    "进入护幼状态时，成年草食龙会移动到靠近凶龙的一侧，把幼崽挡在身后或围在中间。它们会慢慢后退，等凶龙走远再恢复吃草或迁徙。");
+  E("flee_whatif", "whatIf", { kind: "eco", id: "flee_whatif" }, ["如果凶龙一直靠很近会怎样", "草食群会一直逃吗", "flee_whatif", "危险过去之后"],
+    "只要凶龙还在附近，草食群会一直保持警戒并往安全方向移动。等凶龙离开或距离变远，它们就会慢慢平静下来，回到吃草或继续迁徙。");
+  E("flee_who_what", "what", { kind: "eco", id: "flee_who_what" }, ["谁负责警戒", "领头龙做什么", "flee_leader", "放哨", "flee_who_what"],
+    "群里的领头龙和成年龙会留意周围的声音和气味，一发现凶龙就提醒同伴。幼崽会靠近成年龙，跟着群体一起移动，不会自己乱跑。");
+  E("defend_where_what", "what", { kind: "eco", id: "defend_where_what" }, ["草食龙往哪里逃", "逃跑方向", "flee_where", "安全方向", "defend_where_what"],
+    "草食群会朝远离凶龙的方向跑，同时避开海水、湖水和陡坡，不让自己被困住。它们也会尽量远离营地建筑，在熟悉的陆地上找安全的草地。");
+  E("herd_state_what", "what", { kind: "eco", id: "herd_state_what" }, ["草食群有几种状态", "群在做什么", "herd_state_what", "取食迁徙逃跑护幼"],
+    "草食群平时会吃草、休息或成群迁徙，发现凶龙时会变成逃跑或护幼状态。观察这些状态，就能知道它们现在是在找食物还是在躲危险。");
+  E("flee_plants_why", "why", { kind: "eco", id: "flee_plants_why" }, ["逃跑时还吃草吗", "警戒时吃不吃东西", "flee_eat", "危险时取食", "flee_plants_why"],
+    "逃跑和护幼时，草食群忙着躲开危险，不会停下来吃草。等恢复平静后，它们才会继续找植物吃，补充体力。");
+  E("season_life_what", "what", { kind: "eco", id: "season_life_what" }, ["四季对动物有什么影响", "季节和恐龙", "season_life_what", "季节变化与生命"],
+    "春天和夏天植物长得快，草食龙容易找到食物，也会在此时繁殖幼崽。秋天植物变少，草食群会迁移或积蓄体力；冬天很多植物休眠，动物活动也会放慢。");
+  E("winter_life_what", "what", { kind: "eco", id: "winter_life_what" }, ["冬天动物怎么过", "冬天恐龙怎么办", "winter_life", "冬天生态", "winter_life_what"],
+    "冬天植物长得慢，很多草食群会迁徙到植物更多、天气更适合的地方。凶龙捕猎也会更困难，受伤的动物恢复得更慢，所以大家都会节省体力。");
+  E("spring_life_what", "what", { kind: "eco", id: "spring_life_what" }, ["春天为什么热闹", "春天生态", "spring_life", "春天动物在做什么", "spring_life_what"],
+    "春天雨水多、植物发芽，草食龙群忙着吃嫩芽、补充体力。春天和夏天也是繁殖季，幼崽出生后能在食物多的季节慢慢长大。");
+  E("summer_life_what", "what", { kind: "eco", id: "summer_life_what" }, ["夏天动物在做什么", "夏天生态", "summer_life", "夏天繁殖", "summer_life_what"],
+    "夏天植物茂盛，草食群食物充足，幼崽也长得快。凶龙同样活跃，不过天气炎热或下雨起雾时，捕猎成功率会变化。");
+  E("autumn_life_what", "what", { kind: "eco", id: "autumn_life_what" }, ["秋天动物在做什么", "秋天生态", "autumn_life", "秋天准备过冬", "autumn_life_what"],
+    "秋天植物慢慢凋零，草食群会跟着植物多的区域迁徙。凶龙捕猎也会看机会，动物们都在为寒冷的冬天做准备。");
+  E("weather_rain_life_what", "what", { kind: "eco", id: "weather_rain_life_what" }, ["下雨对动物有什么影响", "下雨生态", "weather_rain_life", "下雨天动物", "weather_rain_life_what"],
+    "下雨会让植物长得更快，草食群的食物更多。雨水也会遮住气味和声音，凶龙捕猎会更难，草食群更容易躲开。");
+  E("fog_life_what", "what", { kind: "eco", id: "fog_life_what" }, ["起雾对动物有什么影响", "雾天生态", "fog_life", "雾天动物", "fog_life_what"],
+    "起雾时远处看不清，草食群更容易提前躲开凶龙，凶龙捕猎也更难。雾里的水汽还会滋润植物，让草木保持湿润。");
+  E("region_snow_life", "what", { kind: "eco", id: "region_snow_life" }, ["云顶雪山生态", "雪峰动物怎么生活", "snow_peak_life", "雪峰生态", "region_snow_life"],
+    "云顶雪山海拔高、气温低，经常下雪，植物长得慢。草食群会尽量找背风、植物多的地方，寒冷时也会往低处迁徙；凶龙在这里捕猎也不容易。");
+  E("region_volcano_life", "what", { kind: "eco", id: "region_volcano_life" }, ["黑曜火山生态", "火山动物怎么生活", "volcano_life", "火山生态", "region_volcano_life"],
+    "黑曜火山常常晴朗干燥，阳光充足，植物在岩石间也能生长。这里的动物会跟着植物和水源寻找休息的地方，凶龙也会在附近领地活动。");
+  E("region_archipelago_life", "what", { kind: "eco", id: "region_archipelago_life" }, ["星落群岛生态", "群岛动物怎么生活", "archipelago_life", "群岛生态", "region_archipelago_life"],
+    "星落群岛被海水包围，雨水多、空气湿润，岛上的植物长得不错。草食群大多待在陆地和岛岸上，不会游到深海里；凶龙也会在沿海陆地上寻找机会。");
+  E("region_lake_life", "what", { kind: "eco", id: "region_lake_life" }, ["星光湖生态", "湖边动物怎么生活", "lake_life", "湖区生态", "region_lake_life"],
+    "星光湖水面大，湖边水汽多，早上容易起雾。湖边草地是草食群喜欢的地方，会游水的恐龙也爱在这里活动；起雾时凶龙捕猎会难一些。");
+  E("region_forest_life", "what", { kind: "eco", id: "region_forest_life" }, ["森林生态", "森林里动物怎么生活", "forest_life", "森林生态循环", "region_forest_life"],
+    "森林里树多、植物茂密，雨水和雾气常见。草食群在这里容易找到嫩叶和灌木，凶龙也常在林边寻找离群的猎物；高大的树根还能固定泥土。");
+  E("region_grove_life", "what", { kind: "eco", id: "region_grove_life" }, ["萤火秘境生态", "秘境动物怎么生活", "grove_life", "萤火生态", "region_grove_life"],
+    "萤火秘境树木茂密，土壤和落叶能保住水分，植物和昆虫都多。草食群喜欢在林间吃嫩叶，起雾时林子里朦朦胧胧，凶龙不太容易发现猎物。");
+  E("region_badlands_life", "what", { kind: "eco", id: "region_badlands_life" }, ["化石谷生态", "化石谷动物怎么生活", "badlands_life", "badlands_eco", "region_badlands_life"],
+    "化石谷红土多、天气常常晴朗干燥，但也有雾。植物在红土里长得慢，草食群会跟着植物多少迁徙；干旱时凶龙寻找猎物也要走得更远。");
+  E("eco_balance_what", "what", { kind: "eco", id: "eco_balance_what" }, ["生态平衡是什么", "为什么数量会平衡", "eco_balance", "平衡", "eco_balance_what"],
+    "生态平衡就是植物、草食龙和凶龙的数量都不会太多也不会太少。植物供养草食龙，草食龙供养凶龙，幼崽出生和死亡、迁徙一起维持着这个平衡。");
+  E("eco_balance_why", "why", { kind: "eco", id: "eco_balance_why" }, ["为什么不会灭绝", "为什么动物不会生太多", "balance_why", "数量控制", "eco_balance_why"],
+    "每种动物都有天敌、食物限制和繁殖节奏的约束。凶龙捕猎有上限，草食龙繁殖有季节和空间限制，所以数量不会在短时间内变得太多或太少。");
+  E("eco_owner_what", "what", { kind: "eco", id: "eco_owner_what" }, ["恐龙有朋友吗", "群居还是独居", "herd_or_solo", "凶龙独居", "eco_owner_what"],
+    "草食龙大多成群生活，一起找食物、互相提醒危险；凶龙则各自守着领地，只在繁殖或领地相遇时靠近。不同的生活方式都能帮助它们活下去。");
+
   /* ---------- 当前地区模板（由 askFor(context,type,state/meta) 依据真实生态数据填充） ---------- */
   var HERE_TEMPLATES = {
     what: "{weatherSentence}。{creatureSentence}。",
@@ -36621,6 +38357,8 @@
   function herdStateLabel(st) {
     var k = normKey(st || "");
     if (k === "migrating" || k === "migrate" || k === "moving") return "迁徙中";
+    if (k === "flee" || k === "fleeing") return "逃跑中";
+    if (k === "defend" || k === "defending") return "护幼中";
     if (k === "resting" || k === "rest") return "休息中";
     if (k === "eating" || k === "grazing" || k === "feeding" || !k) return "取食";
     return "活动";
@@ -37015,7 +38753,7 @@
     };
 
     resolveHerds(vals, opts, st, sm, core);
-
+    vals.lifeLine = deriveHereLife(vals, st, core);
     vals.creatureSentence = hereCreatureSentence(vals);
     vals.weatherSentence = hereWeatherSentence(vals);
     vals.weatherMechanism = hereWeatherMechanism(vals);
@@ -37026,12 +38764,39 @@
     return vals;
   }
 
+  /* v176：当前地区模板可带附近凶龙、今日捕猎/出生、受伤休息等真实生态信息 */
+  function deriveHereLife(v, st, core) {
+    if (!st || typeof st !== "object") return "";
+    var wilds = Array.isArray(st.wilds) ? st.wilds : [];
+    var px = finNum(st.px) ? st.px : 0, pz = finNum(st.pz) ? st.pz : 0;
+    var predNear = 0, injured = 0;
+    wilds.forEach(function (w) {
+      if (!w || typeof w !== "object") return;
+      var isPred = typeof w.danger === "boolean" ? w.danger : false;
+      var wr = "";
+      try { if (core && typeof core.zoneOf === "function") wr = core.zoneOf(w.x, w.z) || ""; } catch (e) {}
+      var near = Math.hypot((finNum(w.x) ? w.x : 0) - px, (finNum(w.z) ? w.z : 0) - pz) <= 60;
+      var here = (v.regionId && wr === v.regionId) || near;
+      if (isPred && here) predNear++;
+      if (w.condition && w.condition !== "healthy" && here) injured++;
+    });
+    var clauses = [];
+    if (predNear > 0) clauses.push((v.regionId ? "这一带" : "附近") + "有 " + predNear + " 只凶龙在活动");
+    var dc = st.eco && st.eco.dayCounters ? st.eco.dayCounters : null;
+    if (dc) {
+      if ((dc.hunts || 0) > 0) clauses.push("今天凶龙捕到 " + dc.hunts + " 只猎物");
+      if ((dc.births || 0) > 0) clauses.push("今天有 " + dc.births + " 只幼崽出生");
+    }
+    if (injured > 0) clauses.push("有 " + injured + " 只恐龙受伤正在休息");
+    return clauses.join("；");
+  }
   function hereCreatureSentence(v) {
     var clauses = [];
     if (v.plantKnown && v.plantDesc) clauses.push("这里的植物" + v.plantDesc);
     else clauses.push("植物的情况我还没看到");
     if (v.herdKnown && v.herdLine) clauses.push(v.herdLine);
     else clauses.push("草食龙群的情况我还没看到");
+    if (v.lifeLine) clauses.push(v.lifeLine);
     return clauses.join("；");
   }
   function hereWeatherSentence(v) {
@@ -37199,7 +38964,8 @@
   var rafId = null, loopTimer = null, lastT = 0, uiTick = 0, bootSeq = 0;
   var nodeMeshes = {}, wildMeshes = {}, tamedMeshes = {}, eggMeshes = {}, buildMeshes = {};
   var lookoutMeshes = {}, chestMeshes = {}, chestVisKey = "", exploreAcc = 0, lastRegionId = null, lookoutTimer = null, manualExpandZone = null;
-  var plantGroup = null, plantSig = "", ecoAcc = 0, ecoSaveAcc = 0, lastEcoAtmoKey = "", ecoPanelOpen = false, askOverlayOpen = false, askState = null, askCtxIndex = 0, obsDraft = {}, obsNoteDraft = {}, obsExpandedTask = null, obsShowForestTasks = false;
+  var plantGroup = null, plantSig = "", ecoAcc = 0, ecoSaveAcc = 0, lastEcoAtmoKey = "", ecoPanelOpen = false, askOverlayOpen = false, askState = null, askCtxIndex = 0, obsDraft = {}, obsNoteDraft = {}, obsExpandedTask = null, obsShowForestTasks = false, obsViewRegion = null;
+  var remainsMeshes = {}, remainsSig = "", ecoEntitySig = "", herdStateById = {}, ecoEventSeen = null, lastEcoToastAt = 0;
   var playerObj = null, highlight = null, ghost = null;
   var buildMode = false, buildPiece = null, pausedUI = false;
   var stick = { active: false, x: 0, y: 0, mag: 0 };
@@ -38311,14 +40077,16 @@
         var sm = C.ecoSummary(state, nowMs());
         if (sm && typeof sm === "object") {
           return { ok: true, clock: cl, raw: sm, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherSummary: cl.weatherSummary,
-            weatherByRegion: sm.weatherByRegion || cl.weatherByRegion || {}, plantSummaryByRegion: sm.plantSummaryByRegion || sm.plantsByRegion || {}, herds: Array.isArray(sm.herds) ? herdsNow() : herdsNow(), events: sm.events || [], plants: plantsNow(), clockSpeed: cl.clockSpeed, paused: cl.paused };
+            weatherByRegion: sm.weatherByRegion || cl.weatherByRegion || {}, plantSummaryByRegion: sm.plantSummaryByRegion || sm.plantsByRegion || {}, herds: herdsNow(), events: sm.events || [], plants: plantsNow(), clockSpeed: cl.clockSpeed, paused: cl.paused,
+            predators: Array.isArray(sm.predators) ? sm.predators : [], remains: Array.isArray(sm.remains) ? sm.remains : [], counts: sm.counts || {}, dayCounters: sm.dayCounters || sm.today || {}, today: sm.today || sm.dayCounters || {} };
         }
       } catch (e0) {}
     }
     return { ok: true, clock: cl, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherSummary: cl.weatherSummary,
       weatherByRegion: (function () { var o = {}; regionsList().forEach(function (r) { o[r.id] = regionWeatherNow(r.id); }); return o; })(),
       plantSummaryByRegion: (function () { var o = {}; regionsList().forEach(function (r) { o[r.id] = regionPlantSummaryNow(r.id); }); return o; })(),
-      herds: herdsNow(), events: [], plants: plantsNow(), clockSpeed: cl.clockSpeed, paused: cl.paused };
+      herds: herdsNow(), events: [], plants: plantsNow(), clockSpeed: cl.clockSpeed, paused: cl.paused,
+      predators: [], remains: [], counts: {}, dayCounters: {}, today: {} };
   }
   function observationTasksNow(regionId) {
     var C = CORE(), arr = null;
@@ -38346,39 +40114,80 @@
   function observationTaskValue(task, cl) {
     cl = cl || ecoClockView();
     var key = String(task.observeKey || "");
-    var regM = /^plant\.([a-z_]+)\./.exec(key), whM = /^weather\.([a-z_]+)\./.exec(key), hdM = /^herd\.([a-z_]+)\.count$/.exec(key);
-    var reg = regM ? regM[1] : (whM ? whM[1] : (hdM && hdM[1] !== "migrating" && hdM[1] !== "grazing" ? hdM[1] : (task.region || "forest")));
+    var regM = /^plant\.([a-z_]+)\./.exec(key), whM = /^weather\.([a-z_]+)\./.exec(key);
+    var hjm = /^herd\.([a-z_]+)\.juveniles$/.exec(key), hdM = /^herd\.([a-z_]+)\.count$/.exec(key), prM = /^predator\.([a-z_]+)\.count$/.exec(key);
+    var reg = regM ? regM[1] : (whM ? whM[1] : (hjm ? hjm[1] : (hdM ? hdM[1] : (prM ? prM[1] : (task.region || "forest")))));
     var rg = regionById(reg) || { name: reg, icon: "🌿" };
-    if (key === "clock.seasonName" || (/season/.test(key) && !/^plant|^herd|^weather/.test(key))) return cl.seasonIcon + " " + cl.seasonName + "季 · 第 " + cl.dayInSeason + " 日 · " + cl.dayPhase;
-    if (whM || /^clock\.weather/.test(key) || /weather/.test(key)) { var w = regionWeatherNow(reg); return (rg.icon || "🌿") + " " + (rg.name || reg) + "：" + w.icon + " " + w.name; }
-    if (key === "herd.migrating.count" || (key.indexOf("herd.") === 0 && key.indexOf("migrating") >= 0)) {
-      var hm = herdsNow().filter(function (h) { return h.state === "migrating" || h.state === "migrate"; });
-      return "正在迁徙的草食群：" + hm.length + " 群" + (hm.length ? "（" + hm.map(function (h) { return h.count + " 只" + (h.juveniles ? "含幼崽 " + h.juveniles : ""); }).join("、") + "）" : "");
+    var rgLabel = (rg.icon || "🌿") + " " + (rg.name || reg);
+    var smp = null; try { smp = ecoSummaryNow(); } catch (eS) { smp = null; }
+    var raw = (smp && smp.raw) || {};
+    var counts = (smp && smp.counts) || {};
+    var dc = (smp && (smp.dayCounters || smp.today)) || {};
+    if (key === "clock.seasonName" || (/season/.test(key) && !/^plant|^herd|^weather|^predator|^wild|^hunt|^remains/.test(key))) return cl.seasonIcon + " " + cl.seasonName + "季 · 第 " + cl.dayInSeason + " 日 · " + cl.dayPhase;
+    if (whM) { var w = regionWeatherNow(reg); return rgLabel + "：" + w.icon + " " + w.name; }
+    if (/^herd\.(migrating|grazing|fleeing|defending)\.count$/.test(key) || key === "herd.migrating.count" || key === "herd.grazing.count" || key === "herd.fleeing.count" || key === "herd.defending.count") {
+      var allH = herdsNow();
+      if (key === "herd.migrating.count") {
+        var hm = allH.filter(function (h) { return h.state === "migrating" || h.state === "migrate"; });
+        return "正在迁徙的草食群：" + hm.length + " 群" + (hm.length ? "（" + hm.map(function (h) { return h.count + " 只" + (h.juveniles ? "含幼崽 " + h.juveniles : ""); }).join("、") + "）" : "");
+      }
+      if (key === "herd.grazing.count") {
+        var hg = allH.filter(function (h) { return h.state === "grazing" || h.state === "eating" || h.state === "resting" || !h.state; });
+        return "正在取食/活动的草食群：" + hg.length + " 群 · 草食龙 " + hg.reduce(function (a, h) { return a + (h.count || 0); }, 0) + " 只";
+      }
+      if (key === "herd.fleeing.count") {
+        var hf = allH.filter(function (h) { return h.state === "flee"; });
+        return "正在逃跑的草食群：" + hf.length + " 群" + (hf.length ? "（" + hf.map(function (h) { return h.count + " 只" + (h.juveniles ? "含幼崽 " + h.juveniles : ""); }).join("、") + "）" : "");
+      }
+      var hd = allH.filter(function (h) { return h.state === "defend"; });
+      return "正在护幼的草食群：" + hd.length + " 群" + (hd.length ? "（" + hd.map(function (h) { return h.count + " 只" + (h.juveniles ? "含幼崽 " + h.juveniles : ""); }).join("、") + "）" : "");
     }
-    if (key === "herd.grazing.count" || (key.indexOf("herd.") === 0 && key.indexOf("grazing") >= 0)) {
-      var hg = herdsNow().filter(function (h) { return h.state === "grazing" || h.state === "eating" || h.state === "resting" || !h.state; });
-      return "正在取食/活动的草食群：" + hg.length + " 群 · 草食龙 " + hg.reduce(function (a, h) { return a + (h.count || 0); }, 0) + " 只";
+    if (hjm) {
+      var nJ = wildsList().filter(function (w) { return w && !isDangerWild(w) && (w.juvenile || w.baby || w.ageStage === "baby" || w.ageStage === "juvenile") && regionOf(Number(w.x) || 0, Number(w.z) || 0) === reg; }).length;
+      return rgLabel + " 草食幼崽：" + nJ + " 只";
     }
-    if (hdM || key.indexOf("herd.") === 0) {
-      var nW = wildsList().filter(function (w) { return w && !isDangerWild(w) && regionOf(Number(w.x) || 0, Number(w.z) || 0) === reg; }).length;
-      return (rg.icon || "🦕") + " " + (rg.name || reg) + " 温和草食龙：" + nW + " 只";
+    if (hdM) {
+      var gW = wildsList().filter(function (w) { return w && !isDangerWild(w) && regionOf(Number(w.x) || 0, Number(w.z) || 0) === reg; });
+      var gJ = gW.filter(function (w) { return w.juvenile || w.baby || w.ageStage === "baby" || w.ageStage === "juvenile"; }).length;
+      return rgLabel + " 温和草食龙：" + gW.length + " 只" + (gJ ? " · 幼崽 " + gJ + " 只" : "");
     }
+    if (prM) {
+      var pN = wildsList().filter(function (w) { return w && isDangerWild(w) && regionOf(Number(w.x) || 0, Number(w.z) || 0) === reg; }).length;
+      return rgLabel + " 凶龙：" + pN + " 只";
+    }
+    if (key === "predator.count") return "凶龙总数：" + (counts.predators != null ? counts.predators : wildsList().filter(isDangerWild).length) + " 只";
+    if (key === "wild.injured.count" || key === "predator.injured.count") return "受伤/休息中的恐龙：" + ((counts.injured || 0) + (counts.critical || 0)) + " 只";
+    if (key === "wild.critical.count" || key === "predator.critical.count") return "重伤的恐龙：" + (counts.critical || 0) + " 只";
+    if (key === "wild.healthy.count") return "健康的恐龙：" + (counts.healthy || 0) + " 只";
+    if (key === "wild.total.count") return "野龙总数：" + (counts.wilds != null ? counts.wilds : wildsList().length) + " 只";
+    if (key === "wild.gentle.count") return "温和草食龙：" + (counts.gentle || 0) + " 只";
+    if (key === "wild.predator.count") return "凶龙：" + (counts.predators || 0) + " 只";
+    if (key === "wild.juvenile.count") return "幼崽总数：" + (counts.juveniles || 0) + " 只";
+    if (key === "wild.adult.count") return "成年恐龙：" + (counts.adults || 0) + " 只";
+    if (key === "remains.count") { var remN = (smp && Array.isArray(smp.remains)) ? smp.remains.length : 0; return remN ? ("现在留下的遗骸：" + remN + " 处") : "现在没有看到遗骸"; }
+    if (key === "hunt.today.count") return "今天凶龙捕猎成功：" + (Number(dc.hunts) || 0) + " 次";
+    if (key === "hunt.attempts.today" || key === "huntAttemptsToday") return "今天凶龙尝试捕猎：" + (Number(dc.huntAttempts) || 0) + " 次";
+    if (key === "death.today.count") return "今天有 " + (Number(dc.deaths) || 0) + " 只恐龙结束了生命";
+    if (key === "birth.today.count") return "今天有 " + (Number(dc.births) || 0) + " 只幼崽出生";
+    if (key === "competition.today.count") return "今天凶龙竞争：" + (Number(dc.competitions) || 0) + " 次";
+    if (key === "injury.today.count") return "今天受伤：" + (Number(dc.injuries) || 0) + " 次";
+    if (key === "herd.count") return "草食群总数：" + herdsNow().length + " 群";
     if (regM) {
       var ps0 = regionPlantSummaryNow(reg);
-      if (/\.dominantStageName$/.test(key)) return (rg.icon || "🌿") + " " + (rg.name || reg) + "：" + (ps0.dominantStageName || (ps0.desc || ""));
-      if (/\.avgBiomass$/.test(key)) return (rg.icon || "🌿") + " " + (rg.name || reg) + " 植物平均生物量：" + (ps0.avgBiomass || 0) + "%（" + (ps0.desc || "") + "）";
-      return (rg.icon || "🌿") + " " + (rg.name || reg) + "：" + (ps0.desc || "") + "（萌芽 " + (ps0.stages[0] || 0) + " · 生长 " + (ps0.stages[1] || 0) + " · 茁壮 " + (ps0.stages[2] || 0) + " · 开花结果 " + (ps0.stages[3] || 0) + " · 凋零 " + (ps0.stages[4] || 0) + "）";
+      if (/\.dominantStageName$/.test(key)) return rgLabel + "：" + (ps0.dominantStageName || (ps0.desc || ""));
+      if (/\.avgBiomass$/.test(key)) return rgLabel + " 植物平均生物量：" + (ps0.avgBiomass || 0) + "%（" + (ps0.desc || "") + "）";
+      return rgLabel + "：" + (ps0.desc || "") + "（萌芽 " + (ps0.stages[0] || 0) + " · 生长 " + (ps0.stages[1] || 0) + " · 茁壮 " + (ps0.stages[2] || 0) + " · 开花结果 " + (ps0.stages[3] || 0) + " · 凋零 " + (ps0.stages[4] || 0) + "）";
     }
     if (/season/.test(key)) return cl.seasonIcon + " " + cl.seasonName + "季 · 第 " + cl.dayInSeason + " 日 · " + cl.dayPhase;
     if (/plant|stage|grass|grow|bio/.test(key)) {
       var ps = regionPlantSummaryNow(reg);
-      return rg.icon + " " + rg.name + "：" + ps.desc + "（萌芽 " + ps.stages[0] + " · 生长 " + ps.stages[1] + " · 茁壮 " + ps.stages[2] + " · 开花结果 " + ps.stages[3] + " · 凋零 " + ps.stages[4] + "）";
+      return rgLabel + "：" + ps.desc + "（萌芽 " + ps.stages[0] + " · 生长 " + ps.stages[1] + " · 茁壮 " + ps.stages[2] + " · 开花结果 " + ps.stages[3] + " · 凋零 " + ps.stages[4] + "）";
     }
-    if (/herd|eat|migrat|group|juvenile/.test(key)) {
+    if (/herd|eat|migrat|group|juvenile|flee|defend/.test(key)) {
       var hs = herdsNow().filter(function (h) { return h.region === reg; });
       if (!hs.length) hs = herdsNow();
       if (!hs.length) return "附近暂时没有看到草食龙群";
-      var stTxt = hs.map(function (h) { return (h.state === "migrating" ? "迁徙中" : (h.state === "grazing" ? "在取食" : "休息中")) + " " + h.count + " 只" + (h.juveniles ? "（幼崽 " + h.juveniles + "）" : ""); }).join("；");
+      var stTxt = hs.map(function (h) { return herdStateLabel(h.state) + " " + h.count + " 只" + (h.juveniles ? "（幼崽 " + h.juveniles + "）" : ""); }).join("；");
       return "草食群：" + hs.length + " 群 · " + stTxt;
     }
     return "看看周围：植物、天气、草食龙群在做什么？";
@@ -38418,35 +40227,217 @@
     return { ok: true, first: !prev, done: rec.status === "done", xp: 0, observation: rec };
   }
   function observationSummaryNow() {
-    if (!state) return { ok: false, tasks: [], done: 0, total: 0, records: 0, recent: "", items: [] };
+    if (!state) return { ok: false, tasks: [], items: [], byRegion: {}, done: 0, total: 0, records: 0, recent: "", skippedCount: 0 };
     var C = CORE();
+    function summarize(tasksAll, obsMap, r) {
+      var items = tasksAll.map(function (t) {
+        var id = String(t.id || "");
+        var o = obsMap[id] || null;
+        var done = obsRecDone(o), skipped = obsRecSkipped(o);
+        return { id: id, region: t.region || "forest", title: t.title || id, concept: t.concept || "", status: done ? "done" : (skipped ? "skipped" : "todo"), done: done, skipped: skipped,
+          predict: o && o.predict !== undefined ? o.predict : null, note: o && o.note ? String(o.note) : "", observed: o && o.observed !== undefined ? o.observed : null };
+      });
+      var byRegion = {};
+      var done = 0, skippedCount = 0, records = 0, recent = "";
+      items.forEach(function (it) {
+        var rg = regionById(it.region) || { name: it.region, icon: "" };
+        if (!byRegion[it.region]) byRegion[it.region] = { id: it.region, name: rg.name || it.region, icon: rg.icon || "", total: 0, done: 0, skipped: 0 };
+        byRegion[it.region].total++;
+        if (it.done) { byRegion[it.region].done++; done++; }
+        if (it.skipped) { byRegion[it.region].skipped++; skippedCount++; }
+        if (obsMap[it.id]) records++;
+        if (it.done && it.note) recent = it.note;
+      });
+      if (r) {
+        if (r.done != null && typeof r.done === "number") done = Number(r.done);
+        if (r.skippedCount != null) skippedCount = Number(r.skippedCount);
+        else if (r.skipped != null && typeof r.skipped === "number") skippedCount = Number(r.skipped);
+        if (r.noteCount != null) recent = recent || "";
+        if (Array.isArray(r.byRegion)) { /* array form not used */ }
+      }
+      return { ok: true, tasks: tasksAll, items: items, byRegion: byRegion, done: done, total: items.length, records: records, skippedCount: skippedCount, recent: recent || "" };
+    }
     if (C && typeof C.observationSummary === "function") {
       try {
         var r = C.observationSummary(state);
         if (r && typeof r === "object") {
-          var tasksR = Array.isArray(r.tasks) ? r.tasks : (Array.isArray(r.items) ? r.items : observationTasksNow());
-          var listR = tasksR.map(function (t) { return typeof t === "string" ? { id: t } : t; });
           var obsR = observationsMap();
-          var totalR = r.total != null ? Number(r.total) : (listR.length || observationTasksNow().length);
-          var doneR = r.done != null && typeof r.done === "number" ? r.done : (r.doneCount != null ? Number(r.doneCount) : (r.completed != null ? Number(r.completed) : listR.filter(function (t) { var o = obsR[t.id]; return o && (o.status === "done" || o.status === "complete" || o.done); }).length));
-          var recordsR = r.records != null && typeof r.records === "number" ? r.records : (Array.isArray(r.records) ? r.records.length : (r.recordsCount != null ? Number(r.recordsCount) : (r.noteCount != null ? Number(r.noteCount) + Math.max(0, Object.keys(obsR).length - Number(r.noteCount || 0)) : Object.keys(obsR).length)));
+          var allTasks = observationTasksNow();
+          var base = summarize(allTasks, obsR, r);
+          if (r.total != null && typeof r.total === "number") base.total = Number(r.total);
+          if (r.done != null && typeof r.done === "number") base.done = Number(r.done);
+          if (r.doneCount != null && typeof r.doneCount === "number") base.done = Number(r.doneCount);
+          if (r.items && Array.isArray(r.items) && r.items.length) {
+            base.items = r.items;
+            if (r.byRegion && typeof r.byRegion === "object") base.byRegion = r.byRegion;
+          }
           var recentR = r.recent || r.last || "";
           if (Array.isArray(recentR)) recentR = recentR[0] || "";
           if (recentR && typeof recentR === "object") recentR = recentR.note || recentR.title || recentR.taskTitle || "";
-          if (!recentR) { var rr = Object.keys(obsR).map(function (k) { return obsR[k]; }).filter(function (o) { return o && (o.note || o.status === "done"); }); if (rr.length) recentR = rr[rr.length - 1].note || "完成了一次观察记录"; }
-          return { ok: true, tasks: listR, done: doneR, total: totalR || listR.length, records: recordsR, recent: recentR || "", raw: r };
+          if (!recentR) {
+            var rr = Object.keys(obsR).map(function (k) { return obsR[k]; }).filter(function (o) { return o && (o.note || o.status === "done"); });
+            if (rr.length) recentR = rr[rr.length - 1].note || "完成了一次观察记录";
+          }
+          base.recent = recentR || base.recent || "";
+          base.raw = r;
+          return base;
         }
       } catch (e) {}
     }
-    var tasks = observationTasksNow();
-    var obs = observationsMap();
-    var done = 0, records = 0, recent = "";
-    tasks.forEach(function (t) {
-      var o = obs[t.id];
-      if (o) { records++; if (o.status === "done" || o.explained || o.note) { done++; if (o.note) recent = String(o.note); } }
+    var fb = summarize(observationTasksNow(), observationsMap(), null);
+    return fb;
+  }
+  /* ---------- v176：9 区观察任务 / 生态事件 / 生命统计 / 原理动画 ---------- */
+  function obsRegionsWithTasks() {
+    var out = [];
+    var regs = regionsList();
+    regs.forEach(function (r) {
+      if (!r || !r.id) return;
+      var ts = observationTasksNow(r.id);
+      if (ts && ts.length) out.push(r);
     });
-    if (!recent) Object.keys(obs).forEach(function (k) { if (obs[k] && obs[k].note) recent = String(obs[k].note); });
-    return { ok: true, tasks: tasks, done: done, total: tasks.length, records: records, recent: recent };
+    if (!out.length) out.push({ id: "forest", name: "森林", icon: "🌲" });
+    return out;
+  }
+  function obsViewRegionNow() {
+    var cur = currentEcoRegion();
+    var rs = obsRegionsWithTasks();
+    var ids = rs.map(function (r) { return r.id; });
+    if (obsViewRegion && ids.indexOf(obsViewRegion) !== -1) return obsViewRegion;
+    if (ids.indexOf(cur.id) !== -1) return cur.id;
+    return ids[0] || "forest";
+  }
+  function obsRegionStatsById() {
+    var sm = observationSummaryNow();
+    var out = {};
+    var br = sm.byRegion || {};
+    if (Array.isArray(sm.items) && sm.items.length) {
+      sm.items.forEach(function (it) {
+        if (!it || !it.region) return;
+        var rid = it.region;
+        if (!out[rid]) out[rid] = { id: rid, total: 0, done: 0, skipped: 0 };
+        out[rid].total++;
+        if (it.done) out[rid].done++;
+        if (it.skipped) out[rid].skipped++;
+      });
+    } else {
+      Object.keys(br).forEach(function (rid) {
+        var x = br[rid] || {};
+        out[rid] = { id: rid, total: Number(x.total) || 0, done: Number(x.done) || 0, skipped: Number(x.skipped) || 0 };
+      });
+    }
+    return out;
+  }
+  function ecoEventRegionName(rid) {
+    if (!rid) return "";
+    var rg = regionById(rid);
+    return rg ? (rg.name || rid) : rid;
+  }
+  function ecoEventInfo(ev) {
+    ev = ev || {};
+    var type = String(ev.type || "");
+    var nm = function (id) { return id ? obsSpeciesName(String(id)) : "恐龙"; };
+    var reg = ev.region || ev.regionId || "";
+    if (!reg && ev.herdId && state && state.eco) {
+      var hs = state.eco.herds || [];
+      for (var i = 0; i < hs.length; i++) if (hs[i] && hs[i].id === ev.herdId) { reg = hs[i].region || ""; break; }
+    }
+    if (type === "hunt") {
+      if (ev.outcome === "kill") {
+        var pn = nm(ev.predatorSpeciesId || ev.predatorId), tn = nm(ev.targetSpeciesId);
+        return { icon: "🦖", text: (pn ? pn + " " : "") + "捕猎成功：捕到一只" + (ev.juvenile ? "幼年" : "") + tn, short: "🦖 捕猎成功" };
+      }
+      return { icon: "🦖", text: "凶龙捕猎没成功，" + nm(ev.targetSpeciesId) + "跑掉了", short: "" };
+    }
+    if (type === "competition") {
+      var md = ev.mode === "chase" ? "追逐" : "威吓";
+      return { icon: "🦖", text: "凶龙之间互相" + md + (ev.injured ? "，有龙受了轻伤" : "，没有大打出手"), short: "" };
+    }
+    if (type === "birth") {
+      var isP = ev.kind === "predator";
+      var bn = nm(ev.speciesId || "");
+      return { icon: "🐣", text: (isP ? "凶龙" : "草食龙") + "宝宝出生了" + (bn ? "：" + bn : ""), short: "🐣 新幼崽出生啦！" };
+    }
+    if (type === "injury") {
+      var heavy = ev.condition === "critical";
+      var why = ev.cause === "hunt" ? "（捕猎失败）" : (ev.cause === "competition" ? "（同类竞争）" : (ev.cause === "starvation" ? "（饿得太久）" : ""));
+      return { icon: "🩹", text: "一只" + nm(ev.speciesId || "") + (heavy ? "伤得很重" : "受伤了") + why + "，需要安静休息", short: heavy ? "🩹 有恐龙伤得很重，需要休息" : "🩹 有恐龙受伤了，需要休息" };
+    }
+    if (type === "death") {
+      var causeT = ev.cause === "hunt" ? "被凶龙捕猎" : (ev.cause === "starvation" ? "饥饿" : (ev.cause === "injury" ? "伤重" : "自然老去"));
+      return { icon: "🦴", text: "一只" + nm(ev.speciesId || "") + "结束了生命（" + causeT + "），留下遗骸回归自然", short: "🦴 留下遗骸，回归自然" };
+    }
+    if (type === "recover") return { icon: "💚", text: "一只" + nm(ev.speciesId || "") + "伤好了，恢复精神", short: "💚 受伤的恐龙恢复啦" };
+    if (type === "mature") return { icon: "🌱", text: "一只" + nm(ev.speciesId || "") + "幼崽长大了", short: "🌱 幼崽长大了" };
+    if (type === "flee") return { icon: "🏃", text: "草食群发现凶龙，正在逃跑", short: "" };
+    if (type === "defend") return { icon: "🛡️", text: "成年草食龙在护住幼崽", short: "" };
+    if (type === "migrate_start") return { icon: "🚶", text: "草食群向" + (ecoEventRegionName(ev.to) || "新区域") + "出发迁徙", short: "" };
+    if (type === "migrate_arrive") return { icon: "🚶", text: "草食群到达" + (ecoEventRegionName(ev.region) || "新区域"), short: "" };
+    return { icon: "✨", text: "生态世界里有了新变化", short: "" };
+  }
+  function ecoEventsNow() {
+    var sm = ecoSummaryNow();
+    var raw = sm.raw || {};
+    var list = Array.isArray(raw.events) ? raw.events : (Array.isArray(sm.events) ? sm.events : []);
+    var out = [];
+    for (var i = list.length - 1; i >= 0; i--) {
+      var ev = list[i]; if (!ev || typeof ev !== "object") continue;
+      var info = ecoEventInfo(ev);
+      var o = {};
+      for (var k in ev) if (Object.prototype.hasOwnProperty.call(ev, k)) o[k] = ev[k];
+      o.rawIndex = i;
+      o.type = String(ev.type || "event");
+      o.icon = info.icon;
+      o.text = info.text;
+      o.short = info.short;
+      o.regionName = ecoEventRegionName(ev.region || o.region || "");
+      o.key = o.type + "|" + (ev.timeMs != null ? ev.timeMs : "") + "|" + (ev.wildId || "") + "|" + (ev.predatorId || "") + "|" + (ev.targetId || "") + "|" + (ev.herdId || "") + "|" + (ev.outcome || "") + "|" + (ev.kind || "");
+      out.push(o);
+    }
+    return out;
+  }
+  /* 与 AskData here 模板 lifeLine 同一口径：本区或 60 格内凶龙/受伤数 + 今日捕猎/出生 */
+  function hereLifeNow() {
+    if (!state) return { regionId: "forest", regionName: "森林", predators: 0, injured: 0, hunts: 0, births: 0, deaths: 0, competitions: 0, injuriesToday: 0 };
+    var reg = currentEcoRegion();
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var predNear = 0, injured = 0;
+    wildsList().forEach(function (w) {
+      if (!w || typeof w !== "object") return;
+      var isPred = (typeof w.danger === "boolean") ? w.danger : isDangerWild(w);
+      var wr = regionOf(Number(w.x) || 0, Number(w.z) || 0);
+      var near = Math.hypot((Number(w.x) || 0) - px, (Number(w.z) || 0) - pz) <= 60;
+      var here = (wr === reg.id) || near;
+      if (isPred && here) predNear++;
+      if (w.condition && w.condition !== "healthy" && here) injured++;
+    });
+    var raw = ecoSummaryNow().raw || {};
+    var dc = raw.dayCounters || raw.today || (state.eco && state.eco.dayCounters) || {};
+    return { regionId: reg.id, regionName: reg.name, predators: predNear, injured: injured, hunts: Number(dc.hunts) || 0, births: Number(dc.births) || 0, deaths: Number(dc.deaths) || 0, competitions: Number(dc.competitions) || 0, injuriesToday: Number(dc.injuries) || 0 };
+  }
+  function sbIcon(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
+  function openEcoExplainAnim(animId) {
+    var ED = window.ExplainData, EA = window.ExplainAnim;
+    if (!ED || !EA || typeof EA.open !== "function") return false;
+    var id = String(animId || "");
+    var anim = null;
+    try {
+      if (id === "food") anim = ED.FOOD_ANIM || null;
+      else if (typeof ED.ecoSteps === "function") anim = ED.ecoSteps(id);
+      else if (ED.ECO_ANIMS) anim = ED.ECO_ANIMS[id] || ED.ECO_ANIMS[id.replace(/^eco_/, "")] || null;
+      if (!anim && ED.PACK_ANIM && id === "pack") anim = ED.PACK_ANIM;
+      if (!anim) return false;
+      return !!EA.open(anim);
+    } catch (e) { return false; }
+  }
+  function ecoRemainsList() {
+    var sm = ecoSummaryNow();
+    var arr = sm.remains;
+    if (!Array.isArray(arr)) arr = (sm.raw && Array.isArray(sm.raw.remains)) ? sm.raw.remains : [];
+    return arr.filter(function (r) { return r && isFinite(Number(r.x)) && isFinite(Number(r.z)); });
   }
   function ecoSetSpeedNow(n) {
     n = Number(n); if (!isFinite(n)) n = 1; n = Math.max(1, Math.min(4, n));
@@ -38599,6 +40590,12 @@
     }
     applyEcoAtmosphere();
     if (view3d) syncPlantMeshes();
+    try {
+      var hsm = {};
+      herdsNow().forEach(function (h) { if (h && h.id) hsm[h.id] = h.state || "grazing"; });
+      herdStateById = hsm;
+      syncEcoWorldLife();
+    } catch (eHsm) {}
   }
 
   function wildById(id) {
@@ -40841,6 +42838,110 @@
       });
     }
   }
+  /* ---------- v176：遗骸 3D / 野龙状态标 / 生态事件 toast ---------- */
+  function makeRemainsMesh(rem) {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var b = G3D.batch();
+    b.add(G3D.prim.sph(0.2, 7, 5), 0xf1e8d6, [0, 0.16, 0]);
+    b.add(G3D.prim.sph(0.1, 5, 4), 0xd9cbb2, [0.12, 0.2, 0.06]);
+    b.add(G3D.prim.cyl(0.055, 0.07, 0.95, 6), 0xe6dcc8, [0.22, 0.09, 0.12], [0, 0, Math.PI / 2]);
+    b.add(G3D.prim.cyl(0.05, 0.06, 0.8, 6), 0xd9ceb8, [-0.16, 0.08, -0.14], [0.25, 0.45, 0.3]);
+    b.add(G3D.prim.cyl(0.05, 0.06, 0.7, 6), 0xe6dcc8, [0.04, 0.07, -0.24], [0.15, -0.35, 0.2]);
+    var m = new T.Mesh(b.geometry(), G3D.vcMat);
+    m.userData.remId = rem && rem.id;
+    return m;
+  }
+  function syncRemainsMeshes() {
+    if (!view3d || !view3d.view || !state || !window.THREE || !window.G3D) return;
+    var list = ecoRemainsList();
+    reconcile(remainsMeshes, list, function (r) { return String(r.id); }, makeRemainsMesh, function (m, r) {
+      var rx = Number(r.x) || 0, rz = Number(r.z) || 0;
+      m.position.set(rx, groundY(rx, rz) + 0.04, rz);
+      m.userData.rem = r;
+      m.rotation.y = (hashNum(r.id || "rem") % 628) / 100;
+    });
+  }
+  function syncEcoWorldLife() {
+    if (!view3d || !view3d.view || !state) return;
+    var sig = wildsList().map(function (w) {
+      return w ? [w.id, w.juvenile ? 1 : 0, w.leader ? 1 : 0, w.condition || "healthy", w.ageStage || "", w.herdId || ""].join(":") : "";
+    }).join("|");
+    if (sig !== ecoEntitySig) {
+      ecoEntitySig = sig;
+      try { syncEntities(); } catch (e) {}
+    } else {
+      try { syncRemainsMeshes(); } catch (e2) {}
+    }
+  }
+  function wildStatusInfo(w) {
+    if (!w) return { mark: "", color: "" };
+    var cond = w.condition || "healthy";
+    if (cond === "critical") return { mark: "🩹", color: "#B83A3A" };
+    if (cond === "injured") return { mark: "🩹", color: "#C25A26" };
+    if (isDangerWild(w)) {
+      if (w.huntState === "feeding") return { mark: "🍖", color: "#C25A26" };
+      return { mark: "", color: "" };
+    }
+    var hs = w.herdId ? herdStateById[w.herdId] : "";
+    if (!w.juvenile && hs === "defend") return { mark: "🛡️", color: "#2F6FC9" };
+    if (!w.juvenile && hs === "flee") return { mark: "🏃", color: "#8A5A00" };
+    return { mark: "", color: "" };
+  }
+  function updateWildStatusMark(m, w, nearPlayer) {
+    if (!m || !w || !window.THREE) return;
+    var info = wildStatusInfo(w);
+    var sp = m.userData.statusMark || null;
+    if (!info.mark || !nearPlayer) { if (sp) sp.visible = false; return; }
+    if (!sp) {
+      try {
+        if (typeof document === "undefined" || !document.createElement) return;
+        var cv = document.createElement("canvas"); cv.width = 96; cv.height = 96;
+        var tex = new window.THREE.CanvasTexture(cv);
+        var mat = new window.THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+        sp = new window.THREE.Sprite(mat);
+        sp.scale.set(1.05, 1.05, 1);
+        sp.position.set(0, 2.55, 0);
+        sp.renderOrder = 8;
+        sp.userData = { cv: cv, text: "", color: "" };
+        m.add(sp); m.userData.statusMark = sp;
+      } catch (e) { return; }
+    }
+    if (!sp.visible || sp.userData.text !== info.mark || sp.userData.color !== info.color) {
+      try {
+        var c2 = sp.userData.cv.getContext && sp.userData.cv.getContext("2d");
+        if (c2) {
+          c2.clearRect(0, 0, 96, 96);
+          c2.beginPath(); c2.arc(48, 48, 40, 0, Math.PI * 2);
+          c2.fillStyle = "rgba(255,253,248,.92)"; c2.fill();
+          c2.lineWidth = 6; c2.strokeStyle = info.color; c2.stroke();
+          c2.font = "46px sans-serif"; c2.textAlign = "center"; c2.textBaseline = "middle";
+          c2.fillText(info.mark, 48, 52);
+        }
+        if (sp.material && sp.material.map) sp.material.map.needsUpdate = true;
+        sp.userData.text = info.mark; sp.userData.color = info.color;
+      } catch (e2) {}
+    }
+    sp.visible = true;
+  }
+  function stepEcoEventsUI() {
+    var list = ecoEventsNow();
+    if (ecoEventSeen === null) {
+      ecoEventSeen = {};
+      list.forEach(function (ev) { ecoEventSeen[ev.key] = 1; });
+      return;
+    }
+    var fresh = [];
+    list.forEach(function (ev) { if (!ecoEventSeen[ev.key]) { ecoEventSeen[ev.key] = 1; if (ev.short) fresh.push(ev); } });
+    if (!fresh.length) return;
+    var now = nowMs();
+    if (now - lastEcoToastAt < 4200) return;
+    var prio = { birth: 1, hunt: 2, death: 3, injury: 4, recover: 5, mature: 6 };
+    fresh.sort(function (a, b) { return (prio[a.type] || 9) - (prio[b.type] || 9); });
+    var pick = fresh[0];
+    lastEcoToastAt = now;
+    notify(pick.short || (pick.icon + " " + pick.text));
+  }
   function syncEntities() {
     if (!view3d || !view3d.view || !window.G3D || !window.THREE) return;
     var T = window.THREE, G3D = window.G3D;
@@ -40930,10 +43031,12 @@
     });
     syncSafeZones();
     syncExploreMeshes();
+    syncRemainsMeshes();
   }
+  function resetEcoUiCaches() { ecoEventSeen = null; lastEcoToastAt = 0; ecoEntitySig = ""; remainsSig = ""; herdStateById = {}; }
   function clearEntities() {
     clearMap(nodeMeshes); clearMap(wildMeshes); clearMap(tamedMeshes); clearMap(eggMeshes); clearMap(buildMeshes);
-    clearMap(lookoutMeshes); clearMap(chestMeshes); chestVisKey = "";
+    clearMap(lookoutMeshes); clearMap(chestMeshes); clearMap(remainsMeshes); chestVisKey = ""; remainsSig = ""; ecoEntitySig = "";
     if (plantGroup) { disposeObj(plantGroup); plantGroup = null; plantSig = ""; }
     safeZoneMeshes.forEach(function (m) { disposeObj(m); });
     safeZoneMeshes = []; safeZoneKey = "";
@@ -41757,6 +43860,8 @@
         ecoAcc = 0;
         ecoTickNow(1);
         updateEcoHud();
+        try { stepEcoEventsUI(); } catch (eEvUi) {}
+        if (mapOpen) { try { drawBigMapOverlay(); } catch (eMUi) {} }
         ecoSaveAcc++;
         if (ecoSaveAcc >= 5) { ecoSaveAcc = 0; save(); }
       }
@@ -41990,7 +44095,19 @@
           o.mesh.position.y += (ty - o.mesh.position.y) * kk;
         }
       }
+      var showMark = false;
+      if (w) {
+        var mdx = (Number(w.x) || 0) - px, mdz = (Number(w.z) || 0) - pz;
+        showMark = (mdx * mdx + mdz * mdz) <= 30 * 30;
+      }
+      updateWildStatusMark(o.mesh, w, showMark);
       window.G3D.animateDino(o.mesh, t + o.phase, moving, moving ? 0.9 : 0.45);
+    });
+    Object.keys(remainsMeshes).forEach(function (rk) {
+      var rm = remainsMeshes[rk]; if (!rm || !rm.userData || !rm.userData.rem) return;
+      var rr = rm.userData.rem;
+      var ry = groundY(Number(rr.x) || 0, Number(rr.z) || 0);
+      rm.position.y = ry + 0.05 + Math.sin(t * 1.7 + (hashNum(rk) % 100) / 17) * 0.025;
     });
     tamedAnim.forEach(function (o) {
       if (o.hidden) return;
@@ -44021,15 +46138,26 @@
       ctx.lineWidth = 1.4; ctx.strokeStyle = "rgba(255,248,230,.92)"; ctx.stroke();
       if (isActive) { ctx.beginPath(); ctx.arc(wp[0], wp[1], W * 0.07, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,120,60,.8)"; ctx.stroke(); }
     });
-    /* v175：小地图生态点（附近草食群，不显示全部精确位置；过远不显示） */
+    /* v176：小地图生态点（附近草食群状态 + 附近遗骸，不显示全部精确位置；过远不显示） */
     try {
       herdsNow().forEach(function (h) {
         if (!inSpan(h.x, h.z)) return;
-        var hp0 = L(h.x, h.z), mig = h.state === "migrating" || h.state === "migrate";
-        ctx.beginPath(); ctx.arc(hp0[0], hp0[1], 4.5, 0, Math.PI * 2); ctx.fillStyle = mig ? "#3f8fd0" : "#2f9b72"; ctx.fill();
+        var hp0 = L(h.x, h.z), hst0 = h.state || "grazing";
+        var mig = hst0 === "migrating" || hst0 === "migrate", alert0 = hst0 === "flee" || hst0 === "defend";
+        ctx.beginPath(); ctx.arc(hp0[0], hp0[1], alert0 ? 5.4 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = hst0 === "flee" ? "#C25A26" : (hst0 === "defend" ? "#2F6FC9" : (mig ? "#3f8fd0" : "#2f9b72")); ctx.fill();
         ctx.lineWidth = 1.3; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
       });
     } catch (eHm) {}
+    try {
+      ecoRemainsList().filter(function (r) { return inSpan(r.x, r.z); }).slice(0, 4).forEach(function (r) {
+        var rp0 = L(r.x, r.z);
+        ctx.beginPath(); ctx.arc(rp0[0], rp0[1], W * 0.05, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,247,230,.95)"; ctx.fill();
+        ctx.lineWidth = 1.4; ctx.strokeStyle = "#8A5A00"; ctx.stroke();
+        ctx.font = Math.round(W * 0.06) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("🦴", rp0[0], rp0[1] + 1);
+      });
+    } catch (eRm) {}
     /* 追踪目标方向箭头（在目标位置画一个小三角 + 从玩家指向目标的细线） */
     var tr = trackedNow();
     if (tr && inSpan(tr.x, tr.z)) {
@@ -44107,7 +46235,19 @@
       zoomLevels: [1, 1.8, 2.8], draggable: true, pinchZoom: true, teleport: false,
       legendOpen: !!mapView.legendOpen, legendCore: ["resources", "danger", "explore", "eco"], legendMoreCount: 8, legendTotal: 12,
       detailZoom: mapView.zoom >= 1.5, hints: hintIdsNow(), hinted: hintIdsNow(), ecolayer: !!mapView.layers.eco,
-      eco: (function () { var cl = ecoClockView(), rg = currentEcoRegion(), w = regionWeatherNow(rg.id); return { seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, weather: w.icon + " " + w.name, weatherType: w.type, region: rg.id, plants: plantsNow().length, herds: herdsNow().length, layerOn: !!mapView.layers.eco }; })(),
+      eco: (function () {
+        var cl = ecoClockView(), rg = currentEcoRegion(), w = regionWeatherNow(rg.id);
+        var smE = ecoSummaryNow(), rawE = smE.raw || {}, cntE = smE.counts || rawE.counts || {}, tdE = smE.dayCounters || smE.today || rawE.dayCounters || rawE.today || {};
+        var predE = Array.isArray(smE.predators) ? smE.predators : [];
+        var remE = ecoRemainsList(), evE = ecoEventsNow();
+        return { seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, weather: w.icon + " " + w.name, weatherType: w.type, region: rg.id, plants: plantsNow().length, herds: herdsNow().length, layerOn: !!mapView.layers.eco,
+          predators: predE.length, predatorList: predE.slice(0, 26).map(function (p) { return { id: p.id, speciesId: p.speciesId, x: p.x, z: p.z, region: p.region, condition: p.condition, huntState: p.huntState }; }),
+          remains: remE.length, remainsList: remE.map(function (r) { return { id: r.id, speciesId: r.speciesId, x: r.x, z: r.z, region: r.region }; }),
+          counts: cntE, today: { hunts: Number(tdE.hunts) || 0, births: Number(tdE.births) || 0, deaths: Number(tdE.deaths) || 0, competitions: Number(tdE.competitions) || 0, injuries: Number(tdE.injuries) || 0 },
+          injured: Number(cntE.injured) || 0, critical: Number(cntE.critical) || 0, juveniles: Number(cntE.juveniles) || 0,
+          herdsState: { grazing: Number(cntE.grazing) || 0, migrating: Number(cntE.migrating) || 0, fleeing: Number(cntE.fleeing) || 0, defending: Number(cntE.defending) || 0 },
+          events: evE.slice(0, 8).map(function (ev) { return { type: ev.type, icon: ev.icon, text: ev.text, region: ev.region || "", x: ev.x, z: ev.z }; }), eventCount: evE.length };
+      })(),
       currentRegion: sm.currentZone || regionOf(Number(state && state.px) || 0, Number(state && state.pz) || 0),
       regions: regs,
       fog: { grid: 20, cells: Object.keys(ex).length, revealed: Object.keys(ex).length },
@@ -44135,7 +46275,14 @@
     var info = $("sbMapInfo");
     if (info) {
       var curRg = regionById(sm.currentZone || regionOf(Number(state && state.px) || 0, Number(state && state.pz) || 0));
-      info.textContent = "已发现 " + (sm.landmarksFound || 0) + "/" + (sm.landmarksTotal || landmarksList().length || 9) + " · 探索 " + (sm.pct || 0) + "% · 当前 " + (curRg ? ((curRg.icon || "") + curRg.name) : "") + " · 缩放 " + (Math.round(mapView.zoom * 10) / 10) + "×";
+      var ecoInfoTxt = "";
+      if (mapView.layers.eco) {
+        try {
+          var smM = ecoSummaryNow(), tdM = smM.dayCounters || smM.today || {}, rmN = ecoRemainsList().length;
+          ecoInfoTxt = " · 今日捕猎 " + (Number(tdM.hunts) || 0) + " · 出生 " + (Number(tdM.births) || 0) + " · 遗骸 " + rmN;
+        } catch (eMi) {}
+      }
+      info.textContent = "已发现 " + (sm.landmarksFound || 0) + "/" + (sm.landmarksTotal || landmarksList().length || 9) + " · 探索 " + (sm.pct || 0) + "% · 当前 " + (curRg ? ((curRg.icon || "") + curRg.name) : "") + " · 缩放 " + (Math.round(mapView.zoom * 10) / 10) + "×" + ecoInfoTxt;
     }
     var zin = $("sbMapZoomIn"), zout = $("sbMapZoomOut");
     if (zin) zin.disabled = mapView.zoom >= 2.79;
@@ -44367,7 +46514,7 @@
       ctx.strokeText("🎯 " + (tr.name || tr.id) + " · " + dist + "m", tp[0], tp[1] - 32);
       ctx.fillStyle = "#fff2a8"; ctx.fillText("🎯 " + (tr.name || tr.id) + " · " + dist + "m", tp[0], tp[1] - 32);
     }
-    /* v175：生态层——已探明格上的植物阶段点、草食群/幼崽/迁徙箭头、近期生态事件 */
+    /* v176：生态层——植物阶段、草食群（取食/迁徙/逃跑/护幼/幼崽）、遗骸、受伤、凶龙、近期事件 */
     if (layers.eco) {
       var clM = ecoClockView(), sIdxM = clM.seasonIndex;
       if (detailOn) {
@@ -44379,26 +46526,71 @@
           ctx.fillStyle = (p.region === "snow_peak" && p.stage < 4) ? "#e8f3fa" : pStageCol[p.stage] || "#57b86a";
           ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(20,45,30,.55)"; ctx.stroke();
         });
+        /* 遗骸 */
+        try {
+          ecoRemainsList().forEach(function (rem) {
+            if (!cellSeenAt(rem.x, rem.z)) return;
+            var rp = P(rem.x, rem.z);
+            ctx.beginPath(); ctx.arc(rp[0], rp[1], 11, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,247,230,.96)"; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = "#8A5A00"; ctx.stroke();
+            ctx.font = "13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
+            ctx.fillText("🦴", rp[0], rp[1] + 1);
+            ctx.font = "bold 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,250,238,.95)";
+            ctx.strokeText("遗骸", rp[0], rp[1] + 24); ctx.fillStyle = "#7A4A0B"; ctx.fillText("遗骸", rp[0], rp[1] + 24);
+          });
+        } catch (eRem) {}
+        /* 受伤/重伤 标记 */
+        wildsList().forEach(function (w) {
+          if (!w || !w.condition || w.condition === "healthy") return;
+          if (!cellSeenAt(w.x, w.z)) return;
+          var wp = P(w.x, w.z);
+          ctx.beginPath(); ctx.arc(wp[0], wp[1], 9, 0, Math.PI * 2);
+          ctx.fillStyle = w.condition === "critical" ? "rgba(255,230,230,.96)" : "rgba(255,244,232,.96)"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = w.condition === "critical" ? "#B83A3A" : "#C25A26"; ctx.stroke();
+          ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
+          ctx.fillText("🩹", wp[0], wp[1] + 1);
+          var wlbl = w.condition === "critical" ? "重伤" : "受伤";
+          ctx.font = "bold 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,250,238,.95)";
+          ctx.strokeText(wlbl, wp[0], wp[1] + 21); ctx.fillStyle = "#8F2B2B"; ctx.fillText(wlbl, wp[0], wp[1] + 21);
+        });
+        /* 凶龙（独立暗红菱形；危险层也开时沿用危险层圆点，避免重叠双标） */
+        if (!layers.danger) {
+          wildsList().forEach(function (w) {
+            if (!isDangerWild(w)) return;
+            if (!cellSeenAt(w.x, w.z)) return;
+            var pp2 = P(w.x, w.z), r0 = 11;
+            ctx.beginPath(); ctx.moveTo(pp2[0], pp2[1] - r0); ctx.lineTo(pp2[0] + r0, pp2[1]); ctx.lineTo(pp2[0], pp2[1] + r0); ctx.lineTo(pp2[0] - r0, pp2[1]); ctx.closePath();
+            ctx.fillStyle = w.huntState === "feeding" ? "#C25A26" : "#8F2B2B"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
+            ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff"; ctx.fillText("🦖", pp2[0], pp2[1] + 1);
+          });
+        }
       }
       herdsNow().forEach(function (h) {
         if (!cellSeenAt(h.x, h.z)) return;
-        var hp = P(h.x, h.z), migrating = h.state === "migrating" || h.state === "migrate";
-        if (migrating && h.targetX != null && h.targetZ != null) {
+        var hp = P(h.x, h.z);
+        var hst = h.state || "grazing";
+        var migrating = hst === "migrating" || hst === "migrate";
+        var alert = hst === "flee" || hst === "defend";
+        if ((migrating || alert) && h.targetX != null && h.targetZ != null) {
           var dxh = h.targetX - h.x, dzh = h.targetZ - h.z, dl = Math.hypot(dxh, dzh) || 1;
           var ex = hp[0] + dxh / dl * 30, ey = hp[1] + dzh / dl * 30;
-          ctx.beginPath(); ctx.moveTo(hp[0], hp[1]); ctx.lineTo(ex, ey); ctx.lineWidth = 3; ctx.strokeStyle = "#3f8fd0"; ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - dxh / dl * 10 - dzh / dl * 6, ey - dzh / dl * 10 + dxh / dl * 6); ctx.lineTo(ex - dxh / dl * 10 + dzh / dl * 6, ey - dzh / dl * 10 - dxh / dl * 6); ctx.closePath(); ctx.fillStyle = "#3f8fd0"; ctx.fill();
+          var arrowCol = hst === "flee" ? "#C25A26" : (hst === "defend" ? "#2F6FC9" : "#3f8fd0");
+          ctx.beginPath(); ctx.moveTo(hp[0], hp[1]); ctx.lineTo(ex, ey); ctx.lineWidth = 3; ctx.strokeStyle = arrowCol; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - dxh / dl * 10 - dzh / dl * 6, ey - dzh / dl * 10 + dxh / dl * 6); ctx.lineTo(ex - dxh / dl * 10 + dzh / dl * 6, ey - dzh / dl * 10 - dxh / dl * 6); ctx.closePath();
+          ctx.fillStyle = arrowCol; ctx.fill();
         }
-        ctx.beginPath(); ctx.arc(hp[0], hp[1], 15, 0, Math.PI * 2); ctx.fillStyle = migrating ? "rgba(225,241,255,.96)" : "rgba(232,250,236,.96)"; ctx.fill();
-        ctx.lineWidth = 2.5; ctx.strokeStyle = migrating ? "#3f8fd0" : "#2f8a58"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(hp[0], hp[1], 15, 0, Math.PI * 2);
+        ctx.fillStyle = hst === "flee" ? "rgba(255,236,226,.96)" : (hst === "defend" ? "rgba(230,241,255,.96)" : (migrating ? "rgba(225,241,255,.96)" : "rgba(232,250,236,.96)"));
+        ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = hst === "flee" ? "#C25A26" : (hst === "defend" ? "#2F6FC9" : (migrating ? "#3f8fd0" : "#2f8a58")); ctx.stroke();
         ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
-        ctx.fillText("🦕", hp[0], hp[1] + 1);
-        var hLabel = "×" + (h.count || 0) + (h.juveniles ? " 🐣" + h.juveniles : "");
+        ctx.fillText(hst === "flee" ? "🏃" : (hst === "defend" ? "🛡️" : "🦕"), hp[0], hp[1] + 1);
+        var hLabel = "×" + (h.count || 0) + (h.juveniles ? " 🐣" + h.juveniles : "") + (hst === "flee" ? " 逃跑" : (hst === "defend" ? " 护幼" : ""));
         ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-        ctx.strokeText(hLabel, hp[0], hp[1] + 27); ctx.fillStyle = migrating ? "#1f5a8f" : "#1e5a3a"; ctx.fillText(hLabel, hp[0], hp[1] + 27);
+        ctx.strokeText(hLabel, hp[0], hp[1] + 27); ctx.fillStyle = hst === "flee" ? "#8A3D12" : (hst === "defend" ? "#1F55A3" : (migrating ? "#1f5a8f" : "#1e5a3a")); ctx.fillText(hLabel, hp[0], hp[1] + 27);
       });
       try {
-        var evs = ecoSummaryNow().events || [];
+        var evs = ecoEventsNow().slice(0, 12);
         evs.forEach(function (ev) {
           if (!ev) return;
           var ex0 = ev.x != null ? Number(ev.x) : null, ez0 = ev.z != null ? Number(ev.z) : null;
@@ -44964,7 +47156,7 @@
           '<div class="sb3d-hp" id="sbHpBar" role="status" aria-label="生命值 100/100"><span class="sb-hp-ico" aria-hidden="true">❤️</span><div class="sb-hp-track"><i id="sbHpFill" class="sb-hp-fill"></i></div><span class="sb-hp-txt" id="sbHpTxt">100/100</span></div>' +
           '<div class="sb3d-ecowrap">' +
             '<button type="button" class="sb3d-ecobar" id="sbEcoBar" aria-label="生态时间与天气，点击打开生态观察"><span class="ecobar-l1">🌱 春 · 第1日 · 上午 · ☀️晴</span> <span class="ecobar-l2">🌲 森林</span></button>' +
-            '<button type="button" class="sb3d-askbtn" id="sbAskBtn" aria-label="问一问：这是什么、为什么">❓ 问一问</button>' +
+            '<button type="button" class="sb3d-askbtn" id="sbAskBtn" aria-label="问一问：这是什么、为什么">' + ((window.UI && window.UI.icon) ? window.UI.icon("quiz") : "❓") + ' 问一问</button>' +
           "</div>" +
           '<div class="sb3d-danger" id="sbDangerMark" hidden aria-hidden="true">危</div>' +
           '<div class="sb3d-down" id="sbDownBanner" hidden role="status">😵 累瘫了…休息一下回营地</div>' +
@@ -45037,6 +47229,7 @@
   }
   function stopAll() {
     if (state && S && S.save) { try { S.save(); } catch (e0) {} }
+    resetEcoUiCaches();
     try { closeAsk(true); } catch (eA) {}
     try { closeEcoPanel(true); } catch (eE) {}
     try { closeManualOverlay(); } catch (eMn) {}
@@ -45155,6 +47348,8 @@
   }
   function herdStateLabel(st) {
     if (st === "migrating" || st === "migrate") return "迁徙中";
+    if (st === "flee") return "逃跑中";
+    if (st === "defend") return "护幼中";
     if (st === "grazing" || st === "eating") return "在取食";
     if (st === "resting") return "在休息";
     return "在活动";
@@ -45174,6 +47369,7 @@
     var noteVal = draft.note !== undefined ? draft.note : (obsNoteDraft[id] !== undefined ? obsNoteDraft[id] : (rec && rec.note ? String(rec.note) : ""));
     var hasInput = obsDraftHasInput(draft, noteVal) || (done && obsRecHasInput(rec));
     var title = task.title || task.name || id;
+    var animBtn = task.explainAnimId ? ('<button type="button" class="sb-obs-anim" data-obs-anim="' + esc(task.explainAnimId) + '" data-obs-task="' + esc(id) + '">' + sbIcon("bulb", "🧠") + ' 看原理</button>') : "";
     var body = "";
     if (open) {
       var pBtns = predOpts.map(function (o, i) {
@@ -45201,6 +47397,7 @@
         "</div>" +
         '<div class="obs-actions"><button type="button" class="sb-obs-save' + (hasInput ? "" : " off") + '" data-obs-save="' + esc(id) + '" aria-disabled="' + (hasInput ? "false" : "true") + '">✅ 记录我的发现</button>' +
           (done ? "" : (skipped ? '<span class="obs-skip-note">⏭️ 已跳过，想试时随时回来</span>' : '<button type="button" class="sb-obs-skip" data-obs-skip="' + esc(id) + '">⏭️ 先跳过</button>')) +
+          animBtn +
           '<div class="obs-need" data-obs-need="' + esc(id) + '"' + (hasInput ? " hidden" : "") + '>先选一个预测、解释，或写一句发现，再记录～（也可以先跳过）</div>' +
           '<span class="obs-concept">💡 ' + esc(task.concept || "") + "</span></div>" +
       "</div>";
@@ -45213,46 +47410,71 @@
       "</button>" + body + "</div>";
   }
   function ecoPanelHTML() {
-    var C = CORE();
     var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
     var ps = regionPlantSummaryNow(reg.id);
-    var nearHerds = nearbyHerdsNow(HERD_NEAR_MAX_DIST, HERD_NEAR_MAX_COUNT);
-    var curReg = currentEcoRegion();
-    var pilot = observationPilotRegion();
-    var inPilot = curReg.id === pilot;
-    var showForestTasks = inPilot || !!obsShowForestTasks;
-    var tasks = observationTasksNow(pilot);
+    var viewRegion = obsViewRegionNow();
+    var viewRg = regionById(viewRegion) || { id: viewRegion, name: viewRegion, icon: "🌿" };
+    var regionsWith = obsRegionsWithTasks();
+    var regionTasks = observationTasksNow(viewRegion);
+    var allTasks = observationTasksNow();
     var obs = observationsMap();
     var sm = observationSummaryNow();
-    var pilotRg = regionById(pilot) || { name: pilot, icon: "🌿" };
+    var regStats = obsRegionStatsById();
+    var viewStat = regStats[viewRegion] || { done: 0, total: regionTasks.length, skipped: 0 };
+    var totalCount = sm.total || allTasks.length || 39;
+    var totalDone = sm.done || 0;
     var paused = ecoPausedNow(), speed = ecoSpeedNow();
+    var nearHerds = nearbyHerdsNow(HERD_NEAR_MAX_DIST, HERD_NEAR_MAX_COUNT);
+    var sm2 = ecoSummaryNow();
+    var raw = sm2.raw || {};
+    var counts = sm2.counts || raw.counts || {};
+    var today = sm2.dayCounters || sm2.today || raw.dayCounters || raw.today || {};
+    var events = ecoEventsNow();
+    var life = hereLifeNow();
+    var remains = ecoRemainsList();
     var stageChips = ["萌芽", "生长", "茁壮", "开花结果", "凋零"].map(function (nm, i) {
       return '<span class="eco-stage-chip s' + i + '">' + nm + " " + (ps.stages[i] || 0) + "</span>";
     }).join("");
     var herdHtml = nearHerds.length ? nearHerds.map(function (h) {
       var sp = h.speciesIds && h.speciesIds[0] ? obsSpeciesName(h.speciesIds[0]) : "草食龙";
       var rgN = (regionById(h.region) || {}).name || h.region || "";
-      return '<div class="eco-herd-row"><span class="eh-ico">' + (h.state === "migrating" ? "🚶" : "🦕") + '</span><b>' + esc(sp) + '群 ×' + (h.count || 0) + '</b>' +
+      var hst = h.state || "grazing";
+      var hIco = hst === "migrating" ? "🚶" : (hst === "flee" ? "🏃" : (hst === "defend" ? "🛡️" : "🦕"));
+      return '<div class="eco-herd-row' + ((hst === "flee" || hst === "defend") ? " alert" : "") + '" data-herd-state="' + esc(hst) + '"><span class="eh-ico">' + hIco + '</span><b>' + esc(sp) + '群 ×' + (h.count || 0) + '</b>' +
         (h.juveniles ? '<span class="eh-juv">🐣 幼崽 ' + h.juveniles + "</span>" : "") +
-        '<span class="eh-state">' + esc(herdStateLabel(h.state)) + (rgN ? " · " + esc(rgN) : "") + " · " + Math.round(h._d) + "m</span></div>";
-    }).join("") : '<div class="sb-empty">附近 60 格内没看到草食群，去地图找找～</div>';
-    var cards = showForestTasks ? tasks.map(function (t) { return obsTaskCardHTML(t, obs[t.id], cl); }).join("") : "";
-    var obsSection = "";
-    if (inPilot) {
-      obsSection = '<div class="sb-eco-section-title">🔎 观察手册 · 森林观察任务 <small>完成 ' + (sm.done || 0) + "/" + (sm.total || tasks.length) + '</small></div>' +
-        '<div class="sb-eco-tasks">' + cards + "</div>";
-    } else if (showForestTasks) {
-      obsSection = '<div class="sb-eco-section-title">🔎 观察手册 <small>森林试点 完成 ' + (sm.done || 0) + "/" + (sm.total || tasks.length) + '</small></div>' +
-        '<div class="eco-obs-gate open" id="sbObsGate" data-obs-gate="preview"><div class="eco-gate-txt">🌲 以下是<b>森林的试点任务，不在你当前区域</b>（你现在在 ' + esc((curReg.icon || "🌿") + " " + curReg.name) + "）；当前区的季节/天气/植物/草群概览在上方。</div>" +
-          '<button type="button" class="eco-gate-btn" id="sbObsShowForest" data-obs-forest-toggle="close" aria-expanded="true">收起森林试点任务</button></div>' +
-        '<div class="sb-eco-tasks">' + cards + "</div>";
-    } else {
-      obsSection = '<div class="sb-eco-section-title">🔎 观察手册 <small>森林试点 完成 ' + (sm.done || 0) + "/" + (sm.total || tasks.length) + '</small></div>' +
-        '<div class="eco-obs-gate" id="sbObsGate" data-obs-gate="closed"><div class="eco-gate-txt">🌱 当前区域暂未开放观察任务（v175 试点在「森林」）；可先看本地季节/天气/植物/草群概览。</div>' +
-          '<button type="button" class="eco-gate-btn" id="sbObsShowForest" data-obs-forest-toggle="open" aria-expanded="false">查看森林试点任务</button></div>';
-    }
+        '<span class="eh-state">' + esc(herdStateLabel(hst)) + (rgN ? " · " + esc(rgN) : "") + " · " + Math.round(h._d) + "m</span></div>";
+    }).join("") : '<div class="sb-eco-empty">附近 60 格内没看到草食群，去地图找找～</div>';
+    var recentEvents = events.slice(0, 6);
+    var eventsHtml = recentEvents.length ? '<div class="eco-events-list" id="sbEcoEventList">' + recentEvents.map(function (ev) {
+      return '<div class="eco-event-row" data-eco-event="' + esc(ev.type) + '"><span class="ee-ico" aria-hidden="true">' + esc(ev.icon) + '</span><span class="ee-txt">' + esc(ev.text) + '</span>' + (ev.regionName ? '<span class="ee-reg">' + esc(ev.regionName) + "</span>" : "") + "</div>";
+    }).join("") + "</div>" : '<div class="sb-eco-empty" id="sbEcoEventEmpty">还没有新的生态事件，去大世界走走吧～</div>';
+    var regOpts = regionsWith.map(function (r) {
+      var stt = regStats[r.id] || { done: 0, total: observationTasksNow(r.id).length };
+      return '<option value="' + esc(r.id) + '"' + (r.id === viewRegion ? " selected" : "") + ">" + esc((r.icon || "🌿") + " " + (r.name || r.id) + "（" + (stt.done || 0) + "/" + (stt.total || observationTasksNow(r.id).length) + "）") + "</option>";
+    }).join("");
+    var cards = regionTasks.map(function (t) { return obsTaskCardHTML(t, obs[t.id], cl); }).join("");
+    var obsSection = '<div class="sb-eco-section-title">' + sbIcon("search", "🔎") + ' 观察手册 · ' + esc((viewRg.icon || "🌿") + " " + (viewRg.name || viewRg.id)) +
+        ' <small>总进度 ' + totalDone + "/" + totalCount + " · 本区 " + (viewStat.done || 0) + "/" + (viewStat.total || regionTasks.length) + '</small></div>' +
+      '<div class="eco-obs-regionbar"><label for="sbObsRegionSel">9 区任务</label><select id="sbObsRegionSel" class="eco-region-select" aria-label="选择观察区域">' + regOpts + '</select><span class="eco-region-done">本区 ' + (viewStat.done || 0) + "/" + (viewStat.total || regionTasks.length) + " · 共 " + totalCount + ' 项</span></div>' +
+      (viewRegion !== reg.id ? '<div class="eco-obs-note" id="sbObsOtherNote">你正在看 ' + esc((viewRg.icon || "") + " " + (viewRg.name || viewRg.id)) + " 的任务（当前在 " + esc((reg.icon || "") + " " + reg.name) + "）；去对应区域观察更方便，记录会保存到 " + esc(viewRg.name || viewRg.id) + "。</div>" : "") +
+      '<div class="sb-eco-tasks" id="sbObsTasks">' + (cards || '<div class="sb-eco-empty">这个区域暂时没有观察任务。</div>') + "</div>";
+    var lifeHtml = '<div class="eco-life-box" id="sbEcoLife">' +
+        '<div class="eco-box-title">🌿 今日生态 <small>' + esc(reg.name) + '</small></div>' +
+        '<div class="eco-life-grid">' +
+          '<span class="eco-life-stat" data-eco-stat="predators">🦖 这一带凶龙 <b>' + life.predators + '</b></span>' +
+          '<span class="eco-life-stat" data-eco-stat="hunts">🦖 今日捕猎 <b>' + life.hunts + '</b></span>' +
+          '<span class="eco-life-stat" data-eco-stat="births">🐣 今日出生 <b>' + life.births + '</b></span>' +
+          '<span class="eco-life-stat" data-eco-stat="injured">🩹 受伤/休息 <b>' + life.injured + '</b></span>' +
+          '<span class="eco-life-stat" data-eco-stat="remains">🦴 遗骸 <b>' + remains.length + '</b></span>' +
+          '<span class="eco-life-stat" data-eco-stat="juveniles">🐣 幼崽 <b>' + (counts.juveniles != null ? counts.juveniles : 0) + '</b></span>' +
+        "</div>" +
+      "</div>";
+    var eventsBox = '<div class="eco-events-box" id="sbEcoEvents">' +
+        '<div class="eco-box-title">📣 近期生态事件 <small>' + events.length + ' 条</small></div>' +
+        eventsHtml +
+      "</div>";
     return '<div class="sb-eco-panel" role="dialog" aria-label="生态观察">' +
-      '<div class="sb-eco-head"><b>🌿 生态观察</b><span class="sb-eco-clock" id="sbEcoClock">' + esc(cl.seasonIcon + cl.seasonName + " · 第" + cl.dayInSeason + "日 · " + cl.dayPhase + " · " + w.icon + w.name + " · " + reg.icon + reg.name) + '</span><button type="button" id="sbEcoClose">关闭</button></div>' +
+      '<div class="sb-eco-head"><b>' + sbIcon("seedling", "🌿") + ' 生态观察</b><span class="sb-eco-clock" id="sbEcoClock">' + esc(cl.seasonIcon + cl.seasonName + " · 第" + cl.dayInSeason + "日 · " + cl.dayPhase + " · " + w.icon + w.name + " · " + reg.icon + reg.name) + '</span><button type="button" id="sbEcoClose">关闭</button></div>' +
       '<div class="sb-eco-now" id="sbEcoNow">' +
         '<div class="eco-now-row"><span class="eco-chip season">' + esc(cl.seasonIcon + " " + cl.seasonName + "季") + '</span><span class="eco-chip">' + esc("第 " + cl.dayInSeason + " 日 · " + cl.dayPhase) + '</span><span class="eco-chip">' + esc(w.icon + " " + w.name) + '</span><span class="eco-chip">' + esc(reg.icon + " " + reg.name) + "</span></div>" +
         '<div class="eco-speed" role="group" aria-label="生态时间速度">' +
@@ -45265,9 +47487,11 @@
           '<div class="eco-stages">' + stageChips + "</div>" +
           '<div class="eco-desc">' + esc(ps.desc || "") + "</div></div>" +
         '<div class="eco-herds-box"><div class="eco-box-title">🦕 附近草食群（60格内） <small>' + nearHerds.length + ' 群</small></div>' + herdHtml + "</div>" +
+        lifeHtml +
       "</div>" +
       obsSection +
-      '<div class="sb-eco-foot">观察不强制、可跳过、不刷星；预测可以猜错，去看看再回来记下你的发现就好（预测、解释或写一句发现，至少填一项才能记录）。' + (sm.recent ? " 最近发现：" + esc(String(sm.recent).slice(0, 40)) : "") + "</div>" +
+      eventsBox +
+      '<div class="sb-eco-foot">9 区共 ' + totalCount + ' 个观察任务；不强制、可跳过、不刷星；预测可以猜错，去看看再回来记下你的发现（预测、解释或写一句发现，至少填一项才能记录）。' + (sm.recent ? " 最近发现：" + esc(String(sm.recent).slice(0, 40)) : "") + "</div>" +
     "</div>";
   }
   function renderEcoPanel() {
@@ -45276,6 +47500,21 @@
     if (!ov) return;
     ov.innerHTML = ecoPanelHTML();
     var cb = ov.querySelector("#sbEcoClose"); if (cb) cb.addEventListener("click", closeEcoPanel);
+    var rsel = ov.querySelector("#sbObsRegionSel");
+    if (rsel) rsel.addEventListener("change", function () {
+      obsViewRegion = rsel.value || null;
+      var tsr = observationTasksNow(obsViewRegionNow()), obr = observationsMap(), pr = null;
+      for (var ir = 0; ir < tsr.length; ir++) { if (!obsRecDone(obr[tsr[ir].id])) { pr = tsr[ir].id; break; } }
+      obsExpandedTask = pr || (tsr[0] && tsr[0].id) || null;
+      renderEcoPanel();
+    });
+    Array.prototype.forEach.call(ov.querySelectorAll("[data-obs-anim]"), function (b) {
+      b.addEventListener("click", function () {
+        var aid = b.getAttribute("data-obs-anim");
+        var ok = openEcoExplainAnim(aid);
+        if (!ok) notify("这个原理动画还没准备好～");
+      });
+    });
     var ft = ov.querySelector("[data-obs-forest-toggle]");
     if (ft) ft.addEventListener("click", function () {
       obsShowForestTasks = !obsShowForestTasks;
@@ -45402,13 +47641,12 @@
     ov.addEventListener("click", function (e) { if (e && e.target === ov) closeEcoPanel(); });
     document.body.appendChild(ov);
     ecoPanelOpen = true;
-    var ts = observationTasksNow(), obs = observationsMap();
+    obsViewRegion = null;
+    var vReg0 = obsViewRegionNow();
+    var ts = observationTasksNow(vReg0), obs = observationsMap();
     obsExpandedTask = null;
-    var curId0 = currentEcoRegion().id, canShow0 = curId0 === observationPilotRegion() || !!obsShowForestTasks;
-    if (canShow0) {
-      for (var i = 0; i < ts.length; i++) { if (!obsRecDone(obs[ts[i].id])) { obsExpandedTask = ts[i].id; break; } }
-      if (!obsExpandedTask && ts.length) obsExpandedTask = ts[0].id;
-    }
+    for (var i = 0; i < ts.length; i++) { if (!obsRecDone(obs[ts[i].id])) { obsExpandedTask = ts[i].id; break; } }
+    if (!obsExpandedTask && ts.length) obsExpandedTask = ts[0].id;
     renderEcoPanel();
     return true;
   }
@@ -45420,21 +47658,36 @@
   function ecoInfoNow() {
     var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
     var sm = ecoSummaryNow(), obs = observationSummaryNow();
-    var pilot0 = observationPilotRegion(), inPilot0 = reg.id === pilot0;
-    var allTasks0 = observationTasksNow(pilot0), near0 = nearbyHerdsNow();
-    var shown0 = inPilot0 || !!obsShowForestTasks;
+    var allTasks = observationTasksNow();
+    var viewRegion = obsViewRegionNow();
+    var viewRg = regionById(viewRegion) || { id: viewRegion, name: viewRegion, icon: "🌿" };
+    var viewTasks = observationTasksNow(viewRegion);
+    var regStats = obsRegionStatsById();
+    var regionsWith = obsRegionsWithTasks();
+    var near0 = nearbyHerdsNow();
+    var events = ecoEventsNow();
+    var life = hereLifeNow();
+    var remains = ecoRemainsList();
     var barEl = $("sbEcoBar");
     var barLines = [];
     if (barEl && barEl.querySelectorAll) Array.prototype.forEach.call(barEl.querySelectorAll(".ecobar-l1,.ecobar-l2"), function (n) { barLines.push(n.textContent || ""); });
+    var regionsInfo = regionsWith.map(function (r) {
+      var stt = regStats[r.id] || { done: 0, total: observationTasksNow(r.id).length };
+      return { id: r.id, name: r.name || r.id, icon: r.icon || "", done: stt.done || 0, total: stt.total || 0, skipped: stt.skipped || 0 };
+    });
     return { ok: true, clock: cl, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonId: cl.seasonId, seasonIndex: cl.seasonIndex, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherSummary: w.icon + " " + w.name,
       weather: w, weatherType: w.type, weatherIcon: w.icon, weatherName: w.name, region: reg, regionId: reg.id, regionName: reg.name, speed: ecoSpeedNow(), paused: ecoPausedNow(),
       plants: plantsNow(), plantSummary: regionPlantSummaryNow(reg.id), plantSummaryByRegion: sm.plantSummaryByRegion || {},
       herds: herdsNow(), nearbyHerds: near0, nearbyHerdCount: near0.length, nearbyHerdsText: nearbyHerdsText(near0), nearbyMaxDist: HERD_NEAR_MAX_DIST, nearbyMaxCount: HERD_NEAR_MAX_COUNT,
-      summary: sm, observation: obs, tasks: allTasks0, observations: observationsMap(), taskCount: allTasks0.length,
-      currentRegionId: reg.id, currentRegionName: reg.name, pilotRegion: pilot0, observationRegion: pilot0, observationInPilotRegion: inPilot0,
-      forestTasksVisible: shown0, observationGateShown: !inPilot0 && !obsShowForestTasks, showForestTasks: !!obsShowForestTasks, observationTasksShown: shown0 ? allTasks0.length : 0,
+      summary: sm, observation: obs, tasks: allTasks, taskCount: allTasks.length, viewTasks: viewTasks, viewTaskCount: viewTasks.length, observations: observationsMap(),
+      observationTotal: sm.total || allTasks.length, observationDone: sm.done || 0, observationByRegion: regionsInfo,
+      currentRegionId: reg.id, currentRegionName: reg.name, pilotRegion: observationPilotRegion(), observationRegion: viewRegion, observationViewRegion: viewRegion, observationViewRegionName: viewRg.name || viewRegion,
+      observationInPilotRegion: viewRegion === "forest", forestTasksVisible: viewRegion === "forest", observationGateShown: false, showForestTasks: viewRegion === "forest",
+      observationTasksShown: viewTasks.length, observationCurrentRegionTasks: observationTasksNow(reg.id).length, observationCurrentRegionDone: (regStats[reg.id] && regStats[reg.id].done) || 0,
       panelOpen: !!ecoPanelOpen, ecoBar: barEl ? { text: barEl.textContent || "", lines: barLines } : null,
-      eco: state ? state.eco : null, isV175Core: !!(CORE() && typeof CORE().ecoClock === "function") };
+      life: life, hereLife: life, predators: sm.predators || [], remains: remains, counts: sm.counts || {}, today: sm.dayCounters || sm.today || {}, dayCounters: sm.dayCounters || sm.today || {},
+      ecoEvents: events.slice(0, 12), ecoEventCount: events.length,
+      eco: state ? state.eco : null, isV175Core: !!(CORE() && typeof CORE().ecoClock === "function"), isV176Core: !!(CORE() && typeof CORE().nearbyHerds === "function" && typeof CORE().skipObservation === "function") };
   }
   /* ---------- v175：小问号（本地 AskData；无自由输入/AI/麦克风） ---------- */
   var ASK_FALLBACK_TEXT = "这个我还没学会，先记下来告诉大人吧～";
@@ -45680,7 +47933,18 @@
     _setEcoPaused: function (b) { var ok = ecoSetPausedNow(b); if (ecoPanelOpen) renderEcoPanel(); return { ok: ok, paused: ecoPausedNow(), clock: ecoClockView() }; },
     _observeRecord: function (taskId, payload) { var r = recordObservationNow(taskId, payload); if (ecoPanelOpen) renderEcoPanel(); updateHud(); return r; },
     _observeSkip: function (taskId) { var r = skipObservationNow(taskId); if (ecoPanelOpen) renderEcoPanel(); updateHud(); return r; },
-    _observeShowForest: function (v) { obsShowForestTasks = (v === undefined) ? !obsShowForestTasks : !!v; if (ecoPanelOpen) renderEcoPanel(); return { ok: true, showForestTasks: !!obsShowForestTasks, info: ecoInfoNow() }; },
+    _observeShowForest: function (v) { obsShowForestTasks = (v === undefined) ? !obsShowForestTasks : !!v; if (v) obsViewRegion = "forest"; else obsViewRegion = null; if (ecoPanelOpen) renderEcoPanel(); return { ok: true, showForestTasks: obsViewRegionNow() === "forest", info: ecoInfoNow() }; },
+    _observeSetRegion: function (rid) { var ids = obsRegionsWithTasks().map(function (r) { return r.id; }); if (rid && ids.indexOf(String(rid)) !== -1) obsViewRegion = String(rid); var tsr = observationTasksNow(obsViewRegionNow()), obr = observationsMap(), pr = null; for (var ir = 0; ir < tsr.length; ir++) { if (!obsRecDone(obr[tsr[ir].id])) { pr = tsr[ir].id; break; } } obsExpandedTask = pr || (tsr[0] && tsr[0].id) || null; if (ecoPanelOpen) renderEcoPanel(); return { ok: true, region: obsViewRegionNow(), info: ecoInfoNow() }; },
+    _observeExplain: function (animId) { var ok = openEcoExplainAnim(animId); return { ok: !!ok, animId: animId, overlay: !!$("xaOverlay"), steps: ($("xaStepCount") && $("xaStepCount").textContent) || "" }; },
+    _ecoEvents: function () { return ecoEventsNow(); },
+    _ecoWorldInfo: function () {
+      var marks = 0, objs = Object.keys(wildMeshes);
+      objs.forEach(function (k) { var m = wildMeshes[k]; if (m && m.userData && m.userData.statusMark && m.userData.statusMark.visible) marks++; });
+      var rem = Object.keys(remainsMeshes).length;
+      return { wilds: wildsList().length, wildMeshes: objs.length, remainsMeshes: rem, remains: ecoRemainsList().length, statusMarksVisible: marks, herdStates: herdStateById };
+    },
+    _ecoLife: function () { return hereLifeNow(); },
+    _openEcoAnim: function (taskId) { var t = obsTaskById(taskId); if (!t || !t.explainAnimId) return { ok: false, reason: "no_anim" }; var ok = openEcoExplainAnim(t.explainAnimId); return { ok: !!ok, taskId: taskId, animId: t.explainAnimId, overlay: !!$("xaOverlay") }; },
     _askInfo: function () { return askInfoNow(); },
     _ask: function (type) { if (!askOverlayOpen) return openAsk(type || "what"); askTypeNow(type || "what"); renderAskOverlay(); return askInfoNow(); },
     _askClose: function () { closeAsk(); return askInfoNow(); },
@@ -45777,6 +48041,91 @@
   var worldMode = false, worldAtWorld = false, worldLaunching = false, worldOverlay = false;
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176a：统一圆润 SVG 图标（2.2 线 + 软填色，24/28；导航/关闭/书本/地图/问号/锁） */
+  var UI_ICONS = {
+    home: '<path d="M4 11.4 12 4.8l8 6.6V20a1 1 0 0 1-1 1h-4.4v-5.6H9.4V21H5a1 1 0 0 1-1-1z"/>',
+    book: '<path d="M5 5.2A2.2 2.2 0 0 1 7.2 3H20v15.6H7.2A2.2 2.2 0 0 0 5 20.8z"/><path d="M5 18.6A2.2 2.2 0 0 1 7.2 16.4H20"/>',
+    sword: '<path d="M14.6 4H20v5.4L10.2 19.2l-3-3z"/><path d="M6.2 18.8 4 21M11.6 8.4l4 4"/>',
+    egg: '<path d="M12 3.2c3.9 0 7 5.7 7 10.6a7 7 0 0 1-14 0c0-4.9 3.1-10.6 7-10.6z"/><path d="M9.6 13.8c.4 1.4 1.3 2.4 2.4 2.4"/>',
+    globe: '<circle cx="12" cy="12" r="8.6"/><path d="M3.6 12h16.8M12 3.4c2.6 2.3 4 5.3 4 8.6s-1.4 6.3-4 8.6c-2.6-2.3-4-5.3-4-8.6s1.4-6.3 4-8.6z"/>',
+    users: '<circle cx="9" cy="8.2" r="3.1"/><path d="M3.4 19.6c.4-2.8 2.6-4.6 5.6-4.6s5.2 1.8 5.6 4.6"/><path d="M15.4 5.6a2.9 2.9 0 0 1 0 5.4M17.2 15.4c1.9.5 3.2 1.8 3.6 3.8"/>',
+    map: '<path d="M3.6 6.8 9 4.4l6 2.4 5.4-2.4v12.8L15 19.6l-6-2.4-5.4 2.4z"/><path d="M9 4.4v12.8M15 6.8v12.8"/>',
+    quiz: '<circle cx="12" cy="12" r="8.6"/><path d="M9.4 9.4a2.7 2.7 0 1 1 4.1 2.1c-.9.6-1.5 1.2-1.5 2.3"/><circle cx="12" cy="17" r=".9"/>',
+    lock: '<rect x="5.2" y="10.4" width="13.6" height="9.6" rx="2.4"/><path d="M8.4 10.4V8a3.6 3.6 0 0 1 7.2 0v2.4"/>',
+    close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    play: '<path d="M8.4 5.4v13.2L19 12z"/>',
+    star: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4 1 5.7L12 16.7l-5.2 2.7 1-5.7-4.2-4 5.8-.8z"/>',
+    check: '<path d="M5 12.6l4.4 4.4L19 7.6"/>',
+    layers: '<path d="M12 4 3.6 8.4 12 12.8l8.4-4.4z"/><path d="M4.2 12.4 12 16.6l7.8-4.2M4.2 16.2 12 20.4l7.8-4.2"/>',
+    arrowLeft: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2.2"/>',
+    eye: '<path d="M3.4 12s3.2-5.3 8.6-5.3S20.6 12 20.6 12s-3.2 5.3-8.6 5.3S3.4 12 3.4 12z"/><circle cx="12" cy="12" r="2.6"/>',
+    speaker: '<path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.8 6.6a7.8 7.8 0 0 1 0 10.8"/>',
+    ear: '<path d="M7.4 9.2a4.6 4.6 0 0 1 9.2.3c0 2.5-2 3.4-2.8 5.1-.5 1-.3 2.3-1.3 3.2-1.3 1.1-3.3.8-4.4-.4"/><path d="M10.2 9.5a2 2 0 0 1 3.8.6c0 1.3-1.2 1.8-1.6 2.8"/>',
+    character: '<text x="12" y="16.4" text-anchor="middle" font-size="14" font-weight="800" font-family="PingFang SC,Microsoft YaHei,sans-serif" fill="currentColor" fill-opacity="1" stroke="none">字</text>',
+    numbers: '<path d="M5 7.4h14M5 12h14M5 16.6h14"/><circle cx="8" cy="7.4" r="1.5"/><circle cx="13.6" cy="12" r="1.5"/><circle cx="16" cy="16.6" r="1.5"/>',
+    keyboard: '<rect x="3" y="6.5" width="18" height="11" rx="2.5"/><path d="M6.6 10h1M10 10h1M13.4 10h1M16.8 10h1M8 14h8"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0M12 17.5V21M9 21h6"/>',
+    gamepad: '<path d="M7.2 7.5h9.6a4 4 0 0 1 3.9 4.6l-.6 3.2a2.2 2.2 0 0 1-3.8 1.1l-1.6-1.7H9.3l-1.6 1.7a2.2 2.2 0 0 1-3.8-1.1l-.6-3.2a4 4 0 0 1 3.9-4.6z"/><path d="M7.8 10.4v3M6.3 11.9h3"/><circle cx="15.3" cy="10.8" r=".9"/><circle cx="17.2" cy="13" r=".9"/>',
+    library: '<path d="M3.5 9.2 12 4l8.5 5.2"/><path d="M5.5 9.5v9M9.8 9.5v9M14.2 9.5v9M18.5 9.5v9M3.5 20h17"/>',
+    island: '<path d="M3 18.5c2.8-2.6 6.2-3.6 9.5-3.2 3.4.4 6.3 1.5 8.5 3.2z"/><path d="M13.2 15.4c-.6-3.3.3-6.1 2.6-8.3"/><path d="M15.6 7c2.2-.2 3.9.9 4.7 2.9-2 .7-3.8.1-4.7-2.9zM15.4 7.4c-2.3-.4-4.1.4-5.2 2.2 2 .9 3.9.6 5.2-2.2z"/>',
+    dino: '<path d="M4.2 16.4c1.4-2.8 3.9-4.1 6.6-4l1.5-3.2c.5-1 1.8-1.2 2.3-.2.4.9.1 2.1-.5 3.1l2.4.6c2.5.6 4 2.3 4 4.4 0 2.2-1.6 3.5-4 3.5H7.6c-2 0-3.6-.8-3.4-2.4z"/><circle cx="9.6" cy="12" r=".8" fill-opacity="1"/>',
+    box: '<path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2z"/><path d="M4 8.2 12 12.4l8-4.2M12 12.4V20"/>',
+    story: '<path d="M5 5.2A2.2 2.2 0 0 1 7.2 3H20v15.6H7.2A2.2 2.2 0 0 0 5 20.8z"/><path d="M5 18.6A2.2 2.2 0 0 1 7.2 16.4H20"/><path d="M12.6 6.2l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.8-1.6.8.3-1.8-1.3-1.2 1.8-.3z"/>',
+    ruler: '<rect x="3.2" y="8" width="17.6" height="8" rx="2"/><path d="M7.2 8v2.6M11 8v1.8M14.8 8v2.6M18.2 8v1.8"/>',
+    compass: '<circle cx="12" cy="12" r="8.6"/><path d="M14.8 9.2 13 13l-3.8 1.8L11 11z"/>',
+    search: '<circle cx="10.6" cy="10.6" r="6.1"/><path d="M15.2 15.2 20 20"/>',
+    puzzle: '<path d="M9.8 4.4h2.4a1.5 1.5 0 0 1 0 3h-.5v2.2h2.2v-.5a1.5 1.5 0 0 1 3 0v2.4h2.5v8.1h-8.1v-2.5H9a1.5 1.5 0 0 1 0-3h.6V9.6H7.4V8.2a1.6 1.6 0 0 1 2.4-1.4z"/>',
+    link: '<path d="M10 14a3.8 3.8 0 0 0 5.4 0l2.8-2.8a3.8 3.8 0 0 0-5.4-5.4l-1.3 1.3"/><path d="M14 10a3.8 3.8 0 0 0-5.4 0l-2.8 2.8a3.8 3.8 0 0 0 5.4 5.4l1.3-1.3"/>',
+    bone: '<path d="M7 12h10"/><circle cx="6" cy="10" r="2"/><circle cx="6" cy="14" r="2"/><circle cx="18" cy="10" r="2"/><circle cx="18" cy="14" r="2"/>',
+    run: '<circle cx="14.6" cy="5.2" r="1.9"/><path d="M13 8.2 9.8 11l3 1.6-1.4 4.2-2.8 2.4M13 8.2l3.4 2.2 2.4-.6M12.8 12.6l3.2 3.4 1.6 3.6M9.8 11 6.4 9.6"/>',
+    dice: '<rect x="4" y="4" width="16" height="16" rx="3.2"/><circle cx="8.4" cy="8.4" r="1"/><circle cx="15.6" cy="8.4" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8.4" cy="15.6" r="1"/><circle cx="15.6" cy="15.6" r="1"/>',
+    gomoku: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16"/><circle cx="9.3" cy="9.3" r="1.7"/><circle cx="14.7" cy="14.7" r="1.7"/>',
+    shirt: '<path d="M8.6 4.2 5 6.4l2 3.5 1.8-1V20h6.4V8.9l1.8 1 2-3.5-3.6-2.2a3 3 0 0 1-6.8 0z"/>',
+    target: '<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1" fill-opacity="1"/>',
+    sparkle: '<path d="M12 3.5 14 9.4l5.9 2-5.9 2-2 5.9-2-5.9-5.9-2 5.9-2z"/>',
+    flame: '<path d="M12 3.6c1.2 3 4.8 4.9 4.8 9.2A4.8 4.8 0 0 1 12 17.6a4.8 4.8 0 0 1-4.8-4.8c0-2 .9-3.4 2-4.7.4 1.3.9 2 1.7 2.5-.3-2.5.3-4.7 1.1-7z"/><path d="M9.4 18.4h5.2"/>',
+    pencil: '<path d="M4.5 19.5l4.3-1 9.8-9.8-3.3-3.3-9.8 9.8z"/><path d="M13.8 6.9l3.3 3.3M4.5 19.5l.9-3.9"/>',
+    seedling: '<path d="M12 20v-8.2"/><path d="M12 13.2c-3.2.2-5.3-1.5-5.8-4.6 3-.1 5.2 1.4 5.8 4.6zM12 11.4c2.7-.2 4.6-1.7 5.2-4.4-2.7-.1-4.6 1.3-5.2 4.4z"/>',
+    bulb: '<path d="M9.2 17.2h5.6M10.2 20h3.6M12 3.8a5.5 5.5 0 0 0-3.4 9.8c.6.5 1 1.2 1.2 2h4.4c.2-.8.6-1.5 1.2-2A5.5 5.5 0 0 0 12 3.8z"/>',
+    restart: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 5v4.5H9"/>',
+    download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>',
+    upload: '<path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 20h14"/>',
+    chart: '<path d="M4 20V5M4 20h16M8 16v-4M12 16V8M16 16v-6"/>',
+    step: '<path d="M7 5v14M10.5 12l8.5-6v12z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    trash: '<path d="M5.5 7h13M9.5 7V4.8h5V7M7.2 7l.9 12.2h7.8L16.8 7M10.2 10.2v6M13.8 10.2v6"/>'
+  };
+  UI_ICONS.talk = UI_ICONS.mic; UI_ICONS.chest = UI_ICONS.box; UI_ICONS.reading = UI_ICONS.book;
+  function uiIcon(name) {
+    var body = UI_ICONS[name] || UI_ICONS.quiz;
+    return '<svg class="ui-svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + "</svg>";
+  }
+  /* v176c：蛋阶段暖底黏土风 SVG 蛋（伙伴页 + 顶栏头像）；v177 再统一替换全部阶段资产 */
+  function clayEggSVG(idSuffix) {
+    var gid = "clayEggGrad" + (idSuffix || "A");
+    return '<svg class="clay-egg-art" viewBox="0 0 160 160" role="img" aria-label="恐龙蛋">' +
+      '<defs><radialGradient id="' + gid + '" cx="38%" cy="26%" r="82%"><stop offset="0" stop-color="#FFFDF8"/><stop offset="0.52" stop-color="#FFEBD6"/><stop offset="0.86" stop-color="#FFD2AE"/><stop offset="1" stop-color="#F3B58A"/></radialGradient></defs>' +
+      '<ellipse cx="80" cy="141" rx="46" ry="10" fill="rgba(138,80,40,.18)"/>' +
+      '<path d="M80 19c27 0 48 38 48 71 0 27-21 45-48 45s-48-18-48-45c0-33 21-71 48-71z" fill="url(#' + gid + ')" stroke="#D98E5C" stroke-width="3.2"/>' +
+      '<path d="M52 67c6-22 17-36 28-40" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" fill="none" opacity=".85"/>' +
+      '<circle cx="63" cy="94" r="9" fill="#FFB287" opacity=".8"/><circle cx="96" cy="76" r="7" fill="#FFC8A3" opacity=".9"/><circle cx="102" cy="108" r="10" fill="#F7A374" opacity=".75"/><circle cx="58" cy="118" r="5" fill="#FFD3B2"/>' +
+      '<path d="M66 128c5 4 11 6 14 6s9-2 14-6" stroke="#B97145" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/>' +
+    '</svg>';
+  }
+  window.UI = { icon: uiIcon, icons: UI_ICONS, clayEgg: clayEggSVG };
+  function applyUiChrome() {
+    var map = { home: "home", academy: "book", battle: "sword", gacha: "egg" };
+    var tabs = document.querySelectorAll("#tabbar .tab");
+    Array.prototype.forEach.call(tabs, function (tab) {
+      var k = tab.getAttribute("data-tab");
+      var ico = tab.querySelector(".tab-ico");
+      if (ico && map[k] && !ico.querySelector("svg")) ico.innerHTML = uiIcon(map[k]);
+    });
+    var lock = document.getElementById("btnParent");
+    if (lock && !lock.querySelector("svg")) lock.innerHTML = uiIcon("lock");
+  }
   function stageInfo(stage) { return D.STAGES[stage] || D.STAGES[0]; }
   function pct(a, b) { return b > 0 ? Math.min(100, Math.round(a / b * 100)) : 0; }
 
@@ -45968,7 +48317,17 @@
       document.getElementById("hdrLayerNum").textContent = st.layer;
       var a = S.getActive();
       var icons = ["🥚", "🐣", "🦖", "🤖", "🌟"];
-      document.getElementById("brandEmoji").textContent = a ? (icons[S.shownStage(a)] || "🦖") : "🥚";
+      var brandEmoji = document.getElementById("brandEmoji");
+      if (brandEmoji) {
+        var shownSt = a ? S.shownStage(a) : 0;
+        if (shownSt === 0) {
+          brandEmoji.innerHTML = clayEggSVG("Brand");
+          brandEmoji.classList.add("brand-emoji-egg");
+        } else {
+          brandEmoji.classList.remove("brand-emoji-egg");
+          brandEmoji.textContent = icons[shownSt] || "🦖";
+        }
+      }
       var sub = document.querySelector(".brand-text small");
       if (sub) sub.textContent = "冒险家 · 恐龙生态 · 探索成长" + (st.godMode ? " · 🧪调试" : "");
     },
@@ -46104,11 +48463,11 @@
 
   function domainRows() {
     var defs = [
-      { k: "pinyin", n: "拼音", ic: "🔊" },
-      { k: "char", n: "识字", ic: "🈶" },
-      { k: "poem", n: "古诗", ic: "📜" },
-      { k: "reading", n: "阅读", ic: "📖" },
-      { k: "math", n: "数学", ic: "🔢" }
+      { k: "pinyin", n: "拼音", ic: uiIcon("speaker") },
+      { k: "char", n: "识字", ic: uiIcon("character") },
+      { k: "poem", n: "古诗", ic: uiIcon("story") },
+      { k: "reading", n: "阅读", ic: uiIcon("book") },
+      { k: "math", n: "数学", ic: uiIcon("numbers") }
     ];
     return defs.map(function (d) {
       var st = (S.state.stats || {})[d.k] || { ok: 0, no: 0 };
@@ -46258,23 +48617,25 @@
     var info = homeInfo();
     var eqCount = Object.keys(d.equip || {}).length;
     /* 经典玩法入口（v150 三组，保留全部旧 id；v175 移到探索家首屏下方，不再以恐龙为主角） */
-    var g3d = T("btnIsland", "🏝️", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
-      T("btnEatGame", "🦖", "大吃小", "3D 猎场 · 边走边算", "red") +
-      T("btnSandbox", "🏝️", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
-    var gLearn = T("btnPlace", "📦", "打包工厂", "十只一笼 · 十笼一箱 · 拆封发货", "orange") +
-      T("btnStory", "📖", "故事算术", "把一句话听成算式", "blue") +
-      T("btnNumLine", "📏", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
-      T("btnCommand", "🧭", "指挥官", "读懂了，恐龙才听你的", "purple") +
-      T("btnDetective", "🔍", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
-      T("btnMaze", "🧩", "编程训练营", "主线课 · Bug 实验室 · 敢试敢改", "purple") +
-      T("btnFoodWeb", "🔗", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
-      T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
-    var gFun = T("btnOlympic", "🏃", "恐龙运动营", "身体陪练 · 先猜再动", "orange") +
-      T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
-      T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
-      T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
-    var ic = info.tracked ? ("🎯 追踪：" + esc(info.tracked.name) + " · 在「大世界」里看方向") : (info.recentFind ? ("✨ 最近发现：" + esc(info.recentFind)) : "✨ 还没有发现地标，去大世界逛逛吧");
-    var clockChip = info.seasonIcon + " " + info.seasonName + " · 第 " + info.dayInSeason + " 日 · " + info.dayPhase + " · " + info.weatherIcon + " " + info.weatherName;
+    var g3d = T("btnIsland", "island", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
+      T("btnEatGame", "dino", "大吃小", "3D 猎场 · 边走边算", "red") +
+      T("btnSandbox", "layers", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
+    var gLearn = T("btnPlace", "box", "打包工厂", "十只一笼 · 十笼一箱 · 拆封发货", "orange") +
+      T("btnStory", "story", "故事算术", "把一句话听成算式", "blue") +
+      T("btnNumLine", "ruler", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
+      T("btnCommand", "compass", "指挥官", "读懂了，恐龙才听你的", "purple") +
+      T("btnDetective", "search", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
+      T("btnMaze", "puzzle", "编程训练营", "主线课 · Bug 实验室 · 敢试敢改", "purple") +
+      T("btnFoodWeb", "link", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
+      T("btnFossil", "bone", "化石骨骼拼图", "把骨头拼回去", "ghost");
+    var gFun = T("btnOlympic", "run", "恐龙运动营", "身体陪练 · 先猜再动", "orange") +
+      T("btnMonopoly", "dice", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
+      T("btnGomoku", "gomoku", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
+      T("btnWardrobe", "shirt", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
+    var ic = info.tracked ? (uiIcon("target") + " 追踪：" + esc(info.tracked.name) + " · 在「大世界」里看方向") : (info.recentFind ? (uiIcon("sparkle") + " 最近发现：" + esc(info.recentFind)) : (uiIcon("sparkle") + " 还没有发现地标，去大世界逛逛吧"));
+    var timeChip = info.seasonIcon + " " + info.seasonName + " · 第 " + info.dayInSeason + " 日 · " + info.dayPhase;
+    var weatherChip = info.weatherIcon + " " + info.weatherName;
+    var regionChip = (info.regionIcon || "") + " " + info.regionName;
     var view = document.getElementById("view");
     view.innerHTML =
       '<div class="view home-v175">' +
@@ -46285,46 +48646,51 @@
             '<div class="hero-kicker">我的冒险家</div>' +
             '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
             '<div class="explorer-role">恐龙世界的探索者 · 自由选择想去的方向</div>' +
-            '<div class="eco-chips" id="homeEcoClock" aria-label="当前季节与天气">' +
-              '<span class="eco-chip season">' + esc(clockChip) + '</span>' +
-              '<span class="eco-chip region">' + esc((info.regionIcon || "") + " " + info.regionName) + '</span>' +
-            '</div>' +
           '</div>' +
         '</div>' +
+        '<div class="eco-chips explorer-chips" id="homeEcoClock" aria-label="当前季节、天气与区域">' +
+          '<span class="eco-chip season">' + esc(timeChip) + '</span>' +
+          '<span class="eco-chip weather">' + esc(weatherChip) + '</span>' +
+          '<span class="eco-chip region">' + esc(regionChip) + '</span>' +
+        '</div>' +
         '<div class="explorer-progress" id="homeExploreInfo">' +
-          '<div class="ep-row"><span>🧭 大世界探索</span><b>' + (info.explore.pct || 0) + '%</b></div>' +
+          '<div class="ep-row"><span>' + uiIcon("compass") + ' 大世界探索</span><b>' + (info.explore.pct || 0) + '%</b></div>' +
           '<div class="ep-bar"><i style="width:' + Math.max(0, Math.min(100, info.explore.pct || 0)) + '%"></i></div>' +
-          '<div class="ep-sub">发现 ' + info.explore.landmarksFound + '/' + info.explore.landmarksTotal + ' 地标 · 区域印章 ' + info.explore.stamps + '/' + info.explore.zonesTotal + ' · 宝箱 ' + info.explore.chests + '/' + info.explore.chestsTotal + '</div>' +
+          '<div class="ep-stats">' +
+            '<span class="ep-stat">发现 ' + info.explore.landmarksFound + '/' + info.explore.landmarksTotal + ' 地标</span>' +
+            '<span class="ep-stat">区域印章 ' + info.explore.stamps + '/' + info.explore.zonesTotal + '</span>' +
+            '<span class="ep-stat">宝箱 ' + info.explore.chests + '/' + info.explore.chestsTotal + '</span>' +
+          '</div>' +
           '<div class="ep-target">' + ic + '</div>' +
         '</div>' +
         '<button class="world-cta-btn" id="btnWorld" type="button" aria-label="🌍 进入大世界：一个世界，探索、建造和所有玩法">' +
-          '<span class="wc-ico">🌍</span>' +
+          '<span class="wc-ico">' + uiIcon("map") + '</span>' +
           '<span class="wc-txt"><b>进入大世界</b><small>探索 9 区 · 观察生态 · 采集建造 · 玩法秘境</small></span>' +
-          '<span class="wc-arrow">→</span>' +
+          '<span class="wc-arrow" aria-hidden="true">→</span>' +
         '</button>' +
         '<div class="explorer-actions">' +
-          '<button class="btn ghost explorer-btn" id="btnPartner" type="button">🧑‍🤝‍🧑 伙伴 / 我的恐龙<small>成长 · 装扮 · 档案</small></button>' +
-          '<button class="btn ghost explorer-btn" id="btnClassic" type="button">📚 经典玩法<small>故事 · 数学 · 阅读 · 一起玩</small></button>' +
+          '<button class="btn ghost explorer-btn" id="btnPartner" type="button"><span class="ex-ico ex-ico-blue">' + uiIcon("users") + '</span><span class="ex-txt"><b>伙伴 / 我的恐龙</b><small>成长 · 装扮 · 档案</small></span></button>' +
+          '<button class="btn ghost explorer-btn" id="btnClassic" type="button"><span class="ex-ico ex-ico-warm">' + uiIcon("book") + '</span><span class="ex-txt"><b>经典玩法</b><small>故事 · 数学 · 阅读</small></span></button>' +
         '</div>' +
       '</div>' +
 
       '<div class="world-legacy-title" id="classicPlay">经典玩法 · 学习与游戏</div>' +
-      T("btnTalk", "🎤", "讲给我听", "讲清楚才算懂 · 已讲清 " + (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
-      '<div class="section-title">🎮 玩什么</div>' +
+      T("btnTalk", "mic", "讲给我听", "讲清楚才算懂 · 已讲清 " + (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
+      '<div class="section-title">' + uiIcon("gamepad") + ' 玩什么</div>' +
       (g3d ? '<div class="tile-group-title"><span class="tgt-main">3D 探险</span><span class="tgt-note">转着看 · 走着玩</span></div>' +
         '<div class="tile-grid">' + g3d + "</div>" : "") +
       (gLearn ? '<details class="tile-fold">' +
-        '<summary class="tile-group-sum"><span class="tgs-ico">📚</span><span class="tgs-main">学本领</span><span class="tgs-note">故事 · 数学 · 阅读 · 思考</span></summary>' +
+        '<summary class="tile-group-sum"><span class="tgs-ico">' + uiIcon("book") + '</span><span class="tgs-main">学本领</span><span class="tgs-note">故事 · 数学 · 阅读 · 思考</span></summary>' +
         '<div class="tile-grid">' + gLearn + "</div></details>" : "") +
       (gFun ? '<details class="tile-fold">' +
-        '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
+        '<summary class="tile-group-sum"><span class="tgs-ico">' + uiIcon("dice") + '</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
         '<div class="tile-grid">' + gFun + "</div></details>" : "") +
-      '<div class="section-title">🌱 今日成长</div>' +
+      '<div class="section-title">' + uiIcon("seedling") + ' 今日成长</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="dash-grid">' +
-          dashCell("✏️", S.totalAnswers() + " 题", "累计练习") +
-          dashCell("🎯", st.today.ok + " / " + (S.settings ? S.settings().dailyGoal : 20), "今日答对") +
-          dashCell("🔥", "第 " + st.layer + " 层", "冒险进度") +
+          dashCell(uiIcon("pencil"), S.totalAnswers() + " 题", "累计练习") +
+          dashCell(uiIcon("target"), st.today.ok + " / " + (S.settings ? S.settings().dailyGoal : 20), "今日答对") +
+          dashCell(uiIcon("flame"), "第 " + st.layer + " 层", "冒险进度") +
         "</div>" +
         '<div class="mastery-list">' + domainRows() + "</div>" +
         '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
@@ -46406,7 +48772,7 @@
     view.innerHTML =
       '<div class="view partner-v175">' +
       '<div class="card partner-head">' +
-        '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">← 回首页</button><h2>🧑‍🤝‍🧑 伙伴 / 我的恐龙</h2></div>' +
+        '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">' + uiIcon("arrowLeft") + ' 回首页</button><h2>' + uiIcon("users") + ' 伙伴 / 我的恐龙</h2></div>' +
         '<div class="sub">这里是你和恐龙伙伴的成长中心：抚摸、喂养、进化与属性都在这里。「同行伙伴」只在进入战斗/地下城时使用，首页不再摆恐龙数值。</div>' +
       '</div>' +
       '<div class="card home-hero partner-hero" style="text-align:center">' +
@@ -46416,18 +48782,18 @@
         growthRoad(stage, d.xp) +
         '<div class="sub tiny-note">' + esc(stageInfo(stage).desc) + "</div>" +
         '<div class="partner-hero-actions">' +
-          '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">📖 恐龙档案 · 简介/习性/时期（可朗读）</button>' +
-          '<button class="btn ghost sm" id="btnPartnerWardrobe" style="margin-top:8px">🧰 装扮（已穿 ' + eqCount + " / 7 件）</button>" +
+          '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">' + uiIcon("book") + ' 恐龙档案 <small>可朗读</small></button>' +
+          '<button class="btn ghost sm" id="btnPartnerWardrobe" style="margin-top:8px">' + uiIcon("shirt") + ' 装扮 <small>已穿 ' + eqCount + "/7 件</small></button>" +
         "</div>" +
         renderTag() +
       "</div>" +
       '<div class="card partner-team">' +
-        '<div class="section-title" style="margin-top:0">🐾 同行伙伴</div>' +
+        '<div class="section-title" style="margin-top:0">' + uiIcon("users") + ' 同行伙伴</div>' +
         '<div class="sub" style="text-align:left">进入战斗 / 地下城 / 经典副本时，会用这里的当前同行伙伴。点下面可以把其他恐龙换为同行。</div>' +
         '<div class="partner-list">' + rows + "</div>" +
       "</div>" +
       '<div class="card partner-quick">' +
-        '<button class="btn ghost block" id="btnPartnerWorld">🌍 去大世界</button>' +
+        '<button class="btn ghost block" id="btnPartnerWorld">' + uiIcon("map") + ' 去大世界</button>' +
       "</div>" +
       "</div>";
     var back = view.querySelector("#btnPartnerBack");
@@ -46451,8 +48817,9 @@
     // 伙伴页保留抚摸/部位互动（原首页互动迁到这里）
     var box = view.querySelector("#homeDino");
     var lastTap = 0;
+    var mountStage = S.shownStage(d);
     var homeMount = Dino.mount(box, {
-      spec: d.id, tier: d.tier, stage: S.shownStage(d), equip: d.equip, interactive: true,
+      spec: d.id, tier: d.tier, stage: mountStage, equip: d.equip, interactive: true,
       onPart: function (part) {
         var now = Date.now();
         var msgs = { head: "嗷呜～", body: "咚咚！", tail: "啪！", legs: "咚！咚！", arms: "咔嚓！", egg: "笃笃笃…" };
@@ -46469,6 +48836,20 @@
         }
       }
     });
+    if (mountStage === 0) {
+      try {
+        var rdEgg = box.querySelector(".rdino");
+        if (rdEgg) rdEgg.classList.add("clay-egg-mode");
+        var zoomEgg = box.querySelector(".rdino-zoom");
+        if (zoomEgg) {
+          var clayWrap = document.createElement("div");
+          clayWrap.className = "clay-egg-wrap";
+          clayWrap.setAttribute("aria-hidden", "true");
+          clayWrap.innerHTML = clayEggSVG("Partner");
+          zoomEgg.insertBefore(clayWrap, zoomEgg.firstChild);
+        }
+      } catch (eEgg) {}
+    }
     updateRenderTag();
     App.refreshHeader();
   }
@@ -46511,9 +48892,10 @@
     return tile(id, ico, name, sub, cls, wide, go);
   }
   function tile(id, ico, name, sub, cls, wide, go) {
+    var icoHtml = (ico && UI_ICONS[ico]) ? uiIcon(ico) : ico;
     return '<button class="btn tile ' + cls + (wide ? " wide" : "") + '"' +
       (id ? ' id="' + id + '"' : "") + (go ? ' data-go="' + go + '"' : "") + ">" +
-      '<span class="t-ico">' + ico + "</span>" +
+      '<span class="t-ico">' + icoHtml + "</span>" +
       '<span class="t-name">' + name + "</span>" +
       '<span class="t-sub">' + sub + "</span></button>";
   }
@@ -46559,6 +48941,7 @@
 
     ensureWorldHomeBtn();
     worldSyncChrome();
+    try { applyUiChrome(); } catch (eUi) {}
     /* 从大世界用弹层方式打开的玩法（如装扮）：弹层一关就回大世界原地 */
     document.addEventListener("click", function () {
       if (!worldOverlay || !worldMode) return;

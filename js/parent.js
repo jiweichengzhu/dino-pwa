@@ -10,6 +10,11 @@
   function setApp(a) { App = a; }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
 
   function render() {
     if (!unlocked) { gate(); return; }
@@ -19,7 +24,7 @@
     view.innerHTML =
       '<div class="view">' +
       '<div class="card">' +
-        "<h2>🛡️ 家长面板</h2>" +
+        "<h2>" + ic("lock", "🛡️") + " 家长面板</h2>" +
         '<div class="sub">这里可以调整孩子的进度与账号设置（默认 PIN：0000）</div>' +
       "</div>" +
       '<div class="card">' +
@@ -35,7 +40,7 @@
         "</div>" +
       "</div>" +
       '<div class="card">' +
-        '<div class="section-title" style="margin-top:0">🎓 学习难度（小学年级）</div>' +
+        '<div class="section-title" style="margin-top:0">' + ic("book", "🎓") + ' 学习难度（小学年级）</div>' +
         '<div class="sub" style="text-align:left">按孩子实际阅读水平选年级；题目会覆盖拼音、识字、数学、古诗、阅读理解。</div>' +
         '<label class="f">当前年级</label>' +
         '<select id="fGrade">' +
@@ -50,8 +55,9 @@
       "</div>" +
       customCard() +
       progressCard() +
+      ecoLifeCard() +
       '<div class="card">' +
-        '<div class="section-title" style="margin-top:0">📊 学习统计</div>' +
+        '<div class="section-title" style="margin-top:0">' + ic("chart", "📊") + ' 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
           statCell("已掌握汉字", S.charMasteryCount() + " 字") +
           statCell("读过的古诗", S.poemCount() + " 首") +
@@ -123,7 +129,7 @@
         renderEngineInfo() +
       "</div>" +
       '<div class="card" style="border-color:#6b5320">' +
-        '<div class="section-title" style="margin-top:0">🧪 调试模式（给家长测试用）</div>' +
+        '<div class="section-title" style="margin-top:0">' + ic("bulb", "🧪") + ' 调试模式（给家长测试用）</div>' +
         '<div class="sub" style="text-align:left">开启「无敌模式」会一次性解锁：<b>全部 ' + D.SPECIES_LIST.length + ' 只恐龙图鉴</b>、<b>全部恐龙满级（究极进化体）</b>、<b>全部装备装扮</b>、全部古诗/识字/阅读、星星充足。仅用于测试体验，不影响正常游玩。</div>' +
         '<div class="settings-row" style="margin-top:8px"><div><div class="sl">无敌模式</div><div class="sd">' + (st.godMode ? "已开启（全图鉴/满级/全装扮）" : "未开启") + '</div></div>' +
           '<button class="btn ' + (st.godMode ? "ghost" : "green") + ' sm" id="btnGodMode">' + (st.godMode ? "关闭调试标记" : "开启无敌模式") + "</button></div>" +
@@ -132,12 +138,12 @@
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">数据</div>' +
         '<div class="btn-row">' +
-          '<button class="btn blue sm" id="btnExport">📤 导出存档</button>' +
-          '<button class="btn ghost sm" id="btnImport">📥 导入存档</button>' +
+          '<button class="btn blue sm" id="btnExport">' + ic("download", "📤") + ' 导出存档</button>' +
+          '<button class="btn ghost sm" id="btnImport">' + ic("upload", "📥") + ' 导入存档</button>' +
         "</div>" +
         '<div class="btn-row" style="margin-top:10px">' +
-          '<button class="btn red sm" id="btnReset">🗑️ 清空重开</button>' +
-          '<button class="btn ghost sm" id="btnPin">🔑 修改 PIN</button>' +
+          '<button class="btn red sm" id="btnReset">' + ic("restart", "🗑️") + ' 清空重开</button>' +
+          '<button class="btn ghost sm" id="btnPin">' + ic("lock", "🔑") + ' 修改 PIN</button>' +
         "</div>" +
       "</div>" +
       "</div>";
@@ -247,7 +253,7 @@
         esc(t[1]) + (off ? " · 已隐藏" : "") + "</button>";
     }).join("");
     return '<div class="card">' +
-      '<div class="section-title" style="margin-top:0">🎛️ 自定义（家长说了算）</div>' +
+      '<div class="section-title" style="margin-top:0">' + ic("layers", "🎛️") + ' 自定义（家长说了算）</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">点一下就能把某个玩法从首页收起，孩子看不到就点不着。再点一次恢复。</div>' +
       '<div class="pn-chips">' + chips + "</div>" +
       '<label class="f">⭐ 奖励倍率（星星/经验）</label>' +
@@ -381,9 +387,20 @@
     if (window.SandboxCore) {
       var Cobs = window.SandboxCore, sbO = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null, obsSm = null;
       if (sbO && Cobs) { try { if (typeof Cobs.observationSummary === "function") obsSm = Cobs.observationSummary(sbO); } catch (eObs) {} }
-      var obsTotal = 6, obsDone = 0, obsRec = 0, obsRecent = "";
+      var obsTotal = 39, obsDone = 0, obsRec = 0, obsRecent = "";
+      var obsRegLine = "";
+      if (sbO && obsSm && obsSm.byRegion && Cobs) {
+        try {
+          var zidO = typeof Cobs.zoneOf === "function" ? Cobs.zoneOf(Number(sbO.px) || 0, Number(sbO.pz) || 0) : "";
+          var zrO = obsSm.byRegion[zidO];
+          if (zrO) {
+            var rgO = (Cobs.REGIONS && Cobs.REGIONS[zidO]) || {};
+            obsRegLine = " · 当前区 " + (rgO.name || zidO) + " " + (zrO.done || 0) + "/" + (zrO.total || 0);
+          }
+        } catch (eZr) {}
+      }
       if (obsSm && typeof obsSm === "object") {
-        obsTotal = obsSm.total != null ? Number(obsSm.total) : (Array.isArray(obsSm.tasks) ? obsSm.tasks.length : 6);
+        obsTotal = obsSm.total != null ? Number(obsSm.total) : (Array.isArray(obsSm.tasks) ? obsSm.tasks.length : 39);
         if (obsSm.done != null && typeof obsSm.done === "number") obsDone = Number(obsSm.done);
         else if (obsSm.doneCount != null) obsDone = Number(obsSm.doneCount);
         else if (obsSm.completed != null) obsDone = Number(obsSm.completed);
@@ -403,7 +420,7 @@
       }
       if (!obsRecent) Object.keys(obsMap).forEach(function (k) { if (obsMap[k] && obsMap[k].note) obsRecent = String(obsMap[k].note); });
       rows += '<div class="settings-row"><div><div class="sl">🌿 生态观察</div><div class="sd">完成 ' +
-        Math.min(obsDone, obsTotal) + "/" + obsTotal + " · 发现记录 " + obsRec +
+        Math.min(obsDone, obsTotal) + "/" + obsTotal + obsRegLine + " · 发现记录 " + obsRec +
         (obsRecent ? " · 最近发现：" + esc(String(obsRecent).slice(0, 36)) : "") + "</div></div></div>";
     }
     if (!rows) return "";
@@ -411,6 +428,82 @@
       '<div class="section-title" style="margin-top:0">🧮 各玩法进度</div>' +
       '<div class="sub" style="text-align:left;font-size:12px">「会了」= 第一次就答对、累计 3 次；蒙对的不算。</div>' +
       rows + "</div>";
+  }
+
+  /* v176：家长面板 · 真实生态统计（观察 39 / 野龙 / 今日捕猎出生 / 遗骸 / 近期事件） */
+  function ecoLifeCard() {
+    var st = S.state || {};
+    var sb = (st.sandbox && typeof st.sandbox === "object") ? st.sandbox : null;
+    var C = window.SandboxCore;
+    var D = window.DATA || {};
+    var obsDone = 0, obsTotal = 39, obsRec = 0, obsReg = "", curRegName = "森林";
+    var counts = null, today = {}, remainsN = 0, evs = [];
+    var EVTYPE = { hunt: "🦖 捕猎", birth: "🐣 出生", death: "🦴 自然循环", injury: "🩹 受伤", recover: "💚 恢复", competition: "🦖 同类竞争", mature: "🌱 幼崽长大", flee: "🏃 逃跑", defend: "🛡️ 护幼", migrate_start: "🚶 出发迁徙", migrate_arrive: "🚶 到达新区域" };
+    if (sb && C) {
+      try {
+        if (typeof C.ensureEco === "function") C.ensureEco(sb, Date.now());
+        if (typeof C.applyOfflineEco === "function") C.applyOfflineEco(sb, Date.now());
+      } catch (e0) {}
+      try {
+        var ob = typeof C.observationSummary === "function" ? C.observationSummary(sb) : null;
+        if (ob) {
+          obsTotal = Number(ob.total) || 39;
+          obsDone = Number(ob.done != null ? ob.done : (ob.doneCount != null ? ob.doneCount : ob.completed || 0)) || 0;
+          var om = (sb.seen && sb.seen.observations && typeof sb.seen.observations === "object") ? sb.seen.observations : {};
+          obsRec = Object.keys(om).length;
+          var zid = "";
+          try { if (typeof C.zoneOf === "function") zid = C.zoneOf(Number(sb.px) || 0, Number(sb.pz) || 0) || ""; } catch (eZ) {}
+          var rg = (C.REGIONS && C.REGIONS[zid]) || {};
+          curRegName = (rg.icon ? rg.icon + " " : "") + (rg.name || zid || "森林");
+          var zs = (ob.byRegion && typeof ob.byRegion === "object") ? ob.byRegion[zid] : null;
+          if (!zs && Array.isArray(ob.items)) {
+            var ztot = 0, zdn = 0;
+            ob.items.forEach(function (it) { if (it && it.region === zid) { ztot++; if (it.done) zdn++; } });
+            zs = { done: zdn, total: ztot };
+          }
+          if (zs) obsReg = "当前区 " + curRegName + " " + (Number(zs.done) || 0) + "/" + (Number(zs.total) || 0);
+        }
+      } catch (e1) {}
+      try {
+        var es = typeof C.ecoSummary === "function" ? C.ecoSummary(sb, Date.now()) : null;
+        if (es) {
+          counts = es.counts || {};
+          today = es.dayCounters || es.today || {};
+          remainsN = Array.isArray(es.remains) ? es.remains.length : 0;
+          evs = Array.isArray(es.events) ? es.events : [];
+        }
+      } catch (e2) {}
+    }
+    var wildsN = counts ? (Number(counts.wilds) || 0) : 0;
+    var gentleN = counts ? (Number(counts.gentle) || 0) : 0;
+    var predN = counts ? (Number(counts.predators) || 0) : 0;
+    var juvN = counts ? (Number(counts.juveniles) || 0) : 0;
+    var hurtN = counts ? ((Number(counts.injured) || 0) + (Number(counts.critical) || 0)) : 0;
+    var eventsHtml = "";
+    if (evs.length) {
+      eventsHtml = '<div class="parent-eco-events" id="parentEcoEvents">' + evs.slice(-3).reverse().map(function (ev) {
+        var tp = ev && ev.type ? String(ev.type) : "";
+        var label = EVTYPE[tp] || "✨ 生态变化";
+        var dayTxt = (ev && ev.day != null) ? ("第 " + (Number(ev.day) + 1) + " 日") : "";
+        return '<div class="pe-row" data-eco-event="' + esc(tp) + '">' + esc(label) + (dayTxt ? " · " + esc(dayTxt) : "") + "</div>";
+      }).join("") + "</div>";
+    } else {
+      eventsHtml = '<div class="parent-eco-events" id="parentEcoEvents"><div class="pe-row">还没有生态事件记录，进入大世界走走吧。</div></div>';
+    }
+    return '<div class="card" id="parentEcoCard">' +
+      '<div class="section-title" style="margin-top:0">' + ic("seedling", "🌿") + ' 生态世界（真实统计）</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">观察完成 ' + Math.min(obsDone, obsTotal) + "/" + obsTotal + (obsReg ? "（" + esc(obsReg) + "）" : "") + " · 发现记录 " + obsRec + " 条；不刷星、不夸大。</div>" +
+      '<div class="parent-eco-kpis">' +
+        '<div class="parent-eco-kpi" data-parent-eco="observation"><b>' + Math.min(obsDone, obsTotal) + "/" + obsTotal + '</b>观察任务' + (obsReg ? " · " + esc(obsReg) : "") + "</div>" +
+        '<div class="parent-eco-kpi" data-parent-eco="wilds"><b>' + wildsN + '</b>现有野龙 · 草食 ' + gentleN + " / 凶龙 " + predN + "</div>" +
+        '<div class="parent-eco-kpi" data-parent-eco="juveniles"><b>' + juvN + '</b>幼崽 · 受伤休息 ' + hurtN + " 只</div>" +
+        '<div class="parent-eco-kpi" data-parent-eco="today"><b>' + (Number(today.hunts) || 0) + " / " + (Number(today.births) || 0) + '</b>今日捕猎 / 出生</div>' +
+        '<div class="parent-eco-kpi" data-parent-eco="compete"><b>' + (Number(today.competitions) || 0) + " / " + (Number(today.injuries) || 0) + '</b>今日竞争 / 受伤</div>' +
+        '<div class="parent-eco-kpi" data-parent-eco="remains"><b>' + remainsN + '</b>现有遗骸（回归自然）</div>' +
+      "</div>" +
+      eventsHtml +
+      '<div class="sub" style="text-align:left;font-size:12px;margin-top:6px">说明：捕猎、竞争、繁殖、伤病与遗骸来自生态世界实时状态；幼崽会成长，死亡后留下遗骸慢慢回归自然，不血腥、不发星。</div>' +
+    "</div>";
   }
 
   function statCell(label, value) {
@@ -436,7 +529,7 @@
     view.innerHTML =
       '<div class="view">' +
       '<div class="card" style="text-align:center">' +
-        "<h2>🛡️ 家长入口</h2>" +
+        "<h2>" + ic("lock", "🛡️") + " 家长入口</h2>" +
         '<div class="sub">请输入 4 位数字 PIN（默认 0000）</div>' +
         '<input type="password" id="pinInput" inputmode="numeric" maxlength="4" style="text-align:center;font-size:26px;letter-spacing:12px">' +
         '<button class="btn block" id="pinOk" style="margin-top:12px">进入</button>' +

@@ -22,6 +22,11 @@
 
   function setApp(a) { App = a; }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
   function int(v, d) { var n = Math.round(Number(v)); return isFinite(n) ? n : (d == null ? 0 : d); }
@@ -553,7 +558,7 @@
     var view = $("view"); if (!view) return;
     var X = Data();
     if (!X || !chapters().length || !allLevels().length) {
-      view.innerHTML = '<div class="view cm-view" id="cmRoot"><div class="card cm-fallback"><h2>🧩 编程训练营</h2><div class="sub">训练营内容还没准备好，请稍后再进来看看～</div></div></div>';
+      view.innerHTML = '<div class="view cm-view" id="cmRoot"><div class="card cm-fallback"><h2>' + ic("puzzle", "🧩") + ' 编程训练营</h2><div class="sub">训练营内容还没准备好，请稍后再进来看看～</div></div></div>';
       return;
     }
     var r = rec();
@@ -585,7 +590,7 @@
           '<div class="cm-ch-info"><b>' + esc(ch.name || ch.id) + '</b><span class="cm-ch-prog">' + doneInCh + " / " + ls.length + " 关" + (unlocked ? "" : " · 🔒 先完成上一章") + '</span></div>' +
           '<span class="cm-ch-badge' + (badgeOn ? " on" : "") + '" title="' + esc(badge.name || "") + '">' + (badgeOn ? esc(badge.icon || "🏅") : "○") + '</span>' +
         '</div>' +
-        '<div class="cm-ch-concept">💡 ' + esc(ch.concept || "") + '</div>' +
+        '<div class="cm-ch-concept">' + ic("bulb", "💡") + ' ' + esc(ch.concept || "") + '</div>' +
         '<div class="cm-ch-badge-line">' + (badgeOn ? "🏅 已获得概念徽章：" : "🏅 概念徽章：") + esc((badge.icon || "🏅") + " " + (badge.name || "")) + "</div>" +
         '<div class="cm-levels">' + nodes + '</div>' +
       '</div>';
@@ -606,30 +611,30 @@
     view.innerHTML =
       '<div class="view cm-view" id="cmRoot">' +
         '<div class="cm-hero" id="cmHero">' +
-          '<h2>🧩 编程训练营</h2>' +
+          '<h2>' + ic("puzzle", "🧩") + ' 编程训练营</h2>' +
           '<div class="cm-hero-sub">主线课 · Bug 实验室 · 敢试敢改</div>' +
           '<div class="cm-stats" id="cmStats">' +
-            '<span class="cm-stat">🏅 概念徽章 <b>' + badges + "/" + chs.length + '</b></span>' +
-            '<span class="cm-stat">🔧 修复徽章 <b>' + fixed + "/" + bgs.length + '</b></span>' +
-            '<span class="cm-stat">✅ 主线 <b>' + doneLevels + "/" + lvs.length + '</b></span>' +
-            '<button type="button" class="cm-disc-btn" id="cmDiscoveriesBtn" aria-expanded="' + (discOpen ? "true" : "false") + '">📓 我的发现本 <b>' + discoveries.length + '</b></button>' +
+            '<span class="cm-stat">' + ic("star", "🏅") + ' 概念徽章 <b>' + badges + "/" + chs.length + '</b></span>' +
+            '<span class="cm-stat">' + ic("check", "🔧") + ' 修复徽章 <b>' + fixed + "/" + bgs.length + '</b></span>' +
+            '<span class="cm-stat">' + ic("book", "✅") + ' 主线 <b>' + doneLevels + "/" + lvs.length + '</b></span>' +
+            '<button type="button" class="cm-disc-btn" id="cmDiscoveriesBtn" aria-expanded="' + (discOpen ? "true" : "false") + '">' + ic("bulb", "📓") + ' 我的发现本 <b>' + discoveries.length + '</b></button>' +
           '</div>' +
         '</div>' +
         '<div class="cm-discoveries" id="cmDiscoveries"' + (discOpen ? "" : " hidden") + '>' +
-          '<div class="cm-disc-head"><b>📓 我的发现本</b><button type="button" class="cm-mini-btn" id="cmDiscClose">收起</button></div>' +
+          '<div class="cm-disc-head"><b>' + ic("bulb", "📓") + ' 我的发现本</b><button type="button" class="cm-mini-btn" id="cmDiscClose">收起</button></div>' +
           '<div class="cm-disc-sub">只记录验证过的发现：概念、不同解法、修好的 Bug。发现 ' + discoveries.length + ' 条。</div>' +
           '<div class="cm-disc-list">' + discItems + '</div>' +
         '</div>' +
         '<div class="cm-mode-tabs" role="tablist">' +
-          '<button type="button" class="cm-mode' + (uiMode === "main" ? " on" : "") + '" data-mode="main" role="tab" aria-selected="' + (uiMode === "main" ? "true" : "false") + '">📚 主线训练营</button>' +
-          '<button type="button" class="cm-mode' + (uiMode === "bug" ? " on" : "") + '" data-mode="bug" role="tab" aria-selected="' + (uiMode === "bug" ? "true" : "false") + '">🔧 Bug 实验室</button>' +
+          '<button type="button" class="cm-mode' + (uiMode === "main" ? " on" : "") + '" data-mode="main" role="tab" aria-selected="' + (uiMode === "main" ? "true" : "false") + '">' + ic("book", "📚") + ' 主线训练营</button>' +
+          '<button type="button" class="cm-mode' + (uiMode === "bug" ? " on" : "") + '" data-mode="bug" role="tab" aria-selected="' + (uiMode === "bug" ? "true" : "false") + '">' + ic("puzzle", "🔧") + ' Bug 实验室</button>' +
         '</div>' +
         '<div id="cmMainPanel"' + (uiMode === "main" ? "" : " hidden") + '>' +
-          '<div class="cm-section-title">📚 主线：4 章 · 一次只学一个新想法</div>' +
+          '<div class="cm-section-title">' + ic("book", "📚") + ' 主线：4 章 · 一次只学一个新想法</div>' +
           chapterHTML +
         '</div>' +
         '<div id="cmBugPanel"' + (uiMode === "bug" ? "" : " hidden") + '>' +
-          '<div class="cm-section-title">🔧 Bug 实验室：先试跑，找出第几步出问题，再改一块修好它</div>' +
+          '<div class="cm-section-title">' + ic("puzzle", "🔧") + ' Bug 实验室：先试跑，找出第几步出问题，再改一块修好它</div>' +
           '<div class="cm-bug-list" id="cmBugList">' + bugHTML + '</div>' +
         '</div>' +
         '<div class="cm-foot">每关首次通关 +3 XP · 每章集齐概念徽章 +5 XP · 每个 Bug 首次修好 +2 XP + 修复徽章；全程不发星、不排名。发现本只记录验证过的发现，不奖励盲目尝试。</div>' +
@@ -699,14 +704,14 @@
     view.innerHTML =
       '<div class="view cm-view cm-play" id="cmRoot">' +
         '<div class="cm-top" id="cmTop">' +
-          '<button type="button" class="cm-back-btn" id="cmBackHome">← ' + (isBug ? "Bug 实验室" : "训练营") + '</button>' +
+          '<button type="button" class="cm-back-btn" id="cmBackHome">' + ic("arrowLeft", "←") + ' ' + (isBug ? "Bug 实验室" : "训练营") + '</button>' +
           '<div class="cm-top-title"><b id="cmLevelName">' + esc(title) + '</b><span id="cmLevelMeta">' + esc(meta) + '</span></div>' +
-          '<button type="button" class="cm-hint-btn" id="cmHintBtn">💡 提示</button>' +
+          '<button type="button" class="cm-hint-btn" id="cmHintBtn">' + ic("bulb", "💡") + ' 提示</button>' +
         '</div>' +
         (isBug
           ? '<div class="cm-story" id="cmStory"><b>🐞 故事：</b>' + esc(d.story || "") + '</div>'
           : '<button type="button" class="cm-teach-card" id="cmTeachCard" aria-expanded="' + (ui && ui.whyOpen ? "true" : "false") + '">' +
-              '<span class="cm-teach-head"><span class="cm-teach-label">💡 概念卡</span><span class="cm-why-toggle" id="cmWhyToggle">' + (ui && ui.whyOpen ? "收起 ▴" : "为什么？▾") + '</span></span>' +
+              '<span class="cm-teach-head"><span class="cm-teach-label">' + ic("bulb", "💡") + ' 概念卡</span><span class="cm-why-toggle" id="cmWhyToggle">' + (ui && ui.whyOpen ? "收起 ▴" : "为什么？▾") + '</span></span>' +
               '<span class="cm-teach" id="cmTeach"><span class="cm-concept-short" id="cmConceptShort">' + esc(conceptShortOf(d)) + '</span>' +
               '<span class="cm-why-box" id="cmWhyBox"' + (ui && ui.whyOpen ? "" : " hidden") + '>' + esc(d.teach || conceptShortOf(d)) + '</span></span>' +
             '</button>') +
@@ -731,10 +736,10 @@
           '<button type="button" class="btn ghost" data-cmd="right">↱ 右转</button>' +
         '</div>' +
         '<div class="cm-actions">' +
-          '<button type="button" class="btn blue" id="cmRun">▶ ' + (isBug ? "试跑" : "出发") + '</button>' +
-          '<button type="button" class="btn ghost" id="cmStep">⏭ 单步</button>' +
-          '<button type="button" class="btn ghost" id="cmReset">↺ 重置</button>' +
-          '<button type="button" class="btn ghost" id="cmClear">清空</button>' +
+          '<button type="button" class="btn blue" id="cmRun">' + ic("play", "▶") + ' ' + (isBug ? "试跑" : "出发") + '</button>' +
+          '<button type="button" class="btn ghost" id="cmStep">' + ic("step", "⏭") + ' 单步</button>' +
+          '<button type="button" class="btn ghost" id="cmReset">' + ic("restart", "↺") + ' 重置</button>' +
+          '<button type="button" class="btn ghost" id="cmClear">' + ic("trash", "") + ' 清空</button>' +
         '</div>' +
         '<div class="cm-fb" id="cmFb" role="status"></div>' +
         '<div class="cm-success" id="cmSuccess" hidden></div>' +
@@ -802,7 +807,7 @@
       return '<span class="cm-blk' + (selIdx === i ? " sel" : "") + '" data-i="' + i + '">' +
         '<button type="button" class="cm-c" data-sel="' + i + '" aria-label="第 ' + (i + 1) + ' 块：' + cmdLabel(b.c) + '，点一下选中修改">' + cmdIcon(b.c) + '</button>' +
         '<button type="button" class="cm-n" data-n="' + i + '" aria-label="重复次数 ' + b.n + ' 次，点一下加一">' + b.n + '×</button>' +
-        '<button type="button" class="cm-x" data-x="' + i + '" aria-label="删除第 ' + (i + 1) + ' 块指令">✕</button>' +
+        '<button type="button" class="cm-x" data-x="' + i + '" aria-label="删除第 ' + (i + 1) + ' 块指令">' + ic("close", "✕") + '</button>' +
       '</span>';
     }).join("");
     Array.prototype.forEach.call(host.querySelectorAll(".cm-c"), function (b) {
@@ -949,7 +954,7 @@
     renderHintBox();
     applyFocusMarks();
     var btn = $("cmHintBtn");
-    if (btn) btn.textContent = "💡 提示 " + Math.min(ui.hintLevel, arr.length) + "/" + arr.length;
+    if (btn) btn.innerHTML = ic("bulb", "💡") + " 提示 " + Math.min(ui.hintLevel, arr.length) + "/" + arr.length;
     return true;
   }
   function renderHintBox() {
@@ -968,7 +973,7 @@
       box.innerHTML = hh;
     }
     var btn = $("cmHintBtn");
-    if (btn) btn.textContent = shown ? ("💡 提示 " + shown + "/" + arr.length) : "💡 提示";
+    if (btn) btn.innerHTML = shown ? (ic("bulb", "💡") + " 提示 " + shown + "/" + arr.length) : (ic("bulb", "💡") + " 提示");
   }
 
   /* ---------- 恐龙立绘（沿用旧版抠灰底 / 包围盒裁切 / 懒加载） ---------- */
@@ -1085,7 +1090,7 @@
   function setRunLabel() {
     var b = $("cmRun"); if (!b) return;
     var go = ctx && ctx.kind === "bug" ? "试跑" : "出发";
-    b.textContent = running ? "⏸ 暂停" : (exec && exec.i > 0 && exec.i < exec.res.path.length ? "▶ 继续" : "▶ " + go);
+    b.innerHTML = running ? (ic("pause", "⏸") + " 暂停") : (exec && exec.i > 0 && exec.i < exec.res.path.length ? (ic("play", "▶") + " 继续") : (ic("play", "▶") + " " + go));
   }
   function beginExec() {
     if (!ctx) return null;

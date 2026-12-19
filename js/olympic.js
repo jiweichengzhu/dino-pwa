@@ -12,6 +12,11 @@
   function setApp(a) { App = a; }
   function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  /* v176b：功能图标统一用 UI.icon 圆润 SVG（插画/奖励 emoji 保留） */
+  function ic(name, fb) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return fb || "";
+  }
   function int(v, d) { var n = Math.round(Number(v)); return isFinite(n) ? n : (d == null ? 0 : d); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
@@ -746,7 +751,7 @@
   }
   function stationHeaderHTML(st, rightHTML) {
     return '<div class="oly-topline">' +
-      '<button type="button" class="oly-back-btn" id="olBackList">← 任务列表</button>' +
+      '<button type="button" class="oly-back-btn" id="olBackList">' + ic("arrowLeft", "←") + ' 任务列表</button>' +
       '<div class="oly-st-title"><b>' + esc((st.icon || "") + " " + (st.name || "")) + "</b><span>" + esc(st.ability || "运动 · 身体") + "</span></div>" +
       (rightHTML || "") +
     "</div>";
@@ -824,7 +829,7 @@
   }
   function explainRowHTML(st, id) {
     if (!hasExplain(st)) return "";
-    return '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="' + esc(st.id) + '"' + (id ? ' id="' + id + '"' : "") + '>🧠 看原理：' + esc(explainLabelFor(st)) + "</button></div>";
+    return '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="' + esc(st.id) + '"' + (id ? ' id="' + id + '"' : "") + '>' + ic("bulb", "🧠") + ' 看原理：' + esc(explainLabelFor(st)) + "</button></div>";
   }
   function bindExplain(view, st) {
     if (!view) return;
@@ -848,7 +853,7 @@
     uiToken++; uiRoot = null;
     var D = Data();
     if (!D || !stations().length) {
-      view.innerHTML = '<div class="view oly-view" id="olRoot"><div class="card oly-fallback"><h2>🏃 恐龙运动营</h2><div class="sub">运动营内容还没准备好，请稍后再进来看看～</div></div></div>';
+      view.innerHTML = '<div class="view oly-view" id="olRoot"><div class="card oly-fallback"><h2>' + ic("run", "🏃") + ' 恐龙运动营</h2><div class="sub">运动营内容还没准备好，请稍后再进来看看～</div></div></div>';
       uiRoot = $("olRoot"); return;
     }
     if (page === "predict" && active && run) paintPredict(view);
@@ -880,18 +885,18 @@
             '<span class="oly-card-status">' + status + (p.clears ? " · 练过 " + p.clears + " 次" : "") + "</span>" +
           "</span>" +
         "</button>" +
-        '<button type="button" class="oly-look-btn" data-look="' + esc(st.id) + '" aria-label="只看看 ' + esc(st.name || st.id) + ' 的科学卡">👀 只看看</button>' +
+        '<button type="button" class="oly-look-btn" data-look="' + esc(st.id) + '" aria-label="只看看 ' + esc(st.name || st.id) + ' 的科学卡">' + ic("eye", "👀") + ' 只看看</button>' +
       "</div>";
     }).join("");
     view.innerHTML =
       '<div class="view oly-view" id="olRoot">' +
         '<div class="oly-hero" id="olHero">' +
-          '<div class="oly-hero-top"><h2>🏃 恐龙运动营</h2>' +
-            '<div class="oly-hero-stats"><span>✅ 已完成 <b>' + done + "</b>/5</span><span>🏅 身体徽章 <b>" + done + "</b>/5</span><span>🔬 科学问答 <b>" + sci.ok + "</b>/" + sci.n + "</span></div>" +
+          '<div class="oly-hero-top"><h2>' + ic("run", "🏃") + ' 恐龙运动营</h2>' +
+            '<div class="oly-hero-stats"><span>' + ic("check", "✅") + ' 已完成 <b>' + done + '</b>/5</span><span>' + ic("star", "🏅") + ' 身体徽章 <b>' + done + '</b>/5</span><span>' + ic("bulb", "🔬") + ' 科学问答 <b>' + sci.ok + "</b>/" + sci.n + "</span></div>" +
           "</div>" +
           '<div class="oly-hero-sub">身体陪练 · 先猜再动</div>' +
           '<div class="oly-hero-intro">这不是看恐龙比赛，是和你身体一起做的小实验：先猜一猜、动一动、量一量，只和上次的自己比。</div>' +
-          '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="heart" id="olListExplain">🧠 看原理：心跳和呼吸</button></div>' +
+          '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="heart" id="olListExplain">' + ic("bulb", "🧠") + ' 看原理：心跳和呼吸</button></div>' +
         "</div>" +
         '<div class="oly-safety-card" id="olSafety">' +
           '<div class="oly-safety-title">🛡️ 安全第一 · 先热身</div>' +
@@ -919,7 +924,7 @@
     }).join("");
     view.innerHTML =
       '<div class="view oly-view" id="olRoot">' +
-        stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>') +
+        stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">' + ic("eye", "👀") + ' 只看看</button>') +
         stepperHTML(0) +
         '<div class="oly-card oly-intro-card">' +
           '<div class="oly-intro-title">' + esc((st.icon || "") + " " + (st.name || "")) + '<span class="oly-ability">' + esc(st.ability || "") + "</span></div>" +
@@ -928,11 +933,11 @@
         /* v172b：先猜页未提交预测前不显示「看原理」，避免动画规律直接泄露预测答案；选任一预测后立即显示 */
         (run.predictSelected != null ? explainRowHTML(st, "olExplainBtn") : "") +
         '<div class="oly-card oly-predict" id="olPredictCard">' +
-          '<div class="oly-card-head"><b>🤔 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
+          '<div class="oly-card-head"><b>' + ic("quiz", "🤔") + ' 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
           '<div class="oly-prompt" id="olPredictPrompt">' + esc(p.prompt || "先猜一猜结果会怎样？") + "</div>" +
           '<div class="oly-opts" id="olPredOpts">' + opts + "</div>" +
           '<div class="oly-fb' + (run.predictMsg ? " ok" : "") + '" id="olPredFb" role="status">' + esc(run.predictMsg || "") + "</div>" +
-          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olStartPhases"' + (run.predictSolved ? "" : " disabled") + ">开始动一动 ▶</button></div>" +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olStartPhases"' + (run.predictSolved ? "" : " disabled") + ">开始动一动 " + ic("play", "▶") + "</button></div>" +
         "</div>" +
         '<div class="oly-safety-line" id="olPredSafety"><b>🛡️ 安全提示：</b>' + esc(st.safety || "不舒服马上停下来告诉大人；可以扶墙、坐下或放慢速度。") + "</div>" +
         '<div class="oly-foot">接下来会按真实秒数计时；可以随时暂停；今天不想动也可以点右上「只看看」。</div>' +
@@ -1089,7 +1094,7 @@
     var p = currentPhase();
     if (!p) { enterScience(); return; }
     var step = phaseStepIndex(p);
-    var head = stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>');
+    var head = stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">' + ic("eye", "👀") + ' 只看看</button>');
     var card = "";
     if (p.measure) {
       var defs = phaseMeasures(p);
@@ -1271,7 +1276,7 @@
         '<div class="oly-pc-note">' + esc(note) + "</div>" +
       "</div>";
     }
-    var rightHTML = look ? '<span class="oly-look-tag">👀 只看看</span>' : '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>';
+    var rightHTML = look ? '<span class="oly-look-tag">' + ic("eye", "👀") + ' 只看看</span>' : '<button type="button" class="oly-look-btn" id="olLookBtn">' + ic("eye", "👀") + ' 只看看</button>';
     var opts = q ? q.opts.map(function (o, i) {
       var pickedWrong = run.quizPicked.indexOf(i) !== -1;
       var solvedRight = run.quizSolved && o.ok;
@@ -1291,9 +1296,9 @@
     if (look) {
       finishHTML =
         '<div class="oly-card oly-look-box">' +
-          '<div class="oly-look-title">👀 只看看模式</div>' +
+          '<div class="oly-look-title">' + ic("eye", "👀") + ' 只看看模式</div>' +
           '<div class="oly-look-text">这次没有做动作和测量，所以不记录完成、不发徽章和 XP，也不算失败。想试的时候随时可以开始。</div>' +
-          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olLookStart">我想动一动，开始这一站 ▶</button><button type="button" class="oly-main-btn ghost" id="olLookBack">← 任务列表</button></div>' +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olLookStart">我想动一动，开始这一站 ' + ic("play", "▶") + '</button><button type="button" class="oly-main-btn ghost" id="olLookBack">' + ic("arrowLeft", "←") + ' 任务列表</button></div>' +
         "</div>";
     } else if (run.quizSolved) {
       finishHTML =
@@ -1308,9 +1313,9 @@
     view.innerHTML =
       '<div class="view oly-view" id="olRoot">' +
         stationHeaderHTML(st, rightHTML) + stepperHTML(3) +
-        (look ? '<div class="oly-look-banner">👀 只看看：不记录完成、不发徽章/XP，也不算失败；看看科学卡和小测验吧。</div>' : "") +
-        (!look ? '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>🔬 看发现 · 我的小实验</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>" :
-          '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>🔬 科学卡</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>") +
+        (look ? '<div class="oly-look-banner">' + ic("eye", "👀") + ' 只看看：不记录完成、不发徽章/XP，也不算失败；看看科学卡和小测验吧。</div>' : "") +
+        (!look ? '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>' + ic("bulb", "🔬") + ' 看发现 · 我的小实验</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>" :
+          '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>' + ic("bulb", "🔬") + ' 科学卡</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>") +
           (!look && lines.length ? '<div class="oly-summary-lines" id="olSummaryLines">' + lines.map(function (ln) { return "<div>• " + esc(ln) + "</div>"; }).join("") + "</div>" : "") +
           pcmpHTML +
           (look ? '<div class="oly-empty">只看看模式没有做动作和测量，所以这里不显示你的实测对比；下面直接看科学卡和题目。</div>' : "") +
