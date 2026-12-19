@@ -43,7 +43,16 @@
     baihu: { now: function () { return n(st().layer); }, need: 10, unit: "层" },
     qiuniu: { now: function () { return S.poemCount ? S.poemCount() : 0; }, need: 15, unit: "首古诗" },
     yazi: { now: function () { return n((st().battles || {}).win); }, need: 20, unit: "场胜利" },
-    chaofeng: { now: function () { return n((st().olympic || {}).right); }, need: 12, unit: "场猜对" },
+    /* v166：运动营把旧「猜对」计数迁到 legacy.right、新练习记在 stats.science.ok；
+       两者相加（上限 12）兼容老存档进度，也让新玩法能继续唤醒嘲风。 */
+    chaofeng: {
+      now: function () {
+        var o = st().olympic || {};
+        var oldRight = n(o.right) + n(o.legacy && o.legacy.right);
+        var sci = n(o.stats && o.stats.science && o.stats.science.ok);
+        return Math.min(12, oldRight + sci);
+      }, need: 12, unit: "次运动问答/旧猜对"
+    },
     /* v95：原来读的是「听力答对 30 次」—— 那是"量"，和全项目「第一次就对 ×3」的"会了"口径打脸。
       蒲牢好鸣，认的是"听得准"的掌握度：音节掌握 20 个（答对一次不算，要答到稳）。 */
     pulao: { now: function () { return S.masteryCount ? S.masteryCount() : 0; }, need: 20, unit: "个音节" },
@@ -78,7 +87,14 @@
           .forEach(function (k) {
             var r = st()[k];
             if (!r || typeof r !== "object") return;
-            if (n(r.right) > 0 || n(r.total) > 0 || countTrue(r.done) > 0 || countTrue(r.cleared) > 0 || countTrue(r.grad) > 0) tried += 1;
+            var did = n(r.right) > 0 || n(r.total) > 0 || countTrue(r.done) > 0 || countTrue(r.cleared) > 0 || countTrue(r.grad) > 0;
+            /* v166：运动营新档不再有 right/total；旧猜对在 legacy.right，练过记在 records/stats */
+            if (k === "olympic") {
+              var recDone = false;
+              if (r.records && typeof r.records === "object") recDone = Object.keys(r.records).some(function (id) { return !!(r.records[id] && r.records[id].done); });
+              if (n(r.legacy && r.legacy.right) > 0 || recDone || n(r.stats && r.stats.sessions) > 0 || n(r.stats && r.stats.badges) > 0 || n(r.stats && r.stats.science && r.stats.science.n) > 0) did = true;
+            }
+            if (did) tried += 1;
           });
         if (n((st().battles || {}).win) > 0) tried += 1;
         return tried;

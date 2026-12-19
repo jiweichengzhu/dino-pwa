@@ -381,7 +381,7 @@
       T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
       T("btnFoodWeb", "🔗", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
       T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
-    var gFun = T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
+    var gFun = T("btnOlympic", "🏃", "恐龙运动营", "身体陪练 · 先猜再动", "orange") +
       T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
       T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
       T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
@@ -429,7 +429,7 @@
         '<summary class="tile-group-sum"><span class="tgs-ico">📚</span><span class="tgs-main">学本领</span><span class="tgs-note">故事 · 数学 · 阅读 · 思考</span></summary>' +
         '<div class="tile-grid">' + gLearn + "</div></details>" : "") +
       (gFun ? '<details class="tile-fold">' +
-        '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动会 · 大富翁 · 五子棋 · 装扮</span></summary>' +
+        '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
         '<div class="tile-grid">' + gFun + "</div></details>" : "") +
 
       '<div class="section-title">🌱 今日成长</div>' +

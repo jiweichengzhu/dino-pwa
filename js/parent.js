@@ -233,7 +233,7 @@
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包工厂"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
-    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏆 恐龙运动会"],
+    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏃 运动与身体"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
     ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];
@@ -297,6 +297,20 @@
       var pfWrong = Math.max(0, parseInt(pfs.wrong, 10) || 0);
       rows += '<div class="settings-row"><div><div class="sl">🧰 打包工厂</div><div class="sd">位值拆合 ' +
         pfLevels + " 关 · 徽章 " + pfBadges + "/15 · 错发 " + pfWrong + " 次</div></div></div>";
+    }
+    if (window.Olympic) {
+      var ol = (st.olympic && typeof st.olympic === "object") ? st.olympic : {};
+      var olRec = (ol.records && typeof ol.records === "object") ? ol.records : {};
+      var olDone = 0;
+      Object.keys(olRec).forEach(function (k) { if (olRec[k] && olRec[k].done) olDone += 1; });
+      var olStats = (ol.stats && typeof ol.stats === "object") ? ol.stats : {};
+      var olSci = (olStats.science && typeof olStats.science === "object") ? olStats.science : {};
+      var olSciN = Math.max(0, parseInt(olSci.n, 10) || 0);
+      var olSciOk = Math.min(olSciN, Math.max(0, parseInt(olSci.ok, 10) || 0));
+      var olSessions = Math.max(0, parseInt(olStats.sessions, 10) || 0);
+      rows += '<div class="settings-row"><div><div class="sl">🏃 运动与身体</div><div class="sd">完成 ' +
+        Math.min(5, olDone) + "/5 · 科学问答 " + olSciOk + "/" + olSciN + " · 最近动一动 " + olSessions +
+        " 次（自报数据，非医疗测量）</div></div></div>";
     }
     if (window.NumLine) rows += gameRow("📏", "数轴跳跃", st.numline, 3, window.NumLine._kinds.length);
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);

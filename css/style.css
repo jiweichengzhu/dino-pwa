@@ -3411,3 +3411,186 @@ body.world-mode .fw-result-btns.fw-fail-bar{bottom:calc(10px + env(safe-area-ins
 .sb-craft-sec .sb-row .info b{font-size:13px}
 .sb-craft-sec .sb-row .ico{font-size:21px;width:25px}
 .sb-go-workbench{white-space:nowrap}
+
+/* ===== v166：🏃 恐龙运动营（运动与身体训练营） ===== */
+.oly-view{max-width:600px;margin:0 auto;padding-bottom:10px}
+.oly-hero{background:linear-gradient(150deg,#fffdf8,#fff1d8);border:1px solid #ecd9b4;border-radius:18px;padding:9px 11px;margin-bottom:7px;box-shadow:0 4px 14px rgba(120,90,30,.08)}
+.oly-hero-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.oly-hero-top h2{margin:0;font-size:18px;color:#22313e}
+.oly-hero-stats{display:flex;gap:5px;flex-wrap:wrap}
+.oly-hero-stats span{font-size:12px;font-weight:800;color:#7a4a0b;background:#fff4d8;border:1px solid #f0d28c;border-radius:999px;padding:2px 7px;white-space:nowrap}
+.oly-hero-stats b{font-size:13px}
+.oly-hero-sub{font-size:12.5px;font-weight:900;color:#b05a00;margin-top:2px}
+.oly-hero-intro{font-size:12.5px;line-height:1.5;color:#4a5a65;margin-top:2px}
+.oly-safety-card{background:#fff7e6;border:1px solid #efd9ac;border-radius:13px;padding:6px 9px;margin-bottom:7px;font-size:12px;line-height:1.45;color:#6b5a3a}
+.oly-safety-title{font-size:12.5px;font-weight:900;color:#7a4a0b;margin-bottom:1px}
+.oly-safety-text{font-size:12px;line-height:1.45}
+.oly-safety-look{font-size:12px;font-weight:800;color:#9a5700;margin-top:2px}
+.oly-station-list{display:flex;flex-direction:column;gap:7px}
+.oly-station-card{display:flex;align-items:stretch;gap:5px}
+.oly-card-main{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:80px;padding:7px 8px;border-radius:15px;border:1.5px solid #e0d4bb;background:#fffdf8;color:#22313e;text-align:left;font-family:inherit;cursor:pointer;box-shadow:0 2px 6px rgba(100,80,40,.06)}
+.oly-station-card.done .oly-card-main{border-color:#a9d8bd;background:linear-gradient(150deg,#f5fcf7,#eef9f1)}
+.oly-card-main:active{transform:scale(.99)}
+.oly-card-ico{font-size:27px;line-height:1;flex:0 0 auto}
+.oly-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.oly-card-title{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.oly-card-title b{font-size:14.5px;font-weight:900;color:#22313e}
+.oly-ability{font-size:12px;font-weight:800;color:#7a4a0b;background:#fff2d8;border:1px solid #f0d8a8;border-radius:999px;padding:0 6px;line-height:1.45;white-space:nowrap}
+.oly-badge-slot{font-size:15px;line-height:1;margin-left:auto;opacity:.5;min-width:18px;text-align:center}
+.oly-badge-slot.on{opacity:1}
+.oly-card-sub{font-size:12px;color:#61717c;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.oly-card-record{font-size:12px;color:#57666f;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oly-card-status{font-size:12px;font-weight:900;color:#2a6b4a;line-height:1.35}
+.oly-look-btn{min-height:44px;padding:4px 6px;border-radius:12px;border:1.5px solid #e6b34a;background:#fff8e8;color:#7a4a0b;font-family:inherit;font-size:12px;font-weight:900;line-height:1.2;cursor:pointer;white-space:nowrap;flex:0 0 auto;align-self:stretch;max-width:72px}
+.oly-look-btn:active{transform:scale(.97)}
+.oly-topline{display:flex;align-items:center;gap:5px;margin-bottom:3px}
+.oly-topline .oly-look-btn{align-self:center;max-width:none;min-height:44px;min-width:66px;padding:4px 7px}
+.oly-back-btn{min-height:44px;padding:5px 8px;border-radius:12px;border:1px solid #d8cfba;background:#fffdf8;color:#33434f;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+.oly-back-btn:active{transform:scale(.97)}
+.oly-st-title{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;line-height:1.18}
+.oly-st-title b{font-size:14px;font-weight:900;color:#22313e;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oly-st-title span{font-size:12px;font-weight:700;color:#7a6a50;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oly-done-tag,.oly-look-tag{font-size:12px;font-weight:800;color:#1e6b43;background:#eaf7ee;border:1px solid #a9d8bd;border-radius:999px;padding:4px 7px;white-space:nowrap;flex:0 0 auto}
+.oly-look-tag{color:#7a4a0b;background:#fff4d8;border-color:#f0d28c}
+.oly-steps{display:flex;align-items:center;justify-content:center;gap:2px;flex-wrap:nowrap;margin:4px 0 5px;overflow:hidden}
+.oly-step{font-size:12px;font-weight:800;color:#8a8272;background:#f3eee2;border:1px solid #e6dcc8;border-radius:999px;padding:2px 5px;line-height:1.3;white-space:nowrap}
+.oly-step.on{background:#2e9e60;border-color:#2e9e60;color:#fff}
+.oly-step.done{background:#eaf7ee;border-color:#a9d8bd;color:#1e6b43}
+.oly-step-sep{font-size:12px;color:#b9b09c;font-weight:900}
+.oly-card{background:#fffdf8;border:1px solid #e4dccb;border-radius:14px;padding:8px 9px;margin-bottom:6px;box-shadow:0 2px 6px rgba(100,80,40,.05)}
+.oly-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:12px;color:#57666f;line-height:1.35}
+.oly-card-head b{font-size:13.5px;font-weight:900;color:#22313e}
+.oly-intro-card{background:linear-gradient(150deg,#fffdf8,#fff7e8)}
+.oly-intro-title{font-size:14px;font-weight:900;color:#22313e;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.oly-intro-text{font-size:12.5px;line-height:1.5;color:#33434f;margin-top:3px}
+.oly-prompt{font-size:14px;font-weight:900;line-height:1.45;color:#22313e;margin:3px 0 6px}
+.oly-opts{display:flex;flex-direction:column;gap:5px}
+.oly-opt{display:flex;align-items:center;justify-content:center;min-height:48px;padding:6px 9px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;color:#22313e;font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.35;text-align:center;cursor:pointer}
+.oly-opt:active{transform:scale(.99)}
+.oly-opt.is-wrong{background:#f4f0e6;border-color:#c9bfa9;color:#8a8272;text-decoration:line-through}
+.oly-opt.is-right{background:#e2f6ea;border-color:#3faa70;color:#1a7243}
+.oly-opt:disabled{opacity:.72;cursor:not-allowed}
+.oly-fb{font-size:12.5px;line-height:1.45;font-weight:700;color:#57666f;margin-top:5px}
+.oly-fb.ok{color:#1a6b42}
+.oly-fb.bad{color:#9a4a00}
+.oly-action-row{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:7px;flex-wrap:wrap}
+.oly-main-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:7px 12px;border-radius:12px;border:1px solid #e3b24c;background:#f5a623;color:#3a2400;font-family:inherit;font-size:13px;font-weight:900;line-height:1.25;cursor:pointer;flex:1 1 auto;text-align:center}
+.oly-main-btn.green{background:#2e9e60;color:#fff;border-color:#23854d}
+.oly-main-btn.ghost{background:#fffdf8;color:#33434f;border-color:#d8cfba}
+.oly-main-btn:active{transform:translateY(1px)}
+.oly-main-btn:disabled{opacity:.5;filter:grayscale(.4);cursor:not-allowed}
+.oly-safety-line{font-size:12px;line-height:1.45;color:#6b5a3a;background:#fff7e6;border:1px solid #efd9ac;border-radius:11px;padding:5px 8px;margin-bottom:6px}
+.oly-safety-line b{font-size:12px;color:#7a4a0b}
+.oly-foot{font-size:12px;line-height:1.5;color:#6b6252;margin:8px 3px 2px;text-align:center}
+.oly-phase-card{padding:8px 9px}
+.oly-phase-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px}
+.oly-phase-badge{font-size:12px;font-weight:900;color:#7a4a0b;background:#fff2d8;border:1px solid #f0d8a8;border-radius:999px;padding:1px 7px;white-space:nowrap}
+.oly-phase-count{font-size:12px;font-weight:700;color:#7a6a50}
+.oly-phase-name{font-size:17px;font-weight:900;color:#22313e;line-height:1.3;margin:2px 0}
+.oly-phase-desc{font-size:12.5px;line-height:1.5;color:#33434f}
+.oly-alt-line{font-size:12px;line-height:1.45;color:#3f6180;background:#eef7ff;border:1px dashed #c4dcf3;border-radius:9px;padding:4px 7px;margin:6px 0}
+.oly-alt-line b{font-size:12px}
+.oly-timer-wrap{display:flex;align-items:center;justify-content:center;gap:14px;margin:7px 0 3px;flex-wrap:wrap}
+.oly-ring{width:116px;height:116px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:9px;box-sizing:border-box;flex:0 0 auto;transition:background .25s linear}
+.oly-ring-in{width:100%;height:100%;border-radius:50%;background:#fffdf8;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(100,80,40,.12)}
+#olTimerText{font-size:24px;font-weight:900;color:#22313e;line-height:1.1}
+.oly-ring-in small{font-size:12px;color:#7a6a50;font-weight:700;margin-top:1px}
+.oly-timer-wrap .oly-main-btn{flex:0 0 auto;min-width:112px;min-height:48px}
+.oly-phase-note{font-size:12px;line-height:1.45;color:#6b6252;margin-top:4px}
+.oly-measure-fields{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px}
+.oly-measure-field{border:1px solid #e4dccb;border-radius:12px;padding:6px 7px;background:#fbf8f1}
+.oly-measure-field.has-error{border-color:#d99a6a;background:#fff6ee}
+.oly-measure-label{display:block;font-size:13px;font-weight:900;color:#22313e;line-height:1.35;margin-bottom:4px}
+.oly-measure-label span{font-size:12px;font-weight:700;color:#7a6a50}
+.oly-stepper{display:flex;align-items:center;justify-content:center;gap:9px}
+.oly-step-btn{width:48px;height:48px;min-height:44px;padding:0;border-radius:50%;border:1.5px solid #2e9e60;background:#2e9e60;color:#fff;font-size:24px;font-weight:900;line-height:1;font-family:inherit;cursor:pointer;flex:0 0 auto}
+.oly-step-btn:active{transform:scale(.95)}
+.oly-num{width:96px;height:46px;min-height:44px;padding:2px 4px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;color:#22313e;font-family:inherit;font-size:20px;font-weight:900;text-align:center;box-sizing:border-box}
+.oly-num::-webkit-outer-spin-button,.oly-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.oly-measure-desc{font-size:12px;line-height:1.4;color:#61717c;margin-top:3px;text-align:center}
+.oly-summary-lines{background:#f1faf4;border:1px solid #b9dfc8;border-radius:10px;padding:6px 8px;font-size:12.5px;line-height:1.5;color:#1f4f35;margin:5px 0}
+.oly-sci-title{font-size:14.5px;font-weight:900;color:#22313e;line-height:1.35;margin:7px 0 3px}
+.oly-sci-points{margin:0;padding-left:17px;font-size:12.5px;line-height:1.55;color:#33434f}
+.oly-sci-points li{margin-bottom:2px}
+.oly-empty{font-size:12.5px;line-height:1.5;color:#57666f;background:#f7f3e9;border:1px dashed #d8cfba;border-radius:9px;padding:6px 8px;margin:4px 0}
+.oly-look-banner{font-size:12.5px;font-weight:800;color:#7a4a0b;background:#fff5e2;border:1px solid #efd09c;border-radius:12px;padding:6px 9px;margin-bottom:6px;line-height:1.45}
+.oly-look-box{background:#fffbf2;border-color:#efd09c}
+.oly-look-title{font-size:14px;font-weight:900;color:#7a4a0b}
+.oly-look-text{font-size:12.5px;line-height:1.5;color:#57666f;margin-top:2px}
+.oly-finish-card{background:#f1faf4;border-color:#a9d8bd}
+.oly-finish-title{font-size:14px;font-weight:900;color:#1a6b42}
+.oly-finish-text{font-size:12.5px;line-height:1.5;color:#33434f;margin-top:2px}
+.oly-summary{text-align:center;border-color:#a9d8bd;background:linear-gradient(155deg,#f7fdf9,#eef9f1);padding:10px}
+.oly-sum-ico{font-size:40px;line-height:1.1}
+.oly-sum-title{font-size:17px;font-weight:900;color:#1a6b42;line-height:1.35}
+.oly-sum-badge{font-size:13px;font-weight:800;color:#7a4a0b;margin:4px 0}
+.oly-sum-xp{font-size:12.5px;font-weight:700;color:#57666f}
+.oly-sum-lines{text-align:left;font-size:12.5px;line-height:1.5;color:#33434f;margin:6px 0;background:#fff;border:1px solid #d8eadf;border-radius:10px;padding:6px 8px}
+.oly-sum-prev{font-size:12.5px;color:#57666f;line-height:1.45;margin:4px 0}
+.oly-sum-btns{justify-content:center}
+.oly-fallback{padding:16px;text-align:center}
+@media (max-width:400px){
+  .oly-hero{padding:8px 9px}
+  .oly-hero-top h2{font-size:17px}
+  .oly-step{padding:2px 4px}
+  .oly-card{padding:7px 8px}
+  .oly-look-btn{padding:3px 5px;max-width:68px}
+  .oly-card-main{padding:6px 7px;gap:6px;min-height:78px}
+  .oly-card-ico{font-size:24px}
+  .oly-card-title b{font-size:14px}
+  .oly-card-sub{font-size:12px}
+  .oly-ring{width:108px;height:108px;padding:8px}
+  #olTimerText{font-size:22px}
+  .oly-step-btn{width:46px;height:46px}
+  .oly-num{width:88px}
+  .oly-main-btn{font-size:12.5px;padding:6px 9px}
+  .oly-opt{font-size:13px;padding:6px 8px}
+  .oly-prompt{font-size:13.5px}
+}
+
+/* v166 修正：数值步进器覆盖全局 input[type=number] 100% 宽/12px padding */
+.oly-stepper .oly-num{width:96px;flex:0 0 96px;min-width:0;height:48px;min-height:44px;padding:2px 4px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;color:#22313e;font-family:inherit;font-size:21px;font-weight:900;text-align:center;box-sizing:border-box}
+.oly-stepper .oly-num:focus{border-color:#2e9e60}
+@media (max-width:400px){
+  .oly-stepper .oly-num{width:88px;flex-basis:88px}
+}
+@media (max-width:400px){.oly-hero-stats span{padding:2px 6px}}
+
+/* v166：计时环仅视觉轻节拍（无音频；尊重减少动态偏好） */
+.oly-ring.is-running{animation:olyBeat 1s ease-in-out infinite}
+@keyframes olyBeat{0%,100%{box-shadow:0 0 0 0 rgba(46,158,96,.22)}50%{box-shadow:0 0 0 7px rgba(46,158,96,.06)}}
+@media (prefers-reduced-motion: reduce){.oly-ring.is-running{animation:none}}
+
+/* ===== v166b：数数计时（量一量前先数 N 秒）+ 输入默认空值「?」+ 诚实确认 ===== */
+.oly-count-box{margin:4px 0;padding:4px 6px;border-radius:12px;background:#f1faf4;border:1px solid #b9dfc8}
+.oly-count-box.is-running{background:#fffaf0;border-color:#efd09c}
+.oly-count-box.is-done{background:#eef9f1;border-color:#a9d8bd}
+.oly-count-row{display:flex;align-items:center;gap:6px}
+.oly-count-ring{width:54px;height:54px;padding:4px}
+.oly-count-ring .oly-ring-in span{font-size:14px;font-weight:900;color:#22313e;line-height:1.1}
+.oly-count-ring .oly-ring-in small{font-size:12px;margin-top:0;line-height:1.1}
+.oly-count-actions{display:flex;flex-direction:row;gap:5px;flex:1 1 auto;min-width:0;align-items:stretch}
+.oly-count-actions .oly-main-btn{flex:1 1 0;min-width:0;width:auto;min-height:44px;font-size:12px;padding:4px 5px;line-height:1.2}
+.oly-count-hint{font-size:12px;line-height:1.25;color:#4f6355;margin-top:2px;text-align:center}
+.oly-measure-field.is-locked .oly-stepper{opacity:.55}
+.oly-stepper .oly-num:disabled,.oly-step-btn:disabled{opacity:.5;filter:grayscale(.35);cursor:not-allowed}
+.oly-stepper .oly-num::placeholder{color:#a79d88;font-weight:900}
+.oly-confirm-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;margin-top:5px;padding:4px 8px;border-radius:12px;border:1.5px dashed #c9bfa9;background:#fff;color:#6b6252;font-family:inherit;font-size:12.5px;font-weight:800;line-height:1.3;text-align:center;cursor:pointer;box-sizing:border-box}
+.oly-confirm-btn.is-ready{border-color:#2e9e60;background:#f1faf4;color:#1a6b42}
+.oly-confirm-btn.is-confirmed{border-style:solid;border-color:#2e9e60;background:#e2f6ea;color:#1a6b42;cursor:default}
+.oly-confirm-btn:disabled{opacity:.55;cursor:not-allowed}
+.oly-confirm-btn.is-confirmed:disabled,.oly-confirm-btn.is-ready:disabled{opacity:1}
+.oly-confirm-hint{font-size:12px;line-height:1.25;color:#61717c;margin-top:2px;text-align:center}
+.oly-measure-field.is-confirmed{border-color:#a9d8bd;background:#f6fcf8}
+.oly-opt.is-picked{border-color:#2e9e60;background:#eaf7ee;color:#1a7243;box-shadow:0 0 0 2px rgba(46,158,96,.16)}
+/* ===== v166c：先猜与实验对照（只展示，不扣分） ===== */
+.oly-predict-compare{background:#fff8e8;border:1px solid #efd09c;border-radius:11px;padding:6px 8px;margin:5px 0}
+.oly-pc-title{font-size:12.5px;font-weight:900;color:#7a4a0b;margin-bottom:2px}
+.oly-pc-line{font-size:12.5px;line-height:1.5;color:#33434f}
+.oly-pc-line b{color:#7a4a0b}
+.oly-pc-note{font-size:12px;line-height:1.45;color:#6b6252;margin-top:2px}
+@media (max-width:400px){
+  .oly-count-ring{width:54px;height:54px;padding:4px}
+  .oly-count-actions .oly-main-btn{font-size:12px}
+  .oly-confirm-btn{font-size:12px}
+}

@@ -1014,7 +1014,7 @@
     ["baihu", "白虎", "四象", "西方之神 · 金与秋，守护平安的祥瑞", 210, "ther", "冒险层数到 10 层"],
     ["qiuniu", "囚牛", "龙子", "龙的长子 · 爱听音乐，蹲在琴头上", 38, "saur", "古诗读过 15 首"],
     ["yazi", "睚眦", "龙子", "龙的次子 · 好斗，刻在刀剑上", 218, "ther", "战斗胜利 20 场"],
-    ["chaofeng", "嘲风", "龙子", "龙的第三子 · 好险，站在屋檐上望远处", 175, "pter", "恐龙运动会猜对 12 场"],
+    ["chaofeng", "嘲风", "龙子", "龙的第三子 · 好险，站在屋檐上望远处", 175, "pter", "运动营科学问答答对 12 次（旧猜对计入）"],
     ["pulao", "蒲牢", "龙子", "龙的第四子 · 好鸣，做钟上的纽", 160, "spin", "拼音音节掌握 20 个"],
     ["suanni", "狻猊", "龙子", "龙的第五子 · 好烟火，蹲在香炉上", 42, "saur", "识字掌握 60 个字"],
     ["baxia", "霸下", "龙子", "龙的第六子 · 好负重，驮着石碑走", 120, "anky", "化石拼图拼好 4 副"],
@@ -6743,105 +6743,483 @@
 })(this);
 
 ;
-/* ===== 恐龙运动会（v47）=====
- * 玩法：给两只恐龙、一项比赛，孩子先猜谁赢，再按规则算出结果验证。
- *
- * 三项比赛用同一组数据（体长 / 体重 / 腿高）按三种不同方式比较：
- *   💪 拔河  → 只看体重           （单个属性，越大越赢）
- *   🏃 赛跑  → 只看腿高           （换一个属性，结论可能反过来）
- *   🦘 跳远  → 腿高 ÷ 体重        （两个属性一起看，开始比"比例"）
- * 目的不是学知识，是让"体长"这个最显眼的数字不再是唯一依据。
- *
- * 设计红线：
- *   - 规则在猜之前就写在屏幕上：能推算，才算"可被想明白"
- *   - 猜错不扣分、不扣星星，只解释为什么
- *   - 同一场永远是同一对恐龙（按场次散列选），可以回头再想一次
- *   - 星星只奖励「第一次猜对某项目」和「累计猜对 12 场」，不按次刷
+/* ===== 恐龙运动营「运动与身体训练营」数据与科学内容（v166）=====
+ * 不是看恐龙比赛，而是孩子真实活动 2–3 分钟：
+ *   先猜 → 动一动 → 量一量（自己数，家长可陪数）→ 看科学卡 → 只和上次的自己比。
+ * 不装摄像头 / 麦克风 / 传感器，不排名，不打卡，不发星，不做医疗或卡路里承诺。
+ * 对外 window.OlympicData（Node 侧 module.exports 同对象）。
  */
 (function (root) {
   "use strict";
-  var S = (typeof window !== "undefined" && window.Store) ? window.Store : {};
-  var App = null;
-  function setApp(a) { App = a; }
-  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-  function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
-  function D() { return (typeof window !== "undefined" && window.DATA) ? window.DATA : null; }
-  function STATS() {
-    var A = (typeof window !== "undefined" && window.OlympicStats) ? window.OlympicStats : null;
-    return (A && A.STATS) || {};
-  }
 
-  /* ---------- 数字格式 ---------- */
-  function fmtMass(t) {
-    if (t >= 1) return (Math.round(t * 10) / 10) + " 吨";
-    if (t >= 0.001) return Math.round(t * 1000) + " 千克";
-    return Math.max(1, Math.round(t * 1000000)) + " 克";
-  }
-  function fmtLen(m) {
-    if (m >= 1) return (Math.round(m * 10) / 10) + " 米";
-    return Math.round(m * 100) + " 厘米";
-  }
-  /* ---------- 三项比赛 ----------
-   * score 越大代表这一项越强；三个 score 都不是"真实世界纪录"，
-   * 只是把体型换算成同一把尺子，方便比较。
-   */
-  var EVENTS = [
+  var RULES = [
+    { id: "warmup", icon: "🤸", title: "先活动关节", text: "先活动手腕、脚踝、膝盖和肩膀，再开始动一动。" },
+    { id: "stop", icon: "✋", title: "不舒服马上停", text: "如果头晕、胸闷、疼痛或不舒服，马上停下来，告诉身边的大人。" },
+    { id: "alt", icon: "🪑", title: "可以换轻松动作", text: "可以扶墙、坐姿、原地踏步或放慢速度，换成适合自己的低冲击动作。" },
+    { id: "noStreak", icon: "🌱", title: "不打卡、不排名", text: "不设连续打卡惩罚，不排名、不和别人比；只和上次的自己比。" },
+    { id: "lookOnly", icon: "👀", title: "今天只看看也可以", text: "不想动的时候可以点“今天只看看”，看看科学卡和题目，不算失败。" }
+  ];
+  RULES.forEach(function (r) { RULES[r.id] = r; });
+  var SAFETY_CARD = RULES.map(function (r) { return r.text; });
+
+  function freezeStationBadge(id, name, icon) { return { id: "badge_" + id, name: name, icon: icon }; }
+
+  /* ================= 5 个站点 ================= */
+  var STATIONS = [
+    /* 1. 热身唤醒 */
     {
-      k: "tug", ico: "💪", name: "拔河对决",
-      rule: "体重越大，脚底越稳 —— 这一项只看体重。",
-      stageHint: "💪 两只面对面拉绳，重的那边把对方一步步拽过去",
-      score: function (s) { return s.mass; },
-      bar: function (v) { return Math.min(100, v / 40 * 100); },
-      gauge: function (s) { return fmtMass(s.mass); },
-      why: function (w, l) {
-        return w.name + " 体重约 " + fmtMass(w.s.mass) + "，" + l.name + " 只有约 " + fmtMass(l.s.mass) +
-          "。拔河比的是谁站得更稳，重的这一边把对方向前拽。";
-      }
+      id: "warmup", name: "热身唤醒", icon: "🔥", ability: "热身 · 呼吸",
+      subtitle: "先猜呼吸，再踏步摆臂 30 秒",
+      intro: "先猜一猜：动起来以后呼吸会变快还是变慢？然后跟着计时做 30 秒热身，再数一数 15 秒呼吸。",
+      safety: "先活动手腕和脚踝；不舒服马上停下来告诉大人；可以坐着摆臂或扶椅背踏步。",
+      phases: [
+        { type: "warmup", name: "踏步摆臂", sec: 30, desc: "跟着计时轻轻踏步，手臂前后摆动；累了可以放慢。", alt: "坐姿摆臂 / 扶椅背踏步" },
+        {
+          type: "measure", name: "测一测：15 秒呼吸次数",
+          desc: "自然呼吸，数一数 15 秒里呼吸了几次；家长可以陪数，真实填写就好，不比较。",
+          measure: { key: "breath", label: "15 秒呼吸次数", unit: "次", min: 2, max: 30, countSec: 15, desc: "吸一口气再呼一口气算一次" }
+        }
+      ],
+      predict: {
+        prompt: "动一动之后，呼吸会变快、变慢，还是不变？",
+        opts: [{ text: "变快", ok: true }, { text: "变慢", ok: false }, { text: "不变", ok: false }],
+        explain: "身体动起来需要更多氧气，呼吸会变快；休息后会慢慢恢复。",
+        scored: true
+      },
+      science: {
+        title: "动起来，呼吸为什么会变快？",
+        points: [
+          "踏步时肌肉需要更多氧气，呼吸会变快，把氧气送进身体。",
+          "数 15 秒呼吸次数，再 ×4，就能估算每分钟大约呼吸多少次。",
+          "每个人呼吸快慢不一样，只和上次的自己比；休息后会慢慢恢复。"
+        ],
+        quiz: {
+          prompt: "运动后呼吸变快，主要因为身体需要什么？",
+          opts: [{ text: "更多氧气", ok: true }, { text: "更少空气", ok: false }, { text: "更多安静", ok: false }],
+          explain: "动起来时肌肉需要更多氧气，呼吸会变快；休息后呼吸会慢慢平稳下来。"
+        }
+      },
+      badge: freezeStationBadge("warmup", "热身唤醒徽章", "🔥"),
+      xp: 2,
+      parentSummary: "完成 30 秒踏步摆臂并记录 15 秒呼吸次数（自报），练习先猜再量、用 ×4 估算每分钟呼吸。"
     },
+    /* 2. 心跳实验 */
     {
-      k: "run", ico: "🏃", name: "百米赛跑",
-      rule: "腿越长，一步跨得越大 —— 这一项只看腿高。",
-      stageHint: "🏃 从起跑线冲向终点旗，腿越长跑得越远、到得越早",
-      score: function (s) { return Math.sqrt(Math.max(0.05, s.leg)); },
-      bar: function (v) { return Math.min(100, v / 2.6 * 100); },
-      gauge: function (s) { return "腿高约 " + fmtLen(s.leg); },
-      why: function (w, l) {
-        return w.name + " 腿高约 " + fmtLen(w.s.leg) + "，" + l.name + " 腿高约 " + fmtLen(l.s.leg) +
-          "。腿越长摆得越开，同样几步就能跑完。";
-      }
+      id: "heart", name: "心跳实验", icon: "🫀", ability: "心跳 · 恢复",
+      subtitle: "动一动、歇一歇，看看 10 秒脉搏的变化",
+      intro: "先猜原地踏步后脉搏会怎样，然后动 20 秒，数一数运动后和休息后的 10 秒脉搏。",
+      safety: "先活动手腕和脚踝；不舒服马上停下来告诉大人；可以坐姿抬脚或原地踏步；不用按得太用力。",
+      phases: [
+        { type: "warmup", name: "热身：活动手腕脚踝", sec: 15, desc: "转转手腕和脚踝，原地慢慢踏步。", alt: "坐着转手腕、脚踝" },
+        { type: "move", name: "原地踏步", sec: 20, desc: "跟着节奏抬腿踏步，不用跳；累了就放慢。", alt: "原地踏步 / 坐姿抬脚（低冲击）" },
+        {
+          type: "measure", name: "测一测：运动后 10 秒脉搏",
+          desc: "用两根手指轻轻按住手腕，数 10 秒脉搏；自己数，家长可以陪数，真实填写。",
+          measure: { key: "pulse1", label: "运动后 10 秒脉搏", unit: "次", min: 5, max: 30, countSec: 10, desc: "只数 10 秒，不是 1 分钟" }
+        },
+        { type: "rest", name: "休息 30 秒", sec: 30, desc: "慢慢走一走、深呼吸，让心跳慢慢平静下来。", alt: "坐着休息、慢慢呼吸" },
+        {
+          type: "measure", name: "测一测：休息后 10 秒脉搏",
+          desc: "再数一次 10 秒脉搏，看看和运动后有什么不一样。",
+          measure: { key: "pulse2", label: "休息后 10 秒脉搏", unit: "次", min: 5, max: 30, countSec: 10, desc: "还是只数 10 秒" }
+        }
+      ],
+      predict: {
+        prompt: "原地踏步 20 秒后，10 秒脉搏会怎样？",
+        opts: [{ text: "变快", ok: true }, { text: "变慢", ok: false }, { text: "不变", ok: false }],
+        explain: "运动时肌肉需要更多氧气，心脏会跳得更快；休息后脉搏会慢慢回落。",
+        scored: true
+      },
+      science: {
+        title: "心跳为什么会变快，又会慢下来？",
+        points: [
+          "运动时肌肉需要更多氧气，心脏跳得更快；休息一会儿，脉搏会慢慢回落。",
+          "10 秒脉搏次数 ×6，可以估算每分钟大约跳多少次（只是简单估算）。",
+          "每个人恢复速度不一样，只和上次的自己比；这只是运动小实验，不代表身体状况的检查结果。"
+        ],
+        quiz: {
+          prompt: "原地踏步后休息 30 秒，10 秒脉搏通常会怎样？",
+          opts: [{ text: "慢慢回落，接近安静时", ok: true }, { text: "比运动后更快", ok: false }, { text: "和运动后一模一样", ok: false }],
+          explain: "休息时身体需要的氧气变少，心跳会慢慢回落；每个人恢复快慢不同，只和上次的自己比。"
+        }
+      },
+      badge: freezeStationBadge("heart", "心跳探索徽章", "🫀"),
+      xp: 2,
+      parentSummary: "完成 35 秒活动（15 秒热身＋20 秒原地踏步），记录运动后与休息后的 10 秒脉搏（自报），理解脉搏 ×6 估算与运动后回落。"
     },
+    /* 3. 平衡 */
     {
-      k: "jump", ico: "🦘", name: "立定跳远",
-      rule: "腿要高，身体要轻 —— 两个一起看：腿高 ÷ 体重。",
-      stageHint: "🦘 蹲下、腾空、落地 —— 落在哪里就是跳了多远",
-      score: function (s) { return s.leg / Math.cbrt(Math.max(0.0005, s.mass)); },
-      bar: function (v) { return Math.min(100, v / 3.2 * 100); },
-      gauge: function (s) { return "腿高 " + fmtLen(s.leg) + " · 体重 " + fmtMass(s.mass); },
-      why: function (w, l) {
-        return w.name + " 腿高 " + fmtLen(w.s.leg) + "、体重 " + fmtMass(w.s.mass) + "；" +
-          l.name + " 腿高 " + fmtLen(l.s.leg) + "、体重 " + fmtMass(l.s.mass) +
-          "。跳远既要腿长又要轻，把两个数放在一起比，赢的是 " + w.name + "。";
-      }
+      id: "balance", name: "平衡", icon: "🦶", ability: "平衡 · 专注",
+      subtitle: "左右脚各站 15 秒，数数摇晃了几次",
+      intro: "先猜怎样更容易站稳，然后左右脚各单脚站 15 秒，记下摇晃次数，看看两边有什么不同。",
+      safety: "先活动脚踝和膝盖；旁边留出空间，可以扶墙或扶椅背；不舒服马上停下来告诉大人。",
+      phases: [
+        { type: "warmup", name: "热身：活动脚踝和膝盖", sec: 15, desc: "轻轻转动脚踝、弯曲膝盖，让脚和腿准备好。", alt: "坐着转脚踝、抬抬小腿" },
+        { type: "move", name: "左脚单脚站", sec: 15, desc: "用左脚站立，另一只脚轻轻抬起；站不稳可以扶墙。", alt: "扶墙单脚站 / 扶椅背 / 坐姿抬脚" },
+        {
+          type: "measure", name: "数一数：左脚摇晃次数",
+          desc: "15 秒里身体晃动或脚轻轻落地的次数，实在很稳就填 0；真实填写就好。",
+          measure: { key: "left", label: "左脚摇晃次数", unit: "次", min: 0, max: 20, countSec: 0, desc: "晃动或脚落地一次算一次" }
+        },
+        { type: "move", name: "右脚单脚站", sec: 15, desc: "换右脚站立，另一只脚轻轻抬起；可以扶墙。", alt: "扶墙单脚站 / 扶椅背 / 坐姿抬脚" },
+        {
+          type: "measure", name: "数一数：右脚摇晃次数",
+          desc: "同样数 15 秒里摇晃或脚落地的次数；左右不一样很正常。",
+          measure: { key: "right", label: "右脚摇晃次数", unit: "次", min: 0, max: 20, countSec: 0, desc: "晃动或脚落地一次算一次" }
+        },
+        { type: "relax", name: "放松：轻轻甩甩腿", sec: 15, desc: "坐下来或站稳，轻轻甩一甩、拍一拍小腿。", alt: "坐着抖抖腿、揉揉小腿" }
+      ],
+      predict: {
+        prompt: "单脚站的时候，怎样更容易站稳？",
+        opts: [
+          { text: "看着前面一个固定的点，手臂自然张开", ok: true },
+          { text: "低头盯着自己的脚", ok: false },
+          { text: "屏住呼吸，身体绷得紧紧的", ok: false }
+        ],
+        explain: "眼睛看着固定的点、手臂自然张开，能帮助身体保持平衡；自然呼吸就好。",
+        scored: true
+      },
+      science: {
+        title: "平衡是怎么练出来的？",
+        points: [
+          "保持平衡要靠小脑、腿部肌肉和脚底的感觉一起合作。",
+          "左脚和右脚摇晃次数不一样很正常；多练几次，会慢慢更稳。",
+          "扶墙、扶椅背或坐着抬脚也是平衡练习，安全第一。"
+        ],
+        quiz: {
+          prompt: "左脚和右脚单脚站摇晃次数不一样，说明了什么？",
+          opts: [
+            { text: "左右有差异很正常，多练会慢慢更稳", ok: true },
+            { text: "一定是一只脚受伤了", ok: false },
+            { text: "以后都不用再练平衡了", ok: false }
+          ],
+          explain: "左右脚的感觉和力量不完全一样，有差异很常见；多练会慢慢变稳。如果疼或不舒服，要停下来告诉大人。"
+        }
+      },
+      badge: freezeStationBadge("balance", "平衡小树徽章", "🦶"),
+      xp: 2,
+      parentSummary: "完成左右脚单脚站各 15 秒并记录摇晃次数（自报），观察左右差异，了解小脑、肌肉和脚底感觉的配合。"
+    },
+    /* 4. 配速 */
+    {
+      id: "pace", name: "配速", icon: "⚡", ability: "节奏 · 估算",
+      subtitle: "先估范围，再数 20 秒做了多少下",
+      intro: "先估一估 20 秒大约能做多少下，再做 20 秒高抬腿或踏步，数一数实际次数，看看估得准不准。",
+      safety: "先活动手腕、脚踝和膝盖；可以原地踏步代替高抬腿，不跳也可以；不舒服马上停下来告诉大人。",
+      phases: [
+        { type: "warmup", name: "热身：活动手腕脚踝和膝盖", sec: 15, desc: "转转手腕、脚踝，弯弯膝盖，准备开始。", alt: "坐着转手腕、转脚踝" },
+        { type: "move", name: "高抬腿或原地踏步", sec: 20, desc: "跟着节奏抬腿或踏步，按自己的速度来，不用和别人比。", alt: "原地踏步（不跳、低冲击）" },
+        {
+          type: "measure", name: "数一数：20 秒实际次数",
+          desc: "数一数 20 秒里做了多少下高抬腿或踏步；自己数，家长可以陪数，真实填写。",
+          measure: { key: "count", label: "20 秒实际次数", unit: "下", min: 0, max: 80, countSec: 0, desc: "抬一次腿或踏一步算一下" }
+        },
+        { type: "rest", name: "休息 20 秒", sec: 20, desc: "慢慢走一走、深呼吸，让呼吸平稳下来。", alt: "坐着休息、慢慢呼吸" }
+      ],
+      predict: {
+        prompt: "先估一估：20 秒高抬腿或踏步，你大约能做多少下？",
+        opts: [
+          { text: "10 下以内", ok: false, min: 0, max: 10 },
+          { text: "11–20 下", ok: false, min: 11, max: 20 },
+          { text: "21–30 下", ok: false, min: 21, max: 30 },
+          { text: "31 下以上", ok: false, min: 31, max: 80 }
+        ],
+        explain: "估一估没有对错，选一个你觉得最接近的范围就好。",
+        scored: false
+      },
+      science: {
+        title: "配速和估算：先估再数",
+        points: [
+          "先估一个范围，再数实际次数，看看估得准不准；估高估低都没关系。",
+          "平均每 10 秒大约做多少下？20 秒是 2 个 10 秒，用总次数 ÷2 就能算出来。",
+          "累了可以改成原地踏步或休息；按自己的节奏来，只和上次的自己比。"
+        ],
+        quiz: {
+          prompt: "20 秒做了 24 下，平均每 10 秒大约做多少下？",
+          opts: [{ text: "12 下", ok: true }, { text: "24 下", ok: false }, { text: "48 下", ok: false }],
+          explain: "20 秒里有 2 个 10 秒，24 ÷ 2 = 12 下。"
+        }
+      },
+      badge: freezeStationBadge("pace", "配速节奏徽章", "⚡"),
+      xp: 2,
+      parentSummary: "完成 20 秒高抬腿/踏步并记录实际次数（自报），练习先估范围再验证、用 ÷2 算每 10 秒平均。"
+    },
+    /* 5. 放松 */
+    {
+      id: "relax", name: "放松", icon: "🧘", ability: "放松 · 恢复",
+      subtitle: "慢走、拉伸、慢呼吸 30 秒，再数呼吸",
+      intro: "先猜慢慢走、拉伸和慢呼吸以后呼吸会怎样，再做 30 秒放松，最后数一数 15 秒呼吸次数。",
+      safety: "动作轻柔，不用拉到疼；不舒服马上停下来告诉大人；可以坐在椅子上做慢呼吸和手臂拉伸。",
+      phases: [
+        { type: "relax", name: "慢走、拉伸或慢呼吸", sec: 30, desc: "慢慢走一走，做几个轻柔的拉伸，或者慢慢吸气、慢慢呼气。", alt: "坐在椅子上做慢呼吸和手臂拉伸" },
+        {
+          type: "measure", name: "测一测：15 秒呼吸次数",
+          desc: "慢慢呼吸，数一数 15 秒里呼吸了几次；家长可以陪数，真实填写。",
+          measure: { key: "breath", label: "15 秒呼吸次数", unit: "次", min: 2, max: 12, countSec: 15, desc: "吸一口气再呼一口气算一次" }
+        }
+      ],
+      predict: {
+        prompt: "运动后慢慢走、拉伸、慢呼吸 30 秒，呼吸会怎样？",
+        opts: [
+          { text: "慢慢平静下来，呼吸变慢一些", ok: true },
+          { text: "越来越急促", ok: false },
+          { text: "一点变化都没有", ok: false }
+        ],
+        explain: "慢走、拉伸和慢呼吸能帮身体慢慢平静下来，呼吸也会变得平稳。",
+        scored: true
+      },
+      science: {
+        title: "运动后怎么帮助身体恢复？",
+        points: [
+          "运动后慢慢走一走、做轻柔拉伸和慢呼吸，能让心跳和呼吸慢慢平静下来。",
+          "睡眠和休息也很重要，身体在休息和好好吃饭时慢慢恢复。",
+          "不用追求出很多汗；舒服、能坚持才重要，只和上次的自己比。"
+        ],
+        quiz: {
+          prompt: "运动后怎样帮助身体慢慢恢复？",
+          opts: [
+            { text: "慢走、轻柔拉伸、慢呼吸，再好好休息", ok: true },
+            { text: "马上坐下屏住呼吸", ok: false },
+            { text: "继续拼命跑，越累越好", ok: false }
+          ],
+          explain: "慢走、拉伸和慢呼吸能帮身体平稳下来，充足睡眠也很重要；不用追求出很多汗。"
+        }
+      },
+      badge: freezeStationBadge("relax", "放松恢复徽章", "🧘"),
+      xp: 2,
+      parentSummary: "完成 30 秒慢走/拉伸/慢呼吸并记录 15 秒呼吸次数（自报），理解恢复、睡眠和轻柔拉伸。"
     }
   ];
+  STATIONS.forEach(function (s) { STATIONS[s.id] = s; });
+  var STATION_IDS = STATIONS.map(function (s) { return s.id; });
 
-  function eventOf(k) {
-    for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i].k === k) return EVENTS[i];
-    return EVENTS[0];
+  /* ================= 工具 ================= */
+  function getStation(id) {
+    if (!id) return null;
+    if (typeof id === "string") return STATIONS[id] || null;
+    if (typeof id === "object") {
+      if (id.id && STATIONS[id.id]) return STATIONS[id.id];
+      if (Array.isArray(id.phases) && id.science) return id;
+    }
+    return null;
   }
-  function nameOf(id) {
-    var d = D();
-    if (d && d.SPECIES && d.SPECIES[id]) return d.SPECIES[id].name;
-    return id;
+  function fmtNum(n) {
+    var v = Math.round(Number(n) * 10) / 10;
+    return String(v);
   }
-  function tierOf(id) {
-    var d = D();
-    if (d && d.SPECIES && d.SPECIES[id]) return d.SPECIES[id].tier || 1;
-    return 1;
+  function findMeasure(station, key) {
+    var st = getStation(station);
+    if (!st) return null;
+    for (var i = 0; i < st.phases.length; i++) {
+      var p = st.phases[i];
+      if (p && p.measure && p.measure.key === key) return p.measure;
+    }
+    return null;
   }
 
-  /* ---------- 确定性随机（同一场次永远同一对） ---------- */
-  function mulberry32(seed) {
+  /* ---------- 数值填写校验：整数、min/max、NaN/空拒绝 ---------- */
+  function validateMeasure(station, key, value) {
+    var st = getStation(station);
+    if (!st) return { ok: false, value: null, reason: "bad_station" };
+    var def = findMeasure(st, key);
+    if (!def) return { ok: false, value: null, reason: "bad_key" };
+    if (value === null || value === undefined) return { ok: false, value: null, reason: "empty" };
+    if (typeof value === "string") {
+      if (value.trim() === "") return { ok: false, value: null, reason: "empty" };
+      if (!/^[+-]?\d+$/.test(value.trim())) return { ok: false, value: null, reason: "not_integer" };
+      value = Number(value.trim());
+    }
+    if (typeof value !== "number" || !isFinite(value)) return { ok: false, value: null, reason: "not_integer" };
+    if (Math.floor(value) !== value) return { ok: false, value: null, reason: "not_integer" };
+    var n = value;
+    if (n < def.min) return { ok: false, value: null, reason: "too_low" };
+    if (n > def.max) return { ok: false, value: null, reason: "too_high" };
+    return { ok: true, value: n, reason: "" };
+  }
+
+  /* ---------- 汇总：只基于孩子自报数据，不造假 ---------- */
+  function parseEstimate(station, inputs) {
+    var st = getStation(station);
+    var raw = null;
+    ["estimate", "guess", "range", "predict", "estimateText"].some(function (k) {
+      if (inputs[k] !== undefined && inputs[k] !== null && inputs[k] !== "") { raw = inputs[k]; return true; }
+      return false;
+    });
+    if (raw === null && inputs.estimateIndex !== undefined && inputs.estimateIndex !== null) {
+      var idx = Number(inputs.estimateIndex);
+      if (isFinite(idx) && Math.floor(idx) === idx && st.predict && st.predict.opts && st.predict.opts[idx]) raw = st.predict.opts[idx];
+    }
+    if (raw === null) return null;
+    var opts = (st.predict && st.predict.opts) ? st.predict.opts : [];
+    function fromOpt(o) {
+      if (!o) return null;
+      var mn = Number(o.min), mx = Number(o.max);
+      if (isFinite(mn) && isFinite(mx)) {
+        if (mn > mx) { var t = mn; mn = mx; mx = t; }
+        return { text: o.text || (mn === mx ? String(mn) : (mn + "–" + mx)), min: mn, max: mx };
+      }
+      return null;
+    }
+    if (typeof raw === "string") {
+      var s = raw.trim();
+      for (var i = 0; i < opts.length; i++) if (opts[i].text === s) { var o1 = fromOpt(opts[i]); if (o1) return o1; }
+      // 数字范围："11-20" / "11–20" / "11~20" / "11 到 20"
+      var m = s.match(/(\d+)\s*(?:[-–—~至到]|－)\s*(\d+)/);
+      if (m) {
+        var a = Number(m[1]), b = Number(m[2]);
+        if (a > b) { var tmp = a; a = b; b = tmp; }
+        return { text: s, min: a, max: b };
+      }
+      // 单个数字
+      var one = s.match(/^\d+$/);
+      if (one) { var n = Number(one[0]); return { text: s, min: n, max: n }; }
+      // “10 下以内”“31 下以上”
+      var lo = s.match(/(\d+)\s*下?以内/);
+      if (lo) { var hi = Number(lo[1]); return { text: s, min: 0, max: hi }; }
+      var up = s.match(/(\d+)\s*下?以上/);
+      if (up) { var low = Number(up[1]); return { text: s, min: low, max: 80 }; }
+      return null;
+    }
+    if (typeof raw === "number" && isFinite(raw)) {
+      // 兼容传入选项下标（0..opts.length-1）或单个估计值
+      if (st.predict && st.predict.scored === false && opts.length && raw >= 0 && raw < opts.length && Math.floor(raw) === raw) {
+        var o2 = fromOpt(opts[raw]);
+        if (o2) return o2;
+      }
+      return { text: String(raw), min: raw, max: raw };
+    }
+    if (typeof raw === "object") {
+      var mn2 = Number(raw.min), mx2 = Number(raw.max);
+      if (isFinite(mn2) && isFinite(mx2)) {
+        if (mn2 > mx2) { var t2 = mn2; mn2 = mx2; mx2 = t2; }
+        return { text: raw.text || (mn2 + "–" + mx2), min: mn2, max: mx2 };
+      }
+      if (raw.text) return parseEstimate(st, { estimate: raw.text });
+    }
+    return null;
+  }
+
+  function summarize(station, inputs) {
+    var st = getStation(station);
+    if (!st) return { lines: [], metrics: {}, ok: false, reason: "bad_station" };
+    inputs = (inputs && typeof inputs === "object") ? inputs : {};
+    var req = (st.id === "heart") ? ["pulse1", "pulse2"]
+      : (st.id === "balance") ? ["left", "right"]
+      : (st.id === "pace") ? ["count"]
+      : ["breath"];
+    var vals = {};
+    for (var i = 0; i < req.length; i++) {
+      var key = req[i];
+      var v = validateMeasure(st, key, inputs[key]);
+      if (!v.ok) return { lines: [], metrics: {}, ok: false, reason: key + ":" + v.reason };
+      vals[key] = v.value;
+    }
+    var lines = [], metrics = { stationId: st.id };
+
+    if (st.id === "warmup" || st.id === "relax") {
+      var b = vals.breath, bpm = b * 4;
+      metrics.breath = b; metrics.breathsPerMin = bpm; metrics.bpm = bpm; metrics.perMin = bpm;
+      if (st.id === "warmup") {
+        lines.push("15 秒呼吸 " + b + " 次，×4 大约每分钟呼吸 " + bpm + " 次。");
+        lines.push("动起来后呼吸会变快，休息后会慢慢恢复；每个人快慢不一样。");
+        lines.push("这是你自己数的结果，只和上次的自己比。");
+      } else {
+        lines.push("放松后 15 秒呼吸 " + b + " 次，×4 大约每分钟呼吸 " + bpm + " 次。");
+        lines.push("慢慢走、拉伸和慢呼吸能帮助呼吸平稳下来；恢复速度只和上次的自己比。");
+        lines.push("不用追求出很多汗，舒服、能坚持才重要。");
+      }
+      return { lines: lines, metrics: metrics, ok: true };
+    }
+
+    if (st.id === "heart") {
+      var p1 = vals.pulse1, p2 = vals.pulse2;
+      var bpm1 = p1 * 6, bpm2 = p2 * 6;
+      metrics.pulse1 = p1; metrics.pulse2 = p2;
+      metrics.bpm1 = bpm1; metrics.bpm2 = bpm2;
+      metrics.bpmDiff = bpm1 - bpm2; metrics.diff = p1 - p2;
+      lines.push("运动后 10 秒脉搏 " + p1 + " 次，×6 大约每分钟 " + bpm1 + " 次。");
+      lines.push("休息后 10 秒脉搏 " + p2 + " 次，×6 大约每分钟 " + bpm2 + " 次。");
+      if (p1 > p2) {
+        lines.push("休息后比运动后少了 " + (p1 - p2) + " 次（每分钟约少 " + (bpm1 - bpm2) + " 次），心跳在慢慢回落。");
+      } else if (p1 === p2) {
+        lines.push("这次休息后脉搏和运动后一样，都是 " + p1 + " 次；每个人恢复速度不一样，只和上次的自己比。");
+      } else {
+        lines.push("这次休息后的脉搏比运动后还多 " + (p2 - p1) + " 次，身体有时会这样；只和上次的自己比，不舒服要告诉大人。");
+      }
+      lines.push("10 秒脉搏 ×6 是简单估算，不是精确测量，也不代表身体状况的检查结果。");
+      return { lines: lines, metrics: metrics, ok: true };
+    }
+
+    if (st.id === "balance") {
+      var l = vals.left, r = vals.right, d = Math.abs(l - r);
+      metrics.left = l; metrics.right = r; metrics.diff = d;
+      metrics.steadier = (l === r) ? "same" : (l < r ? "left" : "right");
+      lines.push("左脚摇晃 " + l + " 次，右脚摇晃 " + r + " 次。");
+      if (l === r) lines.push("左右脚摇晃次数一样，都是 " + l + " 次，两边平衡很接近。");
+      else lines.push("左右相差 " + d + " 次，" + (l < r ? "左脚" : "右脚") + "摇晃更少、站得更稳；左右有差异很正常。");
+      lines.push("多练几次，可以再和上次的自己比比看。");
+      return { lines: lines, metrics: metrics, ok: true };
+    }
+
+    if (st.id === "pace") {
+      var c = vals.count, per10 = c / 2;
+      metrics.count = c;
+      metrics.per10 = Math.round(per10 * 10) / 10;
+      metrics.avg10 = metrics.per10;
+      lines.push("20 秒实际做了 " + c + " 下，平均每 10 秒 " + fmtNum(per10) + " 下（" + c + " ÷ 2）。");
+      var est = parseEstimate(st, inputs);
+      if (est) {
+        metrics.estimateText = est.text;
+        metrics.estimateMin = est.min; metrics.estimateMax = est.max;
+        var diff = 0, hit = (c >= est.min && c <= est.max);
+        if (c < est.min) diff = est.min - c;
+        else if (c > est.max) diff = c - est.max;
+        metrics.estimateHit = hit;
+        metrics.estimateDiff = diff;
+        metrics.estimateGap = diff;
+        if (hit) {
+          lines.push("你估的是「" + est.text + "」，实际 " + c + " 下，正好落在估算范围内，估得很接近！");
+        } else if (c < est.min) {
+          lines.push("你估的是「" + est.text + "」，实际 " + c + " 下，比估算范围少 " + diff + " 下。");
+        } else {
+          lines.push("你估的是「" + est.text + "」，实际 " + c + " 下，比估算范围多 " + diff + " 下。");
+        }
+      } else {
+        metrics.estimateDiff = null; metrics.estimateGap = null; metrics.estimateHit = null;
+        lines.push("下次可以先估一个范围，再和实际次数比一比，看看估得准不准。");
+      }
+      lines.push("估高估低都没有关系；只和上次的自己比。");
+      return { lines: lines, metrics: metrics, ok: true };
+    }
+
+    return { lines: lines, metrics: metrics, ok: true };
+  }
+
+  /* ---------- 徽章 / XP：完成 1 枚身体徽章 + 2 XP，无星；只看看/未完成 0 ---------- */
+  function computeBadges(station, meta) {
+    var st = getStation(station);
+    if (!st) return { count: 0, badges: [], xp: 0 };
+    var done = false;
+    if (typeof meta === "boolean") done = meta;
+    else if (meta && typeof meta === "object") {
+      var lookOnly = !!(meta.lookOnly || meta.onlyLook || meta.look || meta.onlySee ||
+        meta.mode === "look" || meta.mode === "look_only" || meta.mode === "lookOnly");
+      if (!lookOnly) {
+        done = !!(meta.done || meta.completed || meta.complete || meta.finished || meta.ok || meta.pass ||
+          meta.state === "done" || meta.status === "done");
+      }
+    }
+    if (!done) return { count: 0, badges: [], xp: 0 };
+    return { count: 1, badges: [st.badge], xp: (st.xp != null ? st.xp : 2) };
+  }
+
+  /* ---------- 科学小测验：优先用本次自报数据出动态题；无有效 inputs 时回退静态题 ---------- */
+  function quizHashSeed(str) {
+    var h = 2166136261, s = String(str == null ? "" : str);
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function quizRng(seed) {
     var a = seed >>> 0;
     return function () {
       a = (a + 0x6D2B79F5) | 0;
@@ -6850,412 +7228,1476 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+  function quizNumericOpts(correct, hints, seed) {
+    correct = Math.max(0, Math.round(correct));
+    var vals = [correct];
+    function add(v) {
+      if (typeof v !== "number" || !isFinite(v)) return;
+      v = Math.round(v);
+      if (v < 0 || vals.indexOf(v) !== -1) return;
+      vals.push(v);
+    }
+    (hints || []).forEach(add);
+    var offsets = [3, -3, 6, -6, 9, -9, 12, -12, 15, -15, 18, -18, 24, -24, 30, -30, 36, -36, 48, -48, 60, -60, 80, -80];
+    for (var i = 0; vals.length < 4 && i < offsets.length; i++) add(correct + offsets[i]);
+    for (var k = 1; vals.length < 4 && k < 500; k++) {
+      add(correct + k);
+      if (vals.length < 4) add(correct - k);
+    }
+    var rnd = quizRng(quizHashSeed(seed));
+    for (var j = vals.length - 1; j > 0; j--) {
+      var idx = Math.floor(rnd() * (j + 1));
+      var t = vals[j]; vals[j] = vals[idx]; vals[idx] = t;
+    }
+    return vals.map(function (v) { return { text: String(v), ok: v === correct }; });
+  }
 
-  /* 挑一对选手：
-   *   - 分数差要在 1.15~4 倍之间（太接近看不出来，太悬殊没得猜）
-   *   - 显示出来的两个数值必须不同（否则文字自相矛盾）
-   *   - 单数场偏爱"身体更长的反而输"，双数场偏爱"身体更长的赢"，
-   *     这样孩子会发现：体长不是答案，项目规则才是。
-   */
-  function pairFor(round) {
-    var st = STATS();
-    var ev = EVENTS[((round % EVENTS.length) + EVENTS.length) % EVENTS.length];
-    var ids = Object.keys(st).sort();
-    var like = (round % 2 === 1);   // 单数场：反直觉
-    var pre = [], all = [];
-    for (var i = 0; i < ids.length; i++) {
-      for (var j = i + 1; j < ids.length; j++) {
-        var a = ids[i], b = ids[j];
-        var sa = ev.score(st[a]), sb = ev.score(st[b]);
-        if (!(sa > 0) || !(sb > 0)) continue;
-        var r = sa > sb ? sa / sb : sb / sa;
-        if (r < 1.15 || r > 4) continue;
-        if (ev.gauge(st[a]) === ev.gauge(st[b])) continue;
-        var pair = [a, b];
-        all.push(pair);
-        var longerWins = (st[a].len >= st[b].len) === (sa >= sb);
-        if (longerWins !== like) pre.push(pair);
+  function makeQuiz(station, inputs) {
+    var st = getStation(station);
+    if (!st || !st.science || !st.science.quiz) return null;
+    var inp = (inputs && typeof inputs === "object") ? inputs : null;
+    var dynPrompt = null, dynExplain = null, dynOpts = null;
+
+    if (inp) {
+      if (st.id === "warmup" || st.id === "relax") {
+        var vb = validateMeasure(st, "breath", inp.breath);
+        if (vb.ok) {
+          var n = vb.value, ansB = n * 4;
+          dynPrompt = "你刚才 15 秒数了 " + n + " 次呼吸，1 分钟大约呼吸多少次？";
+          dynExplain = "15 秒呼吸 " + n + " 次，1 分钟有 4 个 15 秒：" + n + " ×4 = " + ansB + " 次；这只是估算。";
+          dynOpts = quizNumericOpts(ansB, [n, n * 2, n * 3], st.id + ":breath:" + n);
+        }
+      } else if (st.id === "heart") {
+        var p1 = validateMeasure(st, "pulse1", inp.pulse1);
+        var p2 = validateMeasure(st, "pulse2", inp.pulse2);
+        var pulse = null, when = "";
+        if (p1.ok) { pulse = p1.value; when = "运动后"; }
+        else if (p2.ok) { pulse = p2.value; when = "休息后"; }
+        if (pulse !== null) {
+          var ansH = pulse * 6;
+          dynPrompt = "你刚才" + when + "数了 10 秒脉搏 " + pulse + " 次，1 分钟大约跳多少次？";
+          dynExplain = "10 秒脉搏 " + pulse + " 次，1 分钟有 6 个 10 秒：" + pulse + " ×6 = " + ansH + " 次；这只是估算。";
+          dynOpts = quizNumericOpts(ansH, [pulse, pulse * 2, pulse * 3], st.id + ":pulse:" + pulse);
+        }
+      } else if (st.id === "balance") {
+        var lv = validateMeasure(st, "left", inp.left);
+        var rv = validateMeasure(st, "right", inp.right);
+        if (lv.ok && rv.ok) {
+          var L = lv.value, R = rv.value, ansS = L + R;
+          dynPrompt = "左脚摇晃 " + L + " 次，右脚摇晃 " + R + " 次，一共摇晃几次？";
+          dynExplain = "把左脚和右脚的摇晃次数加起来：" + L + " + " + R + " = " + ansS + " 次。";
+          dynOpts = quizNumericOpts(ansS, [], st.id + ":balance:" + L + ":" + R);
+        }
+      } else if (st.id === "pace") {
+        var cv = validateMeasure(st, "count", inp.count);
+        if (cv.ok) {
+          var c = cv.value, ansP = Math.round(c / 2), exact = c / 2;
+          dynPrompt = "20 秒做了 " + c + " 下，平均 10 秒大约几下？";
+          dynExplain = "20 秒是 2 个 10 秒，求平均用除法：" + c + " ÷2 = " + exact + "，四舍五入大约 " + ansP + " 下。";
+          dynOpts = quizNumericOpts(ansP, [], st.id + ":pace:" + c);
+        }
       }
     }
-    var pool = pre.length ? pre : all;
-    if (!pool.length) return null;
-    var rnd = mulberry32((round + 1) * 2654435761);
-    return pool[Math.floor(rnd() * pool.length) % pool.length];
-  }
 
-  /* ---------- 存档 ---------- */
-  function rec() {
-    var s = S.state || (S.state = {});
-    if (!s.olympic || typeof s.olympic !== "object") {
-      s.olympic = { round: 0, right: 0, wrong: 0, seen: {}, milestone: false };
+    if (dynPrompt && dynOpts) {
+      return {
+        stationId: st.id, prompt: dynPrompt, opts: dynOpts, explain: dynExplain,
+        kind: "science", domain: "science"
+      };
     }
-    var o = s.olympic;
-    if (!o.seen || typeof o.seen !== "object") o.seen = {};
-    if (typeof o.round !== "number") o.round = 0;
-    if (typeof o.right !== "number") o.right = 0;
-    if (typeof o.wrong !== "number") o.wrong = 0;
-    return o;
-  }
-  function save() { if (S.save) S.save(); }
 
-  /* 本次停留页面里的临时状态（不写存档：刷新后可以重新猜一次） */
-  var live = { round: null, guess: null, revealed: false, timer: null };
-
-  function sides() {
-    var o = rec();
-    var pair = pairFor(o.round);
-    if (!pair) return null;
-    var st = STATS();
-    var ev = EVENTS[((o.round % EVENTS.length) + EVENTS.length) % EVENTS.length];
+    // 无 inputs 或 inputs 无效：保持原静态 quiz 兜底
+    var q = st.science.quiz;
     return {
-      ev: ev,
-      a: { id: pair[0], name: nameOf(pair[0]), s: st[pair[0]], tier: tierOf(pair[0]) },
-      b: { id: pair[1], name: nameOf(pair[1]), s: st[pair[1]], tier: tierOf(pair[1]) }
+      stationId: st.id,
+      prompt: q.prompt,
+      opts: q.opts.map(function (o) { return { text: o.text, ok: !!o.ok }; }),
+      explain: q.explain,
+      kind: "science",
+      domain: "science"
     };
-  }
-
-  function winnerOf(x) {
-    var sa = x.ev.score(x.a.s), sb = x.ev.score(x.b.s);
-    return sa >= sb ? { side: 0, sa: sa, sb: sb } : { side: 1, sa: sa, sb: sb };
-  }
-
-  /* ---------- 界面 ---------- */
-  function sideHTML(x, which) {
-    var c = which === 0 ? x.a : x.b;
-    return '<div class="ol-side" data-side="' + which + '">' +
-      '<div class="ol-dino" id="olDino' + which + '"></div>' +
-      '<div class="ol-name">' + esc(c.name) + "</div>" +
-      '<div class="ol-stats">' +
-        "<div><span>体长</span><b>约 " + esc(fmtLen(c.s.len)) + "</b></div>" +
-        "<div><span>体重</span><b>约 " + esc(fmtMass(c.s.mass)) + "</b></div>" +
-        "<div><span>腿高</span><b>约 " + esc(fmtLen(c.s.leg)) + "</b></div>" +
-      "</div></div>";
-  }
-
-  function render() {
-    var view = $("view");
-    if (!view) return;
-    var o = rec();
-    var x = sides();
-    if (!x) { view.innerHTML = '<div class="view"><div class="card">运动会暂时没有可用选手</div></div>'; return; }
-    live.round = o.round;
-    live.guess = null;
-    live.revealed = false;
-    if (live.timer) { clearTimeout(live.timer); live.timer = null; }
-
-    view.innerHTML =
-      '<div class="view">' +
-        '<div class="card" style="text-align:center">' +
-          "<h2>🏆 恐龙运动会</h2>" +
-          '<div class="sub">先猜谁会赢，再比赛验证 · 猜错也没关系</div>' +
-          '<div class="sub" style="font-size:11px">第 <b style="color:var(--gold)">' + (o.round + 1) + "</b> 场 · 猜对 <b>" + o.right +
-            "</b> 场 · 猜错 <b>" + o.wrong + "</b> 场</div>" +
-        "</div>" +
-        '<div class="card ol-event">' +
-          '<div class="ol-ev-title">' + x.ev.ico + " " + esc(x.ev.name) + "</div>" +
-          '<div class="ol-rule">规则：' + esc(x.ev.rule) + "</div>" +
-        "</div>" +
-        '<div class="ol-arena">' + sideHTML(x, 0) + '<div class="ol-vs">VS</div>' + sideHTML(x, 1) + "</div>" +
-        '<div class="ol-stage-host" id="olStage"></div>' +
-        '<div id="olAction"></div>' +
-        '<div id="olResult"></div>' +
-        '<div class="sub" style="font-size:10px;text-align:center;margin-top:10px">' +
-          "体长/体重/腿高都是科普近似值，用来比大小，不是比赛纪录</div>" +
-      "</div>";
-
-    [0, 1].forEach(function (i) {
-      var box = view.querySelector("#olDino" + i);
-      var c = i === 0 ? x.a : x.b;
-      if (box && window.Dino && window.Dino.mount) {
-        try {
-          var lk = lookOf(c);
-          window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: lk.stage, equip: lk.equip, interactive: false, animate: false, portrait: true });
-        } catch (e) {}
-      }
-    });
-
-    var act = view.querySelector("#olAction");
-    if (act) {
-      act.innerHTML =
-        '<div class="ol-guess">' +
-          '<button class="btn blue" id="olGuess0">👈 我猜左边赢</button>' +
-          '<button class="btn orange" id="olGuess1">👉 我猜右边赢</button>' +
-        "</div>";
-      [0, 1].forEach(function (i) {
-        var b = view.querySelector("#olGuess" + i);
-        if (b) b.addEventListener("click", function () { guess(i); });
-      });
-    }
-  }
-
-  function guess(side) {
-    if (live.revealed) return;
-    var x = sides();
-    if (!x) return;
-    live.guess = side;
-    live.revealed = true;
-    var win = winnerOf(x);
-    var right = side === win.side;
-    var o = rec();
-
-    /* 星星：第一次猜对某个项目 +2；累计猜对 12 场 +5（一次性） */
-    var award = 0, msgs = [];
-    if (right) {
-      o.right += 1;
-      if (!o.seen[x.ev.k]) {
-        o.seen[x.ev.k] = true;
-        award += 2;
-        msgs.push("🌱 第一次猜对「" + x.ev.name + "」+2 ⭐");
-      }
-      if (!o.milestone && o.right >= 12) {
-        o.milestone = true;
-        award += 5;
-        msgs.push("🎖️ 累计猜对 12 场 +5 ⭐");
-      }
-    } else {
-      o.wrong += 1;
-    }
-    if (award) S.grantStars(award);
-    if (award && S.addXP) S.addXP(award * 2);
-    save();
-
-    var act = $("olAction");
-    if (act) act.innerHTML = "";
-
-    /* 先播比赛动画，动画放完再揭晓结果 —— 让"结果"有个过程。
-     * 着急的话点一下画面就直接出结果（孩子看完一遍常常不想再等）。 */
-    playStage(x, win);
-    if (window.SFX) SFX.click();
-    if (live.timer) clearTimeout(live.timer);
-    var shown = false;
-    var myRound = live.round;   /* v101：记住这是第几场的动画，晚到的定时器不许污染下一场 */
-    var doReveal = function () {
-      if (shown) return;
-      if (live.round !== myRound) return;
-      shown = true;
-      if (live.timer) { clearTimeout(live.timer); live.timer = null; }
-      reveal(x, win, side, right, msgs);
-    };
-    var stageHost = $("olStage");
-    var stageBox = stageHost && stageHost.querySelector ? stageHost.querySelector(".ol-stage") : null;
-    // 内层也挂一次：测试桩不冒泡，真机上是双保险
-    if (stageBox) stageBox.addEventListener("click", doReveal);
-    if (stageHost) stageHost.addEventListener("click", doReveal);
-    live.timer = setTimeout(doReveal, animMs(x.ev.k));
-  }
-
-  /* ---------- 比赛动画 ----------
-   * 三个项目三种动法，全部用 CSS keyframes + 内联变量，不用 canvas：
-   *   拔河：两只面对面拉，绳结被一步步拽向赢的一方，最后整体平移定住
-   *   赛跑：两条跑道冲向终点旗，赢家先到；输家动画时长更长、停得更靠前
-   *   跳远：蹲一下 → 抛物线腾空 → 落地，落点位置就是"跳了多远"
-   * 时长都在 ANIM_MS 里，测试用 _animMs() 拿到同样的值。
-   */
-  var ANIM_MS = { tug: 2100, run: 2000, jump: 1900 };
-  var REDUCED_MS = 450;
-  function reduced() {
-    try { return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches; }
-    catch (e) { return false; }
-  }
-  function animMs(k) { return reduced() ? REDUCED_MS : (ANIM_MS[k] || 1800); }
-
-  /* 运动会场上两边都是孩子自己养的恐龙：形象与装扮也跟着他挑的走（v103） */
-  function lookOf(c) {
-    var d = c && S.getDino ? S.getDino(c.id) : null;
-    return {
-      stage: d && S.shownStage ? S.shownStage(d) : 2,
-      equip: (d && d.equip) || {}
-    };
-  }
-
-  function mountIn(hostId, c) {
-    var box = $(hostId);
-    if (!box || !window.Dino || !window.Dino.mount) return;
-    try {
-      var lk = lookOf(c);
-      window.Dino.mount(box, { spec: c.id, tier: c.tier, stage: lk.stage, equip: lk.equip, interactive: false, animate: false, portrait: true });
-    } catch (e) {}
-  }
-
-  /* 赢家跑满、输家按分数比例落后，但至少差一截，肉眼要看得出来 */
-  function reach(ev, a, b, weak) {
-    var sa = ev.score(a), sb = ev.score(b);
-    var big = Math.max(sa, sb) || 1;
-    var f = (weak === 0 ? sa : sb) / big;
-    return Math.round(56 + 26 * f);           // 56% ~ 82%
-  }
-
-  function stageHTML(x, win) {
-    var ev = x.ev;
-    var sa = ev.score(x.a.s), sb = ev.score(x.b.s);
-    var big = Math.max(sa, sb) || 1;
-    var toA = Math.round(56 + 26 * (sa / big));   // 落到 56%~82% 之间
-    var toB = Math.round(56 + 26 * (sb / big));
-    var cap = '<div class="ol-stage-cap">' + esc(ev.stageHint) + " · 点一下直接看结果</div>";
-    if (ev.k === "tug") {
-      return '<div class="ol-stage ol-stage-tug">' +
-          '<div class="ol-midline"></div>' +
-          '<div class="ol-tug-row">' +
-            '<div class="ol-tug-dino"><div id="olFigA"></div></div>' +
-            '<div class="ol-rope"><i class="ol-knot"></i></div>' +
-            '<div class="ol-tug-dino ol-flip"><div id="olFigB"></div></div>' +
-          "</div>" + cap + "</div>";
-    }
-    if (ev.k === "run") {
-      return '<div class="ol-stage ol-stage-run">' +
-          '<div class="ol-run-row"><b class="ol-tag">' + esc(x.a.name) + '</b>' +
-            '<div class="ol-run-track"><i class="ol-finish"></i>' +
-              '<div class="ol-runner" data-to="' + toA + '"><div id="olFigA"></div></div>' +
-            "</div></div>" +
-          '<div class="ol-run-row"><b class="ol-tag">' + esc(x.b.name) + '</b>' +
-            '<div class="ol-run-track"><i class="ol-finish"></i>' +
-              '<div class="ol-runner" data-to="' + toB + '"><div id="olFigB"></div></div>' +
-            "</div></div>" + cap + "</div>";
-    }
-    return '<div class="ol-stage ol-stage-jump">' +
-        '<div class="ol-run-row"><b class="ol-tag">' + esc(x.a.name) + '</b>' +
-          '<div class="ol-run-track ol-jump-track">' +
-            '<i class="ol-land" data-to="' + toA + '"></i>' +
-            '<div class="ol-runner ol-jumper" data-to="' + toA + '"><div id="olFigA"></div></div>' +
-          "</div></div>" +
-        '<div class="ol-run-row"><b class="ol-tag">' + esc(x.b.name) + '</b>' +
-          '<div class="ol-run-track ol-jump-track">' +
-            '<i class="ol-land" data-to="' + toB + '"></i>' +
-            '<div class="ol-runner ol-jumper" data-to="' + toB + '"><div id="olFigB"></div></div>' +
-          "</div></div>" + cap + "</div>";
-  }
-
-  /* 动画一律用 Web Animations（element.animate）驱动：
-   * CSS keyframes 里没法用 var() 算位置（Safari 会把那条关键帧丢掉，等于不动），
-   * 所以位置在主线程算好、直接喂给浏览器，兼容性反而更稳。
-   * 没有 animate（老浏览器 / 测试桩）或用户开了"减少动态"时，直接把终点摆上去。 */
-  function anim(el, frames, opts) {
-    if (!el) return false;
-    if (!el.animate) return false;
-    try { el.animate(frames, opts); return true; } catch (e) { return false; }
-  }
-
-  function playStage(x, win) {
-    var host = $("olStage");
-    if (!host) return;
-    host.innerHTML = stageHTML(x, win);
-    mountIn("olFigA", x.a);
-    mountIn("olFigB", x.b);
-    var ev = x.ev;
-    var dur = animMs(ev.k);
-    var calm = reduced();
-    var sa = ev.score(x.a.s), sb = ev.score(x.b.s);
-    var big = Math.max(sa, sb) || 1;
-    var tos = [reach(ev, x.a.s, x.b.s, 0), reach(ev, x.a.s, x.b.s, 1)];
-
-    if (ev.k === "tug") {
-      var row = host.querySelector(".ol-tug-row");
-      if (!row) return;
-      var dir = win.side === 0 ? -1 : 1;         // 绳子被拽向赢家那一侧
-      var steps = [0, 6, -4, 8, -3, 9, -2, 22];
-      if (calm || !anim(row, steps.map(function (v) {
-        return { transform: "translateX(" + (dir * v) + "px)" };
-      }), { duration: Math.max(200, dur - 150), easing: "ease-in-out", fill: "forwards" })) {
-        row.style.transform = "translateX(" + (dir * 22) + "px)";
-      }
-      return;
-    }
-
-    /* 终点位置按"跑道宽度 - 卡片宽度"算，不能让卡片冲出跑道被裁掉；
-     * 测试桩里量不到宽度（clientWidth 为 0）时改用百分比，只影响断言不影响真机。 */
-    var track = host.querySelector(".ol-run-track");
-    var trackW = track ? track.clientWidth : 0;
-    var CARD_W = 82, CLEAR = 8;
-    var maxTravel = trackW > CARD_W + CLEAR ? trackW - CARD_W - CLEAR : 0;
-    var dest = function (f) {
-      return maxTravel ? Math.round(maxTravel * (f / 0.82)) + "px" : Math.round(f * 100) + "%";
-    };
-    var frac = [tos[0] / 100, tos[1] / 100];
-
-    var runners = host.querySelectorAll(".ol-runner");
-    Array.prototype.forEach.call(runners, function (el, i) {
-      var f = frac[i] || 0.6;
-      var ratio = (i === 0 ? sa : sb) / big;
-      var end = dest(f);
-      if (ev.k === "jump") {
-        // 蹲一下 → 抛物线腾空 → 落地，落点就是"跳了多远"
-        var mid = dest(f * 0.55);
-        if (calm || !anim(el, [
-          { left: "0%", transform: "translateY(0) scaleY(1)", offset: 0 },
-          { left: "0%", transform: "translateY(4px) scaleY(.9)", offset: 0.14 },
-          { left: mid, transform: "translateY(-34px) scaleY(1.03)", offset: 0.55 },
-          { left: end, transform: "translateY(0) scaleY(.94)", offset: 0.92 },
-          { left: end, transform: "translateY(0) scaleY(1)", offset: 1 }
-        ], { duration: Math.max(260, dur - 500), easing: "ease-in-out", fill: "forwards" })) {
-          el.style.left = end;
-        }
-        var land = host.querySelectorAll(".ol-land")[i];
-        if (land) {
-          land.style.left = maxTravel ? Math.round(maxTravel * (f / 0.82)) + 40 + "px" : (Math.round(f * 100) + "%");
-          if (!calm) anim(land, [{ opacity: 0 }, { opacity: 0.9 }], { duration: 240, delay: Math.max(200, dur - 700), fill: "forwards" });
-          else land.style.opacity = "0.9";
-        }
-      } else {
-        // 赛跑：输的一方用的时间更长（跑得慢），也更早停
-        var t = Math.max(260, dur - 700) * Math.min(1.5, Math.pow(1 / Math.max(0.35, ratio), 0.5));
-        if (calm || !anim(el, [{ left: "0%" }, { left: end }], { duration: t, easing: "cubic-bezier(.22,.75,.3,1)", fill: "forwards" })) {
-          el.style.left = end;
-        }
-      }
-    });
-  }
-
-  function reveal(x, win, side, right, msgs) {
-    var ev = x.ev;
-    var wSide = win.side === 0 ? x.a : x.b;
-    var lSide = win.side === 0 ? x.b : x.a;
-    var longerOne = x.a.s.len >= x.b.s.len ? x.a : x.b;
-    var shorterOne = x.a.s.len >= x.b.s.len ? x.b : x.a;
-    var note = "";
-    if (longerOne !== wSide && longerOne.s.len > shorterOne.s.len * 1.1) {
-      note = "注意：" + longerOne.name + " 的身体更长，但在这一项里它并不占优势。";
-    }
-    var host = $("olResult");
-    if (host) {
-      host.innerHTML =
-        '<div class="card ol-result ' + (right ? "ol-right" : "ol-wrong") + '">' +
-          '<div class="ol-win-title">' + (right ? "🎉 猜对了！" : "💡 这次没猜中") + "</div>" +
-          '<div class="ol-win-sub">' + esc(wSide.name) + " 赢了「" + esc(ev.name) + "」</div>" +
-          '<div class="ol-why"><b>为什么：</b>' + esc(ev.why(wSide, lSide)) + "</div>" +
-          (note ? '<div class="ol-note">' + esc(note) + "</div>" : "") +
-          (right ? "" : '<div class="ol-note">猜错不加分也不扣分，下一场再试试。</div>') +
-          (msgs && msgs.length ? '<div class="ol-award">' + msgs.map(esc).join("<br>") + "</div>" : "") +
-          '<button class="btn green" id="olNext">下一场 ▶</button>' +
-        "</div>";
-      var nb = $("olNext");
-      if (nb) nb.addEventListener("click", function () {
-        var o2 = rec();
-        o2.round = (o2.round || 0) + 1;
-        save();
-        if (window.SFX) SFX.click();
-        render();
-      });
-    }
-    if (window.SFX) { if (right) SFX.win(); else SFX.click(); }
-    if (right && msgs && msgs.length && App) App.toast(msgs.join(" "));
   }
 
   var API = {
-    render: render, setApp: setApp, EVENTS: EVENTS,
-    /* 测试出口 */
-    _events: EVENTS,
-    _eventOf: eventOf,
-    _pairFor: pairFor,
-    _sides: sides,
-    _winnerOf: winnerOf,
-    _stats: STATS,
-    _guess: guess,
-    _animMs: animMs,
-    _stageHTML: stageHTML,
-    _live: live,
-    _rec: rec,
-    _fmtMass: fmtMass,
-    _fmtLen: fmtLen
+    RULES: RULES, SAFETY_CARD: SAFETY_CARD,
+    STATIONS: STATIONS, STATION_IDS: STATION_IDS, getStation: getStation,
+    validateMeasure: validateMeasure, summarize: summarize,
+    computeBadges: computeBadges, makeQuiz: makeQuiz
+  };
+  if (typeof window !== "undefined") window.OlympicData = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+})(typeof window !== "undefined" ? window : this);
+
+;
+/* ===== 恐龙运动营（v166：运动与身体训练营）=====
+ * 不是看恐龙比赛，是孩子真实活动 2–3 分钟：
+ *   先猜 → 动一动（真实计时） → 量一量（自己数，家长可陪数） → 看发现（科学卡 + 小测验） → 只和上次的自己比。
+ * 不装摄像头/麦克风/传感器，不排名、不打卡、不发星；每站首通 1 枚身体徽章 + 2 XP。
+ * 纯数据/科学内容在 window.OlympicData（js/olympic-data.js），这里只做界面、计时、记录与流程。
+ * 说明：本玩法不绘制恐龙立绘，不使用 Dino.mount / shownStage（恐龙只当陪练图标与文字鼓励）。
+ */
+(function (root) {
+  "use strict";
+  var S = (typeof window !== "undefined" && window.Store) ? window.Store : {};
+  var App = null;
+  function setApp(a) { App = a; }
+  function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function int(v, d) { var n = Math.round(Number(v)); return isFinite(n) ? n : (d == null ? 0 : d); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
+  function save() { try { if (S && S.save) S.save(); } catch (e) {} }
+  function sfx(name) { try { if (typeof window !== "undefined" && window.SFX && window.SFX[name]) window.SFX[name](); } catch (e) {} }
+  function Data() { return (typeof window !== "undefined" && window.OlympicData) || (root && root.OlympicData) || null; }
+  function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d == null ? 0 : d); }
+
+  var STEPS = ["① 先猜", "② 动一动", "③ 量一量", "④ 看发现"];
+  var SAFETY_FALLBACK = "先活动关节；不舒服马上停下来告诉大人；可以扶墙、坐姿或原地踏步替代；不排名、不打卡；今天只看看也可以。";
+
+  /* ---------- 数据适配 ---------- */
+  function stations() {
+    var D = Data(); if (!D) return [];
+    var out = [], seen = {};
+    function push(st) { if (st && typeof st === "object" && st.id != null && !seen[String(st.id)]) { seen[String(st.id)] = 1; out.push(st); } }
+    if (Array.isArray(D.STATION_IDS)) D.STATION_IDS.forEach(function (id) { var st = (typeof D.getStation === "function") ? D.getStation(id) : null; push(st); });
+    if (!out.length && Array.isArray(D.STATIONS)) D.STATIONS.forEach(push);
+    return out;
+  }
+  function stationById(id) {
+    var D = Data(); if (!D || id == null) return null;
+    if (typeof D.getStation === "function") { try { var st = D.getStation(id); if (st) return st; } catch (e) {} }
+    var list = stations();
+    for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(id)) return list[i];
+    return null;
+  }
+  function phasesOf(st) { return (st && Array.isArray(st.phases)) ? st.phases : []; }
+  function phaseMeasures(phase) {
+    if (!phase || !phase.measure) return [];
+    var m = phase.measure;
+    if (Array.isArray(m)) return m.filter(function (x) { return x && typeof x === "object" && x.key; });
+    if (typeof m === "object" && m.key) return [m];
+    if (typeof m === "string") return [{ key: m, label: phase.name || m, unit: phase.unit || "", min: phase.min != null ? phase.min : 0, max: phase.max != null ? phase.max : 99, desc: phase.desc || "" }];
+    return [];
+  }
+  function allMeasureDefs(st) {
+    var out = [];
+    phasesOf(st).forEach(function (p) { phaseMeasures(p).forEach(function (d) { out.push(d); }); });
+    return out;
+  }
+  function allMeasureKeys(st) { return allMeasureDefs(st).map(function (d) { return d.key; }); }
+  function measureDef(st, key) {
+    var a = allMeasureDefs(st);
+    for (var i = 0; i < a.length; i++) if (a[i].key === key) return a[i];
+    return null;
+  }
+  function timedSecOfPhase(p) { var s = Number(p && p.sec); return (isFinite(s) && s > 0) ? Math.round(s) : 0; }
+  function countSecOfMeasure(d) {
+    if (!d) return 0;
+    if (d.countSec === undefined || d.countSec === null) {
+      /* 数据层未带 countSec 时的兜底：脉搏数 10 秒、呼吸数 15 秒（后端 v166b 已显式给出 countSec） */
+      if (d.key === "pulse1" || d.key === "pulse2") return 10;
+      if (d.key === "breath") return 15;
+      return 0;
+    }
+    var n = Number(d.countSec);
+    return (isFinite(n) && n > 0) ? Math.round(n) : 0;
+  }
+  function countSecOfPhase(p) {
+    var mx = 0;
+    phaseMeasures(p).forEach(function (d) { var n = countSecOfMeasure(d); if (n > mx) mx = n; });
+    return mx;
+  }
+  function stationTimedSec(st) { var n = 0; phasesOf(st).forEach(function (p) { n += timedSecOfPhase(p); }); return n; }
+  function validateMeasure(st, key, value) {
+    var D = Data();
+    if (D && typeof D.validateMeasure === "function") {
+      try { var r = D.validateMeasure(st, key, value); if (r && typeof r === "object") return { ok: !!r.ok, value: r.ok ? Number(r.value) : null, reason: r.reason || "" }; } catch (e) {}
+    }
+    var def = measureDef(st, key);
+    if (!def) return { ok: false, value: null, reason: "bad_key" };
+    if (value === null || value === undefined) return { ok: false, value: null, reason: "empty" };
+    if (typeof value === "string") { if (value.trim() === "") return { ok: false, value: null, reason: "empty" }; if (!/^[+-]?\d+$/.test(value.trim())) return { ok: false, value: null, reason: "not_integer" }; value = Number(value.trim()); }
+    if (typeof value !== "number" || !isFinite(value) || Math.floor(value) !== value) return { ok: false, value: null, reason: "not_integer" };
+    if (value < def.min) return { ok: false, value: null, reason: "too_low" };
+    if (value > def.max) return { ok: false, value: null, reason: "too_high" };
+    return { ok: true, value: value, reason: "" };
+  }
+  function measureReasonText(reason, def) {
+    if (reason === "empty") return "先填一个你数到的数吧～";
+    if (reason === "not_integer") return "填整数就好，不用小数～";
+    if (reason === "too_low" || reason === "too_high") return "这个数好像超出范围了，再数一次看看～" + (def ? ("（" + def.min + "–" + def.max + (def.unit || "") + "）") : "");
+    if (reason === "bad_key") return "这个测量项目有点问题，重进这一站试试";
+    return "这个数还不能用，再检查一下～";
+  }
+  function predictOf(st) {
+    var p = (st && st.predict) || {};
+    var opts = [];
+    if (Array.isArray(p)) opts = p;
+    else if (Array.isArray(p.opts)) opts = p.opts;
+    else if (Array.isArray(p.options)) opts = p.options;
+    opts = opts.map(function (o) { return (typeof o === "string") ? { text: o, ok: false } : { text: String(o && o.text != null ? o.text : ""), ok: !!(o && o.ok === true), min: o && o.min, max: o && o.max }; });
+    var scored = (p.scored !== false) && opts.some(function (o) { return o.ok === true; });
+    return { prompt: p.prompt || p.question || p.q || "", opts: opts, explain: p.explain || p.explanation || "", scored: scored, hasCorrect: scored };
+  }
+  function quizOf(st, inputs) {
+    var D = Data(), q = null;
+    if (D && typeof D.makeQuiz === "function") {
+      try { q = (inputs && typeof inputs === "object") ? D.makeQuiz(st, inputs) : D.makeQuiz(st); } catch (e) { q = null; }
+      if (!q && inputs && typeof inputs === "object") { try { q = D.makeQuiz(st); } catch (e2) { q = null; } }
+    }
+    if (!q && st && st.science && st.science.quiz) q = st.science.quiz;
+    if (!q) return null;
+    var opts = Array.isArray(q.opts) ? q.opts : (Array.isArray(q.options) ? q.options : []);
+    opts = opts.map(function (o) { return { text: String(o && o.text != null ? o.text : o), ok: !!(o && o.ok === true) }; });
+    return { prompt: q.prompt || q.question || "", opts: opts, explain: q.explain || q.explanation || "" };
+  }
+  function summarizeStation(st, inputs) {
+    var D = Data();
+    if (D && typeof D.summarize === "function") { try { var r = D.summarize(st, inputs); if (r && typeof r === "object") return { lines: Array.isArray(r.lines) ? r.lines.map(String) : [], metrics: r.metrics || {}, ok: !!r.ok }; } catch (e) {} }
+    return { lines: [], metrics: {}, ok: false };
+  }
+  function computeBadge(st, meta) {
+    var D = Data();
+    if (D && typeof D.computeBadges === "function") {
+      try {
+        var r = D.computeBadges(st, meta);
+        if (r && typeof r === "object") {
+          var arr = Array.isArray(r.badges) ? r.badges : [];
+          var b = arr[0] || null;
+          if (b && typeof b === "object") b = { id: b.id || (st.badge && st.badge.id), name: b.name || (st.badge && st.badge.name), icon: b.icon || (st.badge && st.badge.icon) };
+          else b = st.badge || null;
+          var count = clamp(int(r.count != null ? r.count : (b ? 1 : 0), 0), 0, 1);
+          return { count: count, badge: count ? b : null, xp: Math.max(0, int(r.xp != null ? r.xp : (st.xp != null ? st.xp : 2), 2)) };
+        }
+      } catch (e) {}
+    }
+    if (meta && (meta.lookOnly || !meta.done)) return { count: 0, badge: null, xp: 0 };
+    return { count: 1, badge: st.badge || { id: "badge_" + st.id, name: st.name + "徽章", icon: st.icon || "🏅" }, xp: Math.max(0, int(st.xp != null ? st.xp : 2, 2)) };
+  }
+  function safetyRules() {
+    var D = Data();
+    var rules = D && Array.isArray(D.RULES) ? D.RULES.filter(function (r) { return r && typeof r === "object"; }) : [];
+    return rules;
+  }
+
+  /* ---------- 存档 state.olympic v2（旧字段完整进 legacy） ---------- */
+  function freshRec() { return { v: 2, records: {}, stats: { badges: 0, science: { n: 0, ok: 0 }, sessions: 0, moveSec: 0 }, legacy: null }; }
+  function doneCount(r) {
+    var n = 0, list = stations();
+    list.forEach(function (st) { var p = r && r.records && r.records[st.id]; if (p && p.done) n++; });
+    return n;
+  }
+  function rec() {
+    var s = S.state || (S.state = {});
+    var old = s.olympic;
+    if (!old || typeof old !== "object") { s.olympic = freshRec(); return s.olympic; }
+    if (old.v !== 2 || !old.records || typeof old.records !== "object" || !old.stats || typeof old.stats !== "object") {
+      var legacy = {};
+      Object.keys(old).forEach(function (k) { if (["v", "records", "stats", "legacy"].indexOf(k) === -1) legacy[k] = old[k]; });
+      if (old.legacy && typeof old.legacy === "object") legacy._old = old.legacy;
+      var nw = freshRec(); nw.legacy = legacy; s.olympic = nw; return nw;
+    }
+    var r = old;
+    if (!r.records || typeof r.records !== "object") r.records = {};
+    Object.keys(r.records).forEach(function (id) {
+      var p = r.records[id];
+      if (!p || typeof p !== "object") { delete r.records[id]; return; }
+      p.done = !!p.done; p.clears = Math.max(0, int(p.clears, 0)); p.bestBadges = clamp(int(p.bestBadges, 0), 0, 1);
+      if (p.last && typeof p.last !== "object") p.last = null;
+      if (p.best && typeof p.best !== "object") p.best = null;
+    });
+    if (!r.stats || typeof r.stats !== "object") r.stats = { badges: 0, science: { n: 0, ok: 0 }, sessions: 0, moveSec: 0 };
+    if (!r.stats.science || typeof r.stats.science !== "object") r.stats.science = { n: 0, ok: 0 };
+    r.stats.science.n = Math.max(0, int(r.stats.science.n, 0));
+    r.stats.science.ok = clamp(int(r.stats.science.ok, 0), 0, r.stats.science.n);
+    r.stats.sessions = Math.max(0, int(r.stats.sessions, 0));
+    r.stats.moveSec = Math.max(0, int(r.stats.moveSec, 0));
+    r.stats.badges = doneCount(r);
+    if (r.legacy === undefined) r.legacy = null;
+    return r;
+  }
+
+  /* ---------- 运行态 ---------- */
+  var page = "list";
+  var active = null, run = null;
+  var timerId = null, timerEnd = 0, timerRemainMs = 0, timerRunning = false, timerToken = 0;
+  var countTimerId = null, countEnd = 0, countKey = null, countTotalMs = 0, countRunning = false, countToken = 0;
+  var uiToken = 0, uiRoot = null;
+
+  function newRun(st) {
+    return {
+      stationId: st.id, lookOnly: false,
+      predictFirst: null, predictFirstOk: null, predictSelected: null, predictSolved: false, predictMsg: "", predPicked: [],
+      phaseIdx: 0, phaseMsg: "", phaseStarted: false, phaseTimerIdx: -1, remainMs: 0,
+      values: {}, measureErrors: null, counts: {}, confirms: {},
+      quiz: null, quizFirst: null, quizFirstOk: null, quizPicked: [], quizSolved: false, quizMsg: "", quizRecorded: false,
+      summary: null, finished: false, firstClear: false, badge: null, xpAwarded: 0, record: null, previous: null
+    };
+  }
+  function phasesList() { return active ? phasesOf(active) : []; }
+  function currentPhase() { if (!run || !active) return null; var ps = phasesList(); return ps[run.phaseIdx] || null; }
+  function mergedInputs() {
+    if (!run) return {};
+    var inp = {};
+    Object.keys(run.values || {}).forEach(function (k) { inp[k] = run.values[k]; });
+    if (active && active.id === "pace" && run.predictSelected != null) inp.estimateIndex = run.predictSelected;
+    return inp;
+  }
+  function stopTimer() {
+    if (timerId) { try { clearInterval(timerId); } catch (e) {} timerId = null; }
+    timerRunning = false; timerToken++;
+    if (run) run.running = false;
+  }
+  function timerTick(token) {
+    if (token !== timerToken) return;
+    if (!run || page !== "phases" || !timerRunning) return;
+    if (!$("olRoot")) { stopTimer(); return; }
+    var rem = Math.max(0, timerEnd - Date.now());
+    timerRemainMs = rem; run.remainMs = rem;
+    updateTimerDom();
+    if (rem <= 0) { stopTimer(); completeTimedPhase(); }
+  }
+  function updateTimerDom() {
+    if (page !== "phases" || !run) return;
+    var p = currentPhase();
+    if (!p || p.measure) return;
+    var total = Math.max(1, timedSecOfPhase(p) * 1000);
+    var rem = timerRunning ? Math.max(0, timerEnd - Date.now()) : (run.phaseStarted && run.remainMs > 0 ? run.remainMs : total);
+    if (!run.phaseStarted) rem = total;
+    var sec = Math.max(0, Math.ceil(rem / 1000));
+    var txt = $("olTimerText"); if (txt) txt.textContent = sec + " 秒";
+    var ring = $("olTimerRing");
+    if (ring && ring.style) {
+      var pct = clamp(rem / total * 100, 0, 100);
+      ring.style.background = "conic-gradient(#2e9e60 " + pct.toFixed(1) + "%, #e8dfca 0)";
+      if (ring.classList && ring.classList.toggle) ring.classList.toggle("is-running", !!timerRunning);
+    }
+    var btn = $("olTimerBtn");
+    if (btn) btn.textContent = timerRunning ? "⏸ 暂停" : (run.phaseStarted ? "▶ 继续" : "▶ 开始");
+  }
+  function startTimerForCurrent() {
+    if (!run || !active || page !== "phases") return false;
+    var p = currentPhase(); if (!p || p.measure) { stopTimer(); return false; }
+    var sec = timedSecOfPhase(p);
+    if (sec <= 0) { stopTimer(); return false; }
+    stopTimer();
+    if (!(run.phaseStarted && run.phaseTimerIdx === run.phaseIdx && run.remainMs > 0)) {
+      run.phaseStarted = true; run.phaseTimerIdx = run.phaseIdx; run.remainMs = sec * 1000;
+    }
+    timerRemainMs = run.remainMs;
+    timerEnd = Date.now() + timerRemainMs;
+    timerRunning = true; run.running = true;
+    var tok = ++timerToken;
+    if (timerId) { try { clearInterval(timerId); } catch (e) {} }
+    timerId = setInterval(function () { timerTick(tok); }, 200);
+    updateTimerDom();
+    return true;
+  }
+  function pauseTimer() {
+    if (!timerRunning || !run) return false;
+    timerRemainMs = Math.max(0, timerEnd - Date.now());
+    run.remainMs = timerRemainMs;
+    stopTimer();
+    updateTimerDom();
+    return true;
+  }
+  function resumeTimer() {
+    if (!run || page !== "phases" || timerRunning) return false;
+    var p = currentPhase(); if (!p || p.measure) return false;
+    if (!run.phaseStarted) return startTimerForCurrent();
+    if (!(run.remainMs > 0)) return startTimerForCurrent();
+    timerEnd = Date.now() + run.remainMs;
+    timerRunning = true; run.running = true;
+    var tok = ++timerToken;
+    timerId = setInterval(function () { timerTick(tok); }, 200);
+    updateTimerDom();
+    return true;
+  }
+  function advanceAfterPhase() {
+    stopTimer();
+    if (!run || !active) return;
+    run.phaseStarted = false; run.phaseTimerIdx = -1; run.remainMs = 0;
+    var ps = phasesList();
+    if (run.phaseIdx >= ps.length) { enterScience(); return; }
+    render();
+    var np = currentPhase();
+    if (np && !np.measure) startTimerForCurrent();
+  }
+  function completeTimedPhase() {
+    if (!run || !active || page !== "phases") return false;
+    var p = currentPhase(); if (!p || p.measure) return false;
+    run.phaseIdx++;
+    advanceAfterPhase();
+    return true;
+  }
+  /* ---------- 数数计时（量一量前先数 N 秒；独立于动作计时） ---------- */
+  function countStateOf(key) {
+    if (!run || !key) return "idle";
+    var c = run.counts && run.counts[key];
+    return (c && c.state) ? c.state : "idle";
+  }
+  function setCountState(key, state, remainMs) {
+    if (!run || !key) return;
+    if (!run.counts) run.counts = {};
+    run.counts[key] = { state: state, remainMs: remainMs || 0 };
+  }
+  function stopCountTimer(resetRunningState) {
+    if (countTimerId) { try { clearInterval(countTimerId); } catch (e) {} countTimerId = null; }
+    if (countRunning && resetRunningState && run && countKey && countStateOf(countKey) === "running") setCountState(countKey, "idle", 0);
+    countRunning = false; countKey = null; countToken++; countEnd = 0; countTotalMs = 0;
+  }
+  function findCountDef(p, key) {
+    if (!p || !p.measure) return null;
+    var defs = phaseMeasures(p);
+    for (var i = 0; i < defs.length; i++) {
+      if (countSecOfMeasure(defs[i]) > 0 && (key == null || defs[i].key === key)) return defs[i];
+    }
+    return null;
+  }
+  function measureLocked(p) {
+    if (!p || !p.measure) return false;
+    var defs = phaseMeasures(p);
+    for (var i = 0; i < defs.length; i++) {
+      if (countSecOfMeasure(defs[i]) > 0 && countStateOf(defs[i].key) !== "done") return true;
+    }
+    return false;
+  }
+  function syncMeasureNext() {
+    var p = currentPhase();
+    if (!p || !p.measure) return;
+    var nb = $("olMeasureNext");
+    if (nb) nb.disabled = measureLocked(p);
+  }
+  function updateCountDom() {
+    if (page !== "phases" || !run) return;
+    var p = currentPhase(); if (!p || !p.measure) return;
+    phaseMeasures(p).forEach(function (d) {
+      var totalSec = countSecOfMeasure(d); if (totalSec <= 0) return;
+      var total = totalSec * 1000, key = d.key, stt = countStateOf(key);
+      var box = $("olCountBox_" + key), ring = $("olCountRing_" + key), txt = $("olCountText_" + key);
+      var btn = $("olCountStart_" + key), reset = $("olCountReset_" + key), hint = $("olCountHint_" + key);
+      var rem = total;
+      if (stt === "running") rem = (countRunning && countKey === key) ? Math.max(0, countEnd - Date.now()) : Math.max(0, (run.counts && run.counts[key] && run.counts[key].remainMs) || total);
+      else if (stt === "done") rem = 0;
+      var sec = Math.max(0, Math.ceil(rem / 1000));
+      if (txt) txt.textContent = sec + " 秒";
+      if (ring && ring.style) {
+        var pct = clamp(rem / total * 100, 0, 100);
+        ring.style.background = "conic-gradient(#2e9e60 " + pct.toFixed(1) + "%, #e8dfca 0)";
+        if (ring.classList && ring.classList.toggle) {
+          ring.classList.toggle("is-running", stt === "running");
+          ring.classList.toggle("is-done", stt === "done");
+        }
+      }
+      if (box) {
+        if (box.setAttribute) box.setAttribute("data-count-state", stt);
+        if (box.classList && box.classList.toggle) {
+          box.classList.toggle("is-running", stt === "running");
+          box.classList.toggle("is-done", stt === "done");
+        }
+      }
+      if (btn) {
+        btn.disabled = (stt === "running" || stt === "done");
+        btn.textContent = stt === "running" ? ("⏳ 数数中… " + sec + " 秒") : (stt === "done" ? "✅ 数完啦" : ("⏱ 开始数 " + totalSec + " 秒"));
+      }
+      if (reset) reset.disabled = (stt === "idle");
+      if (hint) hint.textContent = stt === "running" ? ("认真数 " + totalSec + " 秒，到点会自动停；先别填数。") : (stt === "done" ? "数完啦！把刚刚数到的数填在上面，再点下一步。" : ("点「⏱ 开始数 " + totalSec + " 秒」，数完再填上面的数～"));
+      var locked = stt !== "done";
+      var inp = $("olIn_" + key);
+      if (inp) inp.disabled = locked;
+      var field = box && box.parentNode ? box.parentNode : null;
+      if (field) {
+        if (field.classList && field.classList.toggle) {
+          field.classList.toggle("is-locked", locked);
+          field.classList.toggle("is-counted", stt === "done");
+        }
+        if (field.querySelectorAll) Array.prototype.forEach.call(field.querySelectorAll(".oly-step-btn"), function (b) { b.disabled = locked; });
+      }
+    });
+    syncMeasureState();
+  }
+  function countTick(token) {
+    if (token !== countToken) return;
+    if (!run || page !== "phases" || !countRunning) return;
+    if (!$("olRoot")) { stopCountTimer(false); return; }
+    var p = currentPhase();
+    if (!p || !p.measure || !findCountDef(p, countKey)) { stopCountTimer(false); return; }
+    var rem = Math.max(0, countEnd - Date.now());
+    if (countKey && run.counts && run.counts[countKey]) run.counts[countKey].remainMs = rem;
+    updateCountDom();
+    if (rem <= 0) {
+      var key = countKey;
+      stopCountTimer(false);
+      if (key) setCountState(key, "done", 0);
+      run.phaseMsg = "";
+      updateCountDom();
+    }
+  }
+  function startCount(key) {
+    if (!run || !active || page !== "phases" || run.lookOnly) return false;
+    var p = currentPhase(); if (!p || !p.measure) return false;
+    var d = findCountDef(p, key); if (!d) return false;
+    key = d.key;
+    var cur = countStateOf(key);
+    if (cur === "running" || cur === "done") return true;
+    stopCountTimer(false);
+    var sec = countSecOfMeasure(d);
+    countKey = key; countTotalMs = sec * 1000; countEnd = Date.now() + countTotalMs; countRunning = true;
+    setCountState(key, "running", countTotalMs);
+    var tok = ++countToken;
+    if (countTimerId) { try { clearInterval(countTimerId); } catch (e) {} }
+    countTimerId = setInterval(function () { countTick(tok); }, 200);
+    updateCountDom();
+    return true;
+  }
+  function resetCount(key) {
+    if (!run || !active || page !== "phases") return false;
+    var p = currentPhase(); if (!p || !p.measure) return false;
+    var d = findCountDef(p, key); if (!d) return false;
+    if (countRunning && countKey === d.key) stopCountTimer(false);
+    if (run.counts) delete run.counts[d.key];
+    delete run.values[d.key];
+    if (run.confirms) delete run.confirms[d.key];
+    run.phaseMsg = ""; run.measureErrors = null;
+    render();
+    return true;
+  }
+  function finishCount(key) {
+    if (!run || page !== "phases" || !active) return false;
+    var p = currentPhase(); if (!p || !p.measure) return false;
+    var defs = phaseMeasures(p), any = false;
+    defs.forEach(function (d) {
+      if (countSecOfMeasure(d) > 0 && (key == null || d.key === key) && countStateOf(d.key) !== "done") {
+        if (countRunning && countKey === d.key) stopCountTimer(false);
+        setCountState(d.key, "done", 0);
+        any = true;
+      }
+    });
+    if (!any) return false;
+    updateCountDom();
+    return true;
+  }
+  function countInfoView() {
+    var p = currentPhase(), keys = {}, key = null, totalSec = 0;
+    if (run && run.counts) Object.keys(run.counts).forEach(function (k) { keys[k] = (run.counts[k] && run.counts[k].state) || "idle"; });
+    if (p && p.measure) {
+      phaseMeasures(p).forEach(function (d) {
+        var cs = countSecOfMeasure(d);
+        if (cs > 0) { if (!keys[d.key]) keys[d.key] = "idle"; if (key == null) { key = d.key; totalSec = cs; } }
+      });
+    }
+    if (countRunning && countKey) { key = countKey; totalSec = Math.max(1, Math.round(countTotalMs / 1000)); }
+    else if (key && keys[key] === "running" && run && run.counts && run.counts[key]) totalSec = Math.max(1, Math.round((run.counts[key].remainMs || 0) / 1000));
+    var rem = 0;
+    if (countRunning) rem = Math.max(0, countEnd - Date.now());
+    else if (key && keys[key] === "running" && run && run.counts && run.counts[key]) rem = Math.max(0, run.counts[key].remainMs || 0);
+    return { key: key, running: !!countRunning, remainingMs: rem, totalSec: totalSec, states: keys };
+  }
+  function skipPhase() {
+    if (!run || !active || page !== "phases") return false;
+    var p = currentPhase(); if (!p) return false;
+    if (p.measure) {
+      var defs = phaseMeasures(p);
+      var pendingCount = defs.some(function (d) { return countSecOfMeasure(d) > 0 && countStateOf(d.key) !== "done"; });
+      if (pendingCount) return finishCount(null) ? stateView() : false;
+      var okAll = defs.every(function (d) { return run.values[d.key] != null; });
+      if (!okAll) return false;
+      run.phaseIdx++; advanceAfterPhase(); return true;
+    }
+    stopTimer(); run.phaseIdx++; advanceAfterPhase(); return true;
+  }
+  /* v166b：量值不再预填最小值，默认留空由孩子真实填写；保留空函数名兼容旧调用 */
+  function ensureMeasureDefaults(p) { /* intentionally empty: no prefill */ }
+  function commitMeasurePhase() {
+    if (!run || !active || page !== "phases") return false;
+    var p = currentPhase(); if (!p || !p.measure) return false;
+    var lockedDef = null;
+    phaseMeasures(p).forEach(function (d) { if (countSecOfMeasure(d) > 0 && countStateOf(d.key) !== "done") lockedDef = d; });
+    if (lockedDef) {
+      run.phaseMsg = "先点「⏱ 开始数 " + countSecOfMeasure(lockedDef) + " 秒」，数完再填～";
+      var lmsg = $("olPhaseMsg"); if (lmsg) { lmsg.textContent = run.phaseMsg; lmsg.className = "oly-fb bad"; }
+      var lcard = $("olPhaseCard");
+      if (lcard && lcard.querySelectorAll) Array.prototype.forEach.call(lcard.querySelectorAll(".oly-measure-field"), function (f) {
+        if (f.classList && f.classList.add) f.classList.add("has-error");
+      });
+      return false;
+    }
+    var defs = phaseMeasures(p), vals = {}, errs = [];
+    defs.forEach(function (d) {
+      var raw = defCurrentRaw(d);
+      var r = validateMeasure(active, d.key, raw);
+      if (!r.ok) errs.push({ key: d.key, label: d.label || d.key, reason: r.reason, text: measureReasonText(r.reason, d) });
+      else vals[d.key] = r.value;
+    });
+    if (errs.length) {
+      run.phaseMsg = errs[0].text;
+      var msgEl = $("olPhaseMsg"); if (msgEl) { msgEl.textContent = run.phaseMsg; msgEl.className = "oly-fb bad"; }
+      var card = $("olPhaseCard");
+      if (card && card.querySelectorAll) Array.prototype.forEach.call(card.querySelectorAll(".oly-measure-field"), function (f) {
+        var k = f.getAttribute && f.getAttribute("data-mkey");
+        if (f.classList && f.classList.toggle) f.classList.toggle("has-error", errs.some(function (e) { return e.key === k; }));
+      });
+      if (typeof run.phaseMsg === "string" && App && App.toast) { /* keep inline, no noisy toast */ }
+      return false;
+    }
+    var unconf = defs.filter(function (d) { return !(run.confirms && run.confirms[d.key]); });
+    if (unconf.length) {
+      run.phaseMsg = "先点一下「✅ 这是我自己数/和家人一起数的」再下一步～";
+      var cmsg = $("olPhaseMsg"); if (cmsg) { cmsg.textContent = run.phaseMsg; cmsg.className = "oly-fb bad"; }
+      syncMeasureState();
+      return false;
+    }
+    Object.keys(vals).forEach(function (k) { run.values[k] = vals[k]; });
+    run.phaseMsg = "";
+    run.phaseIdx++;
+    advanceAfterPhase();
+    return true;
+  }
+  function measureHook(values, maybeValue) {
+    if (!run || !active) return false;
+    if (typeof values === "string") { var o = {}; o[values] = maybeValue; values = o; }
+    if (!values || typeof values !== "object") return false;
+    var errs = [];
+    var keys = Object.keys(values);
+    keys.forEach(function (k) {
+      var r = validateMeasure(active, k, values[k]);
+      if (!r.ok) errs.push({ key: k, reason: r.reason, text: measureReasonText(r.reason, measureDef(active, k)) });
+      else {
+        run.values[k] = r.value;
+        if (!run.confirms) run.confirms = {};
+        run.confirms[k] = true; /* 调试注入视为已确认 */
+        var el = $("olIn_" + k);
+        if (el && (el.value === undefined || el.value === null || String(el.value) === "")) el.value = String(r.value);
+      }
+    });
+    if (errs.length) {
+      run.phaseMsg = errs[0].text; run.measureErrors = errs;
+      if (page === "phases") render();
+      var sv = stateView(); sv.ok = false; sv.errors = errs; return sv;
+    }
+    run.measureErrors = null; run.phaseMsg = "";
+    if (run.lookOnly) return stateView();
+    var allKeys = allMeasureKeys(active);
+    var allHave = allKeys.length > 0 && allKeys.every(function (k) { return run.values[k] != null; });
+    if (allHave) {
+      stopTimer(); run.phaseIdx = phasesList().length; run.phaseStarted = false; run.remainMs = 0;
+      if (page !== "science") enterScience(); else render();
+      return stateView();
+    }
+    var p = currentPhase();
+    if (page === "phases" && p && p.measure) {
+      var defs = phaseMeasures(p);
+      if (defs.every(function (d) { return run.values[d.key] != null; })) { stopTimer(); run.phaseIdx++; advanceAfterPhase(); }
+    }
+    return stateView();
+  }
+
+  /* ---------- 页面流程 ---------- */
+  function stopAll() { stopTimer(); stopCountTimer(true); }
+  function backToList() {
+    stopTimer(); stopCountTimer(true);
+    page = "list"; active = null; run = null; timerRemainMs = 0; timerEnd = 0;
+    uiToken++; render();
+  }
+  function startStation(id, lookOnly) {
+    var st = stationById(id); if (!st) return false;
+    stopTimer(); stopCountTimer(true); active = st; run = newRun(st); timerRemainMs = 0; timerEnd = 0;
+    if (lookOnly) {
+      run.lookOnly = true; run.quiz = quizOf(st); page = "science";
+    } else {
+      page = "predict";
+    }
+    render();
+    return true;
+  }
+  function predict(optIdx) {
+    if (!run || !active || page !== "predict") return false;
+    var p = predictOf(active);
+    var idx = int(optIdx, -1);
+    if (idx < 0 || idx >= p.opts.length) return false;
+    var o = p.opts[idx];
+    /* v166c：先猜只记录、不判对错、不剧透、不是门禁；选择任一选项即可开始动一动（开始前可改选，首答保留在 predictFirst） */
+    if (run.predictFirst === null) { run.predictFirst = idx; run.predictFirstOk = p.scored ? !!o.ok : null; }
+    run.predictSelected = idx;
+    run.predictSolved = true;
+    run.predictMsg = "记住你的" + (p.scored ? "猜测" : "估计") + "啦～ 开始动一动，做完再和实验结果对照。";
+    render();
+    return stateView();
+  }
+  function startPhases() {
+    if (!run || !active || run.lookOnly) return false;
+    stopTimer(); stopCountTimer(true);
+    page = "phases";
+    if (run.phaseIdx >= phasesList().length) { enterScience(); return stateView(); }
+    var p = currentPhase();
+    if (run.phaseIdx === 0 && !run.phaseStarted) { run.phaseStarted = false; run.phaseTimerIdx = -1; run.remainMs = 0; }
+    render();
+    p = currentPhase();
+    if (p && !p.measure) startTimerForCurrent();
+    return stateView();
+  }
+  function enterScience() {
+    if (!run || !active) return false;
+    stopTimer(); stopCountTimer(true);
+    run.phaseStarted = false; run.remainMs = 0; run.phaseTimerIdx = -1;
+    if (run.lookOnly) {
+      run.quiz = quizOf(active);
+      run.summary = { lines: [], metrics: {}, ok: false };
+      page = "science"; render(); return stateView();
+    }
+    var sum = summarizeStation(active, mergedInputs());
+    run.summary = sum;
+    if (!sum.ok) {
+      run.phaseMsg = "还没量完，先把每一项数填好～";
+      page = "phases"; render(); return false;
+    }
+    /* v166c：用本次自报数据生成科学小测（后端 makeQuiz(station, inputs)；旧静态兜底兼容） */
+    if (!run.quiz) run.quiz = quizOf(active, mergedInputs());
+    page = "science";
+    var ps = phasesList();
+    if (run.phaseIdx < ps.length) run.phaseIdx = ps.length;
+    render();
+    return stateView();
+  }
+  function answerQuiz(optIdx) {
+    if (!run || !active || page !== "science") return false;
+    if (!run.quiz) run.quiz = quizOf(active, run.lookOnly ? null : mergedInputs());
+    var q = run.quiz; if (!q || !q.opts || !q.opts.length) return false;
+    if (run.quizSolved) return stateView();
+    var idx = int(optIdx, -1);
+    if (idx < 0 || idx >= q.opts.length) return false;
+    if (run.quizPicked.indexOf(idx) !== -1) return stateView();
+    var o = q.opts[idx];
+    if (run.quizFirst === null) {
+      run.quizFirst = idx; run.quizFirstOk = !!o.ok;
+      if (!run.lookOnly) {
+        var r = rec(); r.stats.science.n++;
+        if (o.ok) r.stats.science.ok++;
+        save();
+      }
+    }
+    if (o.ok) {
+      run.quizSolved = true;
+      run.quizMsg = "答对啦！" + (q.explain ? " " + q.explain : "");
+    } else {
+      run.quizPicked.push(idx);
+      run.quizMsg = "再想一想～ " + (q.explain || "科学卡里就有线索，再看看再试一次，不扣分。");
+    }
+    render();
+    return stateView();
+  }
+  function bestScore(st, recObj) {
+    var m = (recObj && recObj.metrics) || {};
+    if (st.id === "balance") return -(num(m.left, 0) + num(m.right, 0));
+    if (st.id === "pace") return m.estimateDiff != null ? -Math.abs(num(m.estimateDiff, 0)) : null;
+    if (st.id === "heart") return m.diff != null ? num(m.diff, 0) : null;
+    return null;
+  }
+  function dateStr() {
+    var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  function finishStation() {
+    if (!run || !active || run.lookOnly) return false;
+    if (page !== "science" && page !== "summary") {
+      if (!enterScience()) return false;
+      if (!run || page !== "science") return false;
+    }
+    if (!run.quizSolved) return false;
+    if (run.finished) { page = "summary"; render(); return stateView(); }
+    var st = active, r = rec();
+    var prev = (r.records && r.records[st.id] && typeof r.records[st.id] === "object") ? r.records[st.id] : { done: false, clears: 0, bestBadges: 0, last: null, best: null };
+    var first = !prev.done;
+    var b = computeBadge(st, { done: true });
+    var xp = first ? Math.max(0, int(b.xp, 0)) : 0;
+    if (first && xp > 0 && S && S.addXP) { try { S.addXP(xp); } catch (e) {} }
+    var lines = (run.summary && Array.isArray(run.summary.lines)) ? run.summary.lines.slice() : [];
+    var pcmp = predictCompareInfo();
+    var last = {
+      date: dateStr(), values: clone(run.values) || {}, summary: lines,
+      metrics: clone((run.summary && run.summary.metrics) || {}) || {},
+      quizOk: run.quizFirstOk === true, quizFirst: run.quizFirst, predictFirst: run.predictFirst, predictFirstOk: run.predictFirstOk,
+      predictSelected: run.predictSelected, predictChoice: pcmp ? pcmp.chosen : null,
+      text: lines[0] || st.subtitle || "完成了一次运动小实验"
+    };
+    var best = prev.best && typeof prev.best === "object" ? prev.best : null;
+    if (!best) best = clone(last);
+    else {
+      var ns = bestScore(st, last), os = bestScore(st, best);
+      if (ns != null && (os == null || ns > os)) best = clone(last);
+    }
+    r.records[st.id] = {
+      done: true, clears: Math.max(0, int(prev.clears, 0)) + 1,
+      bestBadges: 1,
+      last: clone(last), best: clone(best)
+    };
+    r.stats.sessions = Math.max(0, int(r.stats.sessions, 0)) + 1;
+    r.stats.moveSec = Math.max(0, int(r.stats.moveSec, 0)) + stationTimedSec(st);
+    r.stats.badges = doneCount(r);
+    save();
+    run.finished = true; run.firstClear = first; run.xpAwarded = xp;
+    run.badge = (b.badge || st.badge || { icon: st.icon || "🏅", name: (st.name || "") + "徽章" });
+    run.record = clone(last); run.previous = prev.last ? clone(prev.last) : null;
+    page = "summary"; render();
+    return stateView();
+  }
+  function lookOnly(id) {
+    var st = id != null ? stationById(id) : active;
+    if (!st) return false;
+    stopTimer(); stopCountTimer(true);
+    var keepLook = (run && run.lookOnly && active && String(active.id) === String(st.id)) ? true : false;
+    active = st;
+    run = newRun(st); run.lookOnly = true; run.quiz = quizOf(st);
+    run.summary = { lines: [], metrics: {}, ok: false };
+    page = "science";
+    render();
+    return stateView();
+  }
+
+  /* ---------- 视图辅助 ---------- */
+  function syncDisabled(root) {
+    if (!root || !root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll("button"), function (b) {
+      if (b && b.hasAttribute && b.hasAttribute("disabled")) b.disabled = true;
+    });
+  }
+  function stepperHTML(step) {
+    return '<div class="oly-steps" aria-label="步骤">' + STEPS.map(function (t, i) {
+      var cls = "oly-step" + (i === step ? " on" : "") + (i < step ? " done" : "");
+      return '<span class="' + cls + '">' + esc(t) + "</span>";
+    }).join('<span class="oly-step-sep" aria-hidden="true">›</span>') + "</div>";
+  }
+  function safetyShort() {
+    var rules = safetyRules();
+    if (rules.length) return rules.map(function (r) { return (r.icon ? r.icon + " " : "") + (r.text || r.title || ""); }).join(" ");
+    var D = Data();
+    if (D && Array.isArray(D.SAFETY_CARD) && D.SAFETY_CARD.length) return D.SAFETY_CARD.join(" ");
+    return SAFETY_FALLBACK;
+  }
+  function stationHeaderHTML(st, rightHTML) {
+    return '<div class="oly-topline">' +
+      '<button type="button" class="oly-back-btn" id="olBackList">← 任务列表</button>' +
+      '<div class="oly-st-title"><b>' + esc((st.icon || "") + " " + (st.name || "")) + "</b><span>" + esc(st.ability || "运动 · 身体") + "</span></div>" +
+      (rightHTML || "") +
+    "</div>";
+  }
+  function recordText(last) {
+    if (!last || typeof last !== "object") return "";
+    if (last.text) return String(last.text);
+    if (Array.isArray(last.summary) && last.summary.length) return String(last.summary[0]);
+    return "完成了一次运动小实验";
+  }
+  function stateView() {
+    var r = rec();
+    var cur = currentPhase();
+    var info = {
+      page: page, stationId: active ? active.id : null,
+      station: active ? { id: active.id, name: active.name, icon: active.icon, ability: active.ability, subtitle: active.subtitle, xp: active.xp } : null,
+      lookOnly: run ? !!run.lookOnly : false,
+      predict: active ? predictOf(active) : null,
+      predictFirst: run ? run.predictFirst : null, predictFirstOk: run ? run.predictFirstOk : null,
+      predictSelected: run ? run.predictSelected : null, predictSolved: run ? !!run.predictSolved : false,
+      predictMsg: run ? (run.predictMsg || "") : "", predPicked: run ? run.predPicked.slice() : [],
+      phaseIdx: run ? run.phaseIdx : 0, phasesCount: active ? phasesOf(active).length : 0,
+      phase: cur ? { index: run.phaseIdx, type: cur.type || "move", name: cur.name || "", desc: cur.desc || "", alt: cur.alt || "", sec: timedSecOfPhase(cur), isMeasure: !!cur.measure, countSec: countSecOfPhase(cur), countLocked: !!(cur.measure && measureLocked(cur)), confirmed: !!(cur.measure && phaseMeasures(cur).every(function (d) { return !!(run.confirms && run.confirms[d.key]); })), measures: phaseMeasures(cur).map(function (d) { var o = {}, k; for (k in d) if (Object.prototype.hasOwnProperty.call(d, k)) o[k] = d[k]; o.countSec = countSecOfMeasure(d); return o; }), started: !!run.phaseStarted, running: !!timerRunning } : null,
+      phaseMsg: run ? (run.phaseMsg || "") : "",
+      values: run ? clone(run.values) || {} : {},
+      confirms: run ? clone(run.confirms || {}) || {} : {},
+      measureReady: (page === "phases" && cur && cur.measure) ? measureReady(cur) : false,
+      timerRunning: !!timerRunning, timerRemainingMs: run ? Math.max(0, timerRunning ? Math.max(0, timerEnd - Date.now()) : (run.remainMs || 0)) : 0,
+      countTimer: countInfoView(), counts: countInfoView().states,
+      quiz: active ? (run && run.quiz ? clone(run.quiz) : quizOf(active, (!run || run.lookOnly) ? null : mergedInputs())) : null,
+      quizFirst: run ? run.quizFirst : null, quizFirstOk: run ? run.quizFirstOk : null,
+      quizPicked: run ? run.quizPicked.slice() : [], quizSolved: run ? !!run.quizSolved : false, quizMsg: run ? (run.quizMsg || "") : "",
+      summary: run && run.summary ? clone(run.summary) : null,
+      finished: run ? !!run.finished : false, firstClear: run ? !!run.firstClear : false,
+      badge: run && run.badge ? clone(run.badge) : null, xpAwarded: run ? int(run.xpAwarded, 0) : 0,
+      record: run && run.record ? clone(run.record) : null, previous: run && run.previous ? clone(run.previous) : null,
+      records: clone(r.records) || {}, rec: clone(r), stats: clone(r.stats) || {},
+      badges: doneCount(r),
+      ok: true
+    };
+    return info;
+  }
+  function stationsInfo() {
+    var r = rec();
+    return stations().map(function (st) {
+      var p = r.records[st.id] || {};
+      return {
+        id: st.id, name: st.name, icon: st.icon, ability: st.ability, subtitle: st.subtitle, intro: st.intro,
+        safety: st.safety, badge: st.badge, xp: st.xp, phases: st.phases, predict: st.predict, science: st.science,
+        done: !!p.done, bestBadges: clamp(int(p.bestBadges, 0), 0, 1), clears: Math.max(0, int(p.clears, 0)),
+        last: p.last ? clone(p.last) : null, best: p.best ? clone(p.best) : null
+      };
+    });
+  }
+  function badgesHook() {
+    var r = rec(), list = stations();
+    var items = list.map(function (st) {
+      var p = r.records[st.id] || {};
+      return { id: st.id, stationId: st.id, name: st.name, icon: st.icon, badge: st.badge || null, earned: !!p.done, done: !!p.done };
+    });
+    return { count: doneCount(r), total: list.length, items: items };
+  }
+
+  /* ---------- 渲染：任务列表 ---------- */
+  function render() {
+    var view = $("view"); if (!view) return;
+    stopTimer(); stopCountTimer(true);
+    uiToken++; uiRoot = null;
+    var D = Data();
+    if (!D || !stations().length) {
+      view.innerHTML = '<div class="view oly-view" id="olRoot"><div class="card oly-fallback"><h2>🏃 恐龙运动营</h2><div class="sub">运动营内容还没准备好，请稍后再进来看看～</div></div></div>';
+      uiRoot = $("olRoot"); return;
+    }
+    if (page === "predict" && active && run) paintPredict(view);
+    else if (page === "phases" && active && run) paintPhases(view);
+    else if (page === "science" && active && run) paintScience(view);
+    else if (page === "summary" && active && run) paintSummary(view);
+    else { page = "list"; paintList(view); }
+    uiRoot = $("olRoot");
+    if (uiRoot) syncDisabled(uiRoot);
+  }
+  function paintList(view) {
+    var r = rec(), list = stations(), done = doneCount(r), sci = r.stats.science;
+    var cards = list.map(function (st) {
+      var p = r.records[st.id] || {};
+      var doneSt = !!p.done;
+      var last = p.last || null, best = p.best || null;
+      var status = doneSt ? "✅ 已完成" : "开始 ▶";
+      var recLine = last ? ("上次：" + recordText(last)) : "还没有记录，第一次来试试吧";
+      var bestLine = "";
+      if (last && best && (best.date !== last.date || best.text !== last.text)) bestLine = " · 最好：" + recordText(best);
+      var badge = st.badge || { icon: "🏅", name: (st.name || "") + "徽章" };
+      return '<div class="oly-station-card' + (doneSt ? " done" : "") + '" data-station="' + esc(st.id) + '">' +
+        '<button type="button" class="oly-card-main" data-start="' + esc(st.id) + '" aria-label="开始 ' + esc(st.name || st.id) + '">' +
+          '<span class="oly-card-ico" aria-hidden="true">' + esc(st.icon || "🏃") + "</span>" +
+          '<span class="oly-card-body">' +
+            '<span class="oly-card-title"><b>' + esc(st.name || st.id) + '</b><span class="oly-ability">' + esc(st.ability || "运动 · 身体") + '</span><span class="oly-badge-slot' + (doneSt ? " on" : "") + '" title="' + esc(badge.name || "") + '">' + (doneSt ? esc(badge.icon || "🏅") : "○") + "</span></span>" +
+            '<span class="oly-card-sub">' + esc(st.subtitle || "") + "</span>" +
+            '<span class="oly-card-record">' + esc(recLine + bestLine) + "</span>" +
+            '<span class="oly-card-status">' + status + (p.clears ? " · 练过 " + p.clears + " 次" : "") + "</span>" +
+          "</span>" +
+        "</button>" +
+        '<button type="button" class="oly-look-btn" data-look="' + esc(st.id) + '" aria-label="只看看 ' + esc(st.name || st.id) + ' 的科学卡">👀 只看看</button>' +
+      "</div>";
+    }).join("");
+    view.innerHTML =
+      '<div class="view oly-view" id="olRoot">' +
+        '<div class="oly-hero" id="olHero">' +
+          '<div class="oly-hero-top"><h2>🏃 恐龙运动营</h2>' +
+            '<div class="oly-hero-stats"><span>✅ 已完成 <b>' + done + "</b>/5</span><span>🏅 身体徽章 <b>" + done + "</b>/5</span><span>🔬 科学问答 <b>" + sci.ok + "</b>/" + sci.n + "</span></div>" +
+          "</div>" +
+          '<div class="oly-hero-sub">身体陪练 · 先猜再动</div>' +
+          '<div class="oly-hero-intro">这不是看恐龙比赛，是和你身体一起做的小实验：先猜一猜、动一动、量一量，只和上次的自己比。</div>' +
+        "</div>" +
+        '<div class="oly-safety-card" id="olSafety">' +
+          '<div class="oly-safety-title">🛡️ 安全第一 · 先热身</div>' +
+          '<div class="oly-safety-text">' + esc(safetyShort()) + "</div>" +
+        "</div>" +
+        '<div class="oly-station-list" id="olStationList">' + cards + "</div>" +
+        '<div class="oly-foot">每站首次完成 1 枚身体徽章 + 2 XP；不发星、不排名、不比较别人。记录来自你自己数的数，只是运动小实验，不是医疗测量。</div>' +
+      "</div>";
+    Array.prototype.forEach.call(view.querySelectorAll("[data-start]"), function (b) {
+      b.addEventListener("click", function () { sfx("click"); startStation(b.getAttribute("data-start"), false); });
+    });
+    Array.prototype.forEach.call(view.querySelectorAll("[data-look]"), function (b) {
+      b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); sfx("click"); lookOnly(b.getAttribute("data-look")); });
+    });
+  }
+
+  /* ---------- 渲染：先猜 ---------- */
+  function paintPredict(view) {
+    var st = active, p = predictOf(st);
+    var opts = p.opts.map(function (o, i) {
+      var picked = run.predictSelected === i;
+      var cls = "oly-opt" + (picked ? " is-picked" : "");
+      return '<button type="button" class="' + cls + '" data-pred="' + i + '" aria-pressed="' + (picked ? "true" : "false") + '">' + esc(o.text || ("选项 " + (i + 1))) + "</button>";
+    }).join("");
+    view.innerHTML =
+      '<div class="view oly-view" id="olRoot">' +
+        stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>') +
+        stepperHTML(0) +
+        '<div class="oly-card oly-intro-card">' +
+          '<div class="oly-intro-title">' + esc((st.icon || "") + " " + (st.name || "")) + '<span class="oly-ability">' + esc(st.ability || "") + "</span></div>" +
+          '<div class="oly-intro-text">' + esc(st.intro || st.subtitle || "") + "</div>" +
+        "</div>" +
+        '<div class="oly-card oly-predict" id="olPredictCard">' +
+          '<div class="oly-card-head"><b>🤔 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
+          '<div class="oly-prompt" id="olPredictPrompt">' + esc(p.prompt || "先猜一猜结果会怎样？") + "</div>" +
+          '<div class="oly-opts" id="olPredOpts">' + opts + "</div>" +
+          '<div class="oly-fb' + (run.predictMsg ? " ok" : "") + '" id="olPredFb" role="status">' + esc(run.predictMsg || "") + "</div>" +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olStartPhases"' + (run.predictSolved ? "" : " disabled") + ">开始动一动 ▶</button></div>" +
+        "</div>" +
+        '<div class="oly-safety-line" id="olPredSafety"><b>🛡️ 安全提示：</b>' + esc(st.safety || "不舒服马上停下来告诉大人；可以扶墙、坐下或放慢速度。") + "</div>" +
+        '<div class="oly-foot">接下来会按真实秒数计时；可以随时暂停；今天不想动也可以点右上「只看看」。</div>' +
+      "</div>";
+    Array.prototype.forEach.call(view.querySelectorAll("[data-pred]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled) return; sfx("click"); predict(b.getAttribute("data-pred")); });
+    });
+    var startB = view.querySelector("#olStartPhases");
+    if (startB) startB.addEventListener("click", function () { if (startB.disabled) return; sfx("click"); startPhases(); });
+    var lookB = view.querySelector("#olLookBtn");
+    if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
+    var backB = view.querySelector("#olBackList");
+    if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
+  }
+
+  /* ---------- 渲染：动作/量一量 ---------- */
+  function phaseTypeLabel(p) {
+    var t = p && p.type;
+    if (t === "warmup") return "🤸 热身";
+    if (t === "move") return "🏃 动一动";
+    if (t === "rest") return "😮‍💨 休息";
+    if (t === "relax") return "🧘 放松";
+    if (t === "measure") return "📏 量一量";
+    return "🏃 动一动";
+  }
+  function phaseStepIndex(p) { return p && p.measure ? 2 : 1; }
+  function defCurrentRaw(d) {
+    if (!d) return "";
+    var el = $("olIn_" + d.key);
+    if (el && el.value !== undefined && el.value !== null && String(el.value) !== "") return el.value;
+    if (run && run.values && run.values[d.key] != null && String(run.values[d.key]) !== "") return run.values[d.key];
+    return "";
+  }
+  function measureReadyRun(p) {
+    if (!run || !active || !p || !p.measure) return false;
+    var defs = phaseMeasures(p);
+    if (!defs.length) return false;
+    for (var i = 0; i < defs.length; i++) {
+      var d = defs[i];
+      if (countSecOfMeasure(d) > 0 && countStateOf(d.key) !== "done") return false;
+      var r = validateMeasure(active, d.key, run.values[d.key] != null ? run.values[d.key] : "");
+      if (!r.ok) return false;
+      if (!run.confirms || !run.confirms[d.key]) return false;
+    }
+    return true;
+  }
+  function measureReady(p) {
+    if (!run || !active || !p || !p.measure) return false;
+    var defs = phaseMeasures(p);
+    if (!defs.length) return false;
+    for (var i = 0; i < defs.length; i++) {
+      var d = defs[i];
+      if (countSecOfMeasure(d) > 0 && countStateOf(d.key) !== "done") return false;
+      var r = validateMeasure(active, d.key, defCurrentRaw(d));
+      if (!r.ok) return false;
+      if (!run.confirms || !run.confirms[d.key]) return false;
+    }
+    return true;
+  }
+  function confirmMeasure(key) {
+    if (!run || !active || page !== "phases") return false;
+    var p = currentPhase(); if (!p || !p.measure) return false;
+    var defs = phaseMeasures(p), d = null;
+    for (var i = 0; i < defs.length; i++) if (key == null || defs[i].key === key) { d = defs[i]; break; }
+    if (!d) return false;
+    if (countSecOfMeasure(d) > 0 && countStateOf(d.key) !== "done") return false;
+    var r = validateMeasure(active, d.key, defCurrentRaw(d));
+    if (!r.ok) {
+      run.phaseMsg = measureReasonText(r.reason, d);
+      var msgEl = $("olPhaseMsg"); if (msgEl) { msgEl.textContent = run.phaseMsg; msgEl.className = "oly-fb bad"; }
+      syncMeasureState();
+      return false;
+    }
+    if (!run.confirms) run.confirms = {};
+    run.confirms[d.key] = true;
+    run.values[d.key] = r.value;
+    run.phaseMsg = "";
+    var msgEl2 = $("olPhaseMsg"); if (msgEl2) { msgEl2.textContent = ""; msgEl2.className = "oly-fb"; }
+    syncMeasureState();
+    return true;
+  }
+  function syncMeasureState() {
+    var p = currentPhase();
+    if (!run || !active || page !== "phases" || !p || !p.measure) return;
+    var defs = phaseMeasures(p);
+    defs.forEach(function (d) {
+      var key = d.key;
+      var locked = countSecOfMeasure(d) > 0 && countStateOf(key) !== "done";
+      var raw = defCurrentRaw(d);
+      var r = validateMeasure(active, key, raw);
+      var valid = !locked && r.ok;
+      if (!valid && run.confirms) delete run.confirms[key];
+      var confirmed = !!(run.confirms && run.confirms[key]);
+      var cb = $("olConfirm_" + key);
+      if (cb) {
+        cb.disabled = !valid || confirmed;
+        cb.textContent = confirmed ? "✅ 已确认：这是我自己数/和家人一起数的" : "☐ 这是我自己数/和家人一起数的";
+        if (cb.setAttribute) cb.setAttribute("aria-pressed", confirmed ? "true" : "false");
+        if (cb.classList && cb.classList.toggle) {
+          cb.classList.toggle("is-ready", valid && !confirmed);
+          cb.classList.toggle("is-confirmed", confirmed);
+        }
+      }
+      var ch = $("olConfirmHint_" + key);
+      if (ch) ch.textContent = locked ? "先完成上面的数数计时，再填数并确认。" : (confirmed ? "已确认～点「记好了，下一步」继续。" : (valid ? "数好啦！点一下上面的确认，再点下一步。" : (raw === "" ? "把数到的数填在框里，再点确认。" : measureReasonText(r.reason, d))));
+      var field = null;
+      var cbx = $("olCountBox_" + key);
+      var inp = $("olIn_" + key);
+      if (cbx && cbx.parentNode) field = cbx.parentNode;
+      else if (inp && inp.parentNode && inp.parentNode.parentNode) field = inp.parentNode.parentNode;
+      if (field && field.classList && field.classList.toggle) field.classList.toggle("is-confirmed", confirmed);
+      if (field && field.classList && field.classList.remove && !locked && raw !== "" && !r.ok) { /* keep has-error from input handler */ }
+    });
+    var nb = $("olMeasureNext");
+    if (nb) nb.disabled = !measureReady(p);
+  }
+  function measureFieldsHTML(defs) {
+    return defs.map(function (d) {
+      var cur = run.values[d.key] != null ? run.values[d.key] : "";
+      var min = d.min != null ? d.min : 0, max = d.max != null ? d.max : 99;
+      var csec = countSecOfMeasure(d), cstate = csec > 0 ? countStateOf(d.key) : "none";
+      var locked = csec > 0 && cstate !== "done";
+      var countHTML = "";
+      if (csec > 0) {
+        countHTML =
+          '<div class="oly-count-box' + (cstate === "running" ? " is-running" : "") + (cstate === "done" ? " is-done" : "") + '" id="olCountBox_' + esc(d.key) + '" data-count-key="' + esc(d.key) + '" data-count-sec="' + csec + '" data-count-state="' + esc(cstate) + '">' +
+            '<div class="oly-count-row">' +
+              '<div class="oly-ring oly-count-ring' + (cstate === "running" ? " is-running" : "") + '" id="olCountRing_' + esc(d.key) + '" style="background:conic-gradient(#2e9e60 ' + (cstate === "done" ? "0" : "100") + '%, #e8dfca 0)"><div class="oly-ring-in"><span id="olCountText_' + esc(d.key) + '">' + (cstate === "done" ? 0 : csec) + ' 秒</span><small>数一数</small></div></div>' +
+              '<div class="oly-count-actions">' +
+                '<button type="button" class="oly-main-btn green oly-count-start" id="olCountStart_' + esc(d.key) + '" data-count-start="' + esc(d.key) + '"' + (cstate === "running" || cstate === "done" ? " disabled" : "") + ">" + (cstate === "done" ? "✅ 数完啦" : ("⏱ 开始数 " + csec + " 秒")) + "</button>" +
+                '<button type="button" class="oly-main-btn ghost oly-count-reset" id="olCountReset_' + esc(d.key) + '" data-count-reset="' + esc(d.key) + '"' + (cstate === "idle" ? " disabled" : "") + ">🔄 没数清，重测</button>" +
+              "</div>" +
+            "</div>" +
+            '<div class="oly-count-hint" id="olCountHint_' + esc(d.key) + '">' + (cstate === "done" ? "数完啦！把刚刚数到的数填在上面，再点下一步。" : (cstate === "running" ? ("认真数 " + csec + " 秒，到点会自动停；先别填数。") : ("点「⏱ 开始数 " + csec + " 秒」，数完再填上面的数～"))) + "</div>" +
+          "</div>";
+      }
+      return '<div class="oly-measure-field' + (csec > 0 ? " has-count" : "") + (locked ? " is-locked" : "") + (csec > 0 && cstate === "done" ? " is-counted" : "") + '" data-mkey="' + esc(d.key) + '" data-count-sec="' + csec + '">' +
+        '<label class="oly-measure-label" for="olIn_' + esc(d.key) + '">' + esc(d.label || d.name || d.key) + " <span>（" + min + "–" + max + " " + esc(d.unit || "次") + "）</span></label>" +
+        countHTML +
+        '<div class="oly-stepper">' +
+          '<button type="button" class="oly-step-btn" data-step="-1" data-key="' + esc(d.key) + '" aria-label="减少 ' + esc(d.label || d.key) + '"' + (locked ? " disabled" : "") + ">−</button>" +
+          '<input id="olIn_' + esc(d.key) + '" class="oly-num" type="number" inputmode="numeric" min="' + min + '" max="' + max + '" step="1" value="' + esc(cur) + '" placeholder="?" aria-label="' + esc((d.label || d.key) + "，范围 " + min + " 到 " + max + " " + (d.unit || "次")) + '"' + (locked ? " disabled" : "") + ">" +
+          '<button type="button" class="oly-step-btn" data-step="1" data-key="' + esc(d.key) + '" aria-label="增加 ' + esc(d.label || d.key) + '"' + (locked ? " disabled" : "") + ">+</button>" +
+        "</div>" +
+        '<button type="button" class="oly-confirm-btn' + (run.confirms && run.confirms[d.key] ? " is-confirmed" : "") + '" id="olConfirm_' + esc(d.key) + '" data-confirm="' + esc(d.key) + '" aria-pressed="' + (run.confirms && run.confirms[d.key] ? "true" : "false") + '"' + (run.confirms && run.confirms[d.key] ? "" : " disabled") + ">" + (run.confirms && run.confirms[d.key] ? "✅ 已确认：这是我自己数/和家人一起数的" : "☐ 这是我自己数/和家人一起数的") + "</button>" +
+        '<div class="oly-confirm-hint" id="olConfirmHint_' + esc(d.key) + '">把数到的数填在框里，再点确认。</div>' +
+        '<div class="oly-measure-desc">' + esc(d.desc || "自己数，家长可以陪数；真实填写就好，不比较。") + "</div>" +
+      "</div>";
+    }).join("");
+  }
+  function paintPhases(view) {
+    var st = active, ps = phasesList();
+    var p = currentPhase();
+    if (!p) { enterScience(); return; }
+    var step = phaseStepIndex(p);
+    var head = stationHeaderHTML(st, '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>');
+    var card = "";
+    if (p.measure) {
+      var defs = phaseMeasures(p);
+      card =
+        '<div class="oly-card oly-phase-card" id="olPhaseCard" data-phase="measure">' +
+          '<div class="oly-phase-head"><span class="oly-phase-badge">' + phaseTypeLabel(p) + '</span><span class="oly-phase-count">第 ' + (run.phaseIdx + 1) + " / " + ps.length + " 步</span></div>" +
+          '<div class="oly-phase-name">' + esc(p.name || "量一量") + "</div>" +
+          '<div class="oly-phase-desc">' + esc(p.desc || "自己数，家长可以陪数；真实填写就好，不比较。") + "</div>" +
+          '<div class="oly-measure-fields" id="olMeasureFields">' + measureFieldsHTML(defs) + "</div>" +
+          '<div class="oly-fb' + (run.phaseMsg ? " bad" : "") + '" id="olPhaseMsg" role="status">' + esc(run.phaseMsg || "") + "</div>" +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olMeasureNext"' + (measureReadyRun(p) ? "" : " disabled") + '>记好了，下一步 ▶</button></div>' +
+        "</div>";
+    } else {
+      var sec = timedSecOfPhase(p);
+      var rem = timerRunning ? Math.max(0, timerEnd - Date.now()) : (run.phaseStarted && run.remainMs > 0 ? run.remainMs : sec * 1000);
+      var disp = Math.max(0, Math.ceil(rem / 1000));
+      var pct = sec > 0 ? clamp(rem / (sec * 1000) * 100, 0, 100) : 100;
+      var btnTxt = timerRunning ? "⏸ 暂停" : (run.phaseStarted ? "▶ 继续" : "▶ 开始");
+      card =
+        '<div class="oly-card oly-phase-card" id="olPhaseCard" data-phase="' + esc(p.type || "move") + '">' +
+          '<div class="oly-phase-head"><span class="oly-phase-badge">' + phaseTypeLabel(p) + '</span><span class="oly-phase-count">第 ' + (run.phaseIdx + 1) + " / " + ps.length + " 步</span></div>" +
+          '<div class="oly-phase-name">' + esc(p.name || "动一动") + "</div>" +
+          '<div class="oly-phase-desc">' + esc(p.desc || "") + "</div>" +
+          '<div class="oly-alt-line"><b>🪑 轻松替代：</b>' + esc(p.alt || "可以扶墙、坐着或放慢速度，换成适合自己的低冲击动作。") + "</div>" +
+          '<div class="oly-timer-wrap">' +
+            '<div class="oly-ring' + (timerRunning ? " is-running" : "") + '" id="olTimerRing" style="background:conic-gradient(#2e9e60 ' + pct.toFixed(1) + '%, #e8dfca 0)"><div class="oly-ring-in"><span id="olTimerText">' + disp + " 秒</span><small>计时中</small></div></div>" +
+            '<button type="button" class="oly-main-btn green" id="olTimerBtn">' + btnTxt + "</button>" +
+          "</div>" +
+          '<div class="oly-phase-note">' + (sec > 0 ? ("这一项约 " + sec + " 秒，按自己的速度来；可以随时暂停。") : "按自己的速度来；可以暂停。") + "不舒服马上停下来告诉大人。</div>" +
+        "</div>";
+    }
+    view.innerHTML =
+      '<div class="view oly-view" id="olRoot">' +
+        head + stepperHTML(step) +
+        '<div class="oly-safety-line" id="olPhaseSafety"><b>🛡️ 安全：</b>' + esc(st.safety || "不舒服马上停下来告诉大人；可以扶墙、坐姿或踏步替代。") + "</div>" +
+        card +
+        '<div class="oly-foot">做完这一段会自动进入下一步；量一量时自己数，家长可以陪数，真实填写就好。</div>' +
+      "</div>";
+    var backB = view.querySelector("#olBackList"); if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
+    var lookB = view.querySelector("#olLookBtn"); if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
+    if (p.measure) {
+      Array.prototype.forEach.call(view.querySelectorAll("[data-count-start]"), function (b) {
+        b.addEventListener("click", function () {
+          if (b.disabled) return;
+          sfx("click");
+          startCount(b.getAttribute("data-count-start"));
+        });
+      });
+      Array.prototype.forEach.call(view.querySelectorAll("[data-count-reset]"), function (b) {
+        b.addEventListener("click", function () {
+          if (b.disabled) return;
+          sfx("click");
+          resetCount(b.getAttribute("data-count-reset"));
+        });
+      });
+      Array.prototype.forEach.call(view.querySelectorAll("[data-confirm]"), function (b) {
+        b.addEventListener("click", function () {
+          if (b.disabled) return;
+          sfx("click");
+          confirmMeasure(b.getAttribute("data-confirm"));
+        });
+      });
+      Array.prototype.forEach.call(view.querySelectorAll("[data-step]"), function (b) {
+        b.addEventListener("click", function () {
+          if (b.disabled) return;
+          var key = b.getAttribute("data-key"), delta = int(b.getAttribute("data-step"), 0);
+          var def = measureDef(st, key); if (!def) return;
+          if (countSecOfMeasure(def) > 0 && countStateOf(key) !== "done") return;
+          var inp = $("olIn_" + key);
+          var hasVal = inp && inp.value !== "" && inp.value != null;
+          var cur = hasVal ? int(inp.value, def.min) : (run.values[key] != null ? int(run.values[key], def.min) : null);
+          var nv = (cur == null) ? def.min : clamp(cur + delta, def.min, def.max);
+          if (inp) inp.value = String(nv);
+          run.values[key] = nv;
+          if (run.confirms) delete run.confirms[key];
+          run.phaseMsg = "";
+          var msgEl = $("olPhaseMsg"); if (msgEl) { msgEl.textContent = ""; msgEl.className = "oly-fb"; }
+          var field = b.parentNode && b.parentNode.parentNode;
+          if (field && field.classList) field.classList.remove("has-error");
+          syncMeasureState();
+          sfx("click");
+        });
+      });
+      Array.prototype.forEach.call(view.querySelectorAll(".oly-num"), function (inp) {
+        var key0 = String(inp.id || "").replace(/^olIn_/, "");
+        var def0 = measureDef(st, key0);
+        if (def0) { inp.min = String(def0.min); inp.max = String(def0.max); }
+        inp.addEventListener("input", function () {
+          var key = String(inp.id || "").replace(/^olIn_/, "");
+          var def = measureDef(st, key); if (!def) return;
+          var raw = inp.value;
+          delete run.values[key];
+          if (raw !== "") { var n = Number(raw); if (isFinite(n) && Math.floor(n) === n) run.values[key] = n; }
+          if (run.confirms) delete run.confirms[key];
+          var r0 = validateMeasure(active, key, raw);
+          var msgEl = $("olPhaseMsg");
+          if (raw !== "" && !r0.ok) { run.phaseMsg = measureReasonText(r0.reason, def); if (msgEl) { msgEl.textContent = run.phaseMsg; msgEl.className = "oly-fb bad"; } }
+          else { run.phaseMsg = ""; if (msgEl) { msgEl.textContent = ""; msgEl.className = "oly-fb"; } }
+          var field = inp.parentNode && inp.parentNode.parentNode;
+          if (field && field.classList) field.classList.remove("has-error");
+          syncMeasureState();
+        });
+      });
+      var nextB = view.querySelector("#olMeasureNext");
+      if (nextB) nextB.addEventListener("click", function () { if (nextB.disabled) return; sfx("click"); commitMeasurePhase(); });
+      updateCountDom();
+    } else {
+      var tbtn = view.querySelector("#olTimerBtn");
+      if (tbtn) tbtn.addEventListener("click", function () {
+        if (timerRunning) pauseTimer();
+        else if (run.phaseStarted) resumeTimer();
+        else startTimerForCurrent();
+      });
+      updateTimerDom();
+    }
+  }
+
+  /* ---------- 先猜与实验对照（只展示，不扣分） ---------- */
+  function predictCompareInfo() {
+    if (!run || !active || run.lookOnly) return null;
+    var p = predictOf(active);
+    var idx = run.predictSelected;
+    if (idx == null || idx < 0 || !p.opts[idx]) return null;
+    var chosen = p.opts[idx].text || "";
+    var v = run.values || {};
+    var finding = "", unscored = !p.scored, align = null;
+    if (active.id === "warmup" || active.id === "relax") {
+      var b = Number(v.breath);
+      if (v.breath != null && isFinite(b) && b >= 0) {
+        if (active.id === "warmup") finding = "踏步后 15 秒呼吸 " + b + " 次，约 " + (b * 4) + " 次/分；动起来身体需要更多氧气，呼吸会变快。";
+        else finding = "放松后 15 秒呼吸 " + b + " 次，约 " + (b * 4) + " 次/分；慢走、拉伸和慢呼吸帮身体慢慢平静下来。";
+      }
+    } else if (active.id === "heart") {
+      var p1 = Number(v.pulse1), p2 = Number(v.pulse2);
+      if (v.pulse1 != null && v.pulse2 != null && isFinite(p1) && isFinite(p2)) {
+        if (p1 > p2) finding = "运动后 10 秒脉搏 " + p1 + " 次，休息后 " + p2 + " 次：运动后跳得更快，休息后慢慢回落。";
+        else if (p1 === p2) finding = "运动后和休息后的 10 秒脉搏都是 " + p1 + " 次；每个人恢复速度不同，只和上次的自己比。";
+        else finding = "运动后 10 秒脉搏 " + p1 + " 次，休息后 " + p2 + " 次；这次休息后还没完全回落，身体有时会这样。";
+      }
+    } else if (active.id === "balance") {
+      var l = Number(v.left), r = Number(v.right);
+      if (v.left != null && v.right != null && isFinite(l) && isFinite(r)) finding = "左脚摇晃 " + l + " 次、右脚 " + r + " 次；看着固定的点、手臂自然张开更容易站稳，左右不一样很正常。";
+    } else if (active.id === "pace") {
+      var c = Number(v.count);
+      if (v.count != null && isFinite(c)) {
+        var est = p.opts[idx], diffTxt = "";
+        if (est.min != null && est.max != null) {
+          if (c < est.min) diffTxt = "，比估算范围少 " + (est.min - c) + " 下";
+          else if (c > est.max) diffTxt = "，比估算范围多 " + (c - est.max) + " 下";
+          else diffTxt = "，正好在估算范围内";
+        }
+        finding = "实际 20 秒做了 " + c + " 下（每 10 秒约 " + Math.round(c / 2) + " 下），你估的是「" + chosen + "」" + diffTxt + "。";
+        return { chosen: chosen, finding: finding, unscored: true, align: null };
+      }
+    }
+    if (!finding) finding = p.explain || "做完实验，再看看科学卡吧。";
+    if (!unscored) align = (p.opts[idx].ok === true) ? "same" : "diff";
+    return { chosen: chosen, finding: finding, unscored: unscored, align: align };
+  }
+
+  /* ---------- 渲染：科学卡 + 测验 ---------- */
+  function paintScience(view) {
+    var st = active, q = run.quiz || quizOf(st, run.lookOnly ? null : mergedInputs());
+    if (!run.quiz) run.quiz = q;
+    var sci = (st && st.science) || {};
+    var points = Array.isArray(sci.points) ? sci.points : [];
+    var look = !!run.lookOnly;
+    var lines = (!look && run.summary && Array.isArray(run.summary.lines)) ? run.summary.lines : [];
+    var pcmp = (!look) ? predictCompareInfo() : null;
+    var pcmpHTML = "";
+    if (pcmp) {
+      var note = pcmp.unscored ? "估高估低都没有关系；只和上次的自己比。" : (pcmp.align === "same" ? "和你猜的一样！先猜再验证，猜对了很开心。" : "和你猜的不一样也没关系，科学家也常常先猜错，再做实验找答案。");
+      pcmpHTML = '<div class="oly-predict-compare" id="olPredictCompare">' +
+        '<div class="oly-pc-title">🔁 先猜和实验对照</div>' +
+        '<div class="oly-pc-line">你刚才' + (pcmp.unscored ? "估" : "猜") + '的是「' + esc(pcmp.chosen) + "」。</div>" +
+        '<div class="oly-pc-line"><b>实验发现：</b>' + esc(pcmp.finding) + "</div>" +
+        '<div class="oly-pc-note">' + esc(note) + "</div>" +
+      "</div>";
+    }
+    var rightHTML = look ? '<span class="oly-look-tag">👀 只看看</span>' : '<button type="button" class="oly-look-btn" id="olLookBtn">👀 只看看</button>';
+    var opts = q ? q.opts.map(function (o, i) {
+      var pickedWrong = run.quizPicked.indexOf(i) !== -1;
+      var solvedRight = run.quizSolved && o.ok;
+      var cls = "oly-opt" + (pickedWrong ? " is-wrong" : "") + (solvedRight ? " is-right" : "");
+      var dis = run.quizSolved || pickedWrong;
+      return '<button type="button" class="' + cls + '" data-quiz="' + i + '"' + (dis ? " disabled" : "") + ">" + esc(o.text || ("选项 " + (i + 1))) + "</button>";
+    }).join("") : "";
+    var quizHTML = q ? (
+      '<div class="oly-card oly-quiz" id="olQuizCard">' +
+        '<div class="oly-card-head"><b>🧪 科学小测验</b><span>答错可以重试，不扣分</span></div>' +
+        '<div class="oly-prompt" id="olQuizPrompt">' + esc(q.prompt || "") + "</div>" +
+        '<div class="oly-opts" id="olQuizOpts">' + opts + "</div>" +
+        '<div class="oly-fb' + (run.quizMsg ? (run.quizSolved ? " ok" : " bad") : "") + '" id="olQuizFb" role="status">' + esc(run.quizMsg || "") + "</div>" +
+      "</div>"
+    ) : "";
+    var finishHTML = "";
+    if (look) {
+      finishHTML =
+        '<div class="oly-card oly-look-box">' +
+          '<div class="oly-look-title">👀 只看看模式</div>' +
+          '<div class="oly-look-text">这次没有做动作和测量，所以不记录完成、不发徽章和 XP，也不算失败。想试的时候随时可以开始。</div>' +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olLookStart">我想动一动，开始这一站 ▶</button><button type="button" class="oly-main-btn ghost" id="olLookBack">← 任务列表</button></div>' +
+        "</div>";
+    } else if (run.quizSolved) {
+      finishHTML =
+        '<div class="oly-card oly-finish-card" id="olFinishBox">' +
+          '<div class="oly-finish-title">✅ 科学题答对啦！</div>' +
+          '<div class="oly-finish-text">首次完成可得 1 枚身体徽章 + 2 XP（不发星）；' + (run.quizFirstOk ? "第一次就答对了" : "再试了一次答对，也很棒") + "。</div>" +
+          '<div class="oly-action-row"><button type="button" class="oly-main-btn green" id="olFinish">完成并记录这一站 ▶</button></div>' +
+        "</div>";
+    } else if (q) {
+      finishHTML = '<div class="oly-foot">先答对上面的 1 道小测验，就能领取身体徽章并记录这一站～</div>';
+    }
+    view.innerHTML =
+      '<div class="view oly-view" id="olRoot">' +
+        stationHeaderHTML(st, rightHTML) + stepperHTML(3) +
+        (look ? '<div class="oly-look-banner">👀 只看看：不记录完成、不发徽章/XP，也不算失败；看看科学卡和小测验吧。</div>' : "") +
+        (!look ? '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>🔬 看发现 · 我的小实验</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>" :
+          '<div class="oly-card oly-science" id="olScienceCard"><div class="oly-card-head"><b>🔬 科学卡</b><span>' + esc((st.icon || "") + " " + (st.name || "")) + " · " + esc(st.ability || "") + "</span></div>") +
+          (!look && lines.length ? '<div class="oly-summary-lines" id="olSummaryLines">' + lines.map(function (ln) { return "<div>• " + esc(ln) + "</div>"; }).join("") + "</div>" : "") +
+          pcmpHTML +
+          (look ? '<div class="oly-empty">只看看模式没有做动作和测量，所以这里不显示你的实测对比；下面直接看科学卡和题目。</div>' : "") +
+          (sci.title ? '<div class="oly-sci-title">' + esc(sci.title) + "</div>" : "") +
+          (points.length ? '<ul class="oly-sci-points">' + points.map(function (pt) { return "<li>" + esc(pt) + "</li>"; }).join("") + "</ul>" : "") +
+        "</div>" +
+        quizHTML + finishHTML +
+        '<div class="oly-foot">' + esc(st.parentSummary || "记录来自自报数据，只和上次的自己比；不是医疗测量。") + "</div>" +
+      "</div>";
+    var backB = view.querySelector("#olBackList"); if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
+    var lookB = view.querySelector("#olLookBtn"); if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
+    Array.prototype.forEach.call(view.querySelectorAll("[data-quiz]"), function (b) {
+      b.addEventListener("click", function () { if (b.disabled) return; sfx("click"); answerQuiz(b.getAttribute("data-quiz")); });
+    });
+    var fin = view.querySelector("#olFinish");
+    if (fin) fin.addEventListener("click", function () { if (fin.disabled) return; sfx("click"); finishStation(); });
+    var ls = view.querySelector("#olLookStart");
+    if (ls) ls.addEventListener("click", function () { sfx("click"); if (active) startStation(active.id, false); });
+    var lb = view.querySelector("#olLookBack");
+    if (lb) lb.addEventListener("click", function () { sfx("click"); backToList(); });
+  }
+
+  /* ---------- 渲染：结算 ---------- */
+  function paintSummary(view) {
+    var st = active, r = run;
+    var badge = r.badge || st.badge || { icon: "🏅", name: (st.name || "") + "徽章" };
+    var lines = (r.record && Array.isArray(r.record.summary)) ? r.record.summary : [];
+    var prev = r.previous;
+    var xpLine = r.firstClear ? ("首次完成 +" + int(r.xpAwarded, 0) + " XP（已记入伙伴成长）") : "再次完成 · 不重复发 XP；只和上次的自己比";
+    var prevLine = prev ? ("上次记录：" + recordText(prev)) : "这是你第一次完成这一站～";
+    view.innerHTML =
+      '<div class="view oly-view" id="olRoot">' +
+        stationHeaderHTML(st, '<span class="oly-done-tag">✅ 已完成</span>') + stepperHTML(4) +
+        '<div class="oly-card oly-summary" id="olSummary">' +
+          '<div class="oly-sum-ico" aria-hidden="true">' + esc(badge.icon || st.icon || "🏅") + "</div>" +
+          '<div class="oly-sum-title">🎉 完成「' + esc(st.name || "") + "」啦！</div>" +
+          '<div class="oly-sum-badge">获得身体徽章：' + esc((badge.icon || "🏅") + " " + (badge.name || "")) + "</div>" +
+          '<div class="oly-sum-xp">' + esc(xpLine) + "</div>" +
+          (lines.length ? '<div class="oly-sum-lines">' + lines.map(function (ln) { return "<div>• " + esc(ln) + "</div>"; }).join("") + "</div>" : "") +
+          '<div class="oly-sum-prev">' + esc(prevLine) + "</div>" +
+          '<div class="oly-action-row oly-sum-btns"><button type="button" class="oly-main-btn green" id="olReplay">🔁 再练一次</button><button type="button" class="oly-main-btn ghost" id="olSummaryBack">← 任务列表</button></div>' +
+          '<div class="oly-foot">' + esc(st.parentSummary || "记录只保存在这台设备上；自报数据不是医疗测量，只用来帮你观察自己。") + "</div>" +
+        "</div>" +
+      "</div>";
+    var backB = view.querySelector("#olBackList"); if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
+    var rep = view.querySelector("#olReplay"); if (rep) rep.addEventListener("click", function () { sfx("click"); if (active) startStation(active.id, false); });
+    var sb = view.querySelector("#olSummaryBack"); if (sb) sb.addEventListener("click", function () { sfx("click"); backToList(); });
+  }
+
+  /* ---------- 导出 / 调试钩子 ---------- */
+  function entryRender() {
+    stopTimer(); stopCountTimer(true);
+    page = "list"; active = null; run = null; timerRemainMs = 0; timerEnd = 0;
+    render();
+  }
+  var API = {
+    render: entryRender,
+    setApp: setApp,
+    exit: function () { stopAll(); },
+    _stations: stationsInfo,
+    _state: stateView,
+    _start: function (id) { var ok = startStation(id, false); return ok ? stateView() : false; },
+    _predict: function (optIdx) { var ok = predict(optIdx); return stateView(); },
+    _startPhases: function () { return startPhases(); },
+    _skipPhase: function () { var ok = skipPhase(); return ok ? stateView() : false; },
+    _measure: function (values, maybeValue) { return measureHook(values, maybeValue); },
+    _science: function () { return enterScience(); },
+    _answerQuiz: function (optIdx) { var ok = answerQuiz(optIdx); return stateView(); },
+    _lookOnly: function (id) { var ok = lookOnly(id); return ok ? stateView() : false; },
+    _finishStation: function () { var ok = finishStation(); return ok ? stateView() : false; },
+    _back: function () { backToList(); return stateView(); },
+    _records: function () { return clone(rec().records) || {}; },
+    _badges: badgesHook,
+    _isTimerRunning: function () { return !!timerRunning; },
+    _pauseTimer: function () { return pauseTimer(); },
+    _resumeTimer: function () { return resumeTimer(); },
+    _isCountRunning: function () { return !!countRunning; },
+    _countInfo: function () { return countInfoView(); },
+    _startCount: function (key) { var ok = startCount(key); return ok ? stateView() : false; },
+    _resetCount: function (key) { var ok = resetCount(key); return ok ? stateView() : false; },
+    _finishCount: function (key) { var ok = finishCount(key); return ok ? stateView() : false; },
+    _confirm: function (key) { var ok = confirmMeasure(key); return ok ? stateView() : false; },
+    _debug: function () {
+      return {
+        dataReady: !!Data(), stations: stations().length,
+        archive: "state.olympic v2 {v,records,stats,legacy}; old round/right/wrong/seen/milestone -> legacy",
+        timerMs: "action timer (phase.sec) + count timer (measure countSec>0) both real seconds via Date.now + setInterval(200ms); cleared on back/render/exit/root missing; no TTS/audio/camera/sensor",
+        countTimer: "measure.countSec>0 requires counting countdown done before input/next enabled; values default empty; _skipPhase fast-forwards count timer; reset via data-count-reset",
+        confirm: "each measure step requires data-confirm/olConfirm_<key> (aria-pressed) after valid number; _measure/_confirm debug marks confirmed; next disabled until count done + valid + confirmed",
+        predict: "先猜只记录不判对错、不是门禁：选任一选项即可开始；科学卡显示 olPredictCompare 对照；无 explain 剧透",
+        quiz: "科学卡用本次 values 调 OlympicData.makeQuiz(station, values)，静态兜底；lookOnly 用静态题",
+        badges: "1 physical badge per station (5 total), first clear +2 XP, no stars, no ranking",
+        stationIds: stations().map(function (s) { return s.id; })
+      };
+    }
   };
   if (typeof window !== "undefined") window.Olympic = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -18435,7 +19877,16 @@
     baihu: { now: function () { return n(st().layer); }, need: 10, unit: "层" },
     qiuniu: { now: function () { return S.poemCount ? S.poemCount() : 0; }, need: 15, unit: "首古诗" },
     yazi: { now: function () { return n((st().battles || {}).win); }, need: 20, unit: "场胜利" },
-    chaofeng: { now: function () { return n((st().olympic || {}).right); }, need: 12, unit: "场猜对" },
+    /* v166：运动营把旧「猜对」计数迁到 legacy.right、新练习记在 stats.science.ok；
+       两者相加（上限 12）兼容老存档进度，也让新玩法能继续唤醒嘲风。 */
+    chaofeng: {
+      now: function () {
+        var o = st().olympic || {};
+        var oldRight = n(o.right) + n(o.legacy && o.legacy.right);
+        var sci = n(o.stats && o.stats.science && o.stats.science.ok);
+        return Math.min(12, oldRight + sci);
+      }, need: 12, unit: "次运动问答/旧猜对"
+    },
     /* v95：原来读的是「听力答对 30 次」—— 那是"量"，和全项目「第一次就对 ×3」的"会了"口径打脸。
       蒲牢好鸣，认的是"听得准"的掌握度：音节掌握 20 个（答对一次不算，要答到稳）。 */
     pulao: { now: function () { return S.masteryCount ? S.masteryCount() : 0; }, need: 20, unit: "个音节" },
@@ -18470,7 +19921,14 @@
           .forEach(function (k) {
             var r = st()[k];
             if (!r || typeof r !== "object") return;
-            if (n(r.right) > 0 || n(r.total) > 0 || countTrue(r.done) > 0 || countTrue(r.cleared) > 0 || countTrue(r.grad) > 0) tried += 1;
+            var did = n(r.right) > 0 || n(r.total) > 0 || countTrue(r.done) > 0 || countTrue(r.cleared) > 0 || countTrue(r.grad) > 0;
+            /* v166：运动营新档不再有 right/total；旧猜对在 legacy.right，练过记在 records/stats */
+            if (k === "olympic") {
+              var recDone = false;
+              if (r.records && typeof r.records === "object") recDone = Object.keys(r.records).some(function (id) { return !!(r.records[id] && r.records[id].done); });
+              if (n(r.legacy && r.legacy.right) > 0 || recDone || n(r.stats && r.stats.sessions) > 0 || n(r.stats && r.stats.badges) > 0 || n(r.stats && r.stats.science && r.stats.science.n) > 0) did = true;
+            }
+            if (did) tried += 1;
           });
         if (n((st().battles || {}).win) > 0) tried += 1;
         return tried;
@@ -26241,7 +27699,7 @@
     ["btnIsland", "🏝️ 小岛漫游"], ["btnEatGame", "🦖 大吃小"], ["btnPlace", "📦 打包工厂"],
     ["btnStory", "📖 故事算术"], ["btnNumLine", "📏 数轴跳跃"], ["btnCommand", "🧭 指挥官"],
     ["btnDetective", "🔍 谁在说谎"], ["btnTalk", "🎤 讲给我听"],
-    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏆 恐龙运动会"],
+    ["btnMaze", "🧩 迷宫编程"], ["btnFoodWeb", "🔗 食物链挑战"], ["btnOlympic", "🏃 运动与身体"],
     ["btnFossil", "🦴 化石拼图"], ["btnWardrobe", "🧰 装扮"],
     ["btnMonopoly", "🎲 恐龙大富翁"], ["btnGomoku", "⚫ 五子棋"], ["btnSandbox", "🏝️ 沙盒岛"]
   ];
@@ -26305,6 +27763,20 @@
       var pfWrong = Math.max(0, parseInt(pfs.wrong, 10) || 0);
       rows += '<div class="settings-row"><div><div class="sl">🧰 打包工厂</div><div class="sd">位值拆合 ' +
         pfLevels + " 关 · 徽章 " + pfBadges + "/15 · 错发 " + pfWrong + " 次</div></div></div>";
+    }
+    if (window.Olympic) {
+      var ol = (st.olympic && typeof st.olympic === "object") ? st.olympic : {};
+      var olRec = (ol.records && typeof ol.records === "object") ? ol.records : {};
+      var olDone = 0;
+      Object.keys(olRec).forEach(function (k) { if (olRec[k] && olRec[k].done) olDone += 1; });
+      var olStats = (ol.stats && typeof ol.stats === "object") ? ol.stats : {};
+      var olSci = (olStats.science && typeof olStats.science === "object") ? olStats.science : {};
+      var olSciN = Math.max(0, parseInt(olSci.n, 10) || 0);
+      var olSciOk = Math.min(olSciN, Math.max(0, parseInt(olSci.ok, 10) || 0));
+      var olSessions = Math.max(0, parseInt(olStats.sessions, 10) || 0);
+      rows += '<div class="settings-row"><div><div class="sl">🏃 运动与身体</div><div class="sd">完成 ' +
+        Math.min(5, olDone) + "/5 · 科学问答 " + olSciOk + "/" + olSciN + " · 最近动一动 " + olSessions +
+        " 次（自报数据，非医疗测量）</div></div></div>";
     }
     if (window.NumLine) rows += gameRow("📏", "数轴跳跃", st.numline, 3, window.NumLine._kinds.length);
     if (window.Command) rows += gameRow("🧭", "指挥官", st.command, 3, window.Command._levels.length);
@@ -34257,7 +35729,7 @@
       ["place", "📦", "打包工厂", "亲手装笼 · 拆封发货"], ["numline", "📏", "数轴跳跃", "加往前 · 减往回"],
       ["command", "🧭", "指挥官", "读懂才走得动"], ["detective", "🔍", "谁在说谎", "找出对不上的那句"],
       ["codemaze", "🧩", "迷宫编程", "给恐龙排指令"], ["foodweb", "🔗", "生态救援", "先想再推演"],
-      ["fossil", "🦴", "化石骨骼拼图", "把骨头拼回去"], ["olympic", "🏆", "恐龙运动会", "先猜谁会赢"],
+      ["fossil", "🦴", "化石骨骼拼图", "把骨头拼回去"], ["olympic", "🏃", "恐龙运动营", "动一动 · 懂身体"],
       ["monopoly", "🎲", "恐龙大富翁", "买地算租"], ["gomoku", "⚫", "恐龙五子棋", "五连获胜"]
     ];
     else entries = [["academy", "🏫", "进入", b.desc || ""]];
@@ -35812,7 +37284,7 @@
       T("btnMaze", "🧩", "迷宫编程", "给恐龙排一串指令", "purple") +
       T("btnFoodWeb", "🔗", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
       T("btnFossil", "🦴", "化石骨骼拼图", "把骨头拼回去", "ghost");
-    var gFun = T("btnOlympic", "🏆", "恐龙运动会", "先猜谁会赢", "orange") +
+    var gFun = T("btnOlympic", "🏃", "恐龙运动营", "身体陪练 · 先猜再动", "orange") +
       T("btnMonopoly", "🎲", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
       T("btnGomoku", "⚫", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
       T("btnWardrobe", "🧰", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
@@ -35860,7 +37332,7 @@
         '<summary class="tile-group-sum"><span class="tgs-ico">📚</span><span class="tgs-main">学本领</span><span class="tgs-note">故事 · 数学 · 阅读 · 思考</span></summary>' +
         '<div class="tile-grid">' + gLearn + "</div></details>" : "") +
       (gFun ? '<details class="tile-fold">' +
-        '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动会 · 大富翁 · 五子棋 · 装扮</span></summary>' +
+        '<summary class="tile-group-sum"><span class="tgs-ico">🎲</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
         '<div class="tile-grid">' + gFun + "</div></details>" : "") +
 
       '<div class="section-title">🌱 今日成长</div>' +
