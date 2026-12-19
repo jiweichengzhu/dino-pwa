@@ -197,10 +197,10 @@ body{
 /* ===== 古诗 ===== */
 .poem-lines{margin:14px 0;text-align:center}
 .poem-line{margin:10px 0;font-size:22px;font-weight:700;letter-spacing:2px;animation:poemIn .6s ease backwards}
-.poem-line .py{display:block;font-size:11px;color:var(--sub);font-weight:600;letter-spacing:3px;line-height:1.2}
+.poem-line .py{display:block;font-size:12px;color:var(--sub);font-weight:600;letter-spacing:3px;line-height:1.2}
 .poem-line .hz{display:inline-block}
 .py-char{display:inline-flex;flex-direction:column;margin:0 3px}
-.py-char .py{font-size:11px;color:var(--sub);font-weight:600;line-height:1.15}
+.py-char .py{font-size:12px;color:var(--sub);font-weight:600;line-height:1.15}
 .py-char .hz{font-size:23px;font-weight:800}
 
 /* ===== 盲盒 ===== */
@@ -592,7 +592,7 @@ input[type=number]{font-weight:800}
 .poem-pick{max-height:56vh;overflow:auto;text-align:left}
 .poem-pick .pp{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid rgba(42,55,96,.5);font-size:13px;cursor:pointer}
 .poem-pick .pp b{color:var(--txt)}
-.poem-pick .pp span{color:var(--sub);font-size:11px}
+.poem-pick .pp span{color:var(--sub);font-size:12px}
 .chip-read{font-size:10px;padding:2px 8px}
 
 /* ---------- 稀有度标签（5 档） ---------- */
@@ -3749,3 +3749,17 @@ body.world-mode .fw-result-btns.fw-fail-bar{bottom:calc(10px + env(safe-area-ins
 .cm-view .cm-actions{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(calc(100vw - 28px),612px);z-index:45;display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:5px;margin:0;padding:4px 5px;background:#fffdf8;border:1px solid #e6dcc8;border-radius:14px;box-shadow:0 3px 12px rgba(60,45,20,.22);box-sizing:border-box}
 body.world-subgame .cm-view.cm-play{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
 body.world-subgame .cm-view .cm-actions{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+
+
+/* ===== v169 紧急修复：诗词卡高对比（夜蓝底 + 显式浅色文字，不继承浅色主题 --txt/--sub） ===== */
+.card.poem-card{background:linear-gradient(160deg,#17233f,#0d1730);border:1px solid #3a4d74;color:#ffffff;box-shadow:0 6px 18px rgba(13,23,48,.28)}
+.poem-card .poem-motif{font-size:40px;line-height:1.15;color:#ffe08a;filter:drop-shadow(0 0 10px rgba(255,220,130,.35))}
+.poem-card .poem-title{margin:4px 0 2px;font-size:24px;line-height:1.3;font-weight:900;letter-spacing:3px;color:#fff7d6;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.poem-card .poem-author{font-size:14px;line-height:1.45;font-weight:700;color:#d7e2f7;letter-spacing:1px}
+.poem-card .poem-earned{color:#ffe08a;font-weight:800}
+.poem-card .poem-lines{margin:10px 0 6px;text-align:center}
+.poem-card .poem-line{margin:8px 0;font-size:23px;font-weight:800;letter-spacing:2px;line-height:1.25;color:#ffffff;animation:poemIn .45s ease backwards}
+.poem-card .py-char{display:inline-flex;flex-direction:column;align-items:center;margin:0 3px}
+.poem-card .poem-line .py,.poem-card .py-char .py{font-size:12.5px;font-weight:600;letter-spacing:.5px;line-height:1.35;color:#c9d6ee}
+.poem-card .poem-line .hz,.poem-card .py-char .hz{display:inline-block;font-size:23px;font-weight:800;line-height:1.2;color:#ffffff}
+.poem-card .poem-line .hz.poem-punc{font-size:18px;font-weight:700;color:#d7e2f7;margin:0 2px}

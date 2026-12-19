@@ -21085,7 +21085,7 @@
         "<h2>🏛️ 图书馆</h2>" +
         '<div class="sub">当前难度：<b style="color:var(--gold)">' + grade + " 年级" + (allowAdv ? "（允许超前）" : "") + "</b> · 可读古诗 <b>" + visible.length + " / " + D.POEMS.length + "</b> 首 · 读对只记成长，不产星</div>" +
         '<div class="bar green"><i style="width:' + Math.round(visible.length / D.POEMS.length * 100) + '%"></i></div>' +
-        '<div class="sub" style="font-size:11px;margin-top:4px">年级越高，会解锁更多古诗；家长可在家长面板调整年级</div>' +
+        '<div class="sub" style="font-size:12px;margin-top:4px">年级越高，会解锁更多古诗；家长可在家长面板调整年级</div>' +
       "</div>" +
       '<div class="section-title">📖 阅读闯关（练阅读与思考）</div>' +
       '<div class="card" style="padding:12px">' +
@@ -21128,20 +21128,20 @@
       var pi = 0;
       var cells = chars.map(function (ch) {
         if (ch === "，" || ch === "。" || ch === "！" || ch === "？" || ch === "：" || ch === "、" || ch === "；" || ch === "“" || ch === "”") {
-          return '<span class="hz" style="font-size:18px;color:var(--sub)">' + ch + "</span>";
+          return '<span class="hz poem-punc">' + ch + "</span>";
         }
         var py = pys[pi++] || "";
         return '<span class="py-char"><span class="py">' + esc(py) + '</span><span class="hz">' + ch + "</span></span>";
       }).join("");
-      return '<div class="poem-line" style="animation-delay:' + (li * 0.25) + 's">' + cells + "</div>";
+      return '<div class="poem-line" style="animation-delay:' + (li * 0.18).toFixed(2) + 's">' + cells + "</div>";
     }).join("");
     view.innerHTML =
       '<div class="view">' +
       '<button class="btn ghost sm" id="poemBack">← 返回图书馆</button>' +
-      '<div class="card" style="margin-top:10px;background:linear-gradient(160deg,#1c2748,#121a33);text-align:center">' +
-        '<div style="font-size:40px">' + p.motif + "</div>" +
-        "<h2>" + esc(p.title) + "</h2>" +
-        '<div class="sub">' + esc(p.dynasty) + " · " + esc(p.author) + (earned ? ' · 已得 ★' + earned : "") + "</div>" +
+      '<div class="card poem-card" id="poemCard" style="margin-top:10px;text-align:center">' +
+        '<div class="poem-motif" aria-hidden="true">' + p.motif + "</div>" +
+        '<h2 class="poem-title">' + esc(p.title) + "</h2>" +
+        '<div class="poem-author">' + esc(p.dynasty) + " · " + esc(p.author) + (earned ? ' · <span class="poem-earned">已得 ★' + earned + "</span>" : "") + "</div>" +
         '<div class="poem-lines">' + linesHtml + "</div>" +
       "</div>" +
       '<div class="btn-row">' +
