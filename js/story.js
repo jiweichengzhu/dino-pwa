@@ -475,7 +475,7 @@
     var L = levelOf(levelId);
     live = {
       level: L.id, qs: qs && qs.length ? qs : buildRound(L.id),
-      i: 0, right: 0, step: "eq", q: null, pickedOk: null, eqFirstOk: true
+      i: 0, right: 0, step: "eq", q: null, pickedOk: null, eqFirstOk: true, attempted: false
     };
     live.q = live.qs[0];
     live.step = "eq";
@@ -511,6 +511,7 @@
   }
 
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var r = rec();
     var view = $("view");
     if (!view) return;
@@ -592,7 +593,11 @@
     }
 
     var r = rec();
-    view.innerHTML = '<div class="view">' + head + storyCard(q) + body +
+    /* v172c：首次提交前不显示；答完（done）或任一步首次提交错误后（attempted）显示「看原理」，不剧透未作答题目 */
+    var stExplainHtml = (live.step === "done" || live.attempted === true)
+      ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="story" id="stExplain">🧠 看原理</button></div>'
+      : "";
+    view.innerHTML = '<div class="view">' + head + storyCard(q) + stExplainHtml + body +
       '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".pk-opt"), function (el) {
@@ -602,16 +607,41 @@
         else if (live.step === "ans") pickAns(i);
       });
     });
+    bindStoryExplain(view);
     var next = view.querySelector("#stNext");
     if (next) next.addEventListener("click", function () {
       if (window.SFX) SFX.click();
       if (live.i + 1 < live.qs.length) {
-        live.i += 1; live.q = live.qs[live.i]; live.step = "eq"; live.pickedOk = null; live.eqFirstOk = true;
+        live.i += 1; live.q = live.qs[live.i]; live.step = "eq"; live.pickedOk = null; live.eqFirstOk = true; live.attempted = false;
         renderQ();
       } else finish();
     });
   }
 
+  function openStoryExplain() {
+    if (!live || !live.q) return;
+    if (window.SFX && SFX.click) SFX.click();
+    var ED = window.ExplainData;
+    if (ED && typeof ED.storySteps === "function" && window.ExplainAnim) window.ExplainAnim.open(ED.storySteps(live.q));
+  }
+  function bindStoryExplain(view) {
+    var b = view && view.querySelector("#stExplain");
+    if (b) b.addEventListener("click", openStoryExplain);
+  }
+  function appendStoryExplain(host, beforeNode) {
+    if (!host || !host.querySelector) return;
+    if (host.querySelector("#stExplain")) return;
+    var row = document.createElement("div");
+    row.className = "xa-explain-row";
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "xa-trigger"; btn.id = "stExplain";
+    btn.setAttribute("data-explain", "story"); btn.textContent = "🧠 看原理";
+    btn.addEventListener("click", openStoryExplain);
+    row.appendChild(btn);
+    /* v172d：插在选项列表之前（错题提示下方），保证 375 首屏在 tabbar 之上可见可点 */
+    if (beforeNode && beforeNode.parentNode === host) host.insertBefore(row, beforeNode);
+    else host.appendChild(row);
+  }
   function pickEq(idx) {
     if (!live || live.step !== "eq") return;
     var q = live.q, o = q.eqOpts[idx];
@@ -624,6 +654,7 @@
     }
     // 选错算式：记一次（这一步第一次就错了，这题不算"会"），提示"再读一遍"，停在原地
     live.eqFirstOk = false;
+    live.attempted = true;
     var r = rec();
     r.eqMiss += 1;
     if (S.recordAnswer) S.recordAnswer("math", false);
@@ -632,10 +663,17 @@
     var view = $("view");
     var box = view && view.querySelector(".st-opts");
     if (box && box.parentNode) {
+      var host = box.parentNode;
+      var oldTip = host.querySelector(".st-wrong");
+      if (oldTip && oldTip.parentNode) oldTip.parentNode.removeChild(oldTip);
       var tip = document.createElement("div");
       tip.className = "st-wrong";
       tip.textContent = q.nudge;
-      box.parentNode.appendChild(tip);
+      host.insertBefore(tip, box);
+      /* v172c/v172d：答错即开放「看原理」；提示与按钮插在选项列表之前，避免被底部 tabbar 遮挡 */
+      appendStoryExplain(host, box);
+    } else {
+      appendStoryExplain(view);
     }
   }
 

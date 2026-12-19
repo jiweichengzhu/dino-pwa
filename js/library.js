@@ -12,6 +12,7 @@
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var st = S.state;
     var done = Object.keys(st.poems).length;
     var grade = st.gradeLevel || 1;
@@ -84,6 +85,7 @@
         '<div class="poem-author">' + esc(p.dynasty) + " · " + esc(p.author) + (earned ? ' · <span class="poem-earned">已得 ★' + earned + "</span>" : "") + "</div>" +
         '<div class="poem-lines">' + linesHtml + "</div>" +
       "</div>" +
+      '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="library" id="poemExplain">🧠 看原理</button></div>' +
       '<div class="btn-row">' +
         '<button class="btn blue" id="poemSay">🔊 朗读整首</button>' +
         '<button class="btn ghost" id="poemStop">⏹ 停止</button>' +
@@ -94,6 +96,12 @@
           '<div class="sub" style="text-align:center;margin-top:8px">先听 🔊，再跟读一遍，由孩子诚实自评</div>') +
       "</div>";
     view.querySelector("#poemBack").addEventListener("click", function () { Speak.stop(); render(); });
+    var poemEx = view.querySelector("#poemExplain");
+    if (poemEx) poemEx.addEventListener("click", function () {
+      if (window.SFX && SFX.click) SFX.click();
+      var ED = window.ExplainData;
+      if (ED && typeof ED.librarySteps === "function" && window.ExplainAnim) window.ExplainAnim.open(ED.librarySteps(p));
+    });
     view.querySelector("#poemSay").addEventListener("click", function () {
       SFX.click();
       Speak.speak(esc(p.title) + "。" + p.lines.map(function (l) { return l.t; }).join("，") + "。", {

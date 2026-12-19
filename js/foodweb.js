@@ -1238,6 +1238,7 @@
 
   /* ---------- 界面绘制 ---------- */
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var view = $("view");
     if (!view) return;
     stopAnim();
@@ -1290,6 +1291,7 @@
           '<div class="fw-head-sub">先规划生态行动 → 先想一想再预测 → 看 4 拍快推演 → 说清为什么</div>' +
           '<div class="fw-head-progress">已通过 <b>' + doneCount + " / " + list.length + "</b> 关 · 集齐生态徽章，救回小岛的食物链！</div>" +
         "</div>" +
+        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="food" id="fwExplainBtn">🧠 看原理：食物链能量流</button></div>' +
         '<div class="fw-mission-list" id="fwMissionList">' + cards + "</div>" +
         (w.free ? '<button type="button" class="fw-free-card" id="fwFreeBtn"><span class="fw-free-ico">🔬</span><span><b>自由观测台</b><small>5 关全通解锁 · 随便加减 · 不计分、不拿徽章</small></span><span class="fw-mc-arrow">›</span></button>' : "") +
         '<div class="fw-foot-note">每关每年 1 道预测题；答错给提示可重选，不扣分。徽章只看思考与方案，不按速度。</div>' +
@@ -1304,6 +1306,12 @@
     });
     var fb = view.querySelector("#fwFreeBtn");
     if (fb) fb.addEventListener("click", function () { stopAnim(); run = null; showFree = true; sfx("click"); render(); });
+    var fwEx = view.querySelector("#fwExplainBtn");
+    if (fwEx) fwEx.addEventListener("click", function () {
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.FOOD_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.FOOD_ANIM);
+    });
     syncDisabled(view);
   }
   function badgeSlotsHTML(items, big) {
@@ -1498,6 +1506,7 @@
     }
     html += goalCardHTML(m, climate);
     html += rulesCardHTML(m);
+    html += '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="food" id="fwExplainBtn">🧠 看原理：食物链能量流</button></div>';
     if (run.phase === "plan") {
       html += '<div class="fw-card fw-field-card">' + fieldBlockHTML(climate) + "</div>";
       html += planActionCardHTML(m);
@@ -1533,6 +1542,13 @@
   }
   function bindMission(view, animOnly) {
     var root = $("fwRoot"); uiRootEl = root;
+    var fwEx = view.querySelector("#fwExplainBtn");
+    if (fwEx) fwEx.addEventListener("click", function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.FOOD_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.FOOD_ANIM);
+    });
     var back = view.querySelector("#fwBackList");
     if (back) back.addEventListener("click", function () { if (animOnly) return; sfx("click"); exitMission(); });
     var back2 = view.querySelector("#fwBackList2");

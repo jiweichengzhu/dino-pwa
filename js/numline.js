@@ -307,7 +307,7 @@
     var L = levelOf(levelId);
     live = {
       level: L.id, qs: qs && qs.length ? qs : buildRound(L.id),
-      i: 0, right: 0, wrong: 0, phase: "ask", q: null, wrongAt: null, pickedOk: null, firstWrong: false
+      i: 0, right: 0, wrong: 0, phase: "ask", q: null, wrongAt: null, pickedOk: null, firstWrong: false, attempted: false
     };
     live.q = live.qs[0];
     live.phase = "ask";
@@ -324,6 +324,7 @@
   }
 
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var r = rec();
     var view = $("view");
     if (!view) return;
@@ -387,7 +388,9 @@
     if (live.phase === "done") marks.correctAt = q.answerTick;
     else if (q.flag !== null && q.flag !== undefined) marks.flag = q.flag;
 
-    var body = '<div class="card nl-card">' + lineHTML(q, marks);
+    /* v172c：首次提交前隐藏；答对完成（done）或首次点错/选错后（attempted）显示「看原理」；下一题 ask 重新隐藏 */
+    var body = '<div class="card nl-card">' + lineHTML(q, marks) +
+      ((live.phase === "done" || live.attempted === true) ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="numline" id="nlExplain">🧠 看原理</button></div>' : "");
 
     if (q.mode === "opts") {
       if (live.phase === "ask") {
@@ -423,6 +426,12 @@
         pickOpt(parseInt(el.getAttribute("data-i"), 10));
       });
     });
+    var nlEx = view.querySelector("#nlExplain");
+    if (nlEx) nlEx.addEventListener("click", function () {
+      if (window.SFX && SFX.click) SFX.click();
+      var ED = window.ExplainData;
+      if (ED && typeof ED.numlineSteps === "function" && window.ExplainAnim) window.ExplainAnim.open(ED.numlineSteps(live.q));
+    });
     // 数轴比屏幕宽时，把它滚到恐龙那儿
     var lineEl = view.querySelector(".nl-line");
     var hereEl = view.querySelector(".nl-tick.is-here");
@@ -434,7 +443,7 @@
       if (window.SFX) SFX.click();
       if (live.i + 1 < live.qs.length) {
         live.i += 1; live.q = live.qs[live.i]; live.phase = "ask"; live.wrongAt = null;
-        live.pickedOk = null; live.firstWrong = false;
+        live.pickedOk = null; live.firstWrong = false; live.attempted = false;
         renderQ();
       } else finish();
     });
@@ -464,6 +473,7 @@
     r.wrong += 1;
     live.wrong += 1;
     live.firstWrong = true;
+    live.attempted = true;
     if (S.recordAnswer) S.recordAnswer("math", false);
     noteMiss(live.q);
     save();

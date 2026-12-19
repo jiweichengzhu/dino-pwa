@@ -492,6 +492,7 @@
     return s;
   }
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var view = $("view"); if (!view) return;
     if (animating && !startingStamp) {
       stopStampTimer(); animating = false; stampInfo = null; stampLive = null; stampToken++;
@@ -538,6 +539,7 @@
           '<div class="pf-head-sub">亲手把 10 只装成一笼、10 笼装成一箱，按客户订单拆封发货！</div>' +
           '<div class="pf-head-progress">已通过 <b>' + done + " / " + list.length + "</b> 关 · 每关 3 枚操作徽章（达标 / 零失误 / 最优操作）</div>" +
         "</div>" +
+        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
         '<div class="pf-mission-list" id="pfMissionList">' + cards + "</div>" +
         '<div class="pf-foot-note">发货篮最多放 9 只散只、9 笼；发错了不扣，可以继续调整或撤回上一步。首次通关给 XP，不发星。</div>' +
       "</div>";
@@ -548,6 +550,12 @@
         sfx("click");
         startLevel(b.getAttribute("data-level"));
       });
+    });
+    var pfEx = view.querySelector("#pfExplainBtn");
+    if (pfEx) pfEx.addEventListener("click", function () {
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.PACK_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.PACK_ANIM);
     });
     syncDisabled(view);
   }
@@ -657,6 +665,7 @@
         '<div class="pf-rulebar" id="pfRules" title="' + esc((level.ruleText || "") + " · " + BASE_RULE) + '">' +
           '<b>10 只 = 1 笼 · 10 笼 = 1 箱</b><span class="pf-rule-new">' + esc(ruleTitle) + "</span>" +
         "</div>" +
+        '<div class="xa-explain-row pf-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
         '<div class="pf-card pf-warehouse" id="pfWarehouse">' +
           '<div class="pf-card-head"><b>🏭 仓库</b><span class="pf-stock-total">共 <b>' + wv + "</b> 只</span></div>" +
           '<div class="pf-stock-row">' +
@@ -685,6 +694,12 @@
     syncDisabled(view);
   }
   function bindLevel(view) {
+    var pfEx = view.querySelector("#pfExplainBtn");
+    if (pfEx) pfEx.addEventListener("click", function () {
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.PACK_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.PACK_ANIM);
+    });
     var back = view.querySelector("#pfBackList");
     if (back) back.addEventListener("click", function () { if (animating) return; sfx("click"); backToList(); });
     var rst = view.querySelector("#pfRestart");

@@ -564,6 +564,7 @@
   /* ---------- 页面流程 ---------- */
   function stopAll() { stopTimer(); stopCountTimer(true); }
   function backToList() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     stopTimer(); stopCountTimer(true);
     page = "list"; active = null; run = null; timerRemainMs = 0; timerEnd = 0;
     uiToken++; render();
@@ -809,6 +810,37 @@
     return { count: doneCount(r), total: list.length, items: items };
   }
 
+  /* ---------- 原理动画入口（v172） ---------- */
+  function hasExplain(st) {
+    /* v172b：只有 heart / relax 有真正对应的原理动画；其它站不显示错配按钮 */
+    var id = st && st.id;
+    return id === "heart" || id === "relax";
+  }
+  function explainLabelFor(st) {
+    var id = st && st.id;
+    if (id === "relax") return "放松与呼吸";
+    if (id === "heart") return "心跳和呼吸";
+    return "";
+  }
+  function explainRowHTML(st, id) {
+    if (!hasExplain(st)) return "";
+    return '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="' + esc(st.id) + '"' + (id ? ' id="' + id + '"' : "") + '>🧠 看原理：' + esc(explainLabelFor(st)) + "</button></div>";
+  }
+  function bindExplain(view, st) {
+    if (!view) return;
+    Array.prototype.forEach.call(view.querySelectorAll('[data-explain="olympic"]'), function (b) {
+      b.addEventListener("click", function () {
+        sfx("click");
+        var sid = b.getAttribute("data-station") || (st && st.id) || "heart";
+        if (sid !== "heart" && sid !== "relax") return;
+        var ED = window.ExplainData;
+        if (ED && typeof ED.olympicSteps === "function" && window.ExplainAnim) {
+          try { window.ExplainAnim.open(ED.olympicSteps(sid)); } catch (e) {}
+        }
+      });
+    });
+  }
+
   /* ---------- 渲染：任务列表 ---------- */
   function render() {
     var view = $("view"); if (!view) return;
@@ -859,6 +891,7 @@
           "</div>" +
           '<div class="oly-hero-sub">身体陪练 · 先猜再动</div>' +
           '<div class="oly-hero-intro">这不是看恐龙比赛，是和你身体一起做的小实验：先猜一猜、动一动、量一量，只和上次的自己比。</div>' +
+          '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="heart" id="olListExplain">🧠 看原理：心跳和呼吸</button></div>' +
         "</div>" +
         '<div class="oly-safety-card" id="olSafety">' +
           '<div class="oly-safety-title">🛡️ 安全第一 · 先热身</div>' +
@@ -873,6 +906,7 @@
     Array.prototype.forEach.call(view.querySelectorAll("[data-look]"), function (b) {
       b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); sfx("click"); lookOnly(b.getAttribute("data-look")); });
     });
+    bindExplain(view, null);
   }
 
   /* ---------- 渲染：先猜 ---------- */
@@ -891,6 +925,8 @@
           '<div class="oly-intro-title">' + esc((st.icon || "") + " " + (st.name || "")) + '<span class="oly-ability">' + esc(st.ability || "") + "</span></div>" +
           '<div class="oly-intro-text">' + esc(st.intro || st.subtitle || "") + "</div>" +
         "</div>" +
+        /* v172b：先猜页未提交预测前不显示「看原理」，避免动画规律直接泄露预测答案；选任一预测后立即显示 */
+        (run.predictSelected != null ? explainRowHTML(st, "olExplainBtn") : "") +
         '<div class="oly-card oly-predict" id="olPredictCard">' +
           '<div class="oly-card-head"><b>🤔 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
           '<div class="oly-prompt" id="olPredictPrompt">' + esc(p.prompt || "先猜一猜结果会怎样？") + "</div>" +
@@ -910,6 +946,7 @@
     if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
     var backB = view.querySelector("#olBackList");
     if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
+    bindExplain(view, st);
   }
 
   /* ---------- 渲染：动作/量一量 ---------- */
@@ -1088,11 +1125,13 @@
       '<div class="view oly-view" id="olRoot">' +
         head + stepperHTML(step) +
         '<div class="oly-safety-line" id="olPhaseSafety"><b>🛡️ 安全：</b>' + esc(st.safety || "不舒服马上停下来告诉大人；可以扶墙、坐姿或踏步替代。") + "</div>" +
+        explainRowHTML(st, "olExplainBtn") +
         card +
         '<div class="oly-foot">做完这一段会自动进入下一步；量一量时自己数，家长可以陪数，真实填写就好。</div>' +
       "</div>";
     var backB = view.querySelector("#olBackList"); if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
     var lookB = view.querySelector("#olLookBtn"); if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
+    bindExplain(view, st);
     if (p.measure) {
       Array.prototype.forEach.call(view.querySelectorAll("[data-count-start]"), function (b) {
         b.addEventListener("click", function () {
@@ -1278,6 +1317,7 @@
           (sci.title ? '<div class="oly-sci-title">' + esc(sci.title) + "</div>" : "") +
           (points.length ? '<ul class="oly-sci-points">' + points.map(function (pt) { return "<li>" + esc(pt) + "</li>"; }).join("") + "</ul>" : "") +
         "</div>" +
+        explainRowHTML(st, "olExplainBtn") +
         quizHTML + finishHTML +
         '<div class="oly-foot">' + esc(st.parentSummary || "记录来自自报数据，只和上次的自己比；不是医疗测量。") + "</div>" +
       "</div>";
@@ -1292,6 +1332,7 @@
     if (ls) ls.addEventListener("click", function () { sfx("click"); if (active) startStation(active.id, false); });
     var lb = view.querySelector("#olLookBack");
     if (lb) lb.addEventListener("click", function () { sfx("click"); backToList(); });
+    bindExplain(view, st);
   }
 
   /* ---------- 渲染：结算 ---------- */
@@ -1323,6 +1364,7 @@
 
   /* ---------- 导出 / 调试钩子 ---------- */
   function entryRender() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     stopTimer(); stopCountTimer(true);
     page = "list"; active = null; run = null; timerRemainMs = 0; timerEnd = 0;
     render();
@@ -1330,7 +1372,7 @@
   var API = {
     render: entryRender,
     setApp: setApp,
-    exit: function () { stopAll(); },
+    exit: function () { try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {} stopAll(); },
     _stations: stationsInfo,
     _state: stateView,
     _start: function (id) { var ok = startStation(id, false); return ok ? stateView() : false; },

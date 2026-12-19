@@ -2546,6 +2546,562 @@
 })(typeof window !== "undefined" ? window : this);
 
 ;
+/* ===== 原理动画统一组件（v172）=====
+ * 孩子点「🧠 看原理」才播；只讲 1 个原理；3–5 步、总长 ≤3 秒。
+ * 功能：自动播放（每步用数据 sec）→ 可暂停/上一步/下一步/重播/跳到结尾/关闭（✕、背景、ESC）。
+ * prefers-reduced-motion: reduce 时不自动计时，显示当前静态图 + 全部步骤文字 + 前后步按钮。
+ * 纯 DOM/SVG/CSS，无 WebGL、无 TTS/音频/摄像头、不发星/XP、不记成绩。
+ * 数据来自 window.ExplainData（js/explain-data.js），由各玩法模块调用 ExplainAnim.open(anim)。
+ */
+(function (root) {
+  "use strict";
+
+  var state = null;      // {anim,index,playing,finished,reduced,timer,askPicked}
+  var overlayEl = null;
+  var keyListener = null;
+
+  function $(id) { return (typeof document !== "undefined" && document.getElementById) ? document.getElementById(id) : null; }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function clone(o) { try { return JSON.parse(JSON.stringify(o)); } catch (e) { return null; } }
+  function num(v, d) { var n = Number(v); return isFinite(n) ? n : (d == null ? 0 : d); }
+  function hasNum(v) { return typeof v === "number" && isFinite(v); }
+  function clamp(n, a, b) { return n < a ? a : (n > b ? b : n); }
+  function reducedMotion() {
+    try { return !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    catch (e) { return false; }
+  }
+  function Data() { return (typeof window !== "undefined" && window.ExplainData) || {}; }
+  function showEl(el, on) {
+    if (!el) return;
+    el.hidden = !on;
+    if (on) { if (el.removeAttribute) el.removeAttribute("hidden"); }
+    else if (el.setAttribute) el.setAttribute("hidden", "");
+  }
+  function chipList(labels) {
+    if (!Array.isArray(labels) || !labels.length) return "";
+    return '<div class="xa-labels">' + labels.map(function (x) { return '<span class="xa-chip">' + esc(String(x)) + "</span>"; }).join("") + "</div>";
+  }
+
+  /* ---------- 定时器 / 清理 ---------- */
+  function clearTimer() { if (state && state.timer) { clearTimeout(state.timer); state.timer = null; } }
+  function removeKey() {
+    if (keyListener && typeof document !== "undefined" && document.removeEventListener) {
+      try { document.removeEventListener("keydown", keyListener); } catch (e) {}
+    }
+    keyListener = null;
+  }
+  function destroy() {
+    clearTimer(); removeKey();
+    var el = $("xaOverlay");
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    overlayEl = null;
+  }
+  function closeInternal() { destroy(); state = null; }
+  function close() { closeInternal(); return true; }
+
+  /* ---------- 打开 / 关闭 ---------- */
+  function open(anim) {
+    if (!anim || !Array.isArray(anim.steps) || !anim.steps.length) return false;
+    var copy = clone(anim);
+    if (!copy || !Array.isArray(copy.steps) || !copy.steps.length) return false;
+    destroy();
+    var reduced = reducedMotion();
+    state = { anim: copy, index: 0, playing: !reduced, finished: false, reduced: reduced, timer: null, askPicked: -1 };
+    buildOverlay();
+    render();
+    if (state.playing) schedule();
+    return true;
+  }
+  function buildOverlay() {
+    if (typeof document === "undefined" || !document.body) return;
+    var el = document.createElement("div");
+    el.id = "xaOverlay";
+    el.className = "xa-overlay";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-label", "看原理");
+    el.innerHTML =
+      '<div class="xa-card" id="xaCard" role="document">' +
+        '<div class="xa-head">' +
+          '<div class="xa-step-count" id="xaStepCount" aria-live="polite"></div>' +
+          '<button type="button" class="xa-btn xa-close" id="xaClose" aria-label="关闭原理动画">✕ 关闭</button>' +
+        "</div>" +
+        '<div class="xa-anim-title" id="xaAnimTitle"></div>' +
+        '<div class="xa-dots" id="xaDots" aria-hidden="true"></div>' +
+        '<div class="xa-visual" id="xaVisual" aria-live="polite"></div>' +
+        '<div class="xa-step-title" id="xaStepTitle"></div>' +
+        '<div class="xa-caption" id="xaCaption"></div>' +
+        '<div class="xa-controls" id="xaControls">' +
+          '<button type="button" class="xa-btn primary" id="xaToggle">⏸ 暂停</button>' +
+          '<button type="button" class="xa-btn" id="xaPrev">◀ 上一步</button>' +
+          '<button type="button" class="xa-btn" id="xaNext">下一步 ▶</button>' +
+          '<button type="button" class="xa-btn" id="xaReplay">↺ 重播</button>' +
+          '<button type="button" class="xa-btn" id="xaSkip">⏭ 跳到结尾</button>' +
+        "</div>" +
+        '<div class="xa-rule" id="xaRule" hidden></div>' +
+        '<div class="xa-ask" id="xaAsk" hidden></div>' +
+        '<div class="xa-static" id="xaStatic"></div>' +
+        '<div class="xa-hint">看原理不扣分、不发星；步骤说明会一直留着，可以暂停、慢慢读。</div>' +
+      "</div>";
+    document.body.appendChild(el);
+    overlayEl = el;
+    el.addEventListener("click", function (e) { if (e && e.target === el) close(); });
+    function bind(id, fn) { var b = $(id); if (b) b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); fn(); }); }
+    bind("xaClose", close);
+    bind("xaToggle", toggle);
+    bind("xaPrev", prev);
+    bind("xaNext", next);
+    bind("xaReplay", replay);
+    bind("xaSkip", skipToEnd);
+    keyListener = function (e) {
+      if (e && (e.key === "Escape" || e.key === "Esc" || e.keyCode === 27)) { if (e.preventDefault) e.preventDefault(); close(); }
+    };
+    if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("keydown", keyListener);
+  }
+
+  /* ---------- 自动播放 ---------- */
+  function schedule() {
+    clearTimer();
+    if (!state || !state.playing || state.reduced) return;
+    var steps = state.anim.steps;
+    var st = steps[state.index] || {};
+    var ms = Math.round(num(st.sec, 0.7) * 1000);
+    if (!isFinite(ms) || ms < 150) ms = 700;
+    state.timer = setTimeout(tick, ms);
+  }
+  function tick() {
+    if (!state || !state.playing) return;
+    if (typeof document === "undefined" || !$("xaOverlay")) { closeInternal(); return; }
+    var n = state.anim.steps.length;
+    state.timer = null;
+    if (state.index >= n - 1) { state.playing = false; state.finished = true; render(); return; }
+    state.index++;
+    render();
+    schedule();
+  }
+
+  /* ---------- 控制 ---------- */
+  function next() {
+    if (!state) return stateView();
+    clearTimer(); state.playing = false;
+    var n = state.anim.steps.length;
+    if (state.index < n - 1) {
+      state.index++;
+      state.finished = (state.index === n - 1);
+    } else {
+      state.finished = true;
+    }
+    render();
+    return stateView();
+  }
+  function prev() {
+    if (!state) return stateView();
+    clearTimer(); state.playing = false;
+    state.index = Math.max(0, state.index - 1);
+    state.finished = false;
+    render();
+    return stateView();
+  }
+  function toggle() {
+    if (!state || state.reduced) return stateView();
+    if (state.playing) {
+      clearTimer(); state.playing = false; render();
+    } else {
+      if (state.finished) { state.index = 0; state.finished = false; state.askPicked = -1; }
+      state.playing = true; render(); schedule();
+    }
+    return stateView();
+  }
+  function replay() {
+    if (!state) return stateView();
+    clearTimer();
+    state.index = 0; state.finished = false; state.askPicked = -1;
+    state.playing = !state.reduced;
+    render();
+    if (state.playing) schedule();
+    return stateView();
+  }
+  function skipToEnd() {
+    if (!state) return stateView();
+    clearTimer();
+    state.playing = false; state.finished = true;
+    state.index = state.anim.steps.length - 1;
+    render();
+    return stateView();
+  }
+  function answerAsk(i) {
+    if (!state || !state.anim.ask) return false;
+    var ask = state.anim.ask;
+    if (!Array.isArray(ask.opts) || i < 0 || i >= ask.opts.length) return false;
+    clearTimer(); state.playing = false; state.finished = true;
+    state.askPicked = i;
+    render();
+    return true;
+  }
+
+  /* ---------- 渲染：弹层内容 ---------- */
+  function totalSecOf(anim) {
+    if (hasNum(anim && anim.totalSec)) return anim.totalSec;
+    var t = 0; ((anim && anim.steps) || []).forEach(function (s) { t += num(s && s.sec, 0.7); });
+    return Math.round(t * 10) / 10;
+  }
+  function renderAsk(ask) {
+    if (!ask || !ask.prompt) return "";
+    var opts = Array.isArray(ask.opts) ? ask.opts : [];
+    var picked = state.askPicked;
+    var html = '<div class="xa-ask-title">🤔 想一想（可选，不强制）</div><div class="xa-ask-prompt">' + esc(ask.prompt) + "</div>";
+    if (opts.length) {
+      html += '<div class="xa-ask-opts">' + opts.map(function (o, i) {
+        var txt = (typeof o === "string") ? o : String((o && o.text) || "");
+        var cls = "xa-ask-opt" + (picked === i ? " is-picked" : "") + (picked === i && hasNum(ask.answer) && ask.answer === i ? " is-right" : "");
+        return '<button type="button" class="' + cls + '" data-xa-ask="' + i + '">' + esc(txt) + "</button>";
+      }).join("") + "</div>";
+    }
+    if (picked >= 0) {
+      var correct = hasNum(ask.answer) && picked === ask.answer;
+      var fb = (hasNum(ask.answer) ? (correct ? "答对啦！" : "再想想～") : "") + (ask.explain ? " " + ask.explain : "");
+      html += '<div class="xa-ask-fb ' + (correct ? "ok" : (hasNum(ask.answer) ? "bad" : "")) + '">' + esc(fb) + "</div>";
+    } else if (opts.length) {
+      html += '<div class="xa-ask-note">选一个试试，答错也没关系；不扣分、不发星。</div>';
+    }
+    return html;
+  }
+  function bindAsk() {
+    if (!overlayEl || !overlayEl.querySelectorAll) return;
+    Array.prototype.forEach.call(overlayEl.querySelectorAll("[data-xa-ask]"), function (b) {
+      b.addEventListener("click", function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        answerAsk(parseInt(b.getAttribute("data-xa-ask"), 10));
+      });
+    });
+  }
+  function render() {
+    if (!state || !overlayEl) return;
+    var anim = state.anim, steps = anim.steps, n = steps.length;
+    var i = clamp(state.index, 0, n - 1);
+    var step = steps[i] || {};
+    var last = i === n - 1;
+    var el;
+    el = $("xaStepCount");
+    if (el) el.textContent = "第 " + (i + 1) + " / " + n + " 步 · 约 " + totalSecOf(anim) + " 秒" + (state.reduced ? " · 静态图" : (state.playing ? " · 播放中" : (state.finished ? " · 已完成" : " · 已暂停")));
+    el = $("xaAnimTitle"); if (el) el.textContent = anim.title || "看原理";
+    el = $("xaDots");
+    if (el) el.innerHTML = steps.map(function (s, k) { return '<span class="xa-dot' + (k === i ? " on" : "") + (k < i ? " done" : "") + '"></span>'; }).join("");
+    el = $("xaVisual");
+    if (el) {
+      var v = step.visual || {};
+      el.className = "xa-visual xa-kind-" + esc(String(v.kind || "scene"));
+      el.innerHTML = renderVisual(v, step, anim);
+    }
+    el = $("xaStepTitle"); if (el) el.textContent = step.title || "";
+    el = $("xaCaption"); if (el) el.textContent = step.caption || "";
+    var showEnd = last || state.finished || state.reduced;
+    el = $("xaRule");
+    if (el) {
+      if (showEnd && anim.rule) { showEl(el, true); el.innerHTML = "<b>💡 规律：</b>" + esc(anim.rule); }
+      else { showEl(el, false); el.innerHTML = ""; }
+    }
+    el = $("xaAsk");
+    if (el) {
+      if (showEnd && anim.ask && anim.ask.prompt) { showEl(el, true); el.innerHTML = renderAsk(anim.ask); }
+      else { showEl(el, false); el.innerHTML = ""; }
+    }
+    el = $("xaStatic");
+    if (el) {
+      /* v172b：步骤说明/回顾常驻——已播步骤不消失，自动播完停在完整步骤 + 规律，随时能读 */
+      showEl(el, true);
+      el.innerHTML = '<div class="xa-static-title">' + (state.reduced ? "全部步骤" : "步骤回顾") + "</div>" + steps.map(function (s, k) {
+        var rowCls = "xa-static-row" + (k === i ? " on" : "") + (k < i ? " done" : "") + (k > i ? " next" : "");
+        return '<div class="' + rowCls + '"><b>' + (k + 1) + ". " + esc(s.title || "") + "</b><span>" + esc(s.caption || "") + "</span></div>";
+      }).join("");
+    }
+    var tg = $("xaToggle"), sk = $("xaSkip"), pv = $("xaPrev"), nx = $("xaNext"), rp = $("xaReplay");
+    /* v172b：播放中/暂停/结束态/静态模式的控件按状态收拢；结束时只留「↺ 重播 / ◀ 上一步 / 关闭」 */
+    var mode = state.reduced ? "reduced" : (state.finished ? "finished" : (state.playing ? "playing" : "paused"));
+    if (pv) { showEl(pv, mode === "finished" || mode === "reduced" || i > 0); pv.disabled = i <= 0; }
+    if (rp) { showEl(rp, mode === "finished" || mode === "reduced"); rp.disabled = false; }
+    if (tg) {
+      if (mode === "playing" || mode === "paused") {
+        showEl(tg, true); tg.disabled = false;
+        tg.textContent = mode === "playing" ? "⏸ 暂停" : "▶ 继续";
+      } else showEl(tg, false);
+    }
+    if (nx) {
+      if (mode === "reduced") { showEl(nx, true); nx.disabled = i >= n - 1; }
+      else if ((mode === "playing" || mode === "paused") && i < n - 1) { showEl(nx, true); nx.disabled = false; }
+      else showEl(nx, false);
+    }
+    if (sk) {
+      if ((mode === "playing" || mode === "paused") && i < n - 1) { showEl(sk, true); sk.disabled = false; }
+      else showEl(sk, false);
+    }
+    bindAsk();
+    try {
+      var sc = $("xaNlScroll");
+      if (sc && sc.scrollWidth > sc.clientWidth) {
+        var act = sc.querySelector ? sc.querySelector(".xa-nl-active") : null;
+        if (act && act.getBoundingClientRect && sc.getBoundingClientRect) {
+          var ar = act.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+          sc.scrollLeft = Math.max(0, sc.scrollLeft + (ar.left + ar.width / 2) - (sr.left + sr.width / 2));
+        }
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- 可视化渲染（按 visual.kind） ---------- */
+  function pct(v, max) { if (!(max > 0) || !hasNum(v)) return 0; return Math.max(4, Math.min(100, Math.round(v / max * 100))); }
+  function renderBar(v) {
+    var unit = v.unit || "";
+    var labels = Array.isArray(v.labels) ? v.labels : [];
+    var total = hasNum(v.total) ? v.total : null, part = hasNum(v.part) ? v.part : null;
+    var change = hasNum(v.change) ? v.change : null, result = hasNum(v.result) ? v.result : null;
+    var op = v.op === "-" ? "−" : (v.op || "");
+    var vals = [total, part, change, result].filter(function (x) { return x != null; });
+    var max = Math.max.apply(null, vals.concat([1]));
+    function row(label, val, cls) {
+      return '<div class="xa-bar-row"><span class="xa-bar-label">' + esc(label) + '</span><div class="xa-bar-track"><div class="xa-bar-fill ' + cls + '" style="width:' + pct(val, max) + '%"><b>' + esc(val + (unit ? " " + unit : "")) + "</b></div></div></div>";
+    }
+    var rows = "";
+    if (result != null) {
+      if (total != null && op === "−" && change != null) rows += row("原有/整体", total, "total") + row("去掉", change, "minus");
+      rows += row("结果", result, "result");
+    } else {
+      if (total != null) rows += row("原有/整体", total, "total");
+      if (op === "+" && change != null) rows += row("又来/多出", change, "plus");
+      if (op === "−" && change != null) rows += row("去掉/少", change, "minus");
+      if (part != null && !(total != null && op === "−" && change != null)) rows += row("其中/另一群", part, "part");
+      if (total == null && part == null && change != null) rows += row("变化", change, "plus");
+    }
+    if (!rows) rows = '<div class="xa-bar-empty">' + esc(labels[0] || "看线段图想一想") + "</div>";
+    var qLabel = null;
+    for (var i = 0; i < labels.length; i++) if (String(labels[i]).indexOf("?") !== -1) { qLabel = labels[i]; break; }
+    var qHTML = (result == null && qLabel) ? '<div class="xa-bar-q">❓ ' + esc(qLabel) + "</div>" : "";
+    var icon = v.icon ? '<span class="xa-bar-icon" aria-hidden="true">' + esc(v.icon) + "</span>" : "";
+    return '<div class="xa-bar">' + (icon ? '<div class="xa-bar-head">' + icon + '<span class="xa-bar-eq">' + (result != null ? esc(result + (unit ? " " + unit : "")) : "想一想") + "</span></div>" : "") +
+      '<div class="xa-bar-rows">' + rows + "</div>" + qHTML + chipList(labels) + "</div>";
+  }
+  function renderNumline(v) {
+    var from = hasNum(v.from) ? v.from : 0, to = hasNum(v.to) ? v.to : from;
+    var ticks = Array.isArray(v.ticks) ? v.ticks.filter(function (t) { return typeof t === "number" && isFinite(t); }) : [];
+    if (!ticks.length) { var lo = Math.min(from, to) - 2, hi = Math.max(from, to) + 2; for (var k = lo; k <= hi; k++) ticks.push(k); }
+    if (ticks.indexOf(from) === -1) ticks.push(from);
+    if (ticks.indexOf(to) === -1) ticks.push(to);
+    ticks.sort(function (a, b) { return a - b; });
+    var count = ticks.length, W = Math.max(330, count * 36 + 24), H = 156;
+    var x0 = 22, x1 = W - 22, y = 102;
+    function X(val) { var mn = ticks[0], mx = ticks[count - 1]; if (mx === mn) return (x0 + x1) / 2; return x0 + (val - mn) / (mx - mn) * (x1 - x0); }
+    var g = '<line x1="' + (x0 - 8) + '" y1="' + y + '" x2="' + (x1 + 8) + '" y2="' + y + '" stroke="#8d795f" stroke-width="2"/>';
+    var activeVal = (v.markAt != null) ? num(v.markAt, to) : to;
+    ticks.forEach(function (t) {
+      var x = X(t), on = (t === activeVal);
+      g += '<line x1="' + x + '" y1="' + (y - 6) + '" x2="' + x + '" y2="' + (y + 6) + '" stroke="#8d795f" stroke-width="1.5"/>' +
+        '<text x="' + x + '" y="' + (y + 24) + '" text-anchor="middle" class="xa-nl-tick' + (on ? " on xa-nl-active" : "") + '">' + t + "</text>";
+    });
+    function dot(val, cls) { return '<circle cx="' + X(val) + '" cy="' + y + '" r="6" class="xa-nl-dot ' + cls + '"/>'; }
+    g += dot(from, "from");
+    if (from !== to) g += dot(to, "to");
+    function arc(a, b, label) {
+      var xa = X(a), xb = X(b), mid = (xa + xb) / 2, span = Math.abs(xb - xa);
+      var lift = Math.max(26, Math.min(54, span * 0.42));
+      var dirCls = b >= a ? "plus" : "minus";
+      var d = "M " + xa + " " + y + " Q " + mid + " " + (y - lift * 2) + " " + xb + " " + y;
+      return '<path d="' + d + '" fill="none" class="xa-nl-arc ' + dirCls + '" stroke-width="3" stroke-dasharray="5 4"/>' +
+        '<polygon points="' + (xb - 5) + "," + (y - 5) + " " + xb + "," + y + " " + (xb + 5) + "," + (y - 5) + '" class="xa-nl-head ' + dirCls + '"/>' +
+        (label ? '<text x="' + mid + '" y="' + (y - lift - 4) + '" text-anchor="middle" class="xa-nl-label">' + esc(label) + "</text>" : "");
+    }
+    if (Array.isArray(v.legs) && v.legs.length) {
+      v.legs.forEach(function (l) {
+        var a = num(l.from, from), b = num(l.to, to);
+        var sg = (l.dir === "-" || l.dir === "−") ? "−" : "+";
+        g += arc(a, b, sg + Math.abs(b - a));
+      });
+    } else if (from !== to) {
+      var dir = (v.dir === "-" || v.dir === "−") ? "−" : "+";
+      g += arc(from, to, dir + Math.abs(to - from));
+    }
+    var svg = '<div class="xa-numline-scroll" id="xaNlScroll"><svg class="xa-numline-svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="数轴从 ' + esc(from) + " 到 " + esc(to) + '">' + g + "</svg></div>";
+    var note = v.crossTen ? '<div class="xa-nl-note">跨过 ' + esc(String(v.crossAt != null ? v.crossAt : 10)) + "：可以分两段跳</div>" : "";
+    var eq = v.eq ? '<span class="xa-nl-eq">' + esc(v.eq) + "</span>" : "";
+    return '<div class="xa-numline"><div class="xa-nl-read"><span class="xa-nl-from">' + esc(String(from)) + '</span><span class="xa-nl-arrow">→</span><span class="xa-nl-to">' + esc(String(to)) + "</span>" + eq + "</div>" + svg + note + "</div>";
+  }
+  function renderFlow(v) {
+    var icons = Array.isArray(v.icons) ? v.icons : [];
+    var html = '<div class="xa-flow">';
+    if (icons.length) {
+      html += '<div class="xa-flow-icons">' + icons.map(function (ic, i) {
+        return (i ? '<span class="xa-flow-arrow" aria-hidden="true">➜</span>' : "") + '<span class="xa-flow-ico" style="animation-delay:' + (i * 0.12) + 's">' + esc(ic) + "</span>";
+      }).join("") + "</div>";
+    }
+    if (v.from || v.to) html += '<div class="xa-flow-path"><span>' + esc(v.from || "") + '</span><span class="xa-flow-arrow" aria-hidden="true">➜</span><span>' + esc(v.to || "") + "</span></div>";
+    else if (v.label) html += '<div class="xa-flow-label">' + esc(v.label) + "</div>";
+    html += chipList(v.labels) + "</div>";
+    return html;
+  }
+  function renderPack(v) {
+    var action = v.action === "unpack" ? "unpack" : "pack";
+    var from = clamp(Math.round(num(v.from, 10)), 1, 30), to = clamp(Math.round(num(v.to, 1)), 1, 30);
+    var fromUnit = v.fromUnit || "", toUnit = v.toUnit || "";
+    var ratio = Math.round(num(v.ratio, 10));
+    function smalls(n) {
+      var cap = Math.min(n, 12), s = "";
+      for (var i = 0; i < cap; i++) s += '<span class="xa-pack-dot" style="animation-delay:' + (i * 0.03) + 's"></span>';
+      return s + (n > cap ? '<span class="xa-pack-more">+' + (n - cap) + "</span>" : "");
+    }
+    function bigs(n) {
+      var cap = Math.min(n, 6), s = "";
+      for (var i = 0; i < cap; i++) s += '<span class="xa-pack-big" style="animation-delay:' + (i * 0.08) + 's">' + esc(v.icon || "📦") + "</span>";
+      return s + (n > cap ? '<span class="xa-pack-more">+' + (n - cap) + "</span>" : "");
+    }
+    var left = '<div class="xa-pack-group left"><div class="xa-pack-items">' + (action === "pack" ? smalls(from) : bigs(from)) + '</div><div class="xa-pack-cap">' + esc(from + " " + fromUnit) + "</div></div>";
+    var right = '<div class="xa-pack-group right"><div class="xa-pack-items">' + (action === "pack" ? bigs(to) : smalls(to)) + '</div><div class="xa-pack-cap">' + esc(to + " " + toUnit) + "</div></div>";
+    var opLabel = action === "pack" ? ("满 " + ratio + " 打包") : "拆开";
+    return '<div class="xa-pack"><div class="xa-pack-row">' + left +
+      '<div class="xa-pack-op"><span class="xa-pack-op-ico" aria-hidden="true">' + (action === "pack" ? "➜" : "⬅") + "</span><span>" + esc(opLabel) + "</span></div>" +
+      right + "</div>" + chipList(v.labels) + "</div>";
+  }
+  function renderBody(v) {
+    var trend = v.trend || "";
+    var heights = trend === "up" ? [34, 68, 94, 72, 90, 56] : (trend === "down" || trend === "calm") ? [94, 72, 54, 38, 28, 22] : [42, 56, 48, 60, 52, 58];
+    var bars = '<div class="xa-body-bars ' + (trend === "up" ? "fast" : (trend === "down" || trend === "calm" ? "calm" : "self")) + '">' +
+      heights.map(function (h, i) { return '<i style="height:' + h + '%;animation-delay:' + (i * 0.06) + 's"></i>'; }).join("") + "</div>";
+    var head = '<div class="xa-body-head"><span class="xa-body-ico' + (trend === "up" ? " beat" : "") + '">' + esc(v.icon || "🫀") + '</span><span class="xa-body-metric">' + esc(v.metric || "身体变化") + "</span></div>";
+    var formula = v.formula ? '<div class="xa-body-formula">' + esc(v.formula) + "</div>" : "";
+    return '<div class="xa-body">' + head + (v.formula ? "" : bars) + formula + chipList(v.labels) + "</div>";
+  }
+  function renderScene(v, step) {
+    var scene = v.scene || "";
+    var icon = v.icon || v.motif || "📖";
+    var art;
+    if (scene === "moonlight") art = '<div class="xa-scene-stage xa-scene-moonrise"><span class="xa-scene-moon">🌙</span><span class="xa-scene-window">🪟</span><span class="xa-scene-beam"></span></div>';
+    else if (scene === "look_up") art = '<div class="xa-scene-stage xa-scene-up"><span class="xa-scene-moon">🌕</span><span class="xa-scene-figure">🙋</span></div>';
+    else if (scene === "miss_home") art = '<div class="xa-scene-stage xa-scene-home"><span class="xa-scene-home-ico">🏠</span><span class="xa-scene-heart">💛</span></div>';
+    else art = '<div class="xa-scene-stage"><span class="xa-scene-big">' + esc(icon) + "</span></div>";
+    var isPart = (scene === "begin" || scene === "middle" || scene === "end");
+    var big = v.poemLine || v.line || (isPart ? v.text : "") || (Array.isArray(v.labels) && v.labels[0]) || "";
+    var badge = isPart ? '<div class="xa-scene-part">' + esc(scene === "begin" ? "开头" : (scene === "middle" ? "经过" : "结尾")) + "</div>" : "";
+    return '<div class="xa-scene">' + art + badge + (big ? '<div class="xa-scene-line">' + esc(big) + "</div>" : "") + chipList(v.labels) + "</div>";
+  }
+  function renderVisual(v, step) {
+    v = v || {};
+    switch (v.kind) {
+      case "bar": return renderBar(v);
+      case "numline": return renderNumline(v);
+      case "flow": return renderFlow(v);
+      case "pack": return renderPack(v);
+      case "body": return renderBody(v);
+      case "scene": return renderScene(v, step);
+      default:
+        return chipList(v.labels) || '<div class="xa-fallback">' + esc((step && step.caption) || "") + "</div>";
+    }
+  }
+
+  function stateView() {
+    if (!state) {
+      return { open: false, animId: null, title: "", kind: null, index: 0, steps: 0, stepCount: 0, stepTitle: "", stepCaption: "", playing: false, finished: false, paused: false, reduced: false, ruleVisible: false, askVisible: false, askPicked: -1, totalSec: 0, timerCount: 0, mode: "closed", controlMode: "closed", controls: { toggle: false, prev: false, next: false, skip: false, replay: false } };
+    }
+    var steps = state.anim.steps, n = steps.length, i = clamp(state.index, 0, n - 1), step = steps[i] || {};
+    var last = i === n - 1, showEnd = last || state.finished || state.reduced;
+    var mode = state.reduced ? "reduced" : (state.finished ? "finished" : (state.playing ? "playing" : "paused"));
+    return {
+      open: true, animId: state.anim.id || "", title: state.anim.title || "",
+      kind: (step.visual && step.visual.kind) || null,
+      index: i, steps: n, stepCount: n,
+      stepTitle: step.title || "", stepCaption: step.caption || "",
+      playing: !!state.playing, finished: !!state.finished, paused: !state.playing && !state.finished,
+      reduced: !!state.reduced, totalSec: totalSecOf(state.anim),
+      ruleVisible: !!showEnd && !!state.anim.rule,
+      askVisible: !!showEnd && !!(state.anim.ask && state.anim.ask.prompt),
+      askPicked: state.askPicked, timerCount: state.timer ? 1 : 0,
+      mode: mode, controlMode: mode, stepListVisible: true,
+      stepsList: steps.map(function (s, k) { return { index: k, title: s.title || "", caption: s.caption || "", current: k === i }; }),
+      controls: {
+        toggle: mode === "playing" || mode === "paused",
+        prev: mode === "finished" || mode === "reduced" || i > 0,
+        next: (mode === "playing" || mode === "paused") ? i < n - 1 : (mode === "reduced"),
+        skip: (mode === "playing" || mode === "paused") && i < n - 1,
+        replay: mode === "finished" || mode === "reduced"
+      }
+    };
+  }
+
+  /* ---------- 短文阅读页自动接入（该页由 learn.js 渲染，不改其文件，由本组件轻量观察并挂按钮） ---------- */
+  function readingFromDom() {
+    var passage = (typeof document !== "undefined" && document.querySelector) ? document.querySelector("#view .passage") : null;
+    var title = "", text = "";
+    if (passage) {
+      var pt = passage.querySelector ? passage.querySelector(".pt") : null;
+      var ptTxt = pt ? String(pt.textContent || "") : "";
+      title = ptTxt.replace(/^📖\s*/, "").replace(/·\s*点一下听\s*$/, "").trim();
+      var all = String(passage.textContent || "");
+      text = ptTxt ? all.slice(all.indexOf(ptTxt) + ptTxt.length) : all;
+      text = text.replace(/\s+/g, " ").trim();
+    }
+    var data = (typeof window !== "undefined" && window.DATA) || null;
+    if (data && Array.isArray(data.READINGS)) {
+      for (var i = 0; i < data.READINGS.length; i++) {
+        var r = data.READINGS[i];
+        if (r && r.title === title) return r;
+      }
+    }
+    return { kind: "reading", title: title, text: text };
+  }
+  function ensureReadingButton() {
+    if (typeof document === "undefined" || !document.createElement) return;
+    var rd = $("rdRead");
+    var passage = document.querySelector ? document.querySelector("#view .passage") : null;
+    if (!rd || !passage || $("rdExplain")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "rdExplain";
+    btn.className = "xa-trigger xa-reading-explain";
+    btn.setAttribute("data-explain", "library");
+    btn.textContent = "🧠 看原理";
+    if (rd.parentNode) rd.parentNode.insertBefore(btn, rd.nextSibling);
+    else if (passage.parentNode) passage.parentNode.appendChild(btn);
+    btn.addEventListener("click", function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (e && e.preventDefault) e.preventDefault();
+      var ED = Data();
+      if (!ED || typeof ED.librarySteps !== "function") return;
+      open(ED.librarySteps(readingFromDom()));
+    });
+  }
+  function watchReading() {
+    ensureReadingButton();
+    if (typeof window === "undefined" || typeof MutationObserver === "undefined") return;
+    var rootEl = document.getElementById("view");
+    if (!rootEl) return;
+    try {
+      var mo = new MutationObserver(function () { ensureReadingButton(); });
+      mo.observe(rootEl, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+
+  var API = {
+    open: open,
+    close: close,
+    _open: open,
+    _close: function () { closeInternal(); return stateView(); },
+    _isOpen: function () { return !!state; },
+    _state: stateView,
+    _next: next,
+    _prev: prev,
+    _toggle: toggle,
+    _replay: replay,
+    _skipToEnd: skipToEnd,
+    _answer: answerAsk,
+    _debug: function () { return { reducedMotion: reducedMotion(), hasData: !!Data().storySteps, overlayId: "xaOverlay", readsTTS: false, givesRewards: false }; }
+  };
+  if (typeof window !== "undefined") window.ExplainAnim = API;
+  if (typeof module !== "undefined" && module.exports) module.exports = API;
+
+  if (typeof document !== "undefined") {
+    if (document.getElementById && document.getElementById("view")) watchReading();
+    else if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("DOMContentLoaded", watchReading);
+  }
+})(this);
+
+;
 /* ===== 存档 / 判定 / 经济模块 =====
  * 红线：
  * 1. Judge.grantPass 是唯一发奖入口 —— 星星只从这里进账；
@@ -10119,6 +10675,7 @@
   /* ---------- 页面流程 ---------- */
   function stopAll() { stopTimer(); stopCountTimer(true); }
   function backToList() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     stopTimer(); stopCountTimer(true);
     page = "list"; active = null; run = null; timerRemainMs = 0; timerEnd = 0;
     uiToken++; render();
@@ -10364,6 +10921,37 @@
     return { count: doneCount(r), total: list.length, items: items };
   }
 
+  /* ---------- 原理动画入口（v172） ---------- */
+  function hasExplain(st) {
+    /* v172b：只有 heart / relax 有真正对应的原理动画；其它站不显示错配按钮 */
+    var id = st && st.id;
+    return id === "heart" || id === "relax";
+  }
+  function explainLabelFor(st) {
+    var id = st && st.id;
+    if (id === "relax") return "放松与呼吸";
+    if (id === "heart") return "心跳和呼吸";
+    return "";
+  }
+  function explainRowHTML(st, id) {
+    if (!hasExplain(st)) return "";
+    return '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="' + esc(st.id) + '"' + (id ? ' id="' + id + '"' : "") + '>🧠 看原理：' + esc(explainLabelFor(st)) + "</button></div>";
+  }
+  function bindExplain(view, st) {
+    if (!view) return;
+    Array.prototype.forEach.call(view.querySelectorAll('[data-explain="olympic"]'), function (b) {
+      b.addEventListener("click", function () {
+        sfx("click");
+        var sid = b.getAttribute("data-station") || (st && st.id) || "heart";
+        if (sid !== "heart" && sid !== "relax") return;
+        var ED = window.ExplainData;
+        if (ED && typeof ED.olympicSteps === "function" && window.ExplainAnim) {
+          try { window.ExplainAnim.open(ED.olympicSteps(sid)); } catch (e) {}
+        }
+      });
+    });
+  }
+
   /* ---------- 渲染：任务列表 ---------- */
   function render() {
     var view = $("view"); if (!view) return;
@@ -10414,6 +11002,7 @@
           "</div>" +
           '<div class="oly-hero-sub">身体陪练 · 先猜再动</div>' +
           '<div class="oly-hero-intro">这不是看恐龙比赛，是和你身体一起做的小实验：先猜一猜、动一动、量一量，只和上次的自己比。</div>' +
+          '<div class="oly-explain-row"><button type="button" class="xa-trigger" data-explain="olympic" data-station="heart" id="olListExplain">🧠 看原理：心跳和呼吸</button></div>' +
         "</div>" +
         '<div class="oly-safety-card" id="olSafety">' +
           '<div class="oly-safety-title">🛡️ 安全第一 · 先热身</div>' +
@@ -10428,6 +11017,7 @@
     Array.prototype.forEach.call(view.querySelectorAll("[data-look]"), function (b) {
       b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); sfx("click"); lookOnly(b.getAttribute("data-look")); });
     });
+    bindExplain(view, null);
   }
 
   /* ---------- 渲染：先猜 ---------- */
@@ -10446,6 +11036,8 @@
           '<div class="oly-intro-title">' + esc((st.icon || "") + " " + (st.name || "")) + '<span class="oly-ability">' + esc(st.ability || "") + "</span></div>" +
           '<div class="oly-intro-text">' + esc(st.intro || st.subtitle || "") + "</div>" +
         "</div>" +
+        /* v172b：先猜页未提交预测前不显示「看原理」，避免动画规律直接泄露预测答案；选任一预测后立即显示 */
+        (run.predictSelected != null ? explainRowHTML(st, "olExplainBtn") : "") +
         '<div class="oly-card oly-predict" id="olPredictCard">' +
           '<div class="oly-card-head"><b>🤔 先猜一猜</b><span>' + (p.scored ? "选一个你的猜测 · 不判对错" : "估一估 · 没有对错") + "</span></div>" +
           '<div class="oly-prompt" id="olPredictPrompt">' + esc(p.prompt || "先猜一猜结果会怎样？") + "</div>" +
@@ -10465,6 +11057,7 @@
     if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
     var backB = view.querySelector("#olBackList");
     if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
+    bindExplain(view, st);
   }
 
   /* ---------- 渲染：动作/量一量 ---------- */
@@ -10643,11 +11236,13 @@
       '<div class="view oly-view" id="olRoot">' +
         head + stepperHTML(step) +
         '<div class="oly-safety-line" id="olPhaseSafety"><b>🛡️ 安全：</b>' + esc(st.safety || "不舒服马上停下来告诉大人；可以扶墙、坐姿或踏步替代。") + "</div>" +
+        explainRowHTML(st, "olExplainBtn") +
         card +
         '<div class="oly-foot">做完这一段会自动进入下一步；量一量时自己数，家长可以陪数，真实填写就好。</div>' +
       "</div>";
     var backB = view.querySelector("#olBackList"); if (backB) backB.addEventListener("click", function () { sfx("click"); backToList(); });
     var lookB = view.querySelector("#olLookBtn"); if (lookB) lookB.addEventListener("click", function () { sfx("click"); lookOnly(); });
+    bindExplain(view, st);
     if (p.measure) {
       Array.prototype.forEach.call(view.querySelectorAll("[data-count-start]"), function (b) {
         b.addEventListener("click", function () {
@@ -10833,6 +11428,7 @@
           (sci.title ? '<div class="oly-sci-title">' + esc(sci.title) + "</div>" : "") +
           (points.length ? '<ul class="oly-sci-points">' + points.map(function (pt) { return "<li>" + esc(pt) + "</li>"; }).join("") + "</ul>" : "") +
         "</div>" +
+        explainRowHTML(st, "olExplainBtn") +
         quizHTML + finishHTML +
         '<div class="oly-foot">' + esc(st.parentSummary || "记录来自自报数据，只和上次的自己比；不是医疗测量。") + "</div>" +
       "</div>";
@@ -10847,6 +11443,7 @@
     if (ls) ls.addEventListener("click", function () { sfx("click"); if (active) startStation(active.id, false); });
     var lb = view.querySelector("#olLookBack");
     if (lb) lb.addEventListener("click", function () { sfx("click"); backToList(); });
+    bindExplain(view, st);
   }
 
   /* ---------- 渲染：结算 ---------- */
@@ -10878,6 +11475,7 @@
 
   /* ---------- 导出 / 调试钩子 ---------- */
   function entryRender() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     stopTimer(); stopCountTimer(true);
     page = "list"; active = null; run = null; timerRemainMs = 0; timerEnd = 0;
     render();
@@ -10885,7 +11483,7 @@
   var API = {
     render: entryRender,
     setApp: setApp,
-    exit: function () { stopAll(); },
+    exit: function () { try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {} stopAll(); },
     _stations: stationsInfo,
     _state: stateView,
     _start: function (id) { var ok = startStation(id, false); return ok ? stateView() : false; },
@@ -14098,6 +14696,7 @@
     return s;
   }
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var view = $("view"); if (!view) return;
     if (animating && !startingStamp) {
       stopStampTimer(); animating = false; stampInfo = null; stampLive = null; stampToken++;
@@ -14144,6 +14743,7 @@
           '<div class="pf-head-sub">亲手把 10 只装成一笼、10 笼装成一箱，按客户订单拆封发货！</div>' +
           '<div class="pf-head-progress">已通过 <b>' + done + " / " + list.length + "</b> 关 · 每关 3 枚操作徽章（达标 / 零失误 / 最优操作）</div>" +
         "</div>" +
+        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
         '<div class="pf-mission-list" id="pfMissionList">' + cards + "</div>" +
         '<div class="pf-foot-note">发货篮最多放 9 只散只、9 笼；发错了不扣，可以继续调整或撤回上一步。首次通关给 XP，不发星。</div>' +
       "</div>";
@@ -14154,6 +14754,12 @@
         sfx("click");
         startLevel(b.getAttribute("data-level"));
       });
+    });
+    var pfEx = view.querySelector("#pfExplainBtn");
+    if (pfEx) pfEx.addEventListener("click", function () {
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.PACK_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.PACK_ANIM);
     });
     syncDisabled(view);
   }
@@ -14263,6 +14869,7 @@
         '<div class="pf-rulebar" id="pfRules" title="' + esc((level.ruleText || "") + " · " + BASE_RULE) + '">' +
           '<b>10 只 = 1 笼 · 10 笼 = 1 箱</b><span class="pf-rule-new">' + esc(ruleTitle) + "</span>" +
         "</div>" +
+        '<div class="xa-explain-row pf-explain-row"><button type="button" class="xa-trigger" data-explain="pack" id="pfExplainBtn">🧠 看原理：满十进一</button></div>' +
         '<div class="pf-card pf-warehouse" id="pfWarehouse">' +
           '<div class="pf-card-head"><b>🏭 仓库</b><span class="pf-stock-total">共 <b>' + wv + "</b> 只</span></div>" +
           '<div class="pf-stock-row">' +
@@ -14291,6 +14898,12 @@
     syncDisabled(view);
   }
   function bindLevel(view) {
+    var pfEx = view.querySelector("#pfExplainBtn");
+    if (pfEx) pfEx.addEventListener("click", function () {
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.PACK_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.PACK_ANIM);
+    });
     var back = view.querySelector("#pfBackList");
     if (back) back.addEventListener("click", function () { if (animating) return; sfx("click"); backToList(); });
     var rst = view.querySelector("#pfRestart");
@@ -14919,7 +15532,7 @@
     var L = levelOf(levelId);
     live = {
       level: L.id, qs: qs && qs.length ? qs : buildRound(L.id),
-      i: 0, right: 0, step: "eq", q: null, pickedOk: null, eqFirstOk: true
+      i: 0, right: 0, step: "eq", q: null, pickedOk: null, eqFirstOk: true, attempted: false
     };
     live.q = live.qs[0];
     live.step = "eq";
@@ -14955,6 +15568,7 @@
   }
 
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var r = rec();
     var view = $("view");
     if (!view) return;
@@ -15036,7 +15650,11 @@
     }
 
     var r = rec();
-    view.innerHTML = '<div class="view">' + head + storyCard(q) + body +
+    /* v172c：首次提交前不显示；答完（done）或任一步首次提交错误后（attempted）显示「看原理」，不剧透未作答题目 */
+    var stExplainHtml = (live.step === "done" || live.attempted === true)
+      ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="story" id="stExplain">🧠 看原理</button></div>'
+      : "";
+    view.innerHTML = '<div class="view">' + head + storyCard(q) + stExplainHtml + body +
       '<div class="sub" style="font-size:12px;text-align:center">答对 ' + r.right + " · 答错 " + r.wrong + "</div></div>";
 
     Array.prototype.forEach.call(view.querySelectorAll(".pk-opt"), function (el) {
@@ -15046,16 +15664,41 @@
         else if (live.step === "ans") pickAns(i);
       });
     });
+    bindStoryExplain(view);
     var next = view.querySelector("#stNext");
     if (next) next.addEventListener("click", function () {
       if (window.SFX) SFX.click();
       if (live.i + 1 < live.qs.length) {
-        live.i += 1; live.q = live.qs[live.i]; live.step = "eq"; live.pickedOk = null; live.eqFirstOk = true;
+        live.i += 1; live.q = live.qs[live.i]; live.step = "eq"; live.pickedOk = null; live.eqFirstOk = true; live.attempted = false;
         renderQ();
       } else finish();
     });
   }
 
+  function openStoryExplain() {
+    if (!live || !live.q) return;
+    if (window.SFX && SFX.click) SFX.click();
+    var ED = window.ExplainData;
+    if (ED && typeof ED.storySteps === "function" && window.ExplainAnim) window.ExplainAnim.open(ED.storySteps(live.q));
+  }
+  function bindStoryExplain(view) {
+    var b = view && view.querySelector("#stExplain");
+    if (b) b.addEventListener("click", openStoryExplain);
+  }
+  function appendStoryExplain(host, beforeNode) {
+    if (!host || !host.querySelector) return;
+    if (host.querySelector("#stExplain")) return;
+    var row = document.createElement("div");
+    row.className = "xa-explain-row";
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "xa-trigger"; btn.id = "stExplain";
+    btn.setAttribute("data-explain", "story"); btn.textContent = "🧠 看原理";
+    btn.addEventListener("click", openStoryExplain);
+    row.appendChild(btn);
+    /* v172d：插在选项列表之前（错题提示下方），保证 375 首屏在 tabbar 之上可见可点 */
+    if (beforeNode && beforeNode.parentNode === host) host.insertBefore(row, beforeNode);
+    else host.appendChild(row);
+  }
   function pickEq(idx) {
     if (!live || live.step !== "eq") return;
     var q = live.q, o = q.eqOpts[idx];
@@ -15068,6 +15711,7 @@
     }
     // 选错算式：记一次（这一步第一次就错了，这题不算"会"），提示"再读一遍"，停在原地
     live.eqFirstOk = false;
+    live.attempted = true;
     var r = rec();
     r.eqMiss += 1;
     if (S.recordAnswer) S.recordAnswer("math", false);
@@ -15076,10 +15720,17 @@
     var view = $("view");
     var box = view && view.querySelector(".st-opts");
     if (box && box.parentNode) {
+      var host = box.parentNode;
+      var oldTip = host.querySelector(".st-wrong");
+      if (oldTip && oldTip.parentNode) oldTip.parentNode.removeChild(oldTip);
       var tip = document.createElement("div");
       tip.className = "st-wrong";
       tip.textContent = q.nudge;
-      box.parentNode.appendChild(tip);
+      host.insertBefore(tip, box);
+      /* v172c/v172d：答错即开放「看原理」；提示与按钮插在选项列表之前，避免被底部 tabbar 遮挡 */
+      appendStoryExplain(host, box);
+    } else {
+      appendStoryExplain(view);
     }
   }
 
@@ -16258,7 +16909,7 @@
     var L = levelOf(levelId);
     live = {
       level: L.id, qs: qs && qs.length ? qs : buildRound(L.id),
-      i: 0, right: 0, wrong: 0, phase: "ask", q: null, wrongAt: null, pickedOk: null, firstWrong: false
+      i: 0, right: 0, wrong: 0, phase: "ask", q: null, wrongAt: null, pickedOk: null, firstWrong: false, attempted: false
     };
     live.q = live.qs[0];
     live.phase = "ask";
@@ -16275,6 +16926,7 @@
   }
 
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var r = rec();
     var view = $("view");
     if (!view) return;
@@ -16338,7 +16990,9 @@
     if (live.phase === "done") marks.correctAt = q.answerTick;
     else if (q.flag !== null && q.flag !== undefined) marks.flag = q.flag;
 
-    var body = '<div class="card nl-card">' + lineHTML(q, marks);
+    /* v172c：首次提交前隐藏；答对完成（done）或首次点错/选错后（attempted）显示「看原理」；下一题 ask 重新隐藏 */
+    var body = '<div class="card nl-card">' + lineHTML(q, marks) +
+      ((live.phase === "done" || live.attempted === true) ? '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="numline" id="nlExplain">🧠 看原理</button></div>' : "");
 
     if (q.mode === "opts") {
       if (live.phase === "ask") {
@@ -16374,6 +17028,12 @@
         pickOpt(parseInt(el.getAttribute("data-i"), 10));
       });
     });
+    var nlEx = view.querySelector("#nlExplain");
+    if (nlEx) nlEx.addEventListener("click", function () {
+      if (window.SFX && SFX.click) SFX.click();
+      var ED = window.ExplainData;
+      if (ED && typeof ED.numlineSteps === "function" && window.ExplainAnim) window.ExplainAnim.open(ED.numlineSteps(live.q));
+    });
     // 数轴比屏幕宽时，把它滚到恐龙那儿
     var lineEl = view.querySelector(".nl-line");
     var hereEl = view.querySelector(".nl-tick.is-here");
@@ -16385,7 +17045,7 @@
       if (window.SFX) SFX.click();
       if (live.i + 1 < live.qs.length) {
         live.i += 1; live.q = live.qs[live.i]; live.phase = "ask"; live.wrongAt = null;
-        live.pickedOk = null; live.firstWrong = false;
+        live.pickedOk = null; live.firstWrong = false; live.attempted = false;
         renderQ();
       } else finish();
     });
@@ -16415,6 +17075,7 @@
     r.wrong += 1;
     live.wrong += 1;
     live.firstWrong = true;
+    live.attempted = true;
     if (S.recordAnswer) S.recordAnswer("math", false);
     noteMiss(live.q);
     save();
@@ -20524,6 +21185,7 @@
 
   /* ---------- 界面绘制 ---------- */
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var view = $("view");
     if (!view) return;
     stopAnim();
@@ -20576,6 +21238,7 @@
           '<div class="fw-head-sub">先规划生态行动 → 先想一想再预测 → 看 4 拍快推演 → 说清为什么</div>' +
           '<div class="fw-head-progress">已通过 <b>' + doneCount + " / " + list.length + "</b> 关 · 集齐生态徽章，救回小岛的食物链！</div>" +
         "</div>" +
+        '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="food" id="fwExplainBtn">🧠 看原理：食物链能量流</button></div>' +
         '<div class="fw-mission-list" id="fwMissionList">' + cards + "</div>" +
         (w.free ? '<button type="button" class="fw-free-card" id="fwFreeBtn"><span class="fw-free-ico">🔬</span><span><b>自由观测台</b><small>5 关全通解锁 · 随便加减 · 不计分、不拿徽章</small></span><span class="fw-mc-arrow">›</span></button>' : "") +
         '<div class="fw-foot-note">每关每年 1 道预测题；答错给提示可重选，不扣分。徽章只看思考与方案，不按速度。</div>' +
@@ -20590,6 +21253,12 @@
     });
     var fb = view.querySelector("#fwFreeBtn");
     if (fb) fb.addEventListener("click", function () { stopAnim(); run = null; showFree = true; sfx("click"); render(); });
+    var fwEx = view.querySelector("#fwExplainBtn");
+    if (fwEx) fwEx.addEventListener("click", function () {
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.FOOD_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.FOOD_ANIM);
+    });
     syncDisabled(view);
   }
   function badgeSlotsHTML(items, big) {
@@ -20784,6 +21453,7 @@
     }
     html += goalCardHTML(m, climate);
     html += rulesCardHTML(m);
+    html += '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="food" id="fwExplainBtn">🧠 看原理：食物链能量流</button></div>';
     if (run.phase === "plan") {
       html += '<div class="fw-card fw-field-card">' + fieldBlockHTML(climate) + "</div>";
       html += planActionCardHTML(m);
@@ -20819,6 +21489,13 @@
   }
   function bindMission(view, animOnly) {
     var root = $("fwRoot"); uiRootEl = root;
+    var fwEx = view.querySelector("#fwExplainBtn");
+    if (fwEx) fwEx.addEventListener("click", function (e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      sfx("click");
+      var ED = window.ExplainData;
+      if (ED && ED.FOOD_ANIM && window.ExplainAnim) window.ExplainAnim.open(ED.FOOD_ANIM);
+    });
     var back = view.querySelector("#fwBackList");
     if (back) back.addEventListener("click", function () { if (animOnly) return; sfx("click"); exitMission(); });
     var back2 = view.querySelector("#fwBackList2");
@@ -21943,6 +22620,7 @@
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
   function render() {
+    try { if (window.ExplainAnim && window.ExplainAnim.close) window.ExplainAnim.close(); } catch (e0) {}
     var st = S.state;
     var done = Object.keys(st.poems).length;
     var grade = st.gradeLevel || 1;
@@ -22015,6 +22693,7 @@
         '<div class="poem-author">' + esc(p.dynasty) + " · " + esc(p.author) + (earned ? ' · <span class="poem-earned">已得 ★' + earned + "</span>" : "") + "</div>" +
         '<div class="poem-lines">' + linesHtml + "</div>" +
       "</div>" +
+      '<div class="xa-explain-row"><button type="button" class="xa-trigger" data-explain="library" id="poemExplain">🧠 看原理</button></div>' +
       '<div class="btn-row">' +
         '<button class="btn blue" id="poemSay">🔊 朗读整首</button>' +
         '<button class="btn ghost" id="poemStop">⏹ 停止</button>' +
@@ -22025,6 +22704,12 @@
           '<div class="sub" style="text-align:center;margin-top:8px">先听 🔊，再跟读一遍，由孩子诚实自评</div>') +
       "</div>";
     view.querySelector("#poemBack").addEventListener("click", function () { Speak.stop(); render(); });
+    var poemEx = view.querySelector("#poemExplain");
+    if (poemEx) poemEx.addEventListener("click", function () {
+      if (window.SFX && SFX.click) SFX.click();
+      var ED = window.ExplainData;
+      if (ED && typeof ED.librarySteps === "function" && window.ExplainAnim) window.ExplainAnim.open(ED.librarySteps(p));
+    });
     view.querySelector("#poemSay").addEventListener("click", function () {
       SFX.click();
       Speak.speak(esc(p.title) + "。" + p.lines.map(function (l) { return l.t; }).join("，") + "。", {
