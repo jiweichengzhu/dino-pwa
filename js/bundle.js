@@ -25556,7 +25556,10 @@
       /* v180：下一批高频物种（成年+幼年共用色板，幼年由 stagePalette 自动提亮淡彩） */
       tricera: { plan: "cera", name: "三角龙", body: 0x6f9f6a, belly: 0xefe0be, accent: 0xd9784e, horn: 0xf5e8c8 },
       stego: { plan: "steg", name: "剑龙", body: 0x6f8f58, belly: 0xefe0be, accent: 0xd9784e, horn: 0xf2e4c8 },
-      raptor: { plan: "rapt", name: "迅猛龙", body: 0xb56a45, belly: 0xefe0be, accent: 0xe6b36a, horn: 0xf2e4c8 }
+      raptor: { plan: "rapt", name: "迅猛龙", body: 0xb56a45, belly: 0xefe0be, accent: 0xe6b36a, horn: 0xf2e4c8 },
+      /* v183a：A 批黏土资产（甲龙暖灰绿/赭+奶油腹；翼手龙暖紫灰+珊瑚翼膜，和无齿翼龙区分） */
+      anky: { plan: "anky", name: "甲龙", body: 0x8f9a78, belly: 0xefe2c8, accent: 0xb08a5a, horn: 0xf5ecd4 },
+      pterodactyl: { plan: "pter", name: "翼手龙", body: 0x9a8392, belly: 0xeed8c9, accent: 0xe98462, horn: 0xf2c6a0 }
     }
   };
   var clayMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: CLAY.roughness, metalness: CLAY.metalness });
@@ -26947,7 +26950,7 @@
     var decorMat = (opts.clay && rig.clay) ? clayMat : vcMat;
     var dec = { root: grp, pins: [], anchors: [] };
     /* v179b：黏土原型霸王龙/翼龙不要悬浮背刺/头饰等多余部件；直接清空 decor（眼睛高光单独挂） */
-    if (opts.clay && (plan === "ther" || plan === "pter" || plan === "cera" || plan === "steg" || plan === "rapt")) { rig.decor = dec; return; }
+    if (opts.clay && (plan === "ther" || plan === "pter" || plan === "cera" || plan === "steg" || plan === "rapt" || plan === "anky")) { rig.decor = dec; return; }
     var accC = pal.accent, hornC = pal.horn, bodyC = pal.body, bellyC = pal.belly;
     var darkC = mixHex(accC, 0x24160f, 0.5);
     var hr = Math.min(dims.h * 0.22, Math.max(0.16, dims.w * 0.42));
@@ -27365,7 +27368,18 @@
     /* 圆肚子躯干（v180c：黏土迅猛龙幼崽躯干拉长约 1.2 倍、收窄不呈球状，仍保留圆肚） */
     var bp = [];
     var clayRaptJ = clay && plan === "rapt";
-    if (clayRaptJ) {
+    var clayTyrJ = clay && plan === "ther" && String(seed == null ? "" : seed).indexOf("tyranno") === 0;
+    var clayPterJ = clay && plan === "pter";
+    var isPteraJ = clayPterJ && (F.crest || 0) >= 2;
+    if (clayTyrJ) {
+      /* v183a：霸王龙幼崽真改体——圆肚奶油腹 + 短尾 + 大头大颚 + 极短小前肢 + 软绒羽 */
+      bp.push({ g: prim.sph(1, 14, 10), c: bodyC, p: [0, 0.70, -0.06], s: [0.50, 0.50, 0.52] });
+      bp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, 0.88, 0.20], s: [0.43, 0.40, 0.42] });
+      bp.push({ g: prim.sph(1, 12, 9), c: bellyC, p: [0, 0.61, 0.25], s: [0.41, 0.40, 0.39] });
+      bp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [0, 1.175, -0.20], r: [-0.50, 0, 0], s: [0.085, 0.15, 0.055] });
+      bp.push({ g: prim.sph(1, 8, 5), c: coralC, p: [0, 1.065, -0.42], r: [-0.72, 0, 0], s: [0.075, 0.14, 0.05] });
+      bp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [0.09, 0.995, -0.58], r: [-0.80, 0, 0.2], s: [0.06, 0.11, 0.045] });
+    } else if (clayRaptJ) {
       bp.push({ g: prim.sph(1, 14, 10), c: bodyC, p: [0, 0.78, -0.06], s: [0.50, 0.46, 0.82] });
       bp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, 0.86, 0.30], s: [0.43, 0.40, 0.46] });
       bp.push({ g: prim.sph(1, 12, 9), c: bellyC, p: [0, 0.67, 0.22], s: [0.39, 0.335, 0.62] });
@@ -27378,20 +27392,33 @@
     }
     var jTier = speciesTier(opts, sp);
     var jRank = (hashStr(String(seed == null ? "x" : seed)) % 3) + (jTier >= 3 ? 1 : 0);
-    if (!clayRaptJ) for (var jx = 0; jx <= jRank; jx++) bp.push({ g: prim.cone(0.035, 0.085, 4), c: accC, p: [(jx % 2 ? 1 : -1) * 0.22, 1.27 + 0.01 * jx, 0.2 - jx * 0.13], s: [0.5, 1, 1] });
+    if (!clayRaptJ && !clayTyrJ && !clayPterJ) for (var jx = 0; jx <= jRank; jx++) bp.push({ g: prim.cone(0.035, 0.085, 4), c: accC, p: [(jx % 2 ? 1 : -1) * 0.22, 1.27 + 0.01 * jx, 0.2 - jx * 0.13], s: [0.5, 1, 1] });
 
     /* 腿：短粗，脚掌圆 */
     var legs = [], legGeo, legPos;
     if (biped) {
-      legGeo = merge([
-        { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.08, 0.02], s: [0.2, 0.22, 0.22] },
-        { g: prim.cyl(0.13, 0.15, 0.26, 9), c: bodyC, p: [0, -0.25, 0.02] },
-        { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.39, 0.1], s: [0.19, 0.1, 0.27] },
-        { g: prim.cone(0.045, 0.1, 4), c: clawC, p: [0, -0.41, 0.32], r: [Math.PI / 2, 0, 0] },
-        { g: prim.cone(0.04, 0.095, 4), c: clawC, p: [0.1, -0.41, 0.27], r: [Math.PI / 2, 0, 0.3] },
-        { g: prim.cone(0.04, 0.095, 4), c: clawC, p: [-0.1, -0.41, 0.27], r: [Math.PI / 2, 0, -0.3] }
-      ], jMergeOpts);
-      legPos = clayRaptJ ? [[0.255, 0.47, -0.12], [-0.255, 0.47, -0.12]] : [[0.28, 0.48, -0.04], [-0.28, 0.48, -0.04]];
+      if (clayTyrJ) {
+        /* v183a：霸王龙幼崽短粗腿 + 大圆脚掌三趾圆爪 */
+        legGeo = merge([
+          { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.06, 0.0], s: [0.22, 0.24, 0.25] },
+          { g: prim.cyl(0.145, 0.165, 0.20, 9), c: bodyC, p: [0, -0.23, 0.02] },
+          { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.35, 0.12], s: [0.21, 0.11, 0.30] },
+          { g: prim.sph(0.052, 7, 5), c: clawC, p: [0, -0.365, 0.37], s: [1, 0.62, 1.15] },
+          { g: prim.sph(0.05, 7, 5), c: clawC, p: [0.11, -0.365, 0.32], s: [1, 0.62, 1.1] },
+          { g: prim.sph(0.05, 7, 5), c: clawC, p: [-0.11, -0.365, 0.32], s: [1, 0.62, 1.1] }
+        ], jMergeOpts);
+        legPos = [[0.26, 0.47, 0.04], [-0.26, 0.47, 0.04]];
+      } else {
+        legGeo = merge([
+          { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.08, 0.02], s: [0.2, 0.22, 0.22] },
+          { g: prim.cyl(0.13, 0.15, 0.26, 9), c: bodyC, p: [0, -0.25, 0.02] },
+          { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.39, 0.1], s: [0.19, 0.1, 0.27] },
+          { g: prim.cone(0.045, 0.1, 4), c: clawC, p: [0, -0.41, 0.32], r: [Math.PI / 2, 0, 0] },
+          { g: prim.cone(0.04, 0.095, 4), c: clawC, p: [0.1, -0.41, 0.27], r: [Math.PI / 2, 0, 0.3] },
+          { g: prim.cone(0.04, 0.095, 4), c: clawC, p: [-0.1, -0.41, 0.27], r: [Math.PI / 2, 0, -0.3] }
+        ], jMergeOpts);
+        legPos = clayRaptJ ? [[0.255, 0.47, -0.12], [-0.255, 0.47, -0.12]] : (clayPterJ ? [[0.27, 0.47, 0.03], [-0.27, 0.47, 0.03]] : [[0.28, 0.48, -0.04], [-0.28, 0.48, -0.04]]);
+      }
     } else {
       var gLegParts = [
         { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.06, 0], s: [0.2, 0.2, 0.2] },
@@ -27424,9 +27451,15 @@
 
     /* 短尾 + 幼体版小特征（v180c：黏土迅猛龙幼崽改长尾，约躯干 1.45–1.55 倍、渐细收尖、去球尾） */
     var clayRaptTail = clayRaptJ;
-    var tailLen = (isSaur ? 0.82 : (plan === "anky" ? 0.55 : (plan === "pter" ? 0.42 : (clayRaptTail ? 2.98 : 0.6)))) * clamp(P.tail || 1, 0.7, 1.45);
+    var tailLen = (isSaur ? 0.82 : (plan === "anky" ? (clay ? 0.74 : 0.55) : (plan === "pter" ? (clay ? 0.50 : 0.42) : (clayTyrJ ? 1.05 : (clayRaptTail ? 2.98 : 0.6))))) * clamp(P.tail || 1, 0.7, 1.45);
     var tp = [];
-    if (clayRaptTail) {
+    if (clayTyrJ) {
+      /* v183a：霸王龙幼崽短粗尾巴（渐细，尾端微微上翘） */
+      addSeg(tp, 0, 0.05, 0.04, 0, 0.02, -tailLen * 0.46, 0.24, 0.17, bodyC, 9);
+      addSeg(tp, 0, 0.02, -tailLen * 0.46, 0, 0.06, -tailLen * 0.82, 0.17, 0.095, bodyC, 8);
+      addSeg(tp, 0, 0.06, -tailLen * 0.82, 0, 0.14, -tailLen, 0.095, 0.042, bodyC, 7);
+      tp.push({ g: prim.sph(0.058, 8, 6), c: accC, p: [0, 0.145, -tailLen - 0.012] });
+    } else if (clayRaptTail) {
       var rtail = clamp(P.tail || 1, 0.85, 1.2);
       /* 多段渐细（半径 0.20 → 0.008），尾端微微上翘收尖，不放圆球尾尖 */
       var tpts = [
@@ -27451,7 +27484,13 @@
     if (plan === "steg") {
       for (var ti = 0; ti < 3; ti++) tp.push({ g: prim.cone(0.1 - ti * 0.015, 0.19 - ti * 0.03, 4), c: accC, p: [0, 0.13, -tailLen * (0.3 + ti * 0.23)], s: [0.45, 1, 1] });
     } else if (plan === "anky" && F.club) {
-      tp.push({ g: prim.sph(0.17, 9, 6), c: accC, p: [0, -0.06, -tailLen - 0.04] });
+      if (clay) {
+        /* v183a：甲龙幼崽小圆尾锤（圆钝、无尖刺，奶油小圆钉） */
+        tp.push({ g: prim.sph(1, 10, 8), c: accC, p: [0, -0.035, -tailLen - 0.02], s: [0.23, 0.20, 0.23] });
+        tp.push({ g: prim.sph(0.062, 7, 5), c: hornC, p: [0, 0.14, -tailLen - 0.06], s: [1, 0.8, 1] });
+        tp.push({ g: prim.sph(0.055, 7, 5), c: hornC, p: [0.17, 0.02, -tailLen - 0.04] });
+        tp.push({ g: prim.sph(0.055, 7, 5), c: hornC, p: [-0.17, 0.02, -tailLen - 0.04] });
+      } else tp.push({ g: prim.sph(0.17, 9, 6), c: accC, p: [0, -0.06, -tailLen - 0.04] });
     } else if (plan === "rapt" && F.feather && !clayRaptTail) {
       var tailFeatherN = clay ? 4 : 3;
       for (var tf = 0; tf < tailFeatherN; tf++) {
@@ -27462,7 +27501,7 @@
       for (var tp2 = 0; tp2 < 3; tp2++) tp.push({ g: prim.cone(0.05, 0.12, 4), c: accC, p: [0, 0.12, -tailLen * (0.26 + tp2 * 0.23)] });
     }
     var tailGroup = new T.Group();
-    tailGroup.position.set(0, clayRaptTail ? 0.80 : 0.78, clayRaptTail ? -0.52 : -0.5);
+    tailGroup.position.set(0, clayRaptTail ? 0.80 : (clayTyrJ ? 0.58 : 0.78), clayRaptTail ? -0.52 : (clayTyrJ ? -0.36 : -0.5));
     tailGroup.add(new T.Mesh(merge(tp, jMergeOpts), jMat));
     inner.add(tailGroup);
 
@@ -27491,13 +27530,29 @@
       bp.push({ g: prim.sph(1, 10, 7), c: accC, p: [0, 1.16 + sailH * 0.5, -0.04], s: [0.08, sailH, 0.46] });
       for (var si = 0; si < 3; si++) bp.push({ g: prim.cone(0.04, 0.11, 4), c: darkC, p: [0, 1.2 + sailH * 0.6, 0.18 - si * 0.18] });
     } else if (plan === "anky") {
-      for (var ai = 0; ai < 3; ai++) {
-        bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.15, 0.26 - ai * 0.26], s: [0.36, 0.1, 0.24] });
-        if (ai < Math.min(3, F.spikes || 2)) for (var sd = -1; sd <= 1; sd += 2) bp.push({ g: prim.cone(0.05, 0.13, 4), c: hornC, p: [sd * 0.35, 1.12, 0.26 - ai * 0.26], r: [0, 0, sd * -1.1] });
+      if (clay) {
+        /* v183a：甲龙幼崽圆钝背甲骨板（4 排中央板 + 两侧小圆板，无尖刺）+ 两侧圆甲钉 */
+        var ankyRows = [[0.34, 1.215], [0.06, 1.285], [-0.22, 1.255], [-0.50, 1.135]];
+        for (var ar = 0; ar < ankyRows.length; ar++) {
+          var arz = ankyRows[ar][0], ary = ankyRows[ar][1];
+          bp.push({ g: prim.sph(1, 10, 6), c: (ar % 2 ? mixHex(accC, hornC, 0.28) : accC), p: [0, ary, arz], s: [0.27, 0.115, 0.20] });
+          for (var ad2 = -1; ad2 <= 1; ad2 += 2) bp.push({ g: prim.sph(1, 8, 5), c: (ar % 2 ? hornC : accC), p: [ad2 * 0.36, ary - 0.055, arz], s: [0.105, 0.08, 0.13] });
+        }
+        for (var asd = -1; asd <= 1; asd += 2) {
+          bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [asd * 0.575, 0.96, 0.10], s: [0.09, 0.07, 0.12] });
+          bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [asd * 0.555, 0.88, -0.18], s: [0.085, 0.065, 0.11] });
+        }
+      } else {
+        for (var ai = 0; ai < 3; ai++) {
+          bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.15, 0.26 - ai * 0.26], s: [0.36, 0.1, 0.24] });
+          if (ai < Math.min(3, F.spikes || 2)) for (var sd = -1; sd <= 1; sd += 2) bp.push({ g: prim.cone(0.05, 0.13, 4), c: hornC, p: [sd * 0.35, 1.12, 0.26 - ai * 0.26], r: [0, 0, sd * -1.1] });
+        }
       }
     } else if (plan === "ther") {
-      if (F.spikes) for (var ts = 0; ts < 4; ts++) bp.push({ g: prim.cone(0.055, 0.13 + (ts === 1 ? 0.04 : 0), 4), c: accC, p: [0, 1.26 - ts * 0.01, 0.26 - ts * 0.2] });
-      if (F.feather) for (var tf2 = 0; tf2 < 3; tf2++) bp.push({ g: prim.cone(0.05, 0.17, 4), c: accC, p: [0, 1.25, 0.24 - tf2 * 0.2], r: [-0.4, 0, 0] });
+      if (!clayTyrJ) {
+        if (F.spikes) for (var ts = 0; ts < 4; ts++) bp.push({ g: prim.cone(0.055, 0.13 + (ts === 1 ? 0.04 : 0), 4), c: accC, p: [0, 1.26 - ts * 0.01, 0.26 - ts * 0.2] });
+        if (F.feather) for (var tf2 = 0; tf2 < 3; tf2++) bp.push({ g: prim.cone(0.05, 0.17, 4), c: accC, p: [0, 1.25, 0.24 - tf2 * 0.2], r: [-0.4, 0, 0] });
+      }
     } else if (plan === "rapt") {
       if (clayRaptJ) {
         /* v180c：幼崽背脊软羽（珊瑚/奶油交替，小片贴背，不再是小尖刺） */
@@ -27517,7 +27572,7 @@
       bp.push({ g: prim.sph(0.07, 7, 5), c: accC, p: [0, 1.22 + 0.1 * nk, 0.48] });
     }
     /* 幼体绒毛：有 feather 特征或按 seed 1/4 的物种，头顶/脸颊/背上长软毛球 */
-    var fluffy = (clay && (plan === "steg" || plan === "cera")) ? false : (!!F.feather || (F.crest ? hash01(seed, "fluff") > 0.35 : hash01(seed, "fluff") > 0.72));
+    var fluffy = (clay && (plan === "steg" || plan === "cera" || clayPterJ || clayTyrJ)) ? false : (!!F.feather || (F.crest ? hash01(seed, "fluff") > 0.35 : hash01(seed, "fluff") > 0.72));
     if (fluffy && !clayRaptJ) {
       for (var fi = 0; fi < (clay && plan === "rapt" ? 2 : 4); fi++) {
         bp.push({ g: prim.sph(1, 7, 5), c: mixHex(bellyC, 0xffffff, 0.35), p: [(fi % 2 ? 1 : -1) * 0.26, 1.12 + (fi > 1 ? 0.05 : 0), 0.1 - fi * 0.12], s: [0.15, 0.11, 0.15] });
@@ -27526,7 +27581,15 @@
 
     /* 小前肢（双足且非翼龙） */
     if (biped && plan !== "pter") {
-      if (clayRaptJ) {
+      if (clayTyrJ) {
+        /* v183a：霸王龙幼崽极短小前肢（圆润小臂 + 两枚小钝爪，胸前可见） */
+        for (var asT = -1; asT <= 1; asT += 2) {
+          bp.push({ g: prim.sph(1, 8, 6), c: bodyC, p: [asT * 0.34, 0.79, 0.33], s: [0.105, 0.09, 0.12] });
+          bp.push({ g: prim.sph(1, 7, 5), c: bodyC, p: [asT * 0.385, 0.72, 0.43], s: [0.075, 0.065, 0.10] });
+          bp.push({ g: prim.cone(0.028, 0.065, 4), c: hornC, p: [asT * 0.365, 0.675, 0.505], r: [1.25, 0, asT * -0.18] });
+          bp.push({ g: prim.cone(0.025, 0.055, 4), c: hornC, p: [asT * 0.43, 0.685, 0.485], r: [1.25, 0, asT * -0.42] });
+        }
+      } else if (clayRaptJ) {
         /* v180c：迅猛龙幼崽前肢前伸 + 明显加大的镰爪（主镰刀 + 副爪 + 小拇指爪，奶油色） */
         for (var as = -1; as <= 1; as += 2) {
           bp.push({ g: prim.sph(0.13, 8, 6), c: bodyC, p: [as * 0.45, 0.94, 0.30], s: [1, 1, 1.45] });
@@ -27552,55 +27615,97 @@
     /* 幼体小翼（pter） */
     var wings = [];
     if (plan === "pter") {
-      var wingSpan = clamp(P.wing || 1, 0.78, 1.35) * 0.72;
-      var wg = merge([
-        { g: prim.sph(1, 9, 6), c: accC, p: [0.34, 0.02, -0.08], s: [0.34, 0.035, 0.24], r: [0.05, 0.25, 0.08] },
-        { g: prim.sph(1, 8, 5), c: bellyC, p: [0.66, 0.1, -0.2], s: [0.24, 0.03, 0.17], r: [0.05, 0.5, 0.14] },
-        { g: prim.cyl(0.04, 0.055, 0.66, 7), c: bodyC, p: [0.31, 0.1, 0.02], r: [0, 0, -1.15] }
-      ], jMergeOpts);
-      var wr = new T.Mesh(wg, jMat), wl = new T.Mesh(wg, jMat);
-      var grpR = new T.Group(); grpR.position.set(0.3, 1.02, 0.06); grpR.scale.setScalar(wingSpan); grpR.add(wr);
-      var grpL = new T.Group(); grpL.position.set(-0.3, 1.02, 0.06); grpL.scale.set(-wingSpan, wingSpan, wingSpan); grpL.add(wl);
-      inner.add(grpR); inner.add(grpL);
-      wings = [grpL, grpR];
+      if (clayPterJ) {
+        /* v183a：翼龙幼崽小圆翼（两层圆钝翼膜 + 小翅骨 + 小翼爪，珊瑚/奶油渐变，不是纸片） */
+        var wingSpanP = clamp(P.wing || 1, 0.78, 1.35) * 0.92;
+        var memLite = mixHex(accC, 0xffc2a0, 0.45);
+        var wgP = merge([
+          { g: prim.sph(1, 10, 7), c: accC, p: [0.30, 0.03, -0.06], s: [0.40, 0.052, 0.27], r: [0.04, 0.22, 0.10] },
+          { g: prim.sph(1, 9, 6), c: memLite, p: [0.62, 0.11, -0.17], s: [0.30, 0.046, 0.21], r: [0.05, 0.48, 0.14] },
+          { g: prim.sph(1, 8, 5), c: bellyC, p: [0.20, 0.015, 0.05], s: [0.22, 0.042, 0.16], r: [0.02, 0.05, 0.06] },
+          { g: prim.cyl(0.045, 0.062, 0.78, 7), c: bodyC, p: [0.33, 0.12, 0.01], r: [0, 0, -1.16] },
+          { g: prim.sph(0.058, 7, 5), c: hornC, p: [0.69, 0.235, 0.02], s: [1.2, 0.9, 0.9] }
+        ], jMergeOpts);
+        var wrP = new T.Mesh(wgP, jMat), wlP = new T.Mesh(wgP, jMat);
+        var grpRP = new T.Group(); grpRP.position.set(0.29, 1.03, 0.04); grpRP.scale.setScalar(wingSpanP); grpRP.add(wrP);
+        var grpLP = new T.Group(); grpLP.position.set(-0.29, 1.03, 0.04); grpLP.scale.set(-wingSpanP, wingSpanP, wingSpanP); grpLP.add(wlP);
+        inner.add(grpRP); inner.add(grpLP);
+        wings = [grpLP, grpRP];
+      } else {
+        var wingSpan = clamp(P.wing || 1, 0.78, 1.35) * 0.72;
+        var wg = merge([
+          { g: prim.sph(1, 9, 6), c: accC, p: [0.34, 0.02, -0.08], s: [0.34, 0.035, 0.24], r: [0.05, 0.25, 0.08] },
+          { g: prim.sph(1, 8, 5), c: bellyC, p: [0.66, 0.1, -0.2], s: [0.24, 0.03, 0.17], r: [0.05, 0.5, 0.14] },
+          { g: prim.cyl(0.04, 0.055, 0.66, 7), c: bodyC, p: [0.31, 0.1, 0.02], r: [0, 0, -1.15] }
+        ], jMergeOpts);
+        var wr = new T.Mesh(wg, jMat), wl = new T.Mesh(wg, jMat);
+        var grpR = new T.Group(); grpR.position.set(0.3, 1.02, 0.06); grpR.scale.setScalar(wingSpan); grpR.add(wr);
+        var grpL = new T.Group(); grpL.position.set(-0.3, 1.02, 0.06); grpL.scale.set(-wingSpan, wingSpan, wingSpan); grpL.add(wl);
+        inner.add(grpR); inner.add(grpL);
+        wings = [grpL, grpR];
+      }
     }
     var bodyMesh = new T.Mesh(merge(bp, jMergeOpts), jMat);
     inner.add(bodyMesh);
 
     /* 大头大眼 */
     var headR = 0.5;
-    var headY = isSaur ? (1.2 + 0.22 * clamp(P.neckLen || 1, 0.75, 1.55)) : (clay && plan === "steg" ? 1.08 : 1.24);
-    var headZ = isSaur ? 0.53 : (clay && plan === "steg" ? 0.50 : 0.44);
+    var headY = isSaur ? (1.2 + 0.22 * clamp(P.neckLen || 1, 0.75, 1.55)) : (clay && plan === "steg" ? 1.08 : (clayTyrJ ? 1.17 : 1.24));
+    var headZ = isSaur ? 0.53 : (clay && plan === "steg" ? 0.50 : (clayTyrJ ? 0.42 : 0.44));
     var hp = [];
-    hp.push({ g: prim.sph(headR, 16, 12), c: bodyC, s: [1.03, 0.96, 1.0] });
-    var snoutLen = plan === "spin" ? 0.34 : (plan === "pter" ? 0.44 : (plan === "rapt" ? (clay ? 0.36 : 0.3) : (plan === "saur" ? 0.24 : 0.28)));
-    var snoutW = plan === "ther" ? 0.32 : (plan === "spin" ? 0.25 : 0.27);
-    hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.1, 0.36 + snoutLen * 0.18], s: [snoutW, 0.25, snoutLen * 0.64] });
-    /* 下颌：与吻部同色系并收进吻部里，不再露出游离的浅色圆片 */
-    hp.push({ g: prim.sph(1, 10, 7), c: mixHex(bodyC, bellyC, 0.4), p: [0, -0.205, 0.35 + snoutLen * 0.14], s: [snoutW * 0.74, 0.075, snoutLen * 0.42] });
-    /* 嘴：吻下黑线 + 幼体两颗小牙（兽脚类） */
-    hp.push({ g: prim.box(snoutW * 1.4, 0.03, snoutLen * 0.66), c: 0x3a2420, p: [0, -0.175, 0.42 + snoutLen * 0.1] });
-    if (plan === "ther" || plan === "rapt" || plan === "spin") {
-      for (var td = -1; td <= 1; td += 2) hp.push({ g: prim.cone(0.028, 0.06, 4), c: 0xfff8e8, p: [td * snoutW * 0.36, -0.17, 0.46 + snoutLen * 0.12], r: [Math.PI, 0, 0] });
-    }
-    if (plan === "pter") {
-      hp.push({ g: prim.cone(0.13, 0.46, 6), c: hornC, p: [0, -0.1, 0.64], r: [Math.PI / 2, 0, 0] });
-      hp.push({ g: prim.cone(0.09, 0.34, 6), c: hornC, p: [0, -0.22, 0.56], r: [Math.PI / 2, 0, 0] });
-    } else if (plan === "cera" || plan === "steg" || plan === "anky" || plan === "saur") {
-      hp.push({ g: prim.cone(0.1, 0.16, 5), c: hornC, p: [0, -0.16, 0.56], r: [Math.PI / 2, 0, 0] });
+    hp.push({ g: prim.sph(headR, 16, 12), c: bodyC, s: [clayTyrJ ? 1.05 : 1.03, 0.96, 1.0] });
+    var snoutLen = plan === "spin" ? 0.34 : (plan === "pter" ? (clayPterJ ? 0.32 : 0.44) : (plan === "rapt" ? (clay ? 0.36 : 0.3) : (plan === "saur" ? 0.24 : (clayTyrJ ? 0.44 : 0.28))));
+    var snoutW = plan === "ther" ? (clayTyrJ ? 0.36 : 0.32) : (plan === "spin" ? 0.25 : (clayPterJ ? 0.24 : 0.27));
+    if (clayTyrJ) {
+      /* v183a：霸王龙幼崽大头大颚（圆润上颌 + 奶油下颌/圆肚下巴 + 钝小牙，不凶） */
+      hp.push({ g: prim.sph(1, 13, 10), c: bodyC, p: [0, -0.07, 0.45], s: [0.36, 0.29, 0.30] });
+      hp.push({ g: prim.sph(1, 10, 7), c: bodyC, p: [0, 0.02, 0.60], s: [0.28, 0.20, 0.20] });
+      hp.push({ g: prim.sph(1, 12, 8), c: bellyC, p: [0, -0.25, 0.43], s: [0.30, 0.135, 0.30] });
+      hp.push({ g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.20, 0.585], s: [0.27, 0.032, 0.16] });
+      for (var tdt = -1; tdt <= 1; tdt += 2) {
+        hp.push({ g: prim.sph(0.032, 7, 5), c: 0xfff8e8, p: [tdt * 0.14, -0.225, 0.69], s: [0.9, 1.15, 0.9] });
+        hp.push({ g: prim.sph(0.028, 7, 5), c: 0xfff8e8, p: [tdt * 0.23, -0.225, 0.62], s: [0.9, 1.1, 0.9] });
+      }
+    } else if (plan === "pter" && clayPterJ) {
+      /* v183a：翼龙幼崽圆吻 + 奶油尖喙（翼手龙短喙 / 无齿翼龙稍长） + 奶油下颌 */
+      hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.10, 0.46], s: [0.26, 0.22, 0.26] });
+      hp.push({ g: prim.sph(1, 10, 7), c: bellyC, p: [0, -0.20, 0.45], s: [0.21, 0.10, 0.22] });
+      var bkLenJ = isPteraJ ? 0.46 : 0.36, bkRJ = isPteraJ ? 0.135 : 0.145;
+      hp.push({ g: prim.cone(bkRJ, bkLenJ, 6), c: hornC, p: [0, -0.075, 0.72], r: [Math.PI / 2, 0, 0] });
+      hp.push({ g: prim.cone(bkRJ * 0.72, bkLenJ * 0.72, 6), c: hornC, p: [0, -0.20, 0.64], r: [Math.PI / 2, 0, 0] });
+    } else {
+      hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.1, 0.36 + snoutLen * 0.18], s: [snoutW, 0.25, snoutLen * 0.64] });
+      /* 下颌：与吻部同色系并收进吻部里，不再露出游离的浅色圆片 */
+      hp.push({ g: prim.sph(1, 10, 7), c: (plan === "anky" && clay) ? bellyC : mixHex(bodyC, bellyC, 0.4), p: [0, -0.205, 0.35 + snoutLen * 0.14], s: [snoutW * 0.74, 0.075, snoutLen * 0.42] });
+      /* 嘴：吻下黑线 + 幼体两颗小牙（兽脚类）；甲龙幼崽用更小的圆嘴线，不露出方块 */
+      hp.push((plan === "anky" && clay)
+        ? { g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.205, 0.36 + snoutLen * 0.18 + 0.05], s: [snoutW * 0.72, 0.035, snoutLen * 0.44] }
+        : { g: prim.box(snoutW * 1.4, 0.03, snoutLen * 0.66), c: 0x3a2420, p: [0, -0.175, 0.42 + snoutLen * 0.1] });
+      if (plan === "ther" || plan === "rapt" || plan === "spin") {
+        for (var td = -1; td <= 1; td += 2) hp.push({ g: prim.cone(0.028, 0.06, 4), c: 0xfff8e8, p: [td * snoutW * 0.36, -0.17, 0.46 + snoutLen * 0.12], r: [Math.PI, 0, 0] });
+      }
+      if (plan === "pter") {
+        hp.push({ g: prim.cone(0.13, 0.46, 6), c: hornC, p: [0, -0.1, 0.64], r: [Math.PI / 2, 0, 0] });
+        hp.push({ g: prim.cone(0.09, 0.34, 6), c: hornC, p: [0, -0.22, 0.56], r: [Math.PI / 2, 0, 0] });
+      } else if (plan === "cera" || plan === "steg" || plan === "anky" || plan === "saur") {
+        hp.push({ g: prim.cone(0.1, 0.16, 5), c: hornC, p: [0, -0.16, 0.56], r: [Math.PI / 2, 0, 0] });
+      }
     }
     /* 大眼睛：眼白+大瞳孔+双高光+腮红+小鼻点 */
-    var eyeK = clay ? (plan === "cera" ? 1.08 : (plan === "steg" ? 0.86 : 1)) : 1;
-    var eyeX = clay ? (plan === "cera" ? 0.27 : (plan === "steg" ? 0.21 : 0.24)) : 0.24;
-    var eyeY = clay && plan === "steg" ? 0.16 : 0.10;
+    var eyeK = clayTyrJ ? 1.02 : (clayPterJ ? 1.04 : (clay ? (plan === "cera" ? 1.08 : (plan === "steg" ? 0.86 : 1)) : 1));
+    var eyeX = clayTyrJ ? 0.255 : (clayPterJ ? 0.25 : (clay ? (plan === "cera" ? 0.27 : (plan === "steg" ? 0.21 : 0.24)) : 0.24));
+    var eyeY = clayTyrJ ? 0.155 : (clayPterJ ? 0.12 : (clay && plan === "steg" ? 0.16 : 0.10));
+    var eyeZ = clayTyrJ ? 0.415 : (clayPterJ ? 0.39 : 0.38);
+    var blushZ = clayTyrJ ? 0.34 : 0.30;
+    var noseZJ = clayTyrJ ? 0.70 : (clayPterJ ? 0.55 : (0.56 + snoutLen * 0.16));
     for (var es = -1; es <= 1; es += 2) {
       var ex = es * eyeX;
-      hp.push({ g: prim.sph(0.16 * eyeK, 12, 9), c: 0xffffff, p: [ex, eyeY, 0.38], s: [0.85, 1.05, 0.55] });
-      hp.push({ g: prim.sph(0.11 * eyeK, 10, 8), c: 0x1a1418, p: [ex, eyeY - 0.01, 0.44], s: [0.88, 1.02, 0.55] });
-      hp.push({ g: prim.sph(0.045 * eyeK, 7, 5), c: 0xffffff, p: [ex - es * 0.025, eyeY + 0.04, 0.485] });
-      hp.push({ g: prim.sph(0.022 * eyeK, 5, 4), c: 0xffffff, p: [ex + es * 0.045, eyeY - 0.04, 0.488] });
-      hp.push({ g: prim.sph(0.055, 8, 5), c: blushC, p: [es * (eyeX + 0.08), -0.02, 0.3], s: [0.8, 0.52, 0.28] });
-      hp.push({ g: prim.sph(0.022, 6, 4), c: 0x2a1a16, p: [es * 0.085, -0.01, 0.56 + snoutLen * 0.16] });
+      hp.push({ g: prim.sph(0.16 * eyeK, 12, 9), c: 0xffffff, p: [ex, eyeY, eyeZ], s: [0.85, 1.05, 0.55] });
+      hp.push({ g: prim.sph(0.11 * eyeK, 10, 8), c: 0x1a1418, p: [ex, eyeY - 0.01, eyeZ + 0.06], s: [0.88, 1.02, 0.55] });
+      hp.push({ g: prim.sph(0.045 * eyeK, 7, 5), c: 0xffffff, p: [ex - es * 0.025, eyeY + 0.04, eyeZ + 0.105] });
+      hp.push({ g: prim.sph(0.022 * eyeK, 5, 4), c: 0xffffff, p: [ex + es * 0.045, eyeY - 0.04, eyeZ + 0.108] });
+      hp.push({ g: prim.sph(0.055, 8, 5), c: blushC, p: [es * (eyeX + 0.08), -0.02, blushZ], s: [0.8, 0.52, 0.28] });
+      hp.push({ g: prim.sph(0.022, 6, 4), c: 0x2a1a16, p: [es * 0.085, -0.01, noseZJ] });
     }
     /* 头部幼体特征 */
     if (plan === "cera") {
@@ -27630,9 +27735,16 @@
         if (hnJ >= 1) hp.push({ g: prim.cone(0.055, 0.14, 5), c: hornC, p: [0, 0.04, 0.56], r: [0.3, 0, 0] });
       }
     } else if (plan === "ther") {
-      if (F.brow) for (var bs = -1; bs <= 1; bs += 2) hp.push({ g: prim.cone(0.055, 0.15, 4), c: accC, p: [bs * 0.22, 0.32, 0.2], r: [-0.5, 0, bs * 0.3] });
-      if (F.crest) for (var cs = -1; cs <= 1; cs += 2) hp.push({ g: prim.cone(0.09, 0.18, 4), c: accC, p: [cs * 0.12, 0.4, 0.08], s: [0.5, 1, 1] });
-      if (F.horn) hp.push({ g: prim.cone(0.07, 0.17, 5), c: hornC, p: [0, 0.06, 0.56], r: [0.35, 0, 0] });
+      if (clayTyrJ) {
+        /* v183a：霸王龙幼崽圆钝眉脊 + 头顶/后脑软绒羽（小钝牙不凶） */
+        for (var bs2 = -1; bs2 <= 1; bs2 += 2) hp.push({ g: prim.sph(1, 9, 6), c: accC, p: [bs2 * 0.215, 0.285, 0.20], r: [0, 0, bs2 * 0.22], s: [0.13, 0.062, 0.115] });
+        hp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [0.02, 0.47, -0.12], r: [-0.50, 0, 0.12], s: [0.07, 0.115, 0.045] });
+        hp.push({ g: prim.sph(1, 8, 5), c: coralC, p: [-0.06, 0.455, -0.16], r: [-0.62, 0, -0.18], s: [0.06, 0.105, 0.04] });
+      } else {
+        if (F.brow) for (var bs = -1; bs <= 1; bs += 2) hp.push({ g: prim.cone(0.055, 0.15, 4), c: accC, p: [bs * 0.22, 0.32, 0.2], r: [-0.5, 0, bs * 0.3] });
+        if (F.crest) for (var cs = -1; cs <= 1; cs += 2) hp.push({ g: prim.cone(0.09, 0.18, 4), c: accC, p: [cs * 0.12, 0.4, 0.08], s: [0.5, 1, 1] });
+        if (F.horn) hp.push({ g: prim.cone(0.07, 0.17, 5), c: hornC, p: [0, 0.06, 0.56], r: [0.35, 0, 0] });
+      }
     } else if (plan === "rapt") {
       var tuftN = F.feather || F.crest ? 3 : 1;
       if (clay && (F.feather || F.crest)) {
@@ -27656,6 +27768,11 @@
       }
     } else if (plan === "anky") {
       for (var ah = -1; ah <= 1; ah += 2) hp.push({ g: prim.cone(0.06, 0.15, 4), c: hornC, p: [ah * 0.28, 0.18, -0.02], r: [0, 0, ah * -0.9] });
+      if (clay) {
+        /* v183a：甲龙幼崽奶油小喙 + 圆鼻钉（可爱圆钝） */
+        hp.push({ g: prim.sph(1, 10, 7), c: hornC, p: [0, -0.17, 0.56 + snoutLen * 0.20], s: [0.19, 0.10, 0.17] });
+        hp.push({ g: prim.sph(1, 9, 6), c: hornC, p: [0, 0.055, 0.54 + snoutLen * 0.20], s: [0.07, 0.055, 0.075] });
+      }
       if (F.horn) hp.push({ g: prim.cone(0.08, 0.16, 5), c: hornC, p: [0, -0.14, 0.58], r: [Math.PI / 2, 0, 0] });
     } else if (plan === "steg") {
       if (F.horn) hp.push({ g: prim.cone(0.06, 0.12, 5), c: hornC, p: [0, 0.32, 0.16] });
@@ -27664,10 +27781,22 @@
       hp.push({ g: prim.cone(0.07, 0.2, 4), c: accC, p: [0, 0.36, -0.06], r: [-0.8, 0, 0] });
     } else if (plan === "saur" && F.crest) {
       hp.push({ g: prim.sph(0.36, 10, 8), c: accC, p: [0, 0.32, -0.04], s: [0.55, 0.42, 0.8] });
-    } else if (plan === "pter" && F.crest) {
-      hp.push({ g: prim.cone(0.08, 0.24, 5), c: accC, p: [0, 0.36, -0.16], r: [-1.0, 0, 0] });
+    } else if (plan === "pter") {
+      if (clayPterJ) {
+        if (F.crest && F.crest >= 2) {
+          /* 无齿翼龙幼崽：一整片长而可辨的后掠骨冠（根部埋入头顶，向后上方扫出）+ 珊瑚冠基 */
+          hp.push({ g: prim.sph(1, 10, 7), c: hornC, p: [0, 0.50, -0.20], r: [-0.62, 0, 0], s: [0.098, 0.105, 0.38] });
+          hp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 0.43, -0.04], r: [-0.40, 0, 0], s: [0.088, 0.07, 0.135] });
+        } else if (F.crest) {
+          /* 翼手龙幼崽：小巧圆润头冠（比无齿翼龙短一截） */
+          hp.push({ g: prim.sph(1, 9, 6), c: hornC, p: [0, 0.46, -0.10], r: [-0.55, 0, 0], s: [0.078, 0.085, 0.19] });
+          hp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 0.40, -0.04], r: [-0.35, 0, 0], s: [0.072, 0.06, 0.10] });
+        }
+      } else if (F.crest) {
+        hp.push({ g: prim.cone(0.08, 0.24, 5), c: accC, p: [0, 0.36, -0.16], r: [-1.0, 0, 0] });
+      }
     }
-    if (fluffy && !(clay && plan === "rapt")) {
+    if (fluffy && !(clay && plan === "rapt") && !clayPterJ && !clayTyrJ) {
       for (var hf = 0; hf < 3; hf++) hp.push({ g: prim.sph(1, 7, 5), c: mixHex(bellyC, 0xffffff, 0.35), p: [-0.16 + hf * 0.16, 0.44, 0.08], s: [0.12, 0.1, 0.12] });
     }
     var headMesh = new T.Mesh(merge(hp, jMergeOpts), jMat);
@@ -27683,7 +27812,7 @@
       anchors: { back: [0, 0.92, -0.74], badge: [0, 0.82, 0.76], weapon: [0.5, 0.9, 0.5], handheld: [-0.5, 0.88, 0.52] }
     });
     /* v151b：头身比略收小一点（头组整体×0.88），仍是大头幼体但不再头大得离谱 */
-    headGroup.scale.setScalar(0.88);
+    headGroup.scale.setScalar(clayTyrJ ? 0.98 : 0.88);
     var dms = procDims(inner);
     var finalScale = s * speciesScale;
     root.scale.setScalar(finalScale);
@@ -28283,42 +28412,48 @@
         packId = pick("backpack", "pack_brown"), shoesId = pick("shoes", "shoes_run"), capeId = pick("cape", "");
     var look = { hat: "cream", scarf: "orange", vest: "khaki", backpack: "brown", shoes: "run", cape: "", skill: String(skill == null ? "" : skill).toLowerCase() };
     if (!hatId || hatId === "none") look.hat = "none";
+    else if (has(hatId, ["miner", "矿灯", "lamp"])) look.hat = "lamp";
     else if (has(hatId, ["sun", "遮阳"])) look.hat = "sun";
     else if (has(hatId, ["snow", "雪", "防风", "护耳", "ear", "fur", "winter"])) look.hat = "snow";
-    else if (has(hatId, ["lamp", "矿灯", "night", "灯"])) look.hat = "lamp";
     if (!scarfId || scarfId === "none") look.scarf = "none";
+    else if (has(scarfId, ["lakeside", "湖畔", "浪"])) look.scarf = "lakeside";
     else if (has(scarfId, ["sky", "blue", "天青", "蓝", "cyan"])) look.scarf = "sky";
     else if (has(scarfId, ["green", "湖绿", "潮汐", "草绿"])) look.scarf = "green";
     if (!vestId || vestId === "none") look.vest = "none";
     else if (has(vestId, ["overall", "背带", "工装", "denim"])) look.vest = "overall";
     if (!packId || packId === "none") look.backpack = "none";
+    else if (has(packId, ["glow", "小夜灯", "夜灯", "lamp", "night"])) look.backpack = "lamp";
     else if (has(packId, ["gather", "采集", "collect"])) look.backpack = "gather";
-    else if (has(packId, ["lamp", "夜灯", "night"])) look.backpack = "lamp";
     if (!shoesId || shoesId === "none") look.shoes = "none";
-    else if (has(shoesId, ["grip", "防滑", "boot", "靴", "winter", "溯溪"])) look.shoes = "grip";
+    else if (has(shoesId, ["stream", "溯溪"])) look.shoes = "stream";
+    else if (has(shoesId, ["grip", "防滑", "boot", "靴", "winter"])) look.shoes = "grip";
     if (!capeId || capeId === "none") look.cape = "";
+    else if (has(capeId, ["rain", "雨披", "poncho"])) look.cape = "rain";
     else if (has(capeId, ["star", "星", "night"])) look.cape = "star";
     else if (has(capeId, ["winter", "冬", "fur", "毛"])) look.cape = "winter";
     else look.cape = "light";
-    if (look.skill !== "wind" && look.skill !== "fire") look.skill = "";
+    if (["wind", "fire", "tide", "rock", "nature"].indexOf(look.skill) === -1) look.skill = "";
     look.colors = {
       hat: look.hat === "sun" ? 0xf3dfa8 : look.hat === "snow" ? 0xd9e7ee : look.hat === "lamp" ? 0xe9d2a6 : 0xf0dfc0,
       hat2: look.hat === "sun" ? 0xe6c77c : look.hat === "snow" ? 0xc4d8e2 : 0xe4cfa9,
       hatBand: look.hat === "sun" ? 0xd9784e : look.hat === "snow" ? 0x7fa6b8 : 0x8a6a45,
-      scarf: look.scarf === "sky" ? 0x6fc1de : look.scarf === "green" ? 0x6fbf9a : 0xe8782f,
-      scarf2: look.scarf === "sky" ? 0x4ea6c8 : look.scarf === "green" ? 0x4f9f7c : 0xc95f22,
+      scarf: look.scarf === "sky" ? 0x6fc1de : look.scarf === "lakeside" ? 0x4fae9a : look.scarf === "green" ? 0x6fbf9a : 0xe8782f,
+      scarf2: look.scarf === "sky" ? 0x4ea6c8 : look.scarf === "lakeside" ? 0xf2f8ee : look.scarf === "green" ? 0x4f9f7c : 0xc95f22,
       shirt: 0xf6ecd8,
       vest: look.vest === "overall" ? 0x6b8aa8 : 0xc9a46e,
       vest2: look.vest === "overall" ? 0x52708e : 0xa9854f,
       pants: look.vest === "overall" ? 0x5a7694 : 0x566a4b,
-      pack: look.backpack === "gather" ? 0x7a8f4e : look.backpack === "lamp" ? 0x6a5b48 : 0x8a5a34,
-      pack2: look.backpack === "gather" ? 0x5d7038 : look.backpack === "lamp" ? 0x4e4335 : 0x6d4527,
-      shoe: look.shoes === "grip" ? 0x4a5a63 : 0x6d4a32,
-      sole: look.shoes === "grip" ? 0x2f3a40 : 0xe8dcc0,
-      cape: look.cape === "star" ? 0x3f5580 : look.cape === "winter" ? 0xb46a4a : 0x7fb7a6,
-      cape2: look.cape === "star" ? 0xf0d27a : look.cape === "winter" ? 0xf3e4cf : 0xead9b4,
-      skill: look.skill === "fire" ? 0xf08a45 : 0x69bfe0,
-      skill2: look.skill === "fire" ? 0xffd18a : 0xd8f4ff
+      pack: look.backpack === "gather" ? 0x7a8f4e : look.backpack === "lamp" ? 0x3f5f4a : 0x8a5a34,
+      pack2: look.backpack === "gather" ? 0x5d7038 : look.backpack === "lamp" ? 0x2f4b3a : 0x6d4527,
+      packLamp: 0xffdf8a,
+      shoe: look.shoes === "grip" ? 0x4a5a63 : look.shoes === "stream" ? 0x3f9a94 : 0x6d4a32,
+      sole: look.shoes === "grip" ? 0x2f3a40 : look.shoes === "stream" ? 0xc8f1ef : 0xe8dcc0,
+      cape: look.cape === "star" ? 0x3f5580 : look.cape === "winter" ? 0xb46a4a : look.cape === "rain" ? 0x8fc6e2 : 0x7fb7a6,
+      cape2: look.cape === "star" ? 0xf0d27a : look.cape === "winter" ? 0xf3e4cf : look.cape === "rain" ? 0xe8f6fb : 0xead9b4,
+      capeWarm: 0xf2a35e,
+      skill: look.skill === "fire" ? 0xf08a45 : look.skill === "tide" ? 0x3f9ee6 : look.skill === "rock" ? 0x8b7058 : look.skill === "nature" ? 0x5fc457 : 0x69bfe0,
+      skill2: look.skill === "fire" ? 0xffd18a : look.skill === "tide" ? 0xd6f5ff : look.skill === "rock" ? 0xe6d6bd : look.skill === "nature" ? 0xb6ef8e : 0xd8f4ff,
+      skill3: look.skill === "tide" ? 0x45c7a2 : look.skill === "rock" ? 0x5c5044 : look.skill === "nature" ? 0xffd2de : 0xffffff
     };
     return look;
   };
@@ -28340,7 +28475,17 @@
       b.add(G3D.prim.sph(1, 8, 6), C.pants, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
       if (look.vest === "overall") b.add(G3D.prim.cyl(0.072, 0.082, 0.13, 8), C.pants, [0, -0.15, 0]);
       b.add(G3D.prim.cyl(0.045, 0.052, 0.19, 8), SKIN, [0, -0.21, 0]);
-      if (look.shoes === "grip") {
+      if (look.shoes === "stream") {
+        /* 溯溪鞋（v183）：蓝绿鞋面 + 防水亮边高帮 + 奶油绑带 + 小水珠 */
+        b.add(G3D.prim.cyl(0.058, 0.066, 0.08, 9), C.shoe, [0, -0.275, 0]);
+        b.add(G3D.prim.cyl(0.066, 0.068, 0.026, 9), C.sole, [0, -0.238, 0]);
+        b.add(G3D.prim.cyl(0.061, 0.063, 0.018, 9), C.cape2, [0, -0.305, 0]);
+        b.add(G3D.prim.cyl(0.062, 0.064, 0.018, 9), C.cape2, [0, -0.333, 0]);
+        b.add(G3D.prim.sph(1, 8, 6), C.shoe, [0, -0.365, 0.028], null, [0.076, 0.056, 0.12]);
+        b.add(G3D.prim.box(0.14, 0.03, 0.215), C.sole, [0, -0.404, 0.035]);
+        b.add(G3D.prim.sph(0.016, 6, 4), 0xe8fbff, [0.04, -0.33, 0.088]);
+        b.add(G3D.prim.sph(0.013, 6, 4), 0xe8fbff, [-0.045, -0.288, 0.078]);
+      } else if (look.shoes === "grip") {
         /* 防滑靴：靴筒更高、深色厚底、奶油袜口与绑带 */
         b.add(G3D.prim.cyl(0.060, 0.070, 0.10, 9), C.shoe, [0, -0.285, 0]);
         b.add(G3D.prim.cyl(0.066, 0.068, 0.032, 9), C.cape2, [0, -0.245, 0]);
@@ -28403,12 +28548,25 @@
       bb.add(G3D.prim.box(0.035, 0.26, 0.03), 0x5d7038, [0.11, 0.30, 0.108]);
       bb.add(G3D.prim.box(0.035, 0.26, 0.03), 0x5d7038, [-0.11, 0.30, 0.108]);
       bb.add(G3D.prim.box(0.12, 0.11, 0.045), C.vest2, [0, 0.245, -0.285]);
-      if (look.backpack === "lamp") bb.add(G3D.prim.sph(0.035, 7, 5), 0xffe08a, [0, 0.33, -0.29]);
-      else bb.add(G3D.prim.sph(0.04, 7, 5), 0xe8782f, [0.04, 0.22, -0.28]);
+      if (look.backpack === "lamp") {
+        /* 小夜灯背包：墨绿包 + 侧挂暖黄小夜灯（灯罩/灯芯/提环） */
+        bb.add(G3D.prim.cyl(0.012, 0.012, 0.065, 6), 0x8a7a55, [0.115, 0.292, -0.235], [0, 0, 0.28]);
+        bb.add(G3D.prim.cyl(0.030, 0.036, 0.055, 8), 0x3a3a32, [0.145, 0.255, -0.262], [0, 0, 0.10]);
+        bb.add(G3D.prim.cyl(0.034, 0.03, 0.022, 8), 0x4a4a40, [0.15, 0.222, -0.268], [0, 0, 0.10]);
+        bb.add(G3D.prim.sph(0.058, 8, 6), C.packLamp, [0.15, 0.182, -0.272]);
+        bb.add(G3D.prim.sph(0.028, 6, 5), 0xfff6c8, [0.15, 0.178, -0.324]);
+        bb.add(G3D.prim.sph(0.02, 6, 4), 0xffe08a, [0, 0.335, -0.295]);
+        bb.add(G3D.prim.sph(0.016, 6, 4), 0xffe08a, [-0.13, 0.28, -0.29]);
+      } else bb.add(G3D.prim.sph(0.04, 7, 5), 0xe8782f, [0.04, 0.22, -0.28]);
     }
     if (look.scarf !== "none") {
       bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), C.scarf, [0, 0.44, 0]);
       bb.add(G3D.prim.sph(0.05, 7, 5), C.scarf, [0.11, 0.43, -0.07]);
+      if (look.scarf === "lakeside") {
+        /* 湖畔围巾：湖绿底 + 浪白边 */
+        bb.add(G3D.prim.cyl(0.143, 0.157, 0.022, 12), C.scarf2, [0, 0.476, 0]);
+        bb.add(G3D.prim.sph(0.032, 6, 4), C.scarf2, [0.108, 0.468, -0.074]);
+      }
     }
     body.add(partMesh(bb));
     /* 围巾垂片（随奔跑摆动） */
@@ -28418,6 +28576,10 @@
       var sb1 = NB();
       sb1.add(G3D.prim.box(0.075, 0.25, 0.035), C.scarf, [0, -0.125, -0.02]);
       sb1.add(G3D.prim.box(0.06, 0.06, 0.03), C.scarf2, [0, -0.25, -0.02]);
+      if (look.scarf === "lakeside") {
+        sb1.add(G3D.prim.box(0.079, 0.022, 0.038), C.scarf2, [0, -0.198, -0.02]);
+        sb1.add(G3D.prim.box(0.079, 0.022, 0.038), C.scarf2, [0, -0.09, -0.02]);
+      }
       scarfTail1.add(partMesh(sb1));
       var sb2 = NB();
       sb2.add(G3D.prim.box(0.065, 0.20, 0.03), C.scarf2, [0, -0.10, -0.03]);
@@ -28433,12 +28595,31 @@
       cb.add(G3D.prim.sph(1, 10, 7), C.cape, [0, -0.27, -0.055], null, [0.215, 0.15, 0.032]);
       cb.add(G3D.prim.box(0.34, 0.035, 0.04), C.cape2, [0, -0.385, -0.07]);
       if (look.cape === "winter") {
-        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0, 0.045, -0.015], null, [0.20, 0.055, 0.045]);
-        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0.0, -0.39, -0.07], null, [0.19, 0.045, 0.035]);
+        /* 冬披风：奶油毛领 + 暖橙内衬 */
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0, 0.045, -0.015], null, [0.21, 0.06, 0.05]);
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0.0, -0.39, -0.07], null, [0.195, 0.048, 0.038]);
+        cb.add(G3D.prim.box(0.05, 0.31, 0.02), C.capeWarm, [0, -0.19, -0.062], [0.02, 0, 0]);
+        cb.add(G3D.prim.sph(0.04, 6, 4), C.cape2, [0.13, 0.03, -0.002]);
+        cb.add(G3D.prim.sph(0.04, 6, 4), C.cape2, [-0.13, 0.03, -0.002]);
       } else if (look.cape === "star") {
+        /* 星纹披风：深蓝底 + 淡金星纹 + 背心星徽 */
         cb.add(G3D.prim.sph(0.032, 6, 4), C.cape2, [0.09, -0.12, -0.074]);
         cb.add(G3D.prim.sph(0.026, 6, 4), C.cape2, [-0.10, -0.23, -0.088]);
         cb.add(G3D.prim.sph(0.03, 6, 4), C.cape2, [0.04, -0.31, -0.102]);
+        cb.add(G3D.prim.sph(0.06, 7, 5), C.cape2, [0, -0.19, -0.086]);
+        cb.add(G3D.prim.sph(0.024, 6, 4), C.cape2, [0, -0.145, -0.096]);
+        cb.add(G3D.prim.sph(0.024, 6, 4), C.cape2, [0.06, -0.175, -0.086]);
+        cb.add(G3D.prim.sph(0.024, 6, 4), C.cape2, [-0.06, -0.175, -0.086]);
+        cb.add(G3D.prim.sph(0.024, 6, 4), C.cape2, [0, -0.24, -0.096]);
+      } else if (look.cape === "rain") {
+        /* 雨披：浅蓝兜帽斗篷 + 帽里 + 抽绳 + 雨滴 */
+        cb.add(G3D.prim.sph(1, 10, 7), C.cape, [0, 0.055, -0.035], [0.12, 0, 0], [0.205, 0.115, 0.12]);
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0, 0.05, -0.105], [0.1, 0, 0], [0.145, 0.085, 0.055]);
+        cb.add(G3D.prim.box(0.36, 0.028, 0.04), C.cape2, [0, -0.388, -0.07]);
+        cb.add(G3D.prim.sph(0.024, 6, 4), C.cape2, [0.055, 0.10, 0.105]);
+        cb.add(G3D.prim.sph(0.024, 6, 4), C.cape2, [-0.055, 0.10, 0.105]);
+        cb.add(G3D.prim.sph(0.026, 6, 4), 0xe8f6fb, [0.115, -0.20, -0.092]);
+        cb.add(G3D.prim.sph(0.02, 6, 4), 0xe8f6fb, [-0.10, -0.30, -0.102]);
       } else {
         cb.add(G3D.prim.sph(0.028, 6, 4), C.cape2, [0.075, -0.16, -0.058]);
       }
@@ -28458,6 +28639,26 @@
       } else if (look.skill === "fire") {
         b.add(G3D.prim.cyl(0.053, 0.058, 0.055, 8), C.skill, [0, -0.255, 0]);
         b.add(G3D.prim.sph(0.024, 6, 4), C.skill2, [0, -0.255, 0.055]);
+      } else if (look.skill === "rock") {
+        /* 岩心：加厚岩甲护手（前臂灰褐护甲 + 浅色岩缘 + 指节岩钉） */
+        b.add(G3D.prim.cyl(0.072, 0.084, 0.14, 8), C.skill, [0, -0.225, 0]);
+        b.add(G3D.prim.box(0.128, 0.092, 0.128), C.skill, [side * 0.012, -0.268, 0.012]);
+        b.add(G3D.prim.box(0.152, 0.04, 0.145), C.skill2, [0, -0.312, 0.012]);
+        b.add(G3D.prim.box(0.11, 0.03, 0.03), C.skill2, [0, -0.202, 0.078]);
+        b.add(G3D.prim.sph(0.042, 6, 4), C.skill2, [side * 0.055, -0.238, 0.045]);
+      } else if (look.skill === "nature") {
+        /* 自然聆听：草叶腕环 + 大叶 + 小花 */
+        b.add(G3D.prim.cyl(0.058, 0.063, 0.055, 8), C.skill, [0, -0.25, 0]);
+        b.add(G3D.prim.sph(1, 7, 5), C.skill, [side * 0.056, -0.24, 0.02], [0, 0, side * 0.55], [0.032, 0.085, 0.036]);
+        b.add(G3D.prim.sph(1, 7, 5), C.skill2, [side * 0.045, -0.262, 0.03], [0, 0, side * 0.95], [0.028, 0.07, 0.032]);
+        b.add(G3D.prim.sph(0.026, 6, 4), 0xfff4c8, [side * 0.03, -0.225, 0.06]);
+        b.add(G3D.prim.sph(0.018, 6, 4), 0xffb8ca, [side * 0.055, -0.218, 0.04]);
+      } else if (look.skill === "tide") {
+        /* 潮汐：湖蓝激流腕环 + 浪白边 + 水泡 */
+        b.add(G3D.prim.cyl(0.060, 0.068, 0.065, 8), C.skill, [0, -0.248, 0]);
+        b.add(G3D.prim.cyl(0.066, 0.070, 0.02, 8), C.skill2, [0, -0.214, 0]);
+        b.add(G3D.prim.sph(0.036, 6, 4), C.skill2, [0, -0.255, 0.062]);
+        b.add(G3D.prim.sph(0.024, 6, 4), C.skill2, [side * 0.045, -0.235, 0.045]);
       }
       g.add(partMesh(b));
       g.position.set(side * 0.22, 0.37, 0);
@@ -28527,9 +28728,76 @@
     head.add(new T.Mesh(merge(eyeParts, { linear: true }), clayGlossVC));
     /* 技能形态外观（独立 1 个 mesh 叠加在背部/肩部，不与装扮槽冲突） */
     var skillMesh = null;
-    if (look.skill === "wind" || look.skill === "fire") {
+    if (look.skill === "wind" || look.skill === "fire" || look.skill === "tide" || look.skill === "rock" || look.skill === "nature") {
       var kb = NB();
-      if (look.skill === "wind") {
+      if (look.skill === "tide") {
+        /* v183c 潮汐强化：湖蓝披风+前肩披+湖绿大领巾+浪白边+清晰水泡环（不靠底部图标也能认出） */
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0, 0.24, -0.19], null, [0.27, 0.30, 0.062]);
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0.12, 0.16, -0.215], [0, 0.18, 0.12], [0.175, 0.22, 0.05]);
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [-0.12, 0.16, -0.215], [0, -0.18, -0.12], [0.175, 0.22, 0.05]);
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill2, [0, 0.045, -0.212], null, [0.272, 0.055, 0.058]);
+        /* 前肩披片 + 胸前波浪垂片（盖过背心/披风，正面可见） */
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [0.205, 0.39, 0.03], [0, 0, 0.20], [0.155, 0.105, 0.165]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [-0.205, 0.39, 0.03], [0, 0, -0.20], [0.155, 0.105, 0.165]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill2, [0.225, 0.452, 0.04], null, [0.085, 0.04, 0.10]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill2, [-0.225, 0.452, 0.04], null, [0.085, 0.04, 0.10]);
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0, 0.325, 0.105], [0.10, 0, 0], [0.20, 0.145, 0.075]);
+        kb.add(G3D.prim.sph(1, 9, 5), C.skill2, [0, 0.238, 0.135], null, [0.172, 0.034, 0.052]);
+        /* 湖绿大领巾 + 飘带 */
+        kb.add(G3D.prim.cyl(0.168, 0.198, 0.078, 14), C.skill3, [0, 0.448, 0.0]);
+        kb.add(G3D.prim.sph(0.07, 8, 6), C.skill3, [0.13, 0.43, 0.085]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill3, [0.145, 0.34, 0.125], [0.22, 0, -0.25], [0.062, 0.145, 0.038]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill3, [-0.02, 0.315, 0.15], [0.18, 0, 0.20], [0.055, 0.125, 0.035]);
+        /* 清晰水泡环 + 大小水泡 */
+        kb.add(G3D.prim.torus(0.335, 0.030, 5, 24), C.skill2, [0, 0.225, -0.015], [Math.PI / 2, 0, 0]);
+        kb.add(G3D.prim.torus(0.245, 0.018, 5, 20), C.skill, [0, 0.32, -0.04], [Math.PI / 2, 0, 0.10]);
+        kb.add(G3D.prim.sph(0.058, 8, 6), C.skill2, [0.30, 0.42, 0.00]);
+        kb.add(G3D.prim.sph(0.044, 8, 6), C.skill2, [-0.285, 0.48, 0.02]);
+        kb.add(G3D.prim.sph(0.038, 7, 5), C.skill2, [0.20, 0.58, -0.10]);
+        kb.add(G3D.prim.sph(0.03, 6, 4), 0xffffff, [0.312, 0.432, 0.035]);
+        kb.add(G3D.prim.sph(0.024, 6, 4), 0xffffff, [-0.272, 0.49, 0.045]);
+      } else if (look.skill === "rock") {
+        /* v183c 岩心强化：厚实灰褐护肩（双层岩甲+浅色岩缘）+ 胸前岩扣 + 大腰岩片 + 背甲岩片 */
+        for (var rs = -1; rs <= 1; rs += 2) {
+          kb.add(G3D.prim.sph(1, 10, 7), C.skill, [rs * 0.242, 0.415, 0.02], [0, 0, rs * 0.22], [0.185, 0.125, 0.19]);
+          kb.add(G3D.prim.sph(1, 9, 6), C.skill2, [rs * 0.282, 0.482, 0.025], [0, 0, rs * 0.25], [0.10, 0.058, 0.115]);
+          kb.add(G3D.prim.box(0.20, 0.035, 0.20), C.skill2, [rs * 0.245, 0.345, 0.03], [0, 0, rs * 0.16]);
+          kb.add(G3D.prim.sph(0.045, 6, 4), C.skill2, [rs * 0.30, 0.40, 0.085]);
+        }
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [0, 0.30, 0.125], null, [0.145, 0.07, 0.06]);
+        kb.add(G3D.prim.box(0.26, 0.045, 0.07), C.skill2, [0, 0.365, 0.095], [0.18, 0, 0]);
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0, 0.135, 0.142], null, [0.175, 0.09, 0.062]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill2, [0.175, 0.125, 0.10], [0, 0, 0.20], [0.082, 0.085, 0.052]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill2, [-0.175, 0.125, 0.10], [0, 0, -0.20], [0.082, 0.085, 0.052]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill, [0.20, 0.115, -0.06], null, [0.08, 0.085, 0.058]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill, [-0.20, 0.115, -0.06], null, [0.08, 0.085, 0.058]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [0, 0.31, -0.155], null, [0.15, 0.105, 0.06]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill2, [0.13, 0.25, -0.15], [0, 0, 0.25], [0.08, 0.085, 0.05]);
+        kb.add(G3D.prim.sph(1, 8, 6), C.skill2, [-0.13, 0.25, -0.15], [0, 0, -0.25], [0.08, 0.085, 0.05]);
+      } else if (look.skill === "nature") {
+        /* v183c 自然强化：明快草绿大叶披风（肩部/胸前可见）+ 大花叶领 + 双花饰 */
+        for (var ni = -2; ni <= 2; ni++) {
+          var na = Math.abs(ni);
+          kb.add(G3D.prim.sph(1, 9, 6), (ni % 2 === 0 ? C.skill : C.skill2), [ni * 0.082, 0.24 - na * 0.02, -0.18 - na * 0.014], [-0.30, 0, -ni * 0.24], [0.09, 0.285 - na * 0.035, 0.048]);
+        }
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0, 0.385, -0.105], null, [0.275, 0.10, 0.12]);
+        /* 前肩大叶片 + 胸前叶 V 领 */
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [0.235, 0.385, 0.02], [0, 0, -0.62], [0.085, 0.215, 0.058]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [-0.235, 0.385, 0.02], [0, 0, 0.62], [0.085, 0.215, 0.058]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill2, [0.20, 0.30, 0.06], [0, 0, -0.95], [0.07, 0.16, 0.05]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill2, [-0.20, 0.30, 0.06], [0, 0, 0.95], [0.07, 0.16, 0.05]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill2, [0, 0.36, 0.115], [0.18, 0, 0.0], [0.085, 0.16, 0.048]);
+        /* 大花领饰：左右两朵大花 + 花心 */
+        for (var nf = -1; nf <= 1; nf += 2) {
+          kb.add(G3D.prim.sph(0.068, 7, 5), C.skill3, [nf * 0.175, 0.43, 0.085]);
+          kb.add(G3D.prim.sph(0.068, 7, 5), C.skill3, [nf * 0.115, 0.468, 0.085]);
+          kb.add(G3D.prim.sph(0.068, 7, 5), C.skill3, [nf * 0.235, 0.468, 0.065]);
+          kb.add(G3D.prim.sph(0.036, 6, 4), 0xfff4c8, [nf * 0.175, 0.452, 0.105]);
+          kb.add(G3D.prim.sph(0.022, 6, 4), 0xfff9dc, [nf * 0.16, 0.445, 0.135]);
+        }
+        kb.add(G3D.prim.sph(0.03, 6, 4), C.skill2, [0.24, 0.52, -0.05]);
+        kb.add(G3D.prim.sph(0.025, 6, 4), 0xfff4c8, [-0.22, 0.54, -0.04]);
+      } else if (look.skill === "wind") {
         /* 风羽：天青羽披（3 层羽片在肩背展开）+ 背后风环 */
         for (var wi = -2; wi <= 2; wi++) {
           var aw = Math.abs(wi);
@@ -28644,12 +28912,20 @@
         bp.push({ g: prim.sph(1, 10, 6), c: accC, p: [0, 1.36, az], s: [0.43, 0.16, 0.26] });
         if (ai < Math.min(3, spikesN)) {
           for (var sd = -1; sd <= 1; sd += 2) {
-            bp.push({ g: prim.cone(0.07, 0.22, 4), c: hornC, p: [sd * 0.42, 1.24, az], r: [0, 0, sd * -1.15] });
+            if (opts.clay) bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [sd * 0.44, 1.23, az], s: [0.115, 0.078, 0.145] });
+            else bp.push({ g: prim.cone(0.07, 0.22, 4), c: hornC, p: [sd * 0.42, 1.24, az], r: [0, 0, sd * -1.15] });
           }
         }
       }
-      for (var ai2 = 0; ai2 < 3; ai2++) {
-        bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 1.14 + ai2 * 0.04, 0.28 - ai2 * 0.24], s: [0.3, 0.12, 0.2] });
+      for (var ai2 = 0; ai2 < 5; ai2++) {
+        var az2 = 0.44 - ai2 * 0.24;
+        bp.push({ g: prim.sph(1, 8, 5), c: (opts.clay && ai2 % 2 ? mixHex(accC, hornC, 0.30) : accC), p: [0, 1.30 - Math.abs(az2 - 0.02) * 0.16, az2], s: [0.32, 0.125, 0.20] });
+      }
+      if (opts.clay) {
+        for (var asx = -1; asx <= 1; asx += 2) {
+          bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [asx * 0.57, 0.96, 0.12], s: [0.095, 0.07, 0.125] });
+          bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [asx * 0.55, 0.89, -0.18], s: [0.09, 0.065, 0.115] });
+        }
       }
     } else if (plan === "ther") {
       if (F.spikes) {
@@ -28718,7 +28994,8 @@
     var snoutZ = 0.32 + snoutLen * 0.22;
     hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.08, snoutZ + 0.06], s: [snoutW, 0.2, snoutLen * 0.62] });
     hp.push({ g: prim.sph(1, 10, 7), c: bellyC, p: [0, -0.25, snoutZ + 0.04], s: [snoutW * 0.82, 0.085, snoutLen * 0.5] });
-    hp.push({ g: prim.box(snoutW * 1.95, 0.06, snoutLen * 0.9), c: 0x3a2420, p: [0, -0.185, snoutZ + 0.05] });
+    if (plan === "anky" && opts.clay) hp.push({ g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.205, snoutZ + 0.10], s: [snoutW * 0.80, 0.035, snoutLen * 0.44] });
+    else hp.push({ g: prim.box(snoutW * 1.95, 0.06, snoutLen * 0.9), c: 0x3a2420, p: [0, -0.185, snoutZ + 0.05] });
     hp.push({ g: prim.sph(0.021, 6, 4), c: 0x2a1a16, p: [0.07, -0.015, snoutZ + snoutLen * 0.38] });
     hp.push({ g: prim.sph(0.021, 6, 4), c: 0x2a1a16, p: [-0.07, -0.015, snoutZ + snoutLen * 0.38] });
     // 大眼睛（眼白 + 瞳孔 + 高光 + 小腮红）
@@ -28789,6 +29066,7 @@
     } else if (plan === "anky") {
       hp.push({ g: prim.cone(0.06, 0.2, 4), c: hornC, p: [0.26, 0.18, -0.02], r: [0, 0, -0.9] });
       hp.push({ g: prim.cone(0.06, 0.2, 4), c: hornC, p: [-0.26, 0.18, -0.02], r: [0, 0, 0.9] });
+      if (opts.clay) hp.push({ g: prim.sph(1, 10, 7), c: hornC, p: [0, -0.17, snoutZ + snoutLen * 0.72], s: [0.19, 0.10, 0.17] });
       hp.push({ g: prim.cone(0.09, 0.2, 5), c: hornC, p: [0, -0.15, 0.62], r: [Math.PI / 2, 0, 0] });
     } else if (plan === "steg") {
       hp.push({ g: prim.cone(0.09, 0.2, 5), c: hornC, p: [0, -0.15, 0.62], r: [Math.PI / 2, 0, 0] });
@@ -28820,10 +29098,11 @@
     tp.push({ g: prim.sph(0.07, 8, 6), c: accC, p: [0, prev[1], prev[2] - 0.02] });
     if (plan === "anky") {
       if (F.club) {
-        tp.push({ g: prim.sph(0.28, 10, 8), c: accC, p: [0, prev[1], prev[2] - 0.06] });
+        tp.push({ g: prim.sph(opts.clay ? 0.25 : 0.28, 10, 8), c: accC, p: [0, prev[1], prev[2] - 0.06] });
         for (var ak = 0; ak < 4; ak++) {
           var aa = ak * Math.PI / 2 + 0.6;
-          tp.push({ g: prim.cone(0.055, 0.2, 4), c: hornC, p: [Math.cos(aa) * 0.24, prev[1] + Math.sin(aa) * 0.24, prev[2] - 0.06], r: [0, 0, -aa + Math.PI / 2] });
+          if (opts.clay) tp.push({ g: prim.sph(0.075, 7, 5), c: hornC, p: [Math.cos(aa) * 0.235, prev[1] + Math.sin(aa) * 0.235, prev[2] - 0.06] });
+          else tp.push({ g: prim.cone(0.055, 0.2, 4), c: hornC, p: [Math.cos(aa) * 0.24, prev[1] + Math.sin(aa) * 0.24, prev[2] - 0.06], r: [0, 0, -aa + Math.PI / 2] });
         }
       }
     } else if (plan === "steg") {
@@ -28932,7 +29211,8 @@
       _gearSlots: gearSlots, _auraHex: auraHex,
       rigged: { dims: procDims0 }
     };
-    if (stage !== 0 && opts.model !== false && canUseModels()) queueModelUpgrade(root, plan, opts, pal);
+    /* v183a：甲龙 GLB 仅 479 顶点且贴图头盾/眼球/浮离尖刺不适合黏土；黏土模式保留同一程序化成年体（与大世界/伙伴页一致） */
+    if (stage !== 0 && opts.model !== false && canUseModels() && !(opts.clay && plan === "anky")) queueModelUpgrade(root, plan, opts, pal);
     markNoCull(root);
     return root;
   };
@@ -33207,6 +33487,7 @@
   var RESPAWN_HP = 60;
   var KNOCKBACK = 1.5;
   var ORE_COOLDOWN_MS = 60000;
+  var ROCK_ORE_COOLDOWN_MULT = 0.85; /* v183c：岩心形态矿脉冷却 -15%（60000→51000） */
   var ORE_YIELD = 2;
   var TRAP_HOLD_MS = 5000;
   var TRAP_RANGE = 1.6;
@@ -34347,6 +34628,28 @@
   defGear("light_cape", "cape", "轻便披风", "🧥", "轻软的探险披风，滑翔时能兜住一点风，夜里还有柔柔的微光。",
     { weatherSlowReduce: 0.05, glideBonus: 0.10, nightLight: 4 }, "explore_or_buy", { explore: "any_landmark", buyCoins: 25 }, false,
     "第一次发现任意地标后获得，或在集市花 25 🐚 购买。");
+  /* v183：新增 7 件（总 19 件；帽4/巾3/背心2/包3/鞋3/披风4） */
+  defGear("miner_hat", "hat", "矿灯帽", "⛑️", "米色帽檐上装着一盏暖黄头灯，夜里走路能照亮身前一小片路。",
+    { nightLight: 4 }, "craft_or_buy", { craft: { ore: 1, plank: 1 }, buyCoins: 40 }, false,
+    "工坊用 1 块矿石 + 1 块木板制作，或在集市花 40 🐚 购买。");
+  defGear("lakeside_scarf", "scarf", "湖畔围巾", "🌊", "湖绿色、带浪白边的围巾，走在湖边更容易发现身边的采集小线索。",
+    { gatherHint: 1 }, "gadget_or_buy", { buyCoins: 25 }, false,
+    "首次解开任一潮汐机关后获得，或在集市花 25 🐚 购买。");
+  defGear("rain_poncho", "cape", "雨披", "🧥", "浅蓝色带兜帽的小斗篷，雨雪落在上面会滑开，走路不容易被拖慢。",
+    { weatherSlowReduce: 0.10 }, "craft_or_buy", { craft: { fiber: 3, plank: 1 }, buyCoins: 35 }, false,
+    "工坊用 3 捆纤维 + 1 块木板制作，或在集市花 35 🐚 购买。");
+  defGear("glow_pack", "backpack", "小夜灯背包", "🎒", "墨绿色的小背包，侧面挂着一盏暖黄小夜灯，夜里也有一点亮光。",
+    { nightLight: 3 }, "observe_or_craft_or_buy", { observe: 3, craft: { fiber: 2, berry: 2 }, buyCoins: 40 }, false,
+    "完成 3 条不同的生态观察后获得，或在工坊用 2 捆纤维 + 2 颗莓果制作，或在集市花 40 🐚 购买。");
+  defGear("stream_shoes", "shoes", "溯溪鞋", "👟", "蓝绿绑带、带防水亮边的鞋子，下水时更省力，也更容易保持平衡。",
+    { swimBonus: 0.10 }, "craft_or_buy", { craft: { fiber: 2, plank: 1 }, buyCoins: 30 }, false,
+    "工坊用 2 捆纤维 + 1 块木板制作，或在集市花 30 🐚 购买。");
+  defGear("winter_cape", "cape", "冬披风", "❄️", "奶油色毛领配暖橙内衬的披风，冷风里也暖乎乎的，雨雪天走得更稳。",
+    { weatherSlowReduce: 0.10, coldResist: 1 }, "observe_or_buy", { observe: 1, region: "snow_peak", buyCoins: 50 }, false,
+    "在云顶雪山完成 1 条生态观察后获得，或在集市花 50 🐚 购买。");
+  defGear("star_cape", "cape", "星纹披风", "✨", "深蓝色底上绣着淡金色的星纹与星徽，滑翔时能兜住更多风，也更容易发现远方线索。",
+    { exploreHint: 1, glideBonus: 0.05 }, "explore_or_buy", { explore: 4, buyCoins: 55 }, false,
+    "发现 4 个地标后获得，或在集市花 55 🐚 购买。");
 
   var GEAR_ALIASES = {};
   ADVENTURER_GEAR.forEach(function (it) { GEAR_ALIASES[it.id] = it.id; GEAR_ALIASES[it.name] = it.id; });
@@ -34415,7 +34718,7 @@
     if (!adv) return null;
     var acc = {
       weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0,
-      craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0
+      craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0, swimBonus: 0
     };
     ADVENTURER_SLOTS.forEach(function (slot) {
       var id = adv.equipped[slot];
@@ -34431,6 +34734,7 @@
     acc.weatherSlowReduce = Math.round(Math.min(0.20, Math.max(0, acc.weatherSlowReduce)) * 100) / 100;
     acc.glideBonus = Math.round(Math.min(0.10, Math.max(0, acc.glideBonus)) * 100) / 100;
     acc.nightLight = Math.round(Math.min(8, Math.max(0, acc.nightLight)));
+    acc.swimBonus = Math.round(Math.min(0.15, Math.max(0, acc.swimBonus)) * 100) / 100;
     acc.gatherHint = acc.gatherHint > 0;
     acc.exploreHint = acc.exploreHint > 0;
     acc.craftHint = acc.craftHint > 0;
@@ -34591,7 +34895,64 @@
     };
   }
 
-  /* ---------- 技能形态（v182：风羽/暖灯可用；潮汐/岩心/自然聆听数据预留） ---------- */
+  /* v183：条件赠送装扮（幂等；前端可在进世界/打开装扮面板时调用 syncGearUnlocks 补发旧档） */
+  function observationDoneCount(state) {
+    var s = (state && state.seen) ? state.seen : {};
+    var obs = (s.observations && typeof s.observations === "object" && !Array.isArray(s.observations)) ? s.observations : {};
+    var known = (typeof OBSERVE_BY_ID !== "undefined" && OBSERVE_BY_ID) ? OBSERVE_BY_ID : null;
+    var n = 0;
+    Object.keys(obs).forEach(function (k) {
+      if (known && !known[k]) return;
+      if (isObservationDoneEntry(obs[k])) n++;
+    });
+    return n;
+  }
+  function snowObservationDoneCount(state) {
+    var s = (state && state.seen) ? state.seen : {};
+    var obs = (s.observations && typeof s.observations === "object" && !Array.isArray(s.observations)) ? s.observations : {};
+    var known = (typeof OBSERVE_BY_ID !== "undefined" && OBSERVE_BY_ID) ? OBSERVE_BY_ID : null;
+    var n = 0;
+    Object.keys(obs).forEach(function (k) {
+      var t = known ? known[k] : null;
+      if (!t || t.region !== "snow_peak") return;
+      if (isObservationDoneEntry(obs[k])) n++;
+    });
+    return n;
+  }
+  function syncGearUnlocks(state) {
+    if (!state || typeof state !== "object") {
+      return { ok: false, reason: "bad_state", gained: [], gainedIds: [], gainedCount: 0 };
+    }
+    var adv = ensureAdventurer(state);
+    var sk = ensureSkills(state);
+    var obsDone = observationDoneCount(state);
+    var snowDone = snowObservationDoneCount(state);
+    var lmDone = exploredCount(state);
+    var tideDone = false;
+    GADGETS.forEach(function (g) {
+      if (g.needSkill === "tide" && sk.gadgets && sk.gadgets[g.id] && sk.gadgets[g.id].solved) tideDone = true;
+    });
+    var gained = [];
+    function gift(id, reason) {
+      if (!id || adv.owned[id]) return;
+      var res = grantGear(state, id, reason);
+      if (res && res.ok && res.gained) {
+        gained.push({ id: id, name: res.item.name, icon: res.item.icon, slot: res.item.slot, reason: reason });
+      }
+    }
+    if (tideDone) gift("lakeside_scarf", "tide_gadget");
+    if (obsDone >= 3) gift("glow_pack", "observe_3");
+    if (snowDone >= 1) gift("winter_cape", "observe_snow_peak");
+    if (lmDone >= 4) gift("star_cape", "landmarks_4");
+    var ids = gained.map(function (x) { return x.id; });
+    return {
+      ok: true, gained: gained, gainedIds: ids, gainedCount: gained.length,
+      owned: advCopy(adv.owned),
+      progress: { observations: obsDone, snowObservations: snowDone, landmarks: lmDone, tideGadgetsSolved: tideDone }
+    };
+  }
+
+  /* ---------- 技能形态（v183：风羽/暖灯/潮汐/岩心/自然聆听 5 形态全部可用） ---------- */
   var SKILLS_V = 1;
   var SKILL_SWITCH_CD_MS = 1000;
   var GADGET_USE_CD_MS = 1000;
@@ -34603,15 +34964,15 @@
     { id: "fire", available: true, name: "暖灯", icon: "🏮", color: "#ffb45e",
       look: "暖橙披风 + 帽灯 + 暖光晕", desc: "暖灯在身边亮起柔和的暖光，能照亮夜雾、融开标记的薄冰、点亮小火盆。",
       unlockHint: "首次发现云顶雪山或黑曜火山的地标后自动解锁。" },
-    { id: "tide", available: false, name: "潮汐", icon: "💧", color: "#5fb7e8",
-      look: "湖绿围巾 + 泡泡光环", desc: "潮汐让冒险家在标记的潜水点下潜，寻找水下宝箱，也能打开水闸让水车转起来。",
-      unlockHint: "下一版本开放：在星光湖与群岛遇见潮汐。" },
-    { id: "rock", name: "岩心", icon: "🪨", color: "#a8927a",
-      look: "灰褐护肩 + 岩石手套", desc: "岩心让冒险家敲碎带裂纹的挡路石、踩稳石开关，挖矿时也更省力。",
-      unlockHint: "下一版本开放：在高地与化石谷读懂岩石。" },
-    { id: "nature", available: false, name: "自然聆听", icon: "🌿", color: "#7fc06a",
-      look: "草绿披风 + 小灵光随从", desc: "自然聆听让冒险家安静下来，发现附近的幼崽和隐藏植物线索，轻轻安抚受惊的草食群。",
-      unlockHint: "下一版本开放：完成更多生态观察后聆听自然。" }
+    { id: "tide", available: true, name: "潮汐", icon: "💧", color: "#5fb7e8",
+      look: "湖绿围巾 + 湖蓝披风 + 水泡环", desc: "潮汐让冒险家在标记的潜水点下潜，寻找水下宝箱，也能打开水闸让水车转起来。",
+      unlockHint: "首次发现星光湖或星落群岛的地标后自动解锁。" },
+    { id: "rock", available: true, name: "岩心", icon: "🪨", color: "#a8927a",
+      look: "灰褐护肩 + 岩甲护手 + 腰带岩片", desc: "岩心让冒险家敲碎带裂纹的挡路石、踩稳石开关，挖矿时也更省力。",
+      unlockHint: "首次发现远古石阵或龙骨峡谷的地标后自动解锁。" },
+    { id: "nature", available: true, name: "自然聆听", icon: "🌿", color: "#7fc06a",
+      look: "草绿披风 + 双花叶小灵光随从", desc: "自然聆听让冒险家安静下来，发现附近的幼崽和隐藏植物线索，轻轻安抚受惊的草食群。",
+      unlockHint: "累计完成 6 条不同的生态观察后自动解锁。" }
   ];
   var SKILL_BY_ID = {};
   SKILL_DEFS.forEach(function (d) { SKILL_BY_ID[d.id] = d; });
@@ -34631,6 +34992,7 @@
     if (!d) return null;
     return { id: d.id, available: d.available === true, name: d.name, icon: d.icon, color: d.color, look: d.look, desc: d.desc, unlockHint: d.unlockHint };
   }
+  var SKILL_NATURE_OBSERVE_NEED = 6;
   function ensureSkills(state) {
     if (!state || typeof state !== "object") return null;
     var s = state.skills;
@@ -34643,6 +35005,10 @@
     });
     var lm = (state.seen && state.seen.landmarks && typeof state.seen.landmarks === "object") ? state.seen.landmarks : null;
     if (lm && (lm.snow_peak || lm.obsidian_volcano)) s.unlocked.fire = true;
+    /* v183：潮汐=首见星光湖/星落群岛；岩心=首见远古石阵/龙骨峡谷；自然聆听=累计 6 条不同已完成观察 */
+    if (lm && (lm.star_lake || lm.star_archipelago)) s.unlocked.tide = true;
+    if (lm && (lm.stone_circle || lm.fossil_valley)) s.unlocked.rock = true;
+    if (observationDoneCount(state) >= SKILL_NATURE_OBSERVE_NEED) s.unlocked.nature = true;
     if (typeof s.active !== "string" || SKILL_IDS.indexOf(s.active) === -1 || !s.unlocked[s.active]) s.active = "wind";
     var hadUsed = (s.used && typeof s.used === "object" && !Array.isArray(s.used)) ? s.used : {};
     var cleanUsed = {};
@@ -34714,7 +35080,7 @@
       item.unlocked = unlocked;
       item.active = s.active === def.id;
       item.used = s.used[def.id] || 0;
-      item.availableInV182 = def.id === "wind" || def.id === "fire";
+      item.availableInV182 = def.available === true;
       skills.push(item);
     });
     return {
@@ -34746,7 +35112,20 @@
       reward: { xp: 10, items: { berry: 2, fiber: 2 } } },
     { id: "fire_brazier", name: "火山火盆", icon: "🔥", x: 98, z: -90, region: "obsidian_volcano", needSkill: "fire", radius: GADGET_USE_RADIUS,
       desc: "黑曜火山旁有个熄灭的小火盆，暖灯能把它点亮，打开后面的石门。", hint: "黑曜火山地标附近。",
-      reward: { xp: 12, items: { ore: 1, stone: 2 } } }
+      reward: { xp: 12, items: { ore: 1, stone: 2 } } },
+    /* v183：三形态 4 个新机关（总 8；坐标均 land 且与地标/建筑/宝箱/瞭望/资源/野龙/旧机关 ≥6 格） */
+    { id: "tide_dive", name: "星光湖潜水点", icon: "🤿", x: -40, z: 40, region: "lake", needSkill: "tide", radius: GADGET_USE_RADIUS,
+      desc: "星光湖岸的浅水里冒着一串小泡泡，潮汐可以下潜找到藏在水下的小宝箱。", hint: "星光湖东岸浅水边，水面咕嘟咕嘟冒着泡泡。",
+      reward: { xp: 10, items: { berry: 3, fiber: 1 } } },
+    { id: "tide_gate", name: "贝壳岛水闸", icon: "🌊", x: 112, z: 48, region: "star_archipelago", needSkill: "tide", radius: GADGET_USE_RADIUS,
+      desc: "贝壳岛北岸有一座旧水闸，潮汐打开闸门后水车会转起来，还会浮出一段短桥。", hint: "星落群岛贝壳岛北岸，能听见水车轻轻响。",
+      reward: { xp: 10, items: { plank: 1, wood: 2 } } },
+    { id: "rock_crack", name: "高地裂纹巨岩", icon: "🪨", x: 56, z: -18, region: "highland", needSkill: "rock", radius: GADGET_USE_RADIUS,
+      desc: "高地石阵旁有一块带裂纹的巨岩，岩心能把它轻轻敲开，露出后面的石阶。", hint: "高地远古石阵附近，有一块带裂纹的大石头。",
+      reward: { xp: 10, items: { stone: 3, ore: 1 } } },
+    { id: "nature_herd", name: "萤火林草群", icon: "🦕", x: 6, z: 40, region: "grove", needSkill: "nature", radius: GADGET_USE_RADIUS,
+      desc: "萤火林里有一小群受惊的草食龙，自然聆听能让大家安静下来，母龙会带着幼龙回到草群里。", hint: "萤火林南边草地上，有一群轻轻踱步的草食龙。",
+      reward: { xp: 12, items: { fiber: 2, berry: 2 } } }
   ];
   var GADGET_BY_ID = {};
   GADGETS.forEach(function (g) { GADGET_BY_ID[g.id] = g; });
@@ -34874,12 +35253,14 @@
         itemsOut[k] = n;
       });
     }
+    var giftRes = syncGearUnlocks(state);
     return {
       ok: true, done: true, status: "done", solved: true, first: true,
       alreadyDone: false, alreadySolved: false,
       gadgetId: g.id, gadget: copyGadgetDef(g), needSkill: g.needSkill, needSkillName: needDef.name,
       active: s.active, xp: xp, items: itemsOut, reward: { xp: xp, items: advCopy(itemsOut) },
-      day: day, solvedAt: t, solvedCount: solveGadgetIds(state).length, total: GADGETS.length
+      day: day, solvedAt: t, solvedCount: solveGadgetIds(state).length, total: GADGETS.length,
+      gearGained: giftRes.gained, gainedGearIds: giftRes.gainedIds
     };
   }
 
@@ -35408,12 +35789,20 @@
     });
     st.gathers = (st.gathers || 0) + 1;
     st.used = false;
-    st.readyAt = now + def.cooldown;
+    /* v183c：岩心形态（已解锁且当前激活）挖矿脉冷却 ×0.85（60s→51s）；其它节点/形态/旧档不变 */
+    var cdMs = fin(def.cooldown) ? def.cooldown : 0;
+    if (n.type === "ore" && cdMs > 0) {
+      var skG = ensureSkills(state);
+      if (skG && skG.unlocked && skG.unlocked.rock === true && skG.active === "rock") {
+        cdMs = Math.round(cdMs * ROCK_ORE_COOLDOWN_MULT);
+      }
+    }
+    st.readyAt = now + cdMs;
     state.collected = (state.collected || 0) + 1;
     state.stats.gathered++;
     var gatherRes = {
       ok: true, nodeId: n.id, type: n.type, yields: got, got: got, bonus: bonus,
-      tool: usedTool, cooldownUntil: st.readyAt, collected: state.collected, inv: state.inv
+      tool: usedTool, cooldownUntil: st.readyAt, cooldownMs: cdMs, collected: state.collected, inv: state.inv
     };
     if (Object.keys(backpackBonus).length) gatherRes.backpackBonus = backpackBonus;
     return gatherRes;
@@ -36319,8 +36708,15 @@
         found.push(lm);
       }
     });
-    /* v182：发现云顶雪山/黑曜火山地标后立即自动解锁暖灯形态（老档在 normalize/ensureSkills 时同样补解锁） */
-    if (found.length) ensureSkills(state);
+    /* v182/v183：发现地标后立即检查形态解锁（暖灯/潮汐/岩心）并补发地标类装扮（星纹披风等） */
+    if (found.length) {
+      var preUnlocked = (state.skills && state.skills.unlocked) ? advCopy(state.skills.unlocked) : {};
+      ensureSkills(state);
+      var newSkills = SKILL_IDS.filter(function (id) { return state.skills.unlocked[id] && !preUnlocked[id]; });
+      if (newSkills.length) found.unlockedSkills = newSkills;
+      var giftRes = syncGearUnlocks(state);
+      if (giftRes.gained && giftRes.gained.length) found.gearGained = giftRes.gained;
+    }
     return found;
   }
 
@@ -38036,6 +38432,7 @@
     }
     normalizeState(state);
     ensureEco(state);
+    var preUnlocked = (state.skills && state.skills.unlocked) ? advCopy(state.skills.unlocked) : {};
     var s = state.seen;
     if (!s.observations || typeof s.observations !== "object" || Array.isArray(s.observations)) s.observations = {};
     var prev = s.observations[taskId] || null;
@@ -38069,8 +38466,14 @@
       status: "done", skipped: false, skippedAt: 0
     };
     s.observations[taskId] = entry;
+    ensureSkills(state);
+    var newlyUnlocked = SKILL_IDS.filter(function (id) { return state.skills.unlocked[id] && !preUnlocked[id]; });
+    var giftsObs = syncGearUnlocks(state);
     var xp = first ? 2 : 0;
-    return { ok: true, task: task, first: first, done: true, skipped: false, xp: xp, entry: entry, observed: observed, actual: actual };
+    return {
+      ok: true, task: task, first: first, done: true, skipped: false, xp: xp, entry: entry, observed: observed, actual: actual,
+      unlockedSkills: newlyUnlocked, gearGained: giftsObs.gained, gainedGearIds: giftsObs.gainedIds
+    };
   }
   function skipObservation(state, taskId, now) {
     if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
@@ -39776,7 +40179,7 @@
     MAX_HP: MAX_HP, CATCH_DAMAGE: CATCH_DAMAGE, ARMOR_REDUCE: ARMOR_REDUCE, MIN_DAMAGE: MIN_DAMAGE,
     INVULN_MS: INVULN_MS, SAFE_REGEN_AMOUNT: SAFE_REGEN_AMOUNT, SAFE_REGEN_MS: SAFE_REGEN_MS,
     BERRY_HEAL: BERRY_HEAL, DOWN_MS: DOWN_MS, RESPAWN_HP: RESPAWN_HP, KNOCKBACK: KNOCKBACK,
-    ORE_COOLDOWN_MS: ORE_COOLDOWN_MS, ORE_YIELD: ORE_YIELD,
+    ORE_COOLDOWN_MS: ORE_COOLDOWN_MS, ROCK_ORE_COOLDOWN_MULT: ROCK_ORE_COOLDOWN_MULT, ORE_YIELD: ORE_YIELD,
     TRAP_HOLD_MS: TRAP_HOLD_MS, TRAP_RANGE: TRAP_RANGE, LAMP_RANGE: LAMP_RANGE, LAMP_RADIUS: LAMP_RADIUS,
     FACILITY_LIMIT: FACILITY_LIMIT,
 
@@ -39816,7 +40219,8 @@
     ADVENTURER_INITIAL: ADVENTURER_INITIAL, ADVENTURER_GEAR: ADVENTURER_GEAR, ADVENTURER_GEAR_BY_ID: ADVENTURER_GEAR_BY_ID,
     ensureAdventurer: ensureAdventurer, grantGear: grantGear, equipGear: equipGear, unequipGear: unequipGear,
     craftGear: craftGear, buyGear: buyGear, gearSnapshot: gearSnapshot, gearAttrs: gearAttrs,
-    resolveGearId: resolveGearId,
+    resolveGearId: resolveGearId, syncGearUnlocks: syncGearUnlocks, observationDoneCount: observationDoneCount,
+    SKILL_NATURE_OBSERVE_NEED: SKILL_NATURE_OBSERVE_NEED,
     SKILLS_V: SKILLS_V, SKILL_IDS: SKILL_IDS, SKILL_DEFS: SKILL_DEFS, SKILL_SWITCH_CD_MS: SKILL_SWITCH_CD_MS,
     ensureSkills: ensureSkills, setSkill: setSkill, skillSnapshot: skillSnapshot, resolveSkillId: resolveSkillId,
     GADGETS: GADGETS, GADGET_IDS: GADGET_IDS, GADGET_BY_ID: GADGET_BY_ID, GADGET_USE_CD_MS: GADGET_USE_CD_MS,
@@ -42708,6 +43112,14 @@
     ["skill:nature", "skill_nature", "nature", "自然聆听", "自然聆听形态", "自然聆听是什么"],
     "自然聆听是冒险家的进阶形态：安静下来听一听，就能发现附近的幼崽、隐藏的植物线索，也能轻轻安抚受惊的草食群。它只给出提示和安抚，不会改变恐龙的数量和生态规律。");
 
+  /* ---------- v183 机关与冒险家装扮（2 条；what 问法覆盖 what/why 回退） ---------- */
+  E("gadget_help_what", "what", { kind: "system", id: "gadget_help" },
+    ["gadget", "gadgets", "gadget_help", "机关", "探索机关", "机关是什么", "探索机关是什么"],
+    "探索机关是藏在世界各处的小谜题，比如风场、薄冰桥、水闸、裂纹巨岩和受惊的草群。每种机关都要先解锁对应的技能形态，再走到它身边按互动键，用对形态就能解开，拿到一次性的经验和小材料。解开后机关就安静了，不会伤害恐龙，也不会改变生态。");
+  E("gear_help_what", "what", { kind: "system", id: "gear_help" },
+    ["gear", "gear_help", "装扮", "冒险家装扮", "装扮是什么", "冒险家装扮是什么", "装扮小帮助是什么"],
+    "冒险家的装扮有帽子、围巾、背心、背包、鞋子和披风六个部位，换上的每一件都会真的穿在小探险家身上。它们只带来很小的便利，比如夜里亮一点、雨雪里走稳一点、游泳省力一点，不会让冒险家或恐龙变得更厉害。装扮可以靠探索、观察、制作或集市获得，没有耐久，也不会坏。");
+
   /* ---------- 当前地区模板（由 askFor(context,type,state/meta) 依据真实生态数据填充） ---------- */
   var HERE_TEMPLATES = {
     what: "{weatherSentence}。{creatureSentence}。",
@@ -43845,13 +44257,15 @@
   function gadgetDryZones() {
     if (_v182dGadgetDry) return _v182dGadgetDry;
     var C = CORE();
-    var arr = (C && Array.isArray(C.GADGETS) && C.GADGETS.length) ? C.GADGETS : V182D_GADGET_FB;
+    var coreArr = (C && Array.isArray(C.GADGETS) && C.GADGETS.length) ? C.GADGETS : [];
     var out = [];
-    for (var i = 0; i < arr.length; i++) {
-      var g = arr[i]; if (!g || g.x == null || g.z == null) continue;
+    /* v183b：干地保护只保留 v182d 的原 4 个路地机关；新潮汐点贴近湖/海，保留真实水面让玩家可正常游泳 */
+    for (var i = 0; i < V182D_GADGET_FB.length; i++) {
+      var base = V182D_GADGET_FB[i], g = base;
+      for (var j = 0; j < coreArr.length; j++) if (coreArr[j] && String(coreArr[j].id) === String(base.id)) { g = coreArr[j]; break; }
       var gx = Number(g.x), gz = Number(g.z);
-      if (!isFinite(gx) || !isFinite(gz)) continue;
-      out.push({ id: String(g.id || ""), x: gx, z: gz, r: Math.max(3, Number(g.radius || g.r) || 4) });
+      if (!isFinite(gx) || !isFinite(gz)) { gx = base.x; gz = base.z; }
+      out.push({ id: String(base.id), x: gx, z: gz, r: Math.max(3, Number(g.radius || g.r || base.radius) || 4) });
     }
     _v182dGadgetDry = out;
     return out;
@@ -44794,6 +45208,11 @@
           var tkO = null; try { tkO = obsTaskById(taskId); } catch (eTk) {}
           try { marketEarnOnce("observe:" + taskId, "observe", "完成观察：" + ((tkO && tkO.title) || taskId), 2); } catch (eMkO) {}
         }
+        if (res.gearGained && res.gearGained.length) {
+          try { advToastGrants(res.gearGained, true); } catch (eTgO) {}
+        }
+        try { res._grants = advAfterProgress(state, true); } catch (eGr0) {}
+        if (res.unlockedSkills && res.unlockedSkills.length) { try { updateSkillHud(); } catch (eUS1) {} }
         return res;
       }
       if (res) return res;
@@ -44818,7 +45237,8 @@
       var tkFb = null; try { tkFb = obsTaskById(taskId); } catch (eTk2) {}
       try { marketEarnOnce("observe:" + taskId, "observe", "完成观察：" + ((tkFb && tkFb.title) || taskId), 2); } catch (eMkOf) {}
     }
-    return { ok: true, first: firstFb, done: rec.status === "done", xp: 0, observation: rec };
+    var grFb = []; try { grFb = advAfterProgress(state, true); } catch (eGr1) {}
+    return { ok: true, first: firstFb, done: rec.status === "done", xp: 0, observation: rec, _grants: grFb };
   }
   function observationSummaryNow() {
     if (!state) return { ok: false, tasks: [], items: [], byRegion: {}, done: 0, total: 0, records: 0, recent: "", skippedCount: 0 };
@@ -45816,6 +46236,25 @@
     try { advEnsureAll(st); } catch (e) {}
     return (st.skills && st.skills.active) || "wind";
   }
+  /* v183b：潮汐形态 +10% 人类游泳速度，与溯溪鞋等 swimBonus 合并封顶 0.15（不影响坐骑游泳） */
+  var _advSwimCacheAt = -1, _advSwimCacheVal = 0;
+  function advSwimBonusNow() {
+    var now = nowMs();
+    if (_advSwimCacheAt >= 0 && now - _advSwimCacheAt < 400 && now >= _advSwimCacheAt) return _advSwimCacheVal;
+    var val = 0;
+    var st = advStoreState(false);
+    if (st) {
+      try {
+        advEnsureAll(st);
+        var act = (st.skills && st.skills.active) || "wind";
+        var ga = advGearAttrs(st);
+        val = (act === "tide" ? 0.10 : 0) + (Number(ga && ga.swimBonus) || 0);
+        val = Math.round(Math.min(0.15, Math.max(0, val)) * 100) / 100;
+      } catch (eSw) { val = 0; }
+    }
+    _advSwimCacheAt = now; _advSwimCacheVal = val;
+    return val;
+  }
   function buildHumanModel() {
     var G3D = window.G3D, T = window.THREE;
     if (!G3D || !T || typeof G3D.clayExplorer !== "function") return null;
@@ -45852,7 +46291,7 @@
     updateAdvSkillFx();
     return ok;
   }
-  /* v182：技能形态 3D 外观附加（风环 / 暖灯光晕），1 个 group，随玩家移动 */
+  /* v182/v183：技能形态 3D 外观附加（风环 / 暖灯光晕 / 潮汐水泡环 / 岩心浮石 / 自然花叶灵光），1 个 group，随玩家移动 */
   function ensureAdvSkillFx() {
     if (!playerObj || !window.THREE || !window.G3D) return null;
     if (advSkillFx) return advSkillFx;
@@ -45868,6 +46307,66 @@
     glow.position.y = 0.42; glow.name = "fireGlow"; g.add(glow);
     var light = new T.PointLight(0xffb466, 0.95, 6.0, 2);
     light.position.set(0, 1.0, 0.2); light.name = "fireLight"; g.add(light);
+    /* v183：潮汐——水泡环 + 3 颗小水泡（绕身缓慢旋转） */
+    /* v183c 潮汐强化：双层水泡环 + 4 颗更大更亮水泡 */
+    var tide = new T.Group(); tide.name = "tideFx";
+    var tideRingMat = new T.MeshBasicMaterial({ color: 0xaeeaff, transparent: true, opacity: 0.78, depthWrite: false });
+    tideRingMat.__owned = true;
+    var tRing = new T.Mesh(G3D.prim.torus(0.64, 0.044, 5, 24), tideRingMat);
+    tRing.rotation.x = Math.PI / 2; tRing.position.y = 0.25; tide.add(tRing);
+    var tRing2Mat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
+    tRing2Mat.__owned = true;
+    var tRing2 = new T.Mesh(G3D.prim.torus(0.46, 0.026, 5, 22), tRing2Mat);
+    tRing2.rotation.x = Math.PI / 2; tRing2.rotation.z = 0.2; tRing2.position.y = 0.40; tide.add(tRing2);
+    var bubbleMat = new T.MeshLambertMaterial({ color: 0xd9f6ff, emissive: 0x2f9fe6, emissiveIntensity: 0.55, transparent: true, opacity: 0.92 });
+    bubbleMat.__owned = true;
+    for (var tb = 0; tb < 4; tb++) {
+      var ba = tb * Math.PI * 2 / 4 + 0.4;
+      var bm = new T.Mesh(G3D.prim.sph(tb === 0 ? 0.09 : (tb === 1 ? 0.07 : 0.055), 8, 6), bubbleMat);
+      bm.position.set(Math.cos(ba) * (0.48 + (tb % 2) * 0.06), 0.46 + tb * 0.11, Math.sin(ba) * (0.48 + (tb % 2) * 0.06));
+      bm.userData.baseY = bm.position.y; bm.userData.phase = tb * 1.5;
+      tide.add(bm);
+    }
+    g.add(tide);
+    /* v183c 岩心强化：4 块更大灰褐岩片+浅色岩棱环绕身体 */
+    var rock = new T.Group(); rock.name = "rockFx";
+    var rockMatA = new T.MeshLambertMaterial({ color: 0x8b7058 }); rockMatA.__owned = true;
+    var rockMatB = new T.MeshLambertMaterial({ color: 0xe6d6bd }); rockMatB.__owned = true;
+    var rpos = [[0.64, 0.34, 0.14, 0.165], [-0.62, 0.44, -0.10, 0.135], [0.34, 0.22, -0.58, 0.11], [-0.30, 0.60, 0.38, 0.09]];
+    for (var rb = 0; rb < rpos.length; rb++) {
+      var rp = rpos[rb];
+      var rm = new T.Mesh(G3D.prim.sph(rp[3], 7, 5), rb === 1 ? rockMatB : rockMatA);
+      rm.position.set(rp[0], rp[1], rp[2]); rm.scale.set(1.1, 0.86, 0.95);
+      rm.userData.baseY = rp[1]; rm.userData.phase = rb * 1.3;
+      rock.add(rm);
+    }
+    g.add(rock);
+    /* v183c 自然强化：2 个更大更亮的花叶小灵光（五瓣花+双叶+柔光） */
+    var nature = new T.Group(); nature.name = "natureFx";
+    var leafMat = new T.MeshLambertMaterial({ color: 0x74d066, emissive: 0x2f7a2a, emissiveIntensity: 0.35 }); leafMat.__owned = true;
+    var leafMat2 = new T.MeshLambertMaterial({ color: 0xb6ef8e }); leafMat2.__owned = true;
+    var petalMat = new T.MeshLambertMaterial({ color: 0xfff4c8, emissive: 0x8a7a3a, emissiveIntensity: 0.3 }); petalMat.__owned = true;
+    var petal2Mat = new T.MeshLambertMaterial({ color: 0xffc4d4, emissive: 0x8a4a5c, emissiveIntensity: 0.28 }); petal2Mat.__owned = true;
+    var glowNMat = new T.MeshBasicMaterial({ color: 0xd9ffb8, transparent: true, opacity: 0.56, depthWrite: false }); glowNMat.__owned = true;
+    for (var nw = 0; nw < 2; nw++) {
+      var wg = new T.Group(); wg.name = "natureWisp" + nw;
+      var halo = new T.Mesh(G3D.prim.sph(0.24, 8, 6), glowNMat); halo.position.set(0, 0, -0.01); wg.add(halo);
+      var core = new T.Mesh(G3D.prim.sph(0.11, 8, 6), leafMat); wg.add(core);
+      for (var pt = 0; pt < 5; pt++) {
+        var pa = pt * Math.PI * 2 / 5 + nw * 0.5;
+        var pet = new T.Mesh(G3D.prim.sph(0.062, 6, 4), nw === 0 ? petalMat : petal2Mat);
+        pet.position.set(Math.cos(pa) * 0.125, 0.035 + (pt % 2) * 0.025, Math.sin(pa) * 0.125);
+        pet.scale.set(1.15, 0.62, 1);
+        wg.add(pet);
+      }
+      var lf = new T.Mesh(G3D.prim.cone(0.06, 0.22, 4), leafMat);
+      lf.position.set(0, -0.14, 0); lf.rotation.x = 0.35; wg.add(lf);
+      var lf2 = new T.Mesh(G3D.prim.cone(0.048, 0.18, 4), leafMat2);
+      lf2.position.set(0.09, -0.10, 0.02); lf2.rotation.set(0.35, 0, -0.55); wg.add(lf2);
+      wg.userData.base = nw;
+      nature.add(wg);
+    }
+    g.add(nature);
     playerObj.add(g);
     advSkillFx = g;
     return g;
@@ -45877,9 +46376,13 @@
     if (!g) return;
     var sk = advActiveSkillNow();
     var ring = g.getObjectByName("windRing"), light = g.getObjectByName("fireLight"), glow = g.getObjectByName("fireGlow");
+    var tideFx = g.getObjectByName("tideFx"), rockFx = g.getObjectByName("rockFx"), natureFx = g.getObjectByName("natureFx");
     if (ring) ring.visible = sk === "wind";
     if (light) light.visible = sk === "fire";
     if (glow) glow.visible = sk === "fire";
+    if (tideFx) tideFx.visible = sk === "tide";
+    if (rockFx) rockFx.visible = sk === "rock";
+    if (natureFx) natureFx.visible = sk === "nature";
     g.userData.skill = sk;
   }
   function tickAdvSkillFx(t, dt) {
@@ -45893,6 +46396,136 @@
     }
     if (light && light.visible) light.intensity = 0.82 + Math.sin(t * 5.2) * 0.12;
     if (glow && glow.visible && glow.material) glow.material.opacity = 0.14 + Math.sin(t * 4.1) * 0.035;
+    var tideFx = advSkillFx.getObjectByName("tideFx");
+    if (tideFx && tideFx.visible) {
+      tideFx.rotation.y += dt * 1.05;
+      tideFx.position.y = Math.sin(t * 2.1) * 0.045;
+      var trs = 1 + Math.sin(t * 2.6) * 0.045;
+      tideFx.scale.set(trs, 1, trs);
+      tideFx.children.forEach(function (c) {
+        if (c && c.userData && c.userData.baseY != null) {
+          c.position.y = c.userData.baseY + Math.sin(t * 2.6 + c.userData.phase) * 0.06;
+          var bs = 1 + Math.sin(t * 3.4 + c.userData.phase) * 0.12; c.scale.setScalar(bs);
+        }
+      });
+    }
+    var rockFx = advSkillFx.getObjectByName("rockFx");
+    if (rockFx && rockFx.visible) {
+      rockFx.rotation.y -= dt * 0.45;
+      rockFx.children.forEach(function (c) {
+        if (c && c.userData && c.userData.baseY != null) {
+          c.position.y = c.userData.baseY + Math.sin(t * 2.0 + c.userData.phase) * 0.05;
+          c.rotation.x += dt * 0.7; c.rotation.z += dt * 0.4;
+        }
+      });
+    }
+    var natureFx = advSkillFx.getObjectByName("natureFx");
+    if (natureFx && natureFx.visible) {
+      natureFx.children.forEach(function (w, wi) {
+        var a = t * 1.28 + (wi ? Math.PI : 0);
+        var rad = 0.72 + wi * 0.07;
+        w.position.set(Math.cos(a) * rad, 0.92 + wi * 0.20 + Math.sin(t * 2.3 + wi) * 0.08, Math.sin(a) * rad);
+        w.rotation.y = -a + t * 0.7;
+        w.scale.setScalar(1 + Math.sin(t * 3.1 + wi * 1.4) * 0.09);
+      });
+    }
+  }
+  /* v183b：自然聆听形态——12 格内隐藏植物/幼崽小❓提示（只读提示，不改真实生态数值） */
+  var advNatureGroup = null, advNatureSprites = [], advNatureInfo = { active: false, count: 0, targets: [], lastAt: -1, lastActive: false };
+  var ADV_HIDDEN_PLANTS = [
+    { key: "plant_grove_a", x: 8, z: 41, label: "隐藏药草" },
+    { key: "plant_grove_b", x: 0, z: 49, label: "会发光的小花" },
+    { key: "plant_grove_c", x: 12, z: 49, label: "四叶草线索" },
+    { key: "plant_grove_d", x: -6, z: 38, label: "莓果小苗" },
+    { key: "plant_lake_a", x: -41, z: 33, label: "湖边芦苇丛" },
+    { key: "plant_lake_b", x: -36, z: 43, label: "湖畔的香草" }
+  ];
+  function ensureNatureHintFx() {
+    if (!view3d || !view3d.view || !window.THREE || !window.G3D) return null;
+    if (advNatureGroup) return advNatureGroup;
+    var T = window.THREE;
+    if (!T.Sprite || !T.SpriteMaterial || !T.CanvasTexture || typeof document === "undefined" || !document.createElement) return null;
+    var grp = new T.Group(); grp.name = "advNatureHints";
+    advNatureSprites = [];
+    for (var i = 0; i < 3; i++) {
+      var cv = document.createElement("canvas"); cv.width = 96; cv.height = 96;
+      var ctx = cv.getContext && cv.getContext("2d");
+      if (!ctx) break;
+      ctx.beginPath(); ctx.arc(48, 48, 38, 0, Math.PI * 2); ctx.fillStyle = "rgba(244,255,228,0.96)"; ctx.fill();
+      ctx.lineWidth = 7; ctx.strokeStyle = "#6fae5a"; ctx.stroke();
+      ctx.fillStyle = "#3f7a3a"; ctx.font = "bold 54px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("?", 48, 51);
+      var tex = new T.CanvasTexture(cv);
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.95 }));
+      sp.scale.set(0.62, 0.62, 1); sp.visible = false; sp.renderOrder = 7;
+      grp.add(sp); advNatureSprites.push(sp);
+    }
+    try { view3d.view.scene.add(grp); } catch (eAdd) {}
+    advNatureGroup = grp;
+    return grp;
+  }
+  function advNatureTargetsNow() {
+    var out = [], seen = {};
+    if (!state) return out;
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    function add(key, kind, x, z, label) {
+      if (!isFinite(x) || !isFinite(z) || seen[key]) return;
+      var d = Math.hypot(x - px, z - pz);
+      if (d > 12) return;
+      seen[key] = 1;
+      out.push({ key: key, kind: kind, x: x, z: z, dist: Math.round(d * 10) / 10, label: label || (kind === "baby" ? "附近的小幼崽" : "隐藏植物线索") });
+    }
+    ADV_HIDDEN_PLANTS.forEach(function (pt) { add(pt.key, "plant", pt.x, pt.z, pt.label); });
+    try {
+      wildsList().forEach(function (w) {
+        if (!w) return;
+        var isBaby = !!(w.juvenile || w.baby || w.ageStage === "baby" || w.ageStage === "juvenile" || w.stage === 1);
+        if (!isBaby) return;
+        add("wild_" + String(w.id || (w.x + "," + w.z)), "baby", Number(w.x) || 0, Number(w.z) || 0, "附近的小幼崽");
+      });
+    } catch (eW) {}
+    try {
+      tamedList().forEach(function (t) {
+        if (!t) return;
+        if (!(t.baby || t.stage === 1 || t.ageStage === "baby" || t.juvenile)) return;
+        var p = null; try { p = tamedPos(t, 0); } catch (eP) {}
+        var tx = p && isFinite(p.x) ? Number(p.x) : (Number(t.x) || 0), tz = p && isFinite(p.z) ? Number(p.z) : (Number(t.z) || 0);
+        add("tamed_" + String(t.id || (tx + "," + tz)), "baby", tx, tz, "牧场里的小幼崽");
+      });
+    } catch (eT) {}
+    out.sort(function (a, b) { return a.dist - b.dist; });
+    return out.slice(0, 3);
+  }
+  function tickNatureHints(t, dt) {
+    var active = false;
+    try { active = !pausedUI && !mapOpen && advActiveSkillNow() === "nature" && !avatar.mounted; } catch (eA) {}
+    if (!active) {
+      if (advNatureGroup && advNatureGroup.visible) advNatureGroup.visible = false;
+      advNatureInfo.active = false; advNatureInfo.count = 0; advNatureInfo.lastActive = false;
+      for (var i0 = 0; i0 < advNatureSprites.length; i0++) if (advNatureSprites[i0]) advNatureSprites[i0].visible = false;
+      return;
+    }
+    var grp = ensureNatureHintFx();
+    if (!grp) return;
+    grp.visible = true;
+    var now = nowMs();
+    if (!advNatureInfo.lastActive || now - advNatureInfo.lastAt > 350 || now < advNatureInfo.lastAt) {
+      advNatureInfo.targets = advNatureTargetsNow();
+      advNatureInfo.lastAt = now;
+      advNatureInfo.lastActive = true;
+    }
+    advNatureInfo.active = true;
+    advNatureInfo.count = advNatureInfo.targets.length;
+    for (var si = 0; si < advNatureSprites.length; si++) {
+      var sp = advNatureSprites[si], tg = advNatureInfo.targets[si];
+      if (!sp) continue;
+      if (!tg) { sp.visible = false; continue; }
+      var gy = 0; try { gy = groundY(tg.x, tg.z); } catch (eG) { gy = 0; }
+      sp.position.set(tg.x, gy + 1.15 + Math.sin(t * 2.2 + si * 1.1) * 0.08, tg.z);
+      var bs = 0.58 + Math.sin(t * 2.8 + si) * 0.05;
+      sp.scale.set(bs, bs, 1);
+      sp.visible = true;
+    }
   }
   /* v182：世界机关 3D 轻量模型（风场 / 断桥 / 薄冰桥 / 火盆），位置取 GADGETS，解谜后切换状态 */
   var advGadgetGroup = null, advGadgetMeshes = {};
@@ -45914,7 +46547,7 @@
       if (!g || g.x == null || g.z == null) return;
       var grp = new T.Group(); var gy = 0; try { gy = groundY(Number(g.x), Number(g.z)); } catch (e0) { gy = 0; }
       grp.position.set(Number(g.x) || 0, gy + 0.01, Number(g.z) || 0);
-      var o = { group: grp, def: g, base: null, solvedMesh: null, spin: null, flame: null, hideBaseWhenSolved: false };
+      var o = { group: grp, def: g, base: null, solvedMesh: null, spin: null, spinAxis: "y", flame: null, closedMesh: null, babyMesh: null, hideBaseWhenSolved: false, solvedT: 0 };
       if (g.id === "wind_gale") {
         o.base = batchMesh(grp, function (b) {
           b.add(G3D.prim.cyl(1.05, 1.25, 0.28, 10), 0x9aa3a6, [0, 0.14, 0]);
@@ -45982,6 +46615,170 @@
           b.add(G3D.prim.cone(0.15, 0.44, 5), 0xfff0b0, [-0.02, 1.14, -0.02], [0, 0, 0.06]);
         });
         o.spin = null;
+      } else if (g.id === "tide_dive") {
+        /* v183b 潮汐·星光湖潜水点：木栈桥 + 水纹 + 浮标；解谜后水下浮起小宝箱与气泡 */
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cyl(0.95, 1.1, 0.16, 12), 0x79c6dd, [0, 0.05, 0]); // 浅湾水面
+          b.add(G3D.prim.torus(0.86, 0.06, 5, 22), 0xc8f1ff, [0, 0.13, 0], [Math.PI / 2, 0, 0]);
+          b.add(G3D.prim.box(1.65, 0.16, 0.95), 0xb07845, [0.25, 0.3, 0.55]);
+          for (var td = 0; td < 3; td++) b.add(G3D.prim.box(0.42, 0.05, 0.95), td % 2 === 0 ? 0xc69054 : 0xa9743f, [-0.22 + td * 0.44, 0.4, 0.55]);
+          b.add(G3D.prim.cyl(0.1, 0.12, 0.85, 7), 0x8a6a45, [-0.62, 0.6, 0.55]);
+          b.add(G3D.prim.cyl(0.1, 0.12, 0.85, 7), 0x8a6a45, [0.92, 0.6, 0.55]);
+          b.add(G3D.prim.cyl(0.07, 0.09, 0.75, 6), 0x8a6a45, [-0.85, 0.72, -0.15]);
+          b.add(G3D.prim.sph(0.2, 8, 6), 0xf4f0e4, [-0.85, 1.12, -0.15]); // 浮标
+          b.add(G3D.prim.cyl(0.04, 0.045, 0.3, 6), 0x6fbf9a, [-0.85, 1.38, -0.15]);
+          b.add(G3D.prim.cone(0.14, 0.34, 4), 0x6fbf9a, [-0.72, 1.5, -0.15], [0, 0, -0.4]);
+        });
+        o.solvedMesh = batchMesh(grp, function (b) {
+          b.add(G3D.prim.box(0.86, 0.46, 0.56), 0xc08a54, [0.18, 0.45, 0.22]); // 小宝箱
+          b.add(G3D.prim.box(0.9, 0.16, 0.6), 0xd9a95c, [0.18, 0.72, 0.2], [0.18, 0, 0]);
+          b.add(G3D.prim.box(0.92, 0.09, 0.12), 0xffd45e, [0.18, 0.57, 0.22]);
+          b.add(G3D.prim.sph(0.13, 8, 6), 0xffe28a, [0.18, 0.9, 0.18]);
+          b.add(G3D.prim.sph(0.075, 7, 5), 0xd4f3ff, [-0.55, 0.55, 0.55]);
+          b.add(G3D.prim.sph(0.055, 7, 5), 0xd4f3ff, [-0.32, 0.92, 0.44]);
+          b.add(G3D.prim.sph(0.04, 6, 4), 0xe8fbff, [0.8, 0.66, 0.5]);
+        });
+        o.spin = batchMesh(grp, function (b) {
+          b.add(G3D.prim.torus(0.56, 0.035, 5, 18), 0xd4f3ff, [0.18, 0.28, 0.2], [Math.PI / 2, 0, 0]);
+          b.add(G3D.prim.sph(0.055, 7, 5), 0xe8fbff, [0.55, 0.62, 0.18]);
+          b.add(G3D.prim.sph(0.042, 7, 5), 0xd4f3ff, [0.05, 0.82, -0.05]);
+        });
+      } else if (g.id === "tide_gate") {
+        /* v183b 潮汐·贝壳岛水闸：木框 + 水车 + 关闭闸板；解谜后闸板抬起、水车转动、短桥露出 */
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.box(3.6, 0.12, 1.7), 0x67b7d2, [0, 0.04, 0]);
+          b.add(G3D.prim.cyl(0.17, 0.21, 1.85, 7), 0x8a6a45, [-1.55, 0.92, 0]);
+          b.add(G3D.prim.cyl(0.17, 0.21, 1.85, 7), 0x8a6a45, [1.55, 0.92, 0]);
+          b.add(G3D.prim.box(3.6, 0.2, 0.26), 0x9a7448, [0, 1.82, 0]);
+          b.add(G3D.prim.box(0.26, 1.4, 0.26), 0x8a6a45, [-1.55, 0.7, 0.9]);
+          b.add(G3D.prim.box(0.26, 1.4, 0.26), 0x8a6a45, [1.55, 0.7, 0.9]);
+          b.add(G3D.prim.sph(0.1, 7, 5), 0xffe28a, [0, 1.96, 0]);
+        });
+        o.closedMesh = batchMesh(grp, function (b) {
+          for (var gi2 = 0; gi2 < 4; gi2++) b.add(G3D.prim.box(2.75, 0.22, 0.16), gi2 % 2 ? 0x7f9fb0 : 0x6f8fa2, [0, 0.36 + gi2 * 0.27, 0.78]);
+          b.add(G3D.prim.box(2.9, 0.08, 0.2), 0xc9a46e, [0, 1.32, 0.78]);
+          b.add(G3D.prim.box(0.18, 0.85, 0.22), 0x8a6a45, [0, 0.86, 0.78]);
+        });
+        o.solvedMesh = batchMesh(grp, function (b) {
+          for (var bi2 = 0; bi2 < 4; bi2++) b.add(G3D.prim.box(0.78, 0.1, 1.15), bi2 % 2 === 0 ? 0xc08a54 : 0xb07845, [-1.17 + bi2 * 0.78, 0.32, 0.15]);
+          b.add(G3D.prim.box(2.9, 0.08, 0.18), 0xc9a46e, [0, 1.45, 0.78]); // 抬起的闸板
+          b.add(G3D.prim.box(2.75, 0.16, 0.12), 0x7f9fb0, [0, 1.6, 0.78]);
+          b.add(G3D.prim.sph(0.12, 8, 6), 0x9fe4ff, [-1.15, 0.5, 0.12]);
+          b.add(G3D.prim.sph(0.09, 8, 6), 0x9fe4ff, [0.95, 0.5, 0.16]);
+        });
+        o.spin = batchMesh(grp, function (b) {
+          /* 水车（竖直圆轮 + 6 片桨叶，绕 z 轴旋转） */
+          b.add(G3D.prim.torus(0.62, 0.075, 6, 18), 0x8a6a45, [0, 0, 0]);
+          b.add(G3D.prim.cyl(0.1, 0.1, 0.5, 7), 0xb98f5a, [0, 0, 0], [Math.PI / 2, 0, 0]);
+          for (var wk = 0; wk < 6; wk++) {
+            var wa = wk * Math.PI / 3;
+            b.add(G3D.prim.box(0.16, 0.34, 0.2), wk % 2 ? 0xc08a54 : 0xa9743f, [Math.cos(wa) * 0.63, Math.sin(wa) * 0.63, 0], [0, 0, wa - Math.PI / 2]);
+          }
+        });
+        o.spin.position.set(1.05, 1.16, 0.62);
+        o.spinAxis = "z";
+      } else if (g.id === "rock_crack") {
+        /* v183c：高地裂纹巨岩——暖岩石灰黏土巨石 + 粗长深色裂纹/暖金发光细线；解谜后碎成两半露石阶 */
+        o.hideBaseWhenSolved = true;
+        o.base = batchMesh(grp, function (b) {
+          var ROCK = 0x625e56, ROCK_D = 0x4f4c45, ROCK_L = 0x746f65, CRACK = 0x282420, GLOW = 0xffd27a;
+          b.add(G3D.prim.sph(1.0, 11, 8), ROCK, [0, 0.72, 0], null, [1.15, 0.88, 0.92]);
+          b.add(G3D.prim.sph(0.72, 9, 7), ROCK_D, [0.48, 0.52, 0.26], [0, 0.5, 0], [0.9, 0.82, 0.86]);
+          b.add(G3D.prim.sph(0.58, 9, 7), ROCK_L, [-0.42, 0.50, -0.22], [0, -0.4, 0], [0.95, 0.82, 0.86]);
+          b.add(G3D.prim.sph(0.46, 8, 6), ROCK_L, [0.06, 1.18, -0.12], [0.2, 0, 0.12], [0.86, 0.72, 0.78]);
+          /* 裂纹：深色粗裂缝 + 内侧暖金光芯（多道、加粗加长，前/侧/顶都看得见） */
+          var cracks = [
+            [0.06, 1.06, 0.82, 0.15, 0.54, 0.24, 0.10],
+            [0.22, 1.24, 0.70, 0.12, 0.40, -0.58, 0.10],
+            [-0.02, 0.69, 0.94, 0.16, 0.52, -0.20, 0.13],
+            [-0.20, 0.42, 0.92, 0.12, 0.38, 0.46, 0.10],
+            [0.29, 0.54, 0.84, 0.11, 0.34, 0.58, 0.10],
+            [-0.32, 0.96, 0.72, 0.10, 0.36, 0.62, 0.10],
+            [0.02, 1.34, 0.18, 0.12, 0.42, 0.10, 0.16]
+          ];
+          cracks.forEach(function (c, ci) {
+            b.add(G3D.prim.box(c[3], c[4], c[6]), CRACK, [c[0], c[1], c[2]], [0.06, 0, c[5]]);
+            b.add(G3D.prim.box(c[3] * 0.42, c[4] * 0.86, c[6] * 0.55), GLOW, [c[0], c[1], c[2] + 0.04 + (ci === 6 ? 0.0 : 0.05)], [0.06, 0, c[5]]);
+          });
+          /* 底部碎石（石灰色） */
+          b.add(G3D.prim.sph(0.22, 7, 5), ROCK_D, [0.95, 0.16, 0.52]);
+          b.add(G3D.prim.sph(0.17, 7, 5), ROCK_L, [-0.88, 0.13, 0.46]);
+          b.add(G3D.prim.sph(0.14, 7, 5), ROCK, [0.24, 0.10, 0.98]);
+          b.add(G3D.prim.sph(0.12, 7, 5), 0x7f7a6f, [-0.38, 0.09, 1.02]);
+        });
+        o.solvedMesh = batchMesh(grp, function (b) {
+          b.add(G3D.prim.sph(0.82, 10, 7), 0x6d685f, [-1.28, 0.43, 0.16], [0, 0, 0.2], [0.95, 0.74, 0.82]);
+          b.add(G3D.prim.sph(0.68, 9, 7), 0x7a7469, [1.30, 0.37, 0.10], [0, 0, -0.22], [0.9, 0.72, 0.82]);
+          b.add(G3D.prim.box(1.28, 0.19, 0.74), 0xa89f8c, [0, 0.16, 0.46]);
+          b.add(G3D.prim.box(1.08, 0.19, 0.64), 0xb9b09b, [0, 0.37, 0.02]);
+          b.add(G3D.prim.box(0.90, 0.19, 0.54), 0xa89f8c, [0, 0.58, -0.38]);
+          b.add(G3D.prim.box(0.72, 0.19, 0.46), 0xb9b09b, [0, 0.79, -0.74]);
+          b.add(G3D.prim.box(0.05, 0.08, 0.38), 0xffd27a, [-0.42, 0.88, -0.74], [0, 0, 0.2]);
+          b.add(G3D.prim.sph(0.12, 7, 5), 0xffe3a0, [0.42, 0.98, -0.78]);
+          b.add(G3D.prim.sph(0.07, 7, 5), 0xffd27a, [-0.36, 0.96, -0.78]);
+        });
+        o.spin = null;
+      } else if (g.id === "nature_herd") {
+        /* v183b 自然·萤火林草群：机关专属母龙与幼龙（非真实生态个体）+ 草花；安抚后幼龙靠近母龙 */
+        var H_GRASS = 0x8fbf8f, H_BELLY = 0xefe6c8, H_ACC = 0xd98c6a, H_HORN = 0xf5ecd4;
+        o.base = batchMesh(grp, function (b) {
+          /* 草地与小花 */
+          b.add(G3D.prim.cyl(1.45, 1.62, 0.14, 12), 0x7fae6a, [0.25, 0.05, 0.35]);
+          for (var hg = 0; hg < 5; hg++) {
+            var ha = hg * 1.257 + 0.3, hr = 0.95 + (hg % 2) * 0.28;
+            b.add(G3D.prim.cone(0.11, 0.36, 4), 0x6fa25a, [0.25 + Math.cos(ha) * hr, 0.24, 0.35 + Math.sin(ha) * hr]);
+          }
+          b.add(G3D.prim.sph(0.08, 6, 4), 0xf4c7d0, [-0.6, 0.36, 0.9]);
+          b.add(G3D.prim.sph(0.07, 6, 4), 0xfff4c8, [0.95, 0.36, 0.86]);
+          b.add(G3D.prim.sph(0.065, 6, 4), 0xf4c7d0, [0.2, 0.35, 1.25]);
+          /* 母龙（安静站立，圆润黏土长颈草食龙） */
+          b.add(G3D.prim.sph(1, 10, 7), H_GRASS, [0.72, 0.78, -0.25], null, [0.55, 0.46, 0.72]);
+          b.add(G3D.prim.sph(1, 9, 6), H_BELLY, [0.72, 0.68, -0.05], null, [0.42, 0.32, 0.48]);
+          b.add(G3D.prim.cyl(0.2, 0.28, 0.72, 8), H_GRASS, [0.72, 1.28, 0.18], [0.38, 0, 0]);
+          b.add(G3D.prim.sph(1, 9, 7), H_GRASS, [0.72, 1.62, 0.44], [0.25, 0, 0], [0.33, 0.28, 0.34]);
+          b.add(G3D.prim.sph(1, 8, 6), H_BELLY, [0.72, 1.55, 0.7], null, [0.2, 0.14, 0.19]);
+          for (var me = -1; me <= 1; me += 2) {
+            b.add(G3D.prim.sph(0.06, 7, 5), 0xffffff, [0.72 + me * 0.23, 1.68, 0.52]);
+            b.add(G3D.prim.sph(0.036, 6, 4), 0x241d22, [0.72 + me * 0.235, 1.67, 0.565]);
+            b.add(G3D.prim.sph(0.045, 6, 4), 0xf4c7c0, [0.72 + me * 0.33, 1.6, 0.46]);
+            b.add(G3D.prim.sph(0.055, 6, 4), H_HORN, [0.72 + me * 0.25, 1.88, 0.4]);
+            /* 四条短腿 */
+            b.add(G3D.prim.cyl(0.13, 0.15, 0.46, 8), H_GRASS, [0.72 + me * 0.34, 0.32, -0.42]);
+            b.add(G3D.prim.cyl(0.13, 0.15, 0.46, 8), H_GRASS, [0.72 + me * 0.34, 0.32, -0.04]);
+            b.add(G3D.prim.sph(1, 8, 5), H_ACC, [0.72 + me * 0.34, 0.1, -0.23], null, [0.17, 0.07, 0.28]);
+          }
+          b.add(G3D.prim.cyl(0.13, 0.2, 0.7, 7), H_GRASS, [0.72, 0.72, -0.95], [-0.55, 0, 0]);
+          b.add(G3D.prim.sph(0.1, 7, 5), H_ACC, [0.72, 0.52, -1.28]);
+        });
+        o.babyMesh = batchMesh(grp, function (b) {
+          /* 机关专属幼龙（小圆身、大眼、奶油腹） */
+          b.add(G3D.prim.sph(1, 9, 7), H_GRASS, [0, 0.28, 0], null, [0.26, 0.24, 0.30]);
+          b.add(G3D.prim.sph(1, 8, 6), H_BELLY, [0, 0.23, 0.2], null, [0.2, 0.17, 0.19]);
+          b.add(G3D.prim.sph(1, 9, 7), H_GRASS, [0, 0.53, 0.16], null, [0.23, 0.21, 0.22]);
+          b.add(G3D.prim.sph(1, 7, 5), H_BELLY, [0, 0.49, 0.31], null, [0.14, 0.09, 0.12]);
+          for (var be = -1; be <= 1; be += 2) {
+            b.add(G3D.prim.sph(0.055, 7, 5), 0xffffff, [be * 0.13, 0.56, 0.33]);
+            b.add(G3D.prim.sph(0.034, 6, 4), 0x241d22, [be * 0.132, 0.553, 0.372]);
+            b.add(G3D.prim.sph(0.02, 5, 4), 0xffffff, [be * 0.12, 0.575, 0.395]);
+            b.add(G3D.prim.cyl(0.075, 0.09, 0.2, 7), H_GRASS, [be * 0.15, 0.1, 0.02]);
+            b.add(G3D.prim.sph(1, 7, 5), H_ACC, [be * 0.15, 0.03, 0.08], null, [0.1, 0.05, 0.15]);
+          }
+          b.add(G3D.prim.cone(0.05, 0.16, 4), H_GRASS, [0, 0.34, -0.34], [-0.95, 0, 0]);
+          b.add(G3D.prim.sph(0.05, 6, 4), H_ACC, [0, 0.39, -0.48]);
+          b.add(G3D.prim.cone(0.05, 0.12, 4), H_HORN, [0.12, 0.68, 0.08]);
+          b.add(G3D.prim.cone(0.045, 0.1, 4), H_HORN, [-0.1, 0.68, 0.08]);
+        });
+        o.babyMesh.position.set(-1.05, 0.12, 0.48);
+        o.babyHome = [-1.05, 0.12, 0.48];
+        o.babyGoal = [0.0, 0.12, 0.66];
+        o.solvedMesh = batchMesh(grp, function (b) {
+          /* 归队后的安心小光点/小花 */
+          b.add(G3D.prim.sph(0.08, 6, 4), 0xfff4c8, [0.25, 0.95, 0.62]);
+          b.add(G3D.prim.sph(0.065, 6, 4), 0xf4c7d0, [0.55, 1.08, 0.5]);
+          b.add(G3D.prim.sph(0.06, 6, 4), 0x9fe4a8, [0.38, 1.18, 0.32]);
+          b.add(G3D.prim.sph(0.05, 6, 4), 0xfff4c8, [0.05, 1.02, 0.72]);
+        });
+        o.spin = null;
       } else {
         o.base = batchMesh(grp, function (b) {
           b.add(G3D.prim.cyl(0.85, 0.98, 0.25, 9), 0x9aa3a6, [0, 0.13, 0]);
@@ -46004,11 +46801,16 @@
     Object.keys(advGadgetMeshes).forEach(function (id) {
       var o = advGadgetMeshes[id];
       var solved = !!solvedMap[id];
+      var was = !!o.solved;
       o.solved = solved;
+      if (!solved) o.solvedT = 0;
+      else if (!was) o.solvedT = 0.0001;
       if (o.base) o.base.visible = !(solved && o.hideBaseWhenSolved);
+      if (o.closedMesh) o.closedMesh.visible = !solved;
       if (o.solvedMesh) o.solvedMesh.visible = solved;
       if (o.flame) o.flame.visible = solved;
       if (o.spin) o.spin.visible = true;
+      if (o.babyMesh) { o.babyMesh.visible = true; if (!solved && o.babyHome) o.babyMesh.position.set(o.babyHome[0], o.babyHome[1], o.babyHome[2]); }
     });
   }
   function tickGadgetsFx(t, dt) {
@@ -46017,12 +46819,33 @@
       var o = advGadgetMeshes[id];
       if (!o || !o.group) return;
       if (o.spin) {
-        o.spin.rotation.y += dt * (o.solved ? 2.3 : 1.4);
-        o.spin.position.y = Math.sin(t * 1.8 + (o.group.position.x || 0) * 0.1) * 0.05;
+        if (o.spinAxis === "z") {
+          if (id === "tide_gate") o.spin.rotation.z += dt * (o.solved ? 2.8 : 0.55);
+          else o.spin.rotation.z += dt * (o.solved ? 2.0 : 1.0);
+        } else {
+          o.spin.rotation.y += dt * (o.solved ? 2.3 : 1.4);
+          o.spin.position.y = Math.sin(t * 1.8 + (o.group.position.x || 0) * 0.1) * 0.05;
+        }
       }
       if (o.flame && o.flame.visible) {
         var fs = 1 + Math.sin(t * 7.5 + (o.group.position.z || 0) * 0.2) * 0.08;
         o.flame.scale.set(fs, fs * 1.04, fs);
+      }
+      if (o.babyMesh && o.babyHome && o.babyGoal) {
+        if (o.solved) {
+          o.solvedT = Math.min(1.35, (o.solvedT || 0) + dt);
+          var kk = Math.min(1, o.solvedT / 1.2);
+          kk = kk * kk * (3 - 2 * kk);
+          o.babyMesh.position.set(
+            o.babyHome[0] + (o.babyGoal[0] - o.babyHome[0]) * kk,
+            o.babyHome[1] + Math.abs(Math.sin(o.solvedT * 9)) * 0.07 * (1 - kk * 0.5),
+            o.babyHome[2] + (o.babyGoal[2] - o.babyHome[2]) * kk
+          );
+          o.babyMesh.rotation.y = -0.35 * kk;
+        } else {
+          o.babyMesh.position.set(o.babyHome[0], o.babyHome[1] + Math.sin(t * 2.1) * 0.02, o.babyHome[2]);
+          o.babyMesh.rotation.y = Math.sin(t * 0.9) * 0.12;
+        }
       }
     });
   }
@@ -46074,7 +46897,7 @@
     if (res.xp > 0 && S && S.addXP) { try { S.addXP(res.xp); } catch (eX1) {} }
     var gotTxt = "";
     if (res.items) Object.keys(res.items).forEach(function (k) { if (res.items[k]) { var it = (CORE() && CORE().ITEMS && CORE().ITEMS[k]) || {}; gotTxt += " " + (it.icon || "🎁") + (it.name || k) + "×" + res.items[k]; } });
-    msg((res.text || res.message || g.solvedText || ("解开了「" + g.name + "」！")) + (res.xp ? " +" + res.xp + " XP" : "") + (gotTxt ? " ·" + gotTxt : "") + (res.clearedTrack ? " · 🎯 追踪完成" : ""));
+    msg((res.text || res.message || g.solvedText || ("解开了「" + g.name + "」！")) + (res.xp ? " +" + res.xp + " XP" : "") + (gotTxt ? " ·" + gotTxt : "") + (res.clearedTrack ? " · 🎯 追踪完成" : "") + (res.gearGrants && res.gearGrants.length ? " · 🎁 " + res.gearGrants[0].name : ""));
     try { syncGadgetMeshes(); updateTarget(); updateHud(); } catch (eU) {}
     save();
     try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (eA) {}
@@ -46138,15 +46961,18 @@
   }
   function advSkillIconName(id) { return ({ wind: "wind", fire: "flame", tide: "tide", rock: "rock", nature: "nature" })[id] || "sparkle"; }
   function advSlotIconName(slot) { return ({ hat: "hat", scarf: "scarf", vest: "vest", backpack: "backpack", shoes: "shoes", cape: "cape" })[slot] || "shirt"; }
-  function openSkillWheel() {
+  function openSkillWheel(preferTab) {
     var st = advStoreState(true); if (!st) return;
     advEnsureAll(st);
     var info = fbSkillSnapshot(st);
+    var tab = (preferTab === "gadgets") ? "gadgets" : "forms";
     var old = $("advSkillOverlay"); if (old && old.parentNode) old.parentNode.removeChild(old);
     var ov = document.createElement("div"); ov.id = "advSkillOverlay"; ov.className = "sb-skill-overlay";
     var activeDef = info.activeDef || advSkillDef(info.active) || ADV_SKILL_FB[0];
     var usable = info.skills.filter(function (s) { return !s.future; });
-    var gs = info.gadgets || { gadgets: [], solvedCount: 0, total: 4 };
+    var gs = info.gadgets || { gadgets: [], solvedCount: 0, total: 8 };
+    var solvedN = Number(gs.solvedCount) || 0, totalN = Number(gs.total) || 8;
+    var shortUnlock = { wind: "初始形态", fire: "发现雪峰/火山", tide: "发现星光湖/群岛", rock: "发现石阵/龙骨峡谷", nature: "完成 6 条观察" };
     var curT = st.seen && st.seen.tracked;
     var curGid = (curT && curT.kind === "gadget") ? String(curT.id) : "";
     var gadgetRows = (gs.gadgets || []).map(function (g) {
@@ -46163,21 +46989,40 @@
           '<span>' + esc(g.hint || g.desc || "") + '</span></div>' +
         '<div class="sb-gadget-act">' + btn + '</div></div>';
     }).join("");
-    ov.innerHTML = '<div class="sb-skill-panel" role="dialog" aria-modal="true" aria-label="选择技能形态">' +
+    ov.setAttribute("data-skill-tab", tab);
+    ov.innerHTML = '<div class="sb-skill-panel" role="dialog" aria-modal="true" aria-label="技能形态与探索机关">' +
       '<div class="sb-skill-head"><b>✨ 技能形态</b><button type="button" class="sb-skill-close" id="advSkillClose" aria-label="关闭形态面板">关闭</button></div>' +
-      '<div class="sb-skill-sub">随时切换，没有能量条，也不催你。选一种形态看看它的本领：</div>' +
-      '<div class="sb-skill-grid two">' + usable.map(function (s) {
-        return '<button type="button" class="sb-skill-opt' + (s.active ? " on" : "") + (s.unlocked ? "" : " locked") + '" data-skill="' + s.id + '" aria-label="' + esc(s.name + (s.unlocked ? "" : " 未解锁")) + '">' +
-          '<i>' + advSvgIcon(advSkillIconName(s.id), s.icon) + '</i><b>' + esc(s.name) + '</b><small>' + (s.unlocked ? (s.active ? "使用中" : esc(s.glyph || "")) : "未解锁") + '</small></button>';
-      }).join("") + '</div>' +
-      '<div class="sb-skill-tip"><b>' + advSvgIcon(advSkillIconName(activeDef.id), activeDef.icon) + ' ' + esc(activeDef.name) + '</b>：' + esc(activeDef.desc) + '</div>' +
-      '<div class="sb-skill-gadgets"><div class="sb-gadget-head"><b>🧭 探索机关</b><small>已解开 ' + (Number(gs.solvedCount) || 0) + '/' + (Number(gs.total) || 4) + ' · 追踪后小地图/追踪箭头会指向机关</small></div>' + (gadgetRows || "") + '</div>' +
-      '<div class="sb-skill-note">暖灯在首次发现云顶雪峰或黑曜火山后自动解锁；更多形态后续开放。</div>' +
+      '<div class="sb-skill-tabs" role="tablist" aria-label="形态与机关分页">' +
+        '<button type="button" class="sb-skill-tab' + (tab === "forms" ? " on" : "") + '" role="tab" aria-selected="' + (tab === "forms" ? "true" : "false") + '" data-sb-tab="forms">✨ 形态</button>' +
+        '<button type="button" class="sb-skill-tab' + (tab === "gadgets" ? " on" : "") + '" role="tab" aria-selected="' + (tab === "gadgets" ? "true" : "false") + '" data-sb-tab="gadgets">🧭 机关 <small>已解开 ' + solvedN + '/' + totalN + '</small></button>' +
+      '</div>' +
+      '<div class="sb-skill-page" data-skill-page="forms"' + (tab === "forms" ? "" : " hidden") + '>' +
+        '<div class="sb-skill-sub">随时切换，没有能量条，也不催你。选一种形态看看它的本领：</div>' +
+        '<div class="sb-skill-grid two">' + usable.map(function (s) {
+          var locked = !s.unlocked;
+          var cond = shortUnlock[s.id] || s.unlock || "继续探索解锁";
+          return '<button type="button" class="sb-skill-opt' + (s.active ? " on" : "") + (locked ? " locked" : "") + '" data-skill="' + s.id + '"' + (locked ? ' data-locked="1"' : "") + ' aria-label="' + esc(s.name + (locked ? "，未解锁：" + cond : (s.active ? "，使用中" : ""))) + '">' +
+            '<i>' + advSvgIcon(advSkillIconName(s.id), s.icon) + '</i><b>' + esc(s.name) + (locked ? ' <span class="sb-skill-lock" aria-hidden="true">🔒</span>' : "") + '</b><small>' + (locked ? ("未解锁 · " + esc(cond)) : (s.active ? "使用中" : esc(s.glyph || ""))) + '</small></button>';
+        }).join("") + '</div>' +
+        '<div class="sb-skill-tip"><b>' + advSvgIcon(advSkillIconName(activeDef.id), activeDef.icon) + ' ' + esc(activeDef.name) + '</b>：' + esc(activeDef.desc) + '</div>' +
+        '<div class="sb-skill-note">解锁条件已写在未解锁的形态上：潮汐看星光湖或群岛，岩心看远古石阵或龙骨峡谷，自然聆听要完成 6 条不同的生态观察。没有能量条，随时可以换回来。</div>' +
+      '</div>' +
+      '<div class="sb-skill-page" data-skill-page="gadgets"' + (tab === "gadgets" ? "" : " hidden") + '>' +
+        '<div class="sb-skill-gadgets"><div class="sb-gadget-head"><b>🧭 探索机关</b><small>已解开 ' + solvedN + '/' + totalN + ' · 追踪后小地图/追踪箭头会指向机关</small></div>' + (gadgetRows || "") + '</div>' +
+        '<div class="sb-skill-note">点「🎯 追踪」后，小地图和追踪箭头会指向机关的真实位置；解开会自动收起追踪。没有倒计时，慢慢找。</div>' +
+      '</div>' +
       '</div>';
     document.body.appendChild(ov);
     ov.addEventListener("click", function (e) {
       var t = e.target;
       if (t === ov || (t && t.closest && t.closest("#advSkillClose"))) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
+      var tabBtn = t && t.closest ? t.closest("[data-sb-tab]") : null;
+      if (tabBtn) {
+        if (window.SFX) { try { SFX.click(); } catch (eSt) {} }
+        var nt = tabBtn.getAttribute("data-sb-tab") === "gadgets" ? "gadgets" : "forms";
+        openSkillWheel(nt);
+        return;
+      }
       var tb = t && t.closest ? t.closest("[data-track-gadget]") : null;
       if (tb) {
         if (window.SFX) { try { SFX.click(); } catch (eS) {} }
@@ -46186,7 +47031,7 @@
         if (tres && tres.ok) {
           var gdefT = null, gsT = advGadgetDefs(); for (var gi = 0; gi < gsT.length; gi++) if (String(gsT[gi].id) === String(tid)) gdefT = gsT[gi];
           msg(tres.tracked ? ("🎯 开始追踪「" + ((gdefT && gdefT.name) || "机关") + "」，跟着追踪箭头/小地图走～") : "已取消机关追踪");
-          openSkillWheel();
+          openSkillWheel("gadgets");
         } else msg("现在还不能追踪这个机关");
         return;
       }
@@ -46197,7 +47042,7 @@
       if (res && res.ok) {
         if (ov.parentNode) ov.parentNode.removeChild(ov);
         var nm = (res.snapshot && res.snapshot.activeDef && res.snapshot.activeDef.name) || ((advSkillDef(id) || {}).name || id);
-        msg("✨ 切换到「" + nm + "」形态" + (id === "wind" ? "：空中再按跳可二段跳，按住跳能滑翔～" : (id === "fire" ? "：脚边亮起暖光，靠近薄冰桥/火盆试试互动键～" : "")));
+        msg("✨ 切换到「" + nm + "」形态" + (id === "wind" ? "：空中再按跳可二段跳，按住跳能滑翔～" : (id === "fire" ? "：脚边亮起暖光，靠近薄冰桥/火盆试试互动键～" : (id === "tide" ? "：靠近湖岸/水闸会变成「下潜/开闸」，水里游得更轻快～" : (id === "rock" ? "：靠近裂纹巨岩会变成「碎岩」，只对机关不对恐龙～" : (id === "nature" ? "：附近草丛和小幼崽会冒出小「?」，草群旁可「安抚」～" : ""))))));
       } else if (res && res.reason === "locked") {
         msg("🔒 " + (res.hint || res.unlockHint || "这个形态还没解锁"));
       } else if (res && res.reason === "cooldown") {
@@ -46206,21 +47051,37 @@
     });
   }
   function closeSkillOverlay() { var ov = $("advSkillOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
+  var ADV_PRACTICE_TIP = {
+    wind: "去高地远古石阵附近找找旋转的风场，或试试空中二段跳/按住跳滑翔。",
+    fire: "去云顶雪峰找薄冰桥，或去黑曜火山找小火盆，靠近后按互动键。",
+    tide: "去星光湖岸边找浅湾「下潜」，或去贝壳岛找水闸「开闸」。",
+    rock: "去高地找带裂纹的巨岩，靠近后按「碎岩」。",
+    nature: "去萤火秘境的草地找受惊的草群，靠近后按「安抚」。"
+  };
   function showSkillIntro(id) {
     var st = advStoreState(true); if (!st) return;
     advEnsureAll(st);
     var d = advSkillDef(id); if (!d) return;
     var old = $("advSkillIntroOverlay"); if (old && old.parentNode) old.parentNode.removeChild(old);
     var ov = document.createElement("div"); ov.id = "advSkillIntroOverlay"; ov.className = "sb-skill-overlay";
+    ov.setAttribute("data-intro-skill", id);
     ov.innerHTML = '<div class="sb-skill-panel sb-skill-intro" role="dialog" aria-modal="true" aria-label="解锁新形态">' +
-      '<div class="sb-skill-intro-ico">' + d.icon + '</div>' +
+      '<div class="sb-skill-intro-ico">' + advSvgIcon(advSkillIconName(id), d.icon) + '</div>' +
       '<b class="sb-skill-intro-name">解锁新形态：' + esc(d.name) + '</b>' +
       '<div class="sb-skill-sub">' + esc(d.desc) + '</div>' +
-      '<div class="sb-skill-note">外形：' + esc(d.glyph) + '。靠近发光的机关时，右下互动键会变成对应的动作；没有能量条，随时可以换回风羽。</div>' +
-      '<button type="button" class="sb-skill-ok" id="advSkillIntroOk">知道啦，去试试</button></div>';
+      '<div class="sb-skill-note">外形：' + esc(d.glyph) + '。' + esc(ADV_PRACTICE_TIP[id] || "靠近发光的机关时，右下互动键会变成对应的动作。") + ' 没有能量条，随时可以换回风羽。</div>' +
+      '<div class="sb-skill-foot"><button type="button" class="sb-skill-skip" id="advSkillIntroSkip">先跳过</button><button type="button" class="sb-skill-ok" id="advSkillIntroOk">知道啦，去试试</button></div></div>';
     document.body.appendChild(ov);
+    function closeIntro(mark) {
+      try { if (mark !== false) advMarkSkillIntro(id); } catch (e) {}
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      updateSkillHud();
+    }
     var okb = ov.querySelector("#advSkillIntroOk");
-    if (okb) okb.addEventListener("click", function () { try { advMarkFireIntro(); } catch (e) {} if (ov.parentNode) ov.parentNode.removeChild(ov); updateSkillHud(); });
+    if (okb) okb.addEventListener("click", function () { closeIntro(true); });
+    var skb = ov.querySelector("#advSkillIntroSkip");
+    if (skb) skb.addEventListener("click", function () { closeIntro(true); });
+    ov.addEventListener("click", function (e) { if (e.target === ov) closeIntro(true); });
   }
   function advTickCheck() {
     var nw = nowMs();
@@ -46229,15 +47090,22 @@
     var st = advStoreState(false); if (!st) return;
     try { advEnsureAll(st); } catch (e) {}
     var s = st.skills;
-    if (s && s.unlocked && s.unlocked.fire && !s.ui.fireIntro && !$("advSkillIntroOverlay")) {
-      s.ui.fireIntro = true; save(); updateSkillHud();
-      showSkillIntro("fire");
+    if (s && s.unlocked && s.ui && !$("advSkillIntroOverlay")) {
+      var sheetOpen = false; try { sheetOpen = !!($("sbStage") && $("sbStage").classList && $("sbStage").classList.contains("show")); } catch (eSh) {}
+      if (!sheetOpen) {
+        var order = ["fire", "tide", "rock", "nature"];
+        for (var oi = 0; oi < order.length; oi++) {
+          var skId = order[oi], key = skId + "Intro";
+          if (s.unlocked[skId] && !s.ui[key]) {
+            s.ui[key] = true; save(); updateSkillHud();
+            showSkillIntro(skId);
+            break;
+          }
+        }
+      }
     }
     var grants = advCheckGearGrants(st, true);
-    if (grants.length) {
-      grants.forEach(function (g) { var it = advGearDef(g.id); msg("🎁 获得冒险家装扮：" + ((it && it.name) || g.id) + "（" + g.reason + "）"); });
-      try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (eG) {}
-    }
+    if (grants.length) advToastGrants(grants, true);
     if (s && s.active) updateSkillHud();
   }
   /* 程序动画 8 套：idle 待机 / stroll 散步 / walk 行走 / run 奔跑 / sprint 冲刺 / jump 跳跃 / ride 骑乘 / swim 游水 */
@@ -46498,6 +47366,8 @@
   function disposeAvatarAll() {
     stopAltHold();
     advSkillFx = null; advJumpHeld = false; advDoubleUsed = false; advGlideOn = false;
+    if (advNatureGroup) { try { disposeObj(advNatureGroup); } catch (eN0) {} advNatureGroup = null; advNatureSprites = []; }
+    advNatureInfo = { active: false, count: 0, targets: [], lastAt: -1, lastActive: false };
     if (mountObj) {
       if (humanObj && humanObj.parent === mountObj) mountObj.remove(humanObj);
       disposeObj(mountObj); mountObj = null;
@@ -47512,8 +48382,19 @@
       for (var i = 0; i < lms.length; i++) { var dx = x - lms[i].x, dz = z - lms[i].z; if (dx * dx + dz * dz < lms[i].r * lms[i].r) return false; }
       return true;
     }
+    var gadgetPts = [];
+    try { advGadgetDefs().forEach(function (g) { if (g && g.x != null && g.z != null) gadgetPts.push({ x: Number(g.x) || 0, z: Number(g.z) || 0 }); }); } catch (eGdP) {}
+    function farFromGadgets(x, z) {
+      for (var i = 0; i < gadgetPts.length; i++) {
+        var dx = x - gadgetPts[i].x, dz = z - gadgetPts[i].z;
+        /* v183b：机关周围留出 ~6.5 格清爽视野，避免随机大树/岩石挡住机关、石阶或母龙幼龙 */
+        if (dx * dx + dz * dz < 6.5 * 6.5) return false;
+      }
+      return true;
+    }
     function canPlace(x, z, rad) {
       if (Math.hypot(x, z) < 5.2) return false;
+      if (!farFromGadgets(x, z)) return false;
       if (!farFromNodes(x, z, rad + 2.2)) return false;
       if (!farFromLandmarks(x, z)) return false;
       if (!farFromBuildings(x, z)) return false;
@@ -48670,6 +49551,7 @@
   function refreshActionBtn() {
     var btn = $("sbAct"), ico = $("sbActIco"), txt = $("sbActTxt");
     if (!btn) return;
+    if (btn.classList) btn.classList.remove("locked");
     if (isDownNow() || mapOpen || pausedUI) { btn.hidden = true; return; }
     if (buildMode) {
       btn.hidden = false;
@@ -48710,9 +49592,11 @@
     var t = currentTarget;
     if (!t) { btn.hidden = true; return; }
     btn.hidden = false;
+    var lockedG = (t.kind === "gadget" && (t.icon === "🔒" || /^需要/.test(String(t.txt || ""))));
+    if (btn.classList) btn.classList.toggle("locked", !!lockedG);
     if (ico) { if (t.kind === "market") ico.innerHTML = sbMarketIcon(); else ico.textContent = t.icon; }
     if (txt) txt.textContent = t.txt;
-    btn.setAttribute && btn.setAttribute("aria-label", t.txt);
+    btn.setAttribute && btn.setAttribute("aria-label", lockedG ? ("未解锁形态：" + t.txt) : t.txt);
   }
   function updateTarget() {
     currentTarget = nearestTarget();
@@ -48868,7 +49752,7 @@
         else if (mag > 0.72) { gait = "run"; spd = (speeds.run || 3.5) * bootsMul; }
         else if (mag > 0.35) { gait = "walk"; spd = (speeds.walk || 2.2) * bootsMul; }
         else { gait = "stroll"; spd = (speeds.walk || 2.2) * (avatar.mounted ? 0.72 : 0.66) * bootsMul; }
-        if (avatar.humanSwim) spd *= 0.85;
+        if (avatar.humanSwim) spd *= 0.85 * (1 + advSwimBonusNow());
       }
       avatar.gait = gait; avatar.speed = spd; avatar.moving = movingInput; avatar.inputMag = mag;
       var moving = false;
@@ -48961,7 +49845,15 @@
         var curR = regionOf(Number(state.px) || 0, Number(state.pz) || 0);
         if (lastRegionId != null && curR !== lastRegionId) {
           var rgObj = regionById(curR);
-          msg("🌍 进入 " + (rgObj ? ((rgObj.icon || "") + " " + rgObj.name) : curR) + " · 发现会记进探索手册");
+          var rgTxt = "🌍 进入 " + (rgObj ? ((rgObj.icon || "") + " " + rgObj.name) : curR) + " · 发现会记进探索手册";
+          var rgNowT = nowMs();
+          /* v183c：同一区域进入提示在短时间窗口只弹一次（同一区域多次往返/连续触发不叠两条；不同区域不吞） */
+          var rgPrevAt = lastRegionMsgMap[curR];
+          if (!(typeof rgPrevAt === "number" && rgNowT - rgPrevAt >= 0 && rgNowT - rgPrevAt < 3200)) {
+            lastRegionMsgMap[curR] = rgNowT;
+            lastRegionMsgKey = "region:" + curR; lastRegionMsgAt = rgNowT;
+            msg(rgTxt);
+          }
           updateEcoHud();
           if (mapOpen) drawBigMapOverlay();
         }
@@ -49049,7 +49941,7 @@
     }
     if (humanObj && humanObj.parent === playerObj) humanObj.position.set(0, 0, 0);
     updateHumanPose(dt);
-    try { advTickCheck(); tickAdvSkillFx(t, dt); tickGadgetsFx(t, dt); } catch (eAdvFx) {}
+    try { advTickCheck(); tickAdvSkillFx(t, dt); tickGadgetsFx(t, dt); tickNatureHints(t, dt); } catch (eAdvFx) {}
     if (avatarRing) {
       var landLike = avatar.mounted ? avatar.mode === "land" : !avatar.humanSwim;
       avatarRing.visible = !!landLike;
@@ -49360,13 +50252,27 @@
   }
 
   /* ---------- 交互动作 ---------- */
+  var lastPopText = "", lastPopAt = 0;
+  var lastRegionMsgKey = "", lastRegionMsgAt = 0;
+  var lastRegionMsgMap = {};
   function msg(text) {
+    text = String(text == null ? "" : text);
+    var nowT = nowMs();
     var m = $("sbMsg"); if (m) m.textContent = text;
     var p = $("sbPop");
     if (p) {
-      p.textContent = text; p.classList.add("show"); clearTimeout(p._tm);
+      /* v183c：单条 toast 单例——同一文本在短时间窗口内只重置显示计时，不新增第二个提示节点；
+         其它不同文本（发现地标/机关奖励/切换形态等）互不吞并 */
+      var same = (text === lastPopText && nowT - lastPopAt >= 0 && nowT - lastPopAt < 2600);
+      lastPopText = text; lastPopAt = nowT;
+      p.textContent = text;
+      if (p.classList) {
+        p.classList.add("show");
+        if (same) p.classList.add("same"); else p.classList.remove("same");
+      }
+      clearTimeout(p._tm);
       try { layoutTopHints(); } catch (eL0) {}
-      p._tm = setTimeout(function () { if (p.classList) p.classList.remove("show"); try { layoutTopHints(); } catch (eL1) {} }, 1900);
+      p._tm = setTimeout(function () { if (p.classList) { p.classList.remove("show"); p.classList.remove("same"); } try { layoutTopHints(); } catch (eL1) {} }, 1900);
     }
   }
   /* v179d：顶部提示避让。pop 显示或预警出现时暂时隐藏坐骑提示（不占交互/不重叠）；顶部追踪条冲突时同样暂隐；
@@ -53596,6 +54502,13 @@
     }
     if (!found.length) return found;
     var first = null;
+    try {
+      var discGifts = (found.gearGained && found.gearGained.length) ? found.gearGained.slice() : [];
+      var discMore = advAfterProgress(state, false) || [];
+      discMore.forEach(function (g) { if (!discGifts.some(function (x) { return x.id === g.id; })) discGifts.push(g); });
+      if (discGifts.length) advToastGrants(discGifts, true);
+      if (found.unlockedSkills && found.unlockedSkills.length) updateSkillHud();
+    } catch (eDiscG) {}
     found.forEach(function (lm) {
       if (!lm || !lm.id) return;
       if (!first) first = lm;
@@ -54260,7 +55173,7 @@
           if (!inSpan(Number(g.x), Number(g.z))) return;
           var gpM = L(Number(g.x), Number(g.z));
           ctx.beginPath(); ctx.arc(gpM[0], gpM[1], W * 0.062, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,252,242,.95)"; ctx.fill();
-          ctx.lineWidth = 2.2; ctx.strokeStyle = needG === "fire" ? "#e8843c" : "#3f9ac9"; ctx.stroke();
+          ctx.lineWidth = 2.2; ctx.strokeStyle = advSkillMapMeta(needG).color; ctx.stroke();
           ctx.fillStyle = "#3a2a12"; ctx.font = "bold " + Math.round(W * 0.086) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText("?", gpM[0], gpM[1] + 1);
         });
@@ -54621,12 +55534,13 @@
           if (recGB === true || (recGB && recGB.solved)) return;
           if (!detailOn) return;
           var gpB = P(Number(g.x), Number(g.z));
+          var metaB = advSkillMapMeta(needGB);
           ctx.beginPath(); ctx.arc(gpB[0], gpB[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,252,242,.96)"; ctx.fill();
-          ctx.lineWidth = 3; ctx.strokeStyle = needGB === "fire" ? "#e8843c" : "#3f9ac9"; ctx.stroke();
+          ctx.lineWidth = 3; ctx.strokeStyle = metaB.color; ctx.stroke();
           ctx.fillStyle = "#3a2a12"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText("?", gpB[0], gpB[1] + 1);
           {
-            var gLabel = (needGB === "fire" ? "🔥 " : "🪽 ") + (g.name || "机关");
+            var gLabel = metaB.icon + " " + (g.name || "机关");
             ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
             ctx.strokeText(gLabel, gpB[0], gpB[1] + 31); ctx.fillStyle = "#3a2a12"; ctx.fillText(gLabel, gpB[0], gpB[1] + 31);
           }
@@ -56124,33 +57038,45 @@
     { id: "shoes", name: "鞋子", icon: "👟" },
     { id: "cape", name: "披风", icon: "🧥" }
   ];
-  var ADV_INITIAL = ["hat_cream", "scarf_orange", "vest_khaki", "pack_brown", "shoes_run"];
+  var ADV_INITIAL = ["cream_hat", "orange_scarf", "khaki_vest", "brown_backpack", "run_shoes"];
+  /* v183b：19 件装扮回退表（与后端 ADVENTURER_GEAR 同 id/字段；后端存在时优先用后端） */
   var ADV_GEAR_FB = [
-    { id: "hat_cream", slot: "hat", name: "奶油探险帽", icon: "👒", desc: "软软的奶油色探险帽，陪你走进大世界。", attrs: {}, unlock: "初始", cost: null },
-    { id: "hat_sun", slot: "hat", name: "遮阳帽", icon: "🌞", desc: "宽宽帽檐挡住太阳，小雨里走得更稳。", attrs: { rainSlow: 0.08 }, unlock: "工坊制作（纤维×3） / 集市 20🐚", cost: { craft: { fiber: 3 }, coins: 20 } },
-    { id: "hat_snow", slot: "hat", name: "防风雪帽", icon: "🧢", desc: "带护耳和毛球，雪山的风雪不再那么冷。", attrs: { snowSlow: 0.20 }, unlock: "发现云顶雪峰或黑曜火山赠送 / 集市 35🐚", cost: { coins: 35 } },
-    { id: "scarf_orange", slot: "scarf", name: "橙围巾", icon: "🧣", desc: "奔跑时飘起来的橙色围巾，暖和又精神。", attrs: {}, unlock: "初始", cost: null },
-    { id: "scarf_sky", slot: "scarf", name: "天青围巾", icon: "🌬️", desc: "像晴天一样的颜色；雾气里更容易看清附近。", attrs: { fogSight: 8 }, unlock: "生态观察 3 次赠送 / 集市 15🐚", cost: { coins: 15 } },
-    { id: "vest_khaki", slot: "vest", name: "卡其背心", icon: "🦺", desc: "口袋多多的卡其背心，适合到处探索。", attrs: {}, unlock: "初始", cost: null },
-    { id: "vest_overall", slot: "vest", name: "工装背带裤", icon: "👖", desc: "结实耐穿的工装背带裤，干活更方便。", attrs: { gatherHint: 1 }, unlock: "镇民订单 / 集市 30🐚", cost: { coins: 30 } },
-    { id: "pack_brown", slot: "backpack", name: "棕背包", icon: "🎒", desc: "装着水壶和莓果的小背包。", attrs: {}, unlock: "初始", cost: null },
-    { id: "pack_gather", slot: "backpack", name: "采集背包", icon: "🧺", desc: "侧袋能装更多小材料，采集时会有小提示。", attrs: { gatherHint: 1 }, unlock: "工坊制作（纤维×4 + 木头×2） / 集市 35🐚", cost: { craft: { fiber: 4, wood: 2 }, coins: 35 } },
-    { id: "shoes_run", slot: "shoes", name: "跑鞋", icon: "👟", desc: "轻便跑鞋，走路轻快一点点。", attrs: { moveSpeed: 0.04 }, unlock: "初始", cost: null },
-    { id: "shoes_grip", slot: "shoes", name: "防滑靴", icon: "🥾", desc: "高高的防滑靴筒，雪地和雨天更稳。", attrs: { snowSlow: 0.12, moveSpeed: 0.02 }, unlock: "工坊制作（纤维×4 + 木板×1） / 集市 30🐚", cost: { craft: { fiber: 4, plank: 1 }, coins: 30 } },
-    { id: "cape_light", slot: "cape", name: "轻便披风", icon: "🧥", desc: "轻轻的一小片披风；滑翔时更省力。", attrs: { glide: 0.10 }, unlock: "集市 25🐚", cost: { coins: 25 } }
+    { id: "cream_hat", slot: "hat", name: "奶油探险帽", icon: "🧢", desc: "软软的奶油色探险帽，帽檐挡住太阳，陪冒险家走遍小岛。", attrs: {}, unlock: "initial", unlockHint: "初始套装，开局就有。", cost: {} },
+    { id: "sun_hat", slot: "hat", name: "遮阳帽", icon: "👒", desc: "宽宽的遮阳帽，夏天出门更清爽，也能挡一点风雨。", attrs: { weatherSlowReduce: 0.05, sunShade: 1 }, unlock: "craft_or_buy", unlockHint: "工坊用 3 捆纤维制作，或在集市花 20 🐚 购买。", cost: { craft: { fiber: 3 }, buyCoins: 20 } },
+    { id: "snow_hat", slot: "hat", name: "防风雪帽", icon: "❄️", desc: "带护耳的防风雪帽，在雪山上走得更稳、更暖和。", attrs: { weatherSlowReduce: 0.15, coldResist: 1 }, unlock: "explore_or_buy", unlockHint: "首次发现云顶雪峰地标后获得，或在集市花 35 🐚 购买。", cost: { explore: "snow_peak", buyCoins: 35 } },
+    { id: "miner_hat", slot: "hat", name: "矿灯帽", icon: "⛑️", desc: "米色探险帽上装了一盏暖黄头灯，夜里走路更亮堂。", attrs: { nightLight: 4 }, unlock: "craft_or_buy", unlockHint: "工坊用 1 块矿石 + 1 块木板制作，或在集市花 40 🐚 购买。", cost: { craft: { ore: 1, plank: 1 }, buyCoins: 40 } },
+    { id: "orange_scarf", slot: "scarf", name: "橙围巾", icon: "🧣", desc: "暖橙色的小围巾，风一吹就飘起来，是冒险家的标志。", attrs: {}, unlock: "initial", unlockHint: "初始套装，开局就有。", cost: {} },
+    { id: "sky_scarf", slot: "scarf", name: "天青围巾", icon: "🪶", desc: "像天空一样清爽的天青色围巾，观察生态时更容易注意到小线索。", attrs: { gatherHint: 1, exploreHint: 1 }, unlock: "observe_or_buy", unlockHint: "完成第一次生态观察后获得，或在集市花 15 🐚 购买。", cost: { observe: 1, buyCoins: 15 } },
+    { id: "lakeside_scarf", slot: "scarf", name: "湖畔围巾", icon: "🌊", desc: "湖绿色围巾镶着浪白边，像把星光湖的涟漪围在脖子上。", attrs: { gatherHint: 1 }, unlock: "tide_gadget_or_buy", unlockHint: "首次解开任意潮汐机关赠送，或在集市花 25 🐚 购买。", cost: { buyCoins: 25 } },
+    { id: "khaki_vest", slot: "vest", name: "卡其背心", icon: "🦺", desc: "卡其色多口袋背心，装得下小石子、树叶和好奇心。", attrs: {}, unlock: "initial", unlockHint: "初始套装，开局就有。", cost: {} },
+    { id: "overalls", slot: "vest", name: "工装背带裤", icon: "👖", desc: "耐穿的工装背带裤，做手工和搭建时更顺手。", attrs: { craftHint: 1 }, unlock: "orders_or_buy", unlockHint: "完成 3 张镇民订单后获得，或在集市花 30 🐚 购买。", cost: { orders: 3, buyCoins: 30 } },
+    { id: "brown_backpack", slot: "backpack", name: "棕背包", icon: "🎒", desc: "棕色小背包，装着水壶、地图和一点点勇气。", attrs: {}, unlock: "initial", unlockHint: "初始套装，开局就有。", cost: {} },
+    { id: "gather_backpack", slot: "backpack", name: "采集背包", icon: "🧺", desc: "多隔层的采集背包，找果子、石头和纤维时更方便。", attrs: { gatherHint: 1 }, unlock: "craft_or_buy", unlockHint: "工坊用 2 捆纤维 + 1 块木板制作，或在集市花 35 🐚 购买。", cost: { craft: { fiber: 2, plank: 1 }, buyCoins: 35 } },
+    { id: "glow_pack", slot: "backpack", name: "小夜灯背包", icon: "🏮", desc: "墨绿色背包侧边挂着一盏暖黄小夜灯，天黑后也亮亮的。", attrs: { nightLight: 3 }, unlock: "observe3_or_craft_or_buy", unlockHint: "完成 3 条生态观察赠送，或工坊用 2 捆纤维 + 2 颗莓果制作，或在集市花 40 🐚 购买。", cost: { craft: { fiber: 2, berry: 2 }, buyCoins: 40 } },
+    { id: "run_shoes", slot: "shoes", name: "跑鞋", icon: "👟", desc: "轻便的跑鞋，跑起来像小风一样快。", attrs: {}, unlock: "initial", unlockHint: "初始套装，开局就有。", cost: {} },
+    { id: "grip_boots", slot: "shoes", name: "防滑靴", icon: "🥾", desc: "鞋底有防滑纹的靴子，雨雪天走路不容易打滑。", attrs: { weatherSlowReduce: 0.10, gripHint: 1 }, unlock: "craft_or_buy", unlockHint: "工坊用 4 捆纤维 + 1 块木板制作，或在集市花 30 🐚 购买。", cost: { craft: { fiber: 4, plank: 1 }, buyCoins: 30 } },
+    { id: "stream_shoes", slot: "shoes", name: "溯溪鞋", icon: "🥿", desc: "蓝绿绑带鞋面配防水亮边，踩水、游泳都更轻快一点。", attrs: { swimBonus: 0.10 }, unlock: "craft_or_buy", unlockHint: "工坊用 2 捆纤维 + 1 块木板制作，或在集市花 30 🐚 购买。", cost: { craft: { fiber: 2, plank: 1 }, buyCoins: 30 } },
+    { id: "light_cape", slot: "cape", name: "轻便披风", icon: "🧥", desc: "轻软的探险披风，滑翔时能兜住一点风，夜里还有柔柔的微光。", attrs: { weatherSlowReduce: 0.05, glideBonus: 0.10, nightLight: 4 }, unlock: "explore_or_buy", unlockHint: "第一次发现任意地标后获得，或在集市花 25 🐚 购买。", cost: { explore: "any_landmark", buyCoins: 25 } },
+    { id: "rain_poncho", slot: "cape", name: "雨披", icon: "🧥", desc: "浅蓝色兜帽小斗篷，雨雪落在身上也不那么冷。", attrs: { weatherSlowReduce: 0.10 }, unlock: "craft_or_buy", unlockHint: "工坊用 3 捆纤维 + 1 块木板制作，或在集市花 35 🐚 购买。", cost: { craft: { fiber: 3, plank: 1 }, buyCoins: 35 } },
+    { id: "winter_cape", slot: "cape", name: "冬披风", icon: "🧣", desc: "奶油毛领配暖橙内衬，雪山上也暖烘烘的。", attrs: { weatherSlowReduce: 0.10, coldResist: 1 }, unlock: "snow_observe_or_buy", unlockHint: "在雪峰完成 1 条生态观察赠送，或在集市花 50 🐚 购买。", cost: { buyCoins: 50 } },
+    { id: "star_cape", slot: "cape", name: "星纹披风", icon: "✨", desc: "深蓝底上缀着淡金星纹和星徽，发现地标时更有方向感。", attrs: { exploreHint: 1, glideBonus: 0.05 }, unlock: "landmark4_or_buy", unlockHint: "发现 4 个地标赠送，或在集市花 55 🐚 购买。", cost: { buyCoins: 55 } }
   ];
   var ADV_SKILL_FB = [
     { id: "wind", name: "风羽", icon: "🪽", color: "#69bfe0", glyph: "天青羽披 + 风环", desc: "空中再按一次「跳」可以二段跳；下落时按住「跳」能张开风羽滑翔，乘着风越过高台和断桥。", unlock: "初始形态" },
-    { id: "fire", name: "暖灯", icon: "🔥", color: "#f08a45", glyph: "暖橙披肩 + 帽灯", desc: "脚边亮起暖暖的光，夜里也能看清路；还能融化薄冰桥、点燃古老火盆。不烫伤、不驱赶恐龙。", unlock: "发现云顶雪峰或黑曜火山后自动解锁" },
-    { id: "tide", name: "潮汐", icon: "💧", color: "#5bb7d6", glyph: "湖绿围巾 + 泡泡", desc: "潜到水下找宝箱、转动水闸，让水车重新转起来。", unlock: "v183 开放（星光湖 / 星落群岛）", future: true },
-    { id: "rock", name: "岩心", icon: "🪨", color: "#9b8a78", glyph: "灰褐护肩 + 手套", desc: "击碎带裂纹的挡路岩、踩动石开关。只对机关，不砸野生恐龙。", unlock: "v183 开放（高地 / 龙骨峡谷）", future: true },
-    { id: "nature", name: "自然聆听", icon: "🌿", color: "#6fbf7f", glyph: "草绿披风 + 小灵光", desc: "安抚受惊的护幼草群，看见附近的幼崽和隐藏植物线索，只改状态提示、不改生态数值。", unlock: "v183 进阶开放（观察累计解锁）", future: true }
+    { id: "fire", name: "暖灯", icon: "🔥", color: "#f08a45", glyph: "暖橙披肩 + 帽灯 + 暖光晕", desc: "脚边亮起暖暖的光，夜里也能看清路；还能融化薄冰桥、点燃古老火盆。不烫伤、不驱赶恐龙。", unlock: "首次发现云顶雪山或黑曜火山的地标后自动解锁。" },
+    { id: "tide", name: "潮汐", icon: "💧", color: "#4f9bd6", glyph: "湖绿围巾 + 湖蓝披风 + 水泡环", desc: "湖岸和水闸旁会出现「下潜 / 开闸」；人在水里游得更轻快一点，还能找到水下宝箱、转动水车。不代替坐骑游泳，不憋气。", unlock: "首次发现星光湖或星落群岛的地标后自动解锁。" },
+    { id: "rock", name: "岩心", icon: "🪨", color: "#8a7560", glyph: "灰褐护肩 + 岩甲护手 + 腰带岩片", desc: "带裂纹的机关巨岩旁会出现「碎岩」；只对机关岩石和石开关，不砸野生恐龙。", unlock: "首次发现远古石阵或龙骨峡谷的地标后自动解锁。" },
+    { id: "nature", name: "自然聆听", icon: "🌿", color: "#6fbf6a", glyph: "草绿披风 + 2 个花叶小灵光", desc: "安静下来，12 格内的幼崽和隐藏植物会冒出小「?」；机关草群旁可以「安抚」，让母龙带幼龙归队。只改提示和机关状态，不改真实生态数值。", unlock: "累计完成 6 条不同的生态观察后自动解锁。" }
   ];
   var ADV_GADGET_FB = [
-    { id: "wind_gale", name: "高地风场", icon: "🌀", skill: "wind", x: 58, z: -22, prompt: "乘风", desc: "乘着旋转的风场跃上高台，吹散落叶找到隐藏的宝箱线索。", solvedText: "风场转起来啦！高台上的落叶被吹开，露出闪光的小宝箱线索～", reward: { xp: 6, items: { fiber: 2 } } },
-    { id: "wind_bridge", name: "群岛断桥", icon: "🌉", skill: "wind", x: 89.5, z: 77.5, prompt: "乘风", desc: "用风羽滑翔越过断桥，到对面的小岛上看看。", solvedText: "风羽托着你滑过断桥，稳稳落在小岛上！", reward: { xp: 8, items: { wood: 2 } } },
-    { id: "fire_ice", name: "雪峰薄冰桥", icon: "🧊", skill: "fire", x: -90, z: -72, prompt: "融冰", desc: "薄冰桥太滑了，用暖灯把它融化成能走的小桥。", solvedText: "薄冰慢慢化成水汽，一座暖暖的小木桥露了出来！", reward: { xp: 8, items: { ore: 1 } } },
-    { id: "fire_brazier", name: "火山火盆", icon: "🔥", skill: "fire", x: 90, z: -72, prompt: "点燃火盆", desc: "古老的火盆冷冰冰的，用暖灯把它点亮。", solvedText: "火盆亮起温暖的火光，旁边的小石门缓缓打开了！", reward: { xp: 8, items: { stone: 2 } } }
+    { id: "wind_gale", name: "高地风场", icon: "🌪️", skill: "wind", x: 35, z: -17, prompt: "乘风", desc: "高地石阵旁有一处旋转的风场，风羽可以借着风跃上高台。", hint: "高地的远古石阵附近，风一直在打转。", solvedText: "风场转起来啦！高台上的落叶被吹开，露出闪光的小宝箱线索～", reward: { xp: 8, items: { fiber: 2 } } },
+    { id: "wind_bridge", name: "群岛断桥", icon: "🌉", skill: "wind", x: 89, z: 77, prompt: "乘风", desc: "椰林岛边有一段被海风断开的木桥，风羽滑翔就能越过去。", hint: "星落群岛椰林岛靠近海边的地方。", solvedText: "风羽托着你滑过断桥，稳稳落在小岛上！", reward: { xp: 10, items: { wood: 2, plank: 1 } } },
+    { id: "fire_ice", name: "雪峰薄冰桥", icon: "🧊", skill: "fire", x: -108, z: -84, prompt: "融冰", desc: "雪峰山腰的小溪上结了一层薄冰，暖灯照一照就会融开。", hint: "云顶雪峰地标附近的山坡上。", solvedText: "薄冰慢慢化成水汽，一座暖暖的小木桥露了出来！", reward: { xp: 10, items: { berry: 2, fiber: 2 } } },
+    { id: "fire_brazier", name: "火山火盆", icon: "🔥", skill: "fire", x: 98, z: -90, prompt: "点燃火盆", desc: "黑曜火山旁有个熄灭的小火盆，暖灯能把它点亮。", hint: "黑曜火山地标附近。", solvedText: "火盆亮起温暖的火光，旁边的小石门缓缓打开了！", reward: { xp: 12, items: { ore: 1, stone: 2 } } },
+    { id: "tide_dive", name: "星光湖潜水点", icon: "🤿", skill: "tide", x: -40, z: 40, prompt: "下潜", desc: "星光湖岸的浅水里冒着一串小泡泡，潮汐可以下潜找到藏在水下的小宝箱。", hint: "星光湖东岸浅水边，水面咕嘟咕嘟冒着泡泡。", solvedText: "泡泡咕噜噜升起，水下浮起一只亮晶晶的小宝箱！", reward: { xp: 10, items: { berry: 3, fiber: 1 } } },
+    { id: "tide_gate", name: "贝壳岛水闸", icon: "🌊", skill: "tide", x: 112, z: 48, prompt: "开闸", desc: "贝壳岛北岸有一座旧水闸，潮汐打开闸门后水车会转起来，还会浮出一段短桥。", hint: "星落群岛贝壳岛北岸，能听见水车轻轻响。", solvedText: "水闸缓缓打开，水车转起来啦，短桥也从水里露了出来！", reward: { xp: 10, items: { plank: 1, wood: 2 } } },
+    { id: "rock_crack", name: "高地裂纹巨岩", icon: "🪨", skill: "rock", x: 56, z: -18, prompt: "碎岩", desc: "高地石阵旁有一块带裂纹的巨岩，岩心能把它轻轻敲开，露出后面的石阶。", hint: "高地远古石阵附近，有一块带裂纹的大石头。", solvedText: "巨岩咔嚓碎开，露出了一级级稳稳的石阶！", reward: { xp: 10, items: { stone: 3, ore: 1 } } },
+    { id: "nature_herd", name: "萤火林草群", icon: "🦕", skill: "nature", x: 6, z: 40, prompt: "安抚", desc: "萤火林里有一小群受惊的草食龙，自然聆听能让大家安静下来，母龙会带着幼龙回到草群里。", hint: "萤火林南边草地上，有一群轻轻踱步的草食龙。", solvedText: "草叶沙沙响，母龙带着幼龙慢慢走回了草群～", reward: { xp: 12, items: { fiber: 2, berry: 2 } } }
   ];
   function advCatalog() {
     var C = CORE();
@@ -56161,7 +57087,7 @@
   function advGadgetDefs() {
     var C = CORE();
     var arr = (C && Array.isArray(C.GADGETS) && C.GADGETS.length) ? C.GADGETS : ADV_GADGET_FB;
-    var prompts = { wind_gale: "乘风", wind_bridge: "乘风", fire_ice: "融冰", fire_brazier: "点燃火盆" };
+    var prompts = { wind_gale: "乘风", wind_bridge: "乘风", fire_ice: "融冰", fire_brazier: "点燃火盆", tide_dive: "下潜", tide_gate: "开闸", rock_crack: "碎岩", nature_herd: "安抚" };
     var solvedTexts = {};
     ADV_GADGET_FB.forEach(function (x) { solvedTexts[x.id] = x.solvedText; });
     return arr.map(function (g) {
@@ -56180,6 +57106,13 @@
       });
     });
   }
+  function advSkillMapMeta(sk) {
+    if (sk === "fire") return { color: "#e8843c", icon: "🔥" };
+    if (sk === "tide") return { color: "#3f8fc9", icon: "💧" };
+    if (sk === "rock") return { color: "#8a7560", icon: "🪨" };
+    if (sk === "nature") return { color: "#4f9f5a", icon: "🌿" };
+    return { color: "#3f9ac9", icon: "🪽" };
+  }
   function advSkillDefs() { return ADV_SKILL_FB; }
   function advSkillDef(id) { var a = ADV_SKILL_FB; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function advGadgetDef(id) { var a = advGadgetDefs(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -56193,6 +57126,7 @@
     if (attrs.moveSpeed) out.push("移动速度 +" + Math.round(Number(attrs.moveSpeed) * 100) + "%");
     if (attrs.fogSight) out.push("迷雾视野 +" + attrs.fogSight + "m");
     if (attrs.glideBonus || attrs.glide) out.push("滑翔省力 +" + Math.round(Number(attrs.glideBonus || attrs.glide) * 100) + "%");
+    if (attrs.swimBonus) out.push("游泳加速 +" + Math.round(Number(attrs.swimBonus) * 100) + "%");
     if (attrs.gatherHint) out.push("采集小提示");
     if (attrs.exploreHint) out.push("探索小提示");
     if (attrs.craftHint) out.push("制作小提示");
@@ -56264,8 +57198,8 @@
   function initialGearForSlot(slot) {
     var cat = advCatalog();
     for (var i = 0; i < cat.length; i++) if (cat[i].slot === slot && (ADV_INITIAL.indexOf(cat[i].id) >= 0 || (cat[i].initial && slot !== "cape"))) return cat[i].id;
-    if (slot === "hat") return "hat_cream"; if (slot === "scarf") return "scarf_orange"; if (slot === "vest") return "vest_khaki";
-    if (slot === "backpack") return "pack_brown"; if (slot === "shoes") return "shoes_run";
+    if (slot === "hat") return "cream_hat"; if (slot === "scarf") return "orange_scarf"; if (slot === "vest") return "khaki_vest";
+    if (slot === "backpack") return "brown_backpack"; if (slot === "shoes") return "run_shoes";
     return "";
   }
   function fbEnsureAdventurer(st) {
@@ -56291,6 +57225,35 @@
     });
     return a;
   }
+  function advObsSummaryNow(st) {
+    try { var C = CORE(); if (C && typeof C.observationSummary === "function") { var os = C.observationSummary(st); if (os) return os; } } catch (e0) {}
+    var obs = (st && st.seen && st.seen.observations && typeof st.seen.observations === "object") ? st.seen.observations : {};
+    var items = [], doneCount = 0;
+    Object.keys(obs).forEach(function (k) {
+      var e = obs[k]; if (!e || typeof e !== "object") return;
+      var done = e.status === "done" || e.done === true || (e.skipped !== true && (e.predict != null || e.explain != null || (typeof e.note === "string" && e.note.length > 0)));
+      if (done) doneCount++;
+      items.push({ id: k, done: done, skipped: !done && (e.skipped === true || e.status === "skipped") });
+    });
+    return { ok: true, done: doneCount, doneCount: doneCount, completed: doneCount, items: items, byRegion: {} };
+  }
+  function advNatureObsDone(st) {
+    var os = advObsSummaryNow(st);
+    var seenIds = {};
+    var n = 0;
+    (os && os.items || []).forEach(function (it) { if (it && it.id && it.done && !seenIds[it.id]) { seenIds[it.id] = 1; n++; } });
+    if (!n && os) n = Number(os.doneCount != null ? os.doneCount : (os.done != null ? os.done : (os.completed || 0))) || 0;
+    return Math.max(0, n);
+  }
+  function advLandmarkSeenCount(st) {
+    var lm = st && st.seen && st.seen.landmarks;
+    if (!lm || typeof lm !== "object") return 0;
+    var list = [], ids = {};
+    try { if (typeof landmarksList === "function") landmarksList().forEach(function (x) { if (x && x.id) { list.push(x.id); ids[x.id] = 1; } }); } catch (e0) {}
+    var n = 0;
+    Object.keys(lm).forEach(function (k) { if (!lm[k]) return; if (ids[k] || !list.length) n++; });
+    return n;
+  }
   function fbEnsureSkills(st) {
     if (!st) return null;
     var s = st.skills;
@@ -56306,10 +57269,17 @@
     if (typeof s.lastUseAt !== "number") s.lastUseAt = 0;
     if (!s.ui || typeof s.ui !== "object") s.ui = {};
     var lm = st.seen && st.seen.landmarks;
-    if (lm && (lm.snow_peak || lm.obsidian_volcano)) {
-      if (s.unlocked.fire !== true) { s.unlocked.fire = true; s.fireAutoAt = nowMs(); }
-    }
+    /* v183b 兼容回退：后端未落盘时也按规格自动解锁三形态 */
+    if (lm && (lm.snow_peak || lm.obsidian_volcano)) { if (s.unlocked.fire !== true) { s.unlocked.fire = true; s.fireAutoAt = nowMs(); } }
+    if (lm && (lm.star_lake || lm.star_archipelago)) { if (s.unlocked.tide !== true) { s.unlocked.tide = true; s.tideAutoAt = nowMs(); } }
+    if (lm && (lm.stone_circle || lm.fossil_valley)) { if (s.unlocked.rock !== true) { s.unlocked.rock = true; s.rockAutoAt = nowMs(); } }
+    if (advNatureObsDone(st) >= 6) { if (s.unlocked.nature !== true) { s.unlocked.nature = true; s.natureAutoAt = nowMs(); } }
     if (!s.active || !s.unlocked[s.active]) s.active = "wind";
+    /* v183b：旧档已解锁的形态不弹教学；仅上线后新解锁才弹 */
+    if (!s.ui._v183Init) {
+      ["fire", "tide", "rock", "nature"].forEach(function (k) { if (s.unlocked[k] === true && !s.ui[k + "Intro"]) s.ui[k + "Intro"] = true; });
+      s.ui._v183Init = true;
+    }
     return s;
   }
   function advEnsureAll(st) {
@@ -56321,7 +57291,7 @@
     return st;
   }
   function advGearAttrs(st) {
-    if (!st) return { labels: [], weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0, craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0 };
+    if (!st) return { labels: [], weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0, craftHint: 0, glideBonus: 0, swimBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0 };
     fbEnsureAdventurer(st);
     var core = advCoreCall("gearAttrs", [st]);
     var raw;
@@ -56329,7 +57299,7 @@
     else {
       var a = st.adventurer, cat = advCatalog(), byId = {};
       cat.forEach(function (x) { byId[x.id] = x; });
-      var acc = { weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0, craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0 };
+      var acc = { weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0, craftHint: 0, glideBonus: 0, swimBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0 };
       Object.keys(a.equipped || {}).forEach(function (slot) {
         var it = byId[a.equipped[slot]]; if (!it || !it.attrs) return;
         var at = it.attrs;
@@ -56338,10 +57308,12 @@
       acc.weatherSlowReduce = Math.min(0.2, Math.max(0, acc.weatherSlowReduce));
       acc.glideBonus = Math.min(0.10, Math.max(0, acc.glideBonus));
       acc.nightLight = Math.min(8, Math.max(0, acc.nightLight));
+      acc.swimBonus = Math.round(Math.min(0.15, Math.max(0, Number(acc.swimBonus) || 0)) * 100) / 100;
       raw = acc;
     }
     raw.labels = advAttrText(raw).split(" · ").filter(function (x) { return x && x !== "纯外观"; });
     raw.glide = Number(raw.glideBonus || raw.glide || 0);
+    raw.swimBonus = Math.round(Math.min(0.15, Math.max(0, Number(raw.swimBonus) || 0)) * 100) / 100;
     raw.rainSlow = Number(raw.weatherSlowReduce || raw.rainSlow || 0);
     raw.snowSlow = raw.rainSlow;
     return raw;
@@ -56414,21 +57386,75 @@
       return changed;
     } catch (e) { return false; }
   }
+  function advGiftReasonCn(code) {
+    return ({ tide_gadget: "首次解开潮汐机关", observe_3: "完成 3 条生态观察", observe_snow_peak: "在雪峰完成 1 条生态观察", landmarks_4: "发现 4 个地标", landmark: "发现地标", observe: "完成生态观察", snow_peak: "发现云顶雪峰", snow_observe: "在雪峰完成 1 条生态观察", landmark4: "发现 4 个地标", tide: "解开潮汐机关" })[String(code || "")] || "探索奖励";
+  }
   function advCheckGearGrants(st, silent) {
     var out = [];
     if (!st) return out;
+    /* v183b：后端 syncGearUnlocks 统一补发（幂等；旧档/进度赠送在这里一次对齐） */
+    try {
+      var syncG = advCoreCall("syncGearUnlocks", [st]);
+      if (syncG && syncG.ok && Array.isArray(syncG.gained) && syncG.gained.length) {
+        syncG.gained.forEach(function (g) {
+          if (!g || !g.id) return;
+          out.push({ id: g.id, name: g.name || ((advGearDef(g.id) || {}).name) || g.id, slot: g.slot || "", reason: advGiftReasonCn(g.reason) });
+          try { advMarkPendingWear(st, g.id); } catch (eMk) {}
+        });
+      }
+    } catch (eSyncG) {}
     var lm = st.seen && st.seen.landmarks;
     var hasAnyLm = !!(lm && Object.keys(lm).some(function (k) { return !!lm[k]; }));
     var snowId = advFindGearId(["snow_hat", "hat_snow"]);
     var skyId = advFindGearId(["sky_scarf", "scarf_sky"]);
     var capeId = advFindGearId(["light_cape", "cape_light"]);
-    if (lm && lm.snow_peak) { var r1 = fbGrantGear(st, snowId, "landmark"); if (r1 && r1.ok && r1.first) { out.push({ id: snowId, reason: "发现云顶雪峰" }); advMarkPendingWear(st, snowId); } }
-    var obs = 0;
-    try { var C = CORE(); var os = C && C.observationSummary ? C.observationSummary(st) : null; if (os) obs = Number(os.doneCount != null ? os.doneCount : (os.completed != null ? os.completed : (os.done || 0))) || 0; } catch (e) { obs = 0; }
-    if (obs >= 1) { var r2 = fbGrantGear(st, skyId, "observe"); if (r2 && r2.ok && r2.first) out.push({ id: skyId, reason: "完成生态观察" }); }
-    if (hasAnyLm) { var r3 = fbGrantGear(st, capeId, "landmark"); if (r3 && r3.ok && r3.first) { out.push({ id: capeId, reason: "首次发现地标" }); advMarkPendingWear(st, capeId); } }
+    function tryGrant(id, reasonCode, label) {
+      var gr = fbGrantGear(st, id, reasonCode);
+      if (gr && gr.ok && gr.first) {
+        var def = advGearDef(id) || {};
+        out.push({ id: id, name: def.name || id, slot: def.slot || "", reason: label });
+        try { advMarkPendingWear(st, id); } catch (eM) {}
+      }
+    }
+    var os = advObsSummaryNow(st);
+    var obs = Number(os && os.doneCount != null ? os.doneCount : (os && os.done != null ? os.done : (os && os.completed || 0))) || 0;
+    if (lm && lm.snow_peak) tryGrant(snowId, "landmark", "发现云顶雪峰");
+    if (obs >= 1) tryGrant(skyId, "observe", "完成生态观察");
+    if (hasAnyLm) tryGrant(capeId, "landmark", "首次发现地标");
+    /* v183b 新增 4 件装扮的赠送条件（幂等；后端若已自动发放则 first=false 不重复弹） */
+    var solvedTide = false;
+    try {
+      var gdS = st.skills && st.skills.gadgets || {};
+      ["tide_dive", "tide_gate"].forEach(function (gid) { var r = gdS[gid]; if (r === true || (r && r.solved)) solvedTide = true; });
+    } catch (eTg) {}
+    if (solvedTide) tryGrant(advFindGearId(["lakeside_scarf"]), "tide_gadget", "首次解开潮汐机关");
+    if (obs >= 3) tryGrant(advFindGearId(["glow_pack"]), "observe3", "完成 3 条生态观察");
+    var snowObs = 0;
+    try {
+      if (os && os.byRegion && os.byRegion.snow_peak) snowObs = Number(os.byRegion.snow_peak.done) || 0;
+      if (!snowObs && os && Array.isArray(os.items)) os.items.forEach(function (it) { if (it && it.region === "snow_peak" && it.done) snowObs++; });
+    } catch (eSn) {}
+    if (snowObs >= 1) tryGrant(advFindGearId(["winter_cape"]), "snow_observe", "在雪峰完成 1 条生态观察");
+    if (advLandmarkSeenCount(st) >= 4) tryGrant(advFindGearId(["star_cape"]), "landmark4", "发现 4 个地标");
     if (out.length) save();
     return out;
+  }
+  function advToastGrants(grants, useAppToast) {
+    if (!grants || !grants.length) return;
+    grants.forEach(function (g) {
+      var txt = "🎁 获得冒险家装扮：" + (g.name || g.id) + "（" + (g.reason || "探索奖励") + "）";
+      if (useAppToast && window.App && typeof window.App.toast === "function") { try { window.App.toast(txt); return; } catch (e0) {} }
+      try { msg(txt); } catch (e1) {}
+    });
+    try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (eG) {}
+  }
+  /* v183b：进度事件后统一检查形态解锁/装扮赠送（观察记录、潮汐机关、发现地标等） */
+  function advAfterProgress(st, useAppToast) {
+    if (!st) return [];
+    try { advEnsureAll(st); } catch (e0) {}
+    var grants = advCheckGearGrants(st, true);
+    if (grants.length) advToastGrants(grants, !!useAppToast);
+    return grants;
   }
   function advEquipNow(slot, itemId) {
     var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
@@ -56496,12 +57522,12 @@
     if (cs && cs.skills && cs.skills.length) {
       list = cs.skills.map(function (x) {
         var fb = advSkillDef(x.id) || {};
-        return { id: x.id, name: x.name || fb.name || x.id, icon: x.icon || fb.icon || "✨", color: x.color || fb.color || "#69bfe0", glyph: x.look || x.glyph || fb.glyph || "", desc: x.desc || fb.desc || "", unlock: x.unlockHint || x.unlock || fb.unlock || "", unlocked: !!x.unlocked, future: x.availableInV182 === false || (!x.unlocked && x.availableInV182 !== true && x.id !== "fire"), active: !!x.active, used: Number(x.used) || 0 };
+        return { id: x.id, name: x.name || fb.name || x.id, icon: x.icon || fb.icon || "✨", color: x.color || fb.color || "#69bfe0", glyph: x.look || x.glyph || fb.glyph || "", desc: x.desc || fb.desc || "", unlock: x.unlockHint || x.unlock || fb.unlock || "", unlocked: !!x.unlocked, future: x.available === false || !!fb.future, active: !!x.active, used: Number(x.used) || 0, available: x.available !== false };
       });
     } else {
       list = ADV_SKILL_FB.map(function (d) {
         var unlocked = !!s.unlocked[d.id];
-        return { id: d.id, name: d.name, icon: d.icon, color: d.color, glyph: d.glyph, desc: d.desc, unlock: d.unlock, unlocked: unlocked, future: !!d.future, active: s.active === d.id, used: Number(s.used[d.id]) || 0 };
+        return { id: d.id, name: d.name, icon: d.icon, color: d.color, glyph: d.glyph, desc: d.desc, unlock: d.unlock, unlocked: unlocked, future: !!d.future, active: s.active === d.id, used: Number(s.used[d.id]) || 0, available: true };
       });
     }
     var activeDef = null; list.forEach(function (x) { if (x.active) activeDef = x; });
@@ -56512,7 +57538,12 @@
       if (!(now - (Number(s.lastSwitchAt) || 0) < 1000) && s.lastSwitchAt >= 0) cd = 0;
     } else cd = Math.max(0, 1000 - (now - (Number(s.lastSwitchAt) || 0)));
     var gs = advGadgetSnapshot(st);
-    return { ok: true, v: 1, active: s.active, activeDef: activeDef, skills: list, unlocked: Object.assign({}, s.unlocked), used: Object.assign({}, s.used), cooldownMs: cd, canSwitch: cd <= 0, pendingIntro: (s.unlocked.fire && !s.ui.fireIntro) ? "fire" : "", gadgets: gs, solvedCount: gs.solvedCount, total: gs.total };
+    var pendingIntros = [];
+    list.forEach(function (x) {
+      if (x.id === "wind") return;
+      if (x.unlocked && !s.ui[x.id + "Intro"]) pendingIntros.push(x.id);
+    });
+    return { ok: true, v: 1, active: s.active, activeDef: activeDef, skills: list, unlocked: Object.assign({}, s.unlocked), used: Object.assign({}, s.used), cooldownMs: cd, canSwitch: cd <= 0, pendingIntro: pendingIntros[0] || "", pendingIntros: pendingIntros, gadgets: gs, solvedCount: gs.solvedCount, total: gs.total };
   }
   function advSetSkillNow(id, opts) {
     var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
@@ -56539,25 +57570,51 @@
     var snap = fbSkillSnapshot(st);
     return { ok: true, active: id, alreadyActive: false, snapshot: snap };
   }
-  function advMarkFireIntro() {
+  function advSkillIntroKey(id) { return String(id || "fire") + "Intro"; }
+  function advMarkSkillIntro(id) {
     var st = advStoreState(true); if (!st) return false;
-    advEnsureAll(st); st.skills.ui.fireIntro = true; save(); return true;
+    advEnsureAll(st);
+    var k = advSkillIntroKey(id || "fire");
+    st.skills.ui[k] = true;
+    save(); return true;
   }
+  function advMarkFireIntro() { return advMarkSkillIntro("fire"); }
   function advGadgetSnapshot(st) {
     advEnsureAll(st);
     var s = st.skills, solved = s.gadgets || {}, defs = advGadgetDefs();
     var trNow = null; try { trNow = trackedNow(); } catch (eTr) {}
     var trackedGid = (trNow && trNow.kind === "gadget") ? String(trNow.id) : "";
+    var now = nowMs();
+    var coreMap = {};
+    try {
+      var cgs = advCoreCall("gadgetSnapshot", [st, now]);
+      if (cgs && Array.isArray(cgs.items)) cgs.items.forEach(function (it) { if (it && it.id) coreMap[it.id] = it; });
+    } catch (eCgs) {}
+    var px = Number(st.px) || 0, pz = Number(st.pz) || 0;
     var list = defs.map(function (g) {
       var sk = g.skill || g.needSkill;
       var rec = solved[g.id];
       var isSolved = !!(rec === true || (rec && rec.solved));
-      return { id: g.id, name: g.name, icon: g.icon || "✨", skill: sk, needSkill: sk, skillName: (advSkillDef(sk) || {}).name || (CORE() && CORE().SKILL_BY_ID && CORE().SKILL_BY_ID[sk] && CORE().SKILL_BY_ID[sk].name) || sk, prompt: g.prompt || "互动", x: Number(g.x) || 0, z: Number(g.z) || 0, r: Number(g.r || g.radius) || 4, radius: Number(g.radius || g.r) || 4, region: g.region || "", desc: g.desc || "", hint: g.hint || "", solvedText: g.solvedText || "", reward: g.reward || null, solved: isSolved, unlocked: !!s.unlocked[sk], trackable: !isSolved && !!s.unlocked[sk], tracked: trackedGid === String(g.id) };
+      var dist = Math.hypot((Number(g.x) || 0) - px, (Number(g.z) || 0) - pz);
+      var reach = Number(g.r || g.radius) || 4;
+      var unlocked = !!s.unlocked[sk];
+      var activeMatch = s.active === sk;
+      var cdRem = (s.lastUseAt >= 0) ? Math.max(0, Number(s.lastUseAt) + 1000 - now) : 0;
+      var onCd = cdRem > 0;
+      var block = "";
+      if (isSolved) block = "已经解开";
+      else if (!unlocked) block = (advSkillDef(sk) || {}).unlock || "形态未解锁";
+      else if (!activeMatch) block = "需要切换到「" + (((advSkillDef(sk) || {}).name) || sk) + "」形态";
+      else if (dist > reach) block = "再靠近一点（" + Math.round(dist * 10) / 10 + " 格，需 ≤" + reach + " 格）";
+      else if (onCd) block = "稍等一下，机关还在回应";
+      var item = { id: g.id, name: g.name, icon: g.icon || "✨", skill: sk, needSkill: sk, skillName: (advSkillDef(sk) || {}).name || (CORE() && CORE().SKILL_BY_ID && CORE().SKILL_BY_ID[sk] && CORE().SKILL_BY_ID[sk].name) || sk, prompt: g.prompt || "互动", x: Number(g.x) || 0, z: Number(g.z) || 0, r: reach, radius: reach, region: g.region || "", regionName: g.regionName || (CORE() && CORE().REGIONS && CORE().REGIONS[g.region] && CORE().REGIONS[g.region].name) || g.region || "", desc: g.desc || "", hint: g.hint || "", solvedText: g.solvedText || "", reward: g.reward || null, solved: isSolved, unlocked: unlocked, skillUnlocked: unlocked, activeSkillMatch: activeMatch, distance: Math.round(dist * 10) / 10, inRange: dist <= reach + 1e-9, onCooldown: onCd, cooldownRemainingMs: Math.round(cdRem), canUse: !isSolved && unlocked && activeMatch && dist <= reach + 1e-9 && !onCd, block: block, trackable: !isSolved && unlocked, tracked: trackedGid === String(g.id) };
+      var cm = coreMap[g.id];
+      if (cm) ["distance", "inRange", "skillUnlocked", "activeSkillMatch", "onCooldown", "cooldownRemainingMs", "canUse", "block", "regionName", "needSkillName"].forEach(function (k) { if (cm[k] !== undefined) item[k] = cm[k]; });
+      return item;
     });
-    var px = Number(st.px) || 0, pz = Number(st.pz) || 0;
     var near = null, bd = 1e9;
     list.forEach(function (g) { if (g.solved) return; var d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; near = { id: g.id, dist: d, inRange: d <= (g.radius || 4) }; } });
-    return { ok: true, v: 1, total: list.length, solvedCount: list.filter(function (g) { return g.solved; }).length, gadgets: list, items: list, nearest: near, active: s.active, tracked: trackedGid || null, trackedGadget: trNow && trNow.kind === "gadget" ? { id: trNow.id, name: trNow.name, x: trNow.x, z: trNow.z } : null };
+    return { ok: true, v: 1, total: list.length, solvedCount: list.filter(function (g) { return g.solved; }).length, gadgets: list, items: list, nearest: near, active: s.active, activeSkill: s.active, activeSkillName: ((advSkillDef(s.active) || {}).name) || s.active, tracked: trackedGid || null, trackedGadget: trNow && trNow.kind === "gadget" ? { id: trNow.id, name: trNow.name, icon: trNow.icon || "", x: trNow.x, z: trNow.z, needSkill: trNow.needSkill || "" } : null };
   }
   function advUseGadgetNow(id, opts) {
     var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
@@ -56565,7 +57622,25 @@
     var now = (opts && opts.now != null) ? opts.now : nowMs();
     var core = advCoreCall("useGadget", [st, id, now]);
     if (core && typeof core === "object") {
-      if (core.ok) { var cl0 = false; try { cl0 = (core.first === true || core.alreadyDone === false) ? advClearTrackedIf(id) : false; } catch (eC0) {} save(); try { syncGadgetMeshes(); updateTracker(); } catch (e) {} return Object.assign({}, core, { clearedTrack: cl0, snapshot: fbSkillSnapshot(st) }); }
+      if (core.ok) {
+        var cl0 = false; try { cl0 = (core.first === true || core.alreadyDone === false) ? advClearTrackedIf(id) : false; } catch (eC0) {}
+        save();
+        try { syncGadgetMeshes(); updateTracker(); } catch (e) {}
+        var grU0 = []; try { grU0 = (core.first === true || core.alreadyDone === false) ? advAfterProgress(st, false) : []; } catch (eGrU0) {}
+        var coreG = (core.gearGained && core.gearGained.length) ? core.gearGained : null;
+        if (coreG && coreG.length) {
+          coreG.forEach(function (g) {
+            var gid = (g && typeof g === "object") ? (g.id || g.itemId || "") : String(g || "");
+            if (!gid) return;
+            var nm = (g && g.name) || ((advGearDef(gid) || {}).name) || gid;
+            if (!grU0.some(function (x) { return x.id === gid; })) grU0.push({ id: gid, name: nm, reason: advGiftReasonCn(g && g.reason) });
+            try { advMarkPendingWear(st, gid); } catch (eMk2) {}
+          });
+          try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (eRefG) {}
+        }
+        if (core.unlockedSkills && core.unlockedSkills.length) { try { updateSkillHud(); } catch (eUS0) {} }
+        return Object.assign({}, core, { clearedTrack: cl0, gearGrants: grU0, snapshot: fbSkillSnapshot(st) });
+      }
       return Object.assign({}, core, { snapshot: fbSkillSnapshot(st) });
     }
     var g = null, defs = advGadgetDefs(); for (var gi = 0; gi < defs.length; gi++) if (defs[gi].id === id) g = defs[gi];
@@ -56586,8 +57661,9 @@
     var cl1 = false; try { cl1 = advClearTrackedIf(id); } catch (eC1) {}
     save();
     try { syncGadgetMeshes(); updateTracker(); } catch (e) {}
+    var grU1 = []; try { grU1 = advAfterProgress(st, false); } catch (eGrU1) {}
     var solvedIds = Object.keys(s.gadgets).filter(function (k) { return s.gadgets[k] === true || (s.gadgets[k] && s.gadgets[k].solved); });
-    return { ok: true, done: true, status: "done", solved: true, first: true, alreadyDone: false, id: id, gadgetId: id, needSkill: g.skill, needSkillName: (advSkillDef(g.skill) || {}).name || g.skill, xp: Number(rw.xp) || 0, items: got, reward: { xp: Number(rw.xp) || 0, items: got }, text: g.solvedText || ("解开了「" + g.name + "」！"), message: g.solvedText || ("解开了「" + g.name + "」！"), clearedTrack: cl1, solvedCount: solvedIds.length, total: defs.length, snapshot: fbSkillSnapshot(st) };
+    return { ok: true, done: true, status: "done", solved: true, first: true, alreadyDone: false, id: id, gadgetId: id, needSkill: g.skill, needSkillName: (advSkillDef(g.skill) || {}).name || g.skill, xp: Number(rw.xp) || 0, items: got, reward: { xp: Number(rw.xp) || 0, items: got }, text: g.solvedText || ("解开了「" + g.name + "」！"), message: g.solvedText || ("解开了「" + g.name + "」！"), clearedTrack: cl1, gearGrants: grU1, solvedCount: solvedIds.length, total: defs.length, snapshot: fbSkillSnapshot(st) };
   }
   function advParentSummary(st) {
     st = st || advStoreState(false); if (!st) return { gear: null, skills: null, gadgets: null };
@@ -56837,11 +57913,12 @@
       if (r.ok && r.first) { save(); try { applyAdventurerLook(); } catch (e) {} }
       return Object.assign({}, r, { snapshot: fbGearSnapshot(st) });
     },
-    _gearAttrs: function () { var st = advStoreState(false); return st ? advGearAttrs(st) : { rainSlow: 0, snowSlow: 0, moveSpeed: 0, glide: 0, fogSight: 0, gatherHint: 0, nightLight: 0, labels: [] }; },
+    _gearAttrs: function () { var st = advStoreState(false); return st ? advGearAttrs(st) : { rainSlow: 0, snowSlow: 0, moveSpeed: 0, glide: 0, swimBonus: 0, fogSight: 0, gatherHint: 0, nightLight: 0, labels: [] }; },
+    _swimBonus: function () { var st = advStoreState(false); var ga = st ? advGearAttrs(st) : {}; return { total: advSwimBonusNow(), skill: advActiveSkillNow(), gear: Number(ga.swimBonus) || 0, max: 0.15 }; },
     _gearCatalog: function () { return advCatalog().map(function (it) { return { id: it.id, slot: it.slot, name: it.name, icon: it.icon, desc: it.desc, attrs: it.attrs || {}, unlock: it.unlock, cost: it.cost || null }; }); },
     _skillsInfo: function () { var st = advStoreState(true); if (!st) return null; return fbSkillSnapshot(st); },
     _setSkill: function (id) { return advSetSkillNow(id); },
-    _skillIntroClose: function () { try { advMarkFireIntro(); var ov = $("advSkillIntroOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); } catch (e) {} updateSkillHud(); return true; },
+    _skillIntroClose: function (id) { try { var ov = $("advSkillIntroOverlay"); var sid = id || (ov && ov.getAttribute && ov.getAttribute("data-intro-skill")) || "fire"; advMarkSkillIntro(sid); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); } catch (e) {} updateSkillHud(); return true; },
     _skillWheelClose: function () { closeSkillOverlay(); return true; },
     _gadgetInfo: function () { var st = advStoreState(false); if (!st) { var st2 = advStoreState(true); if (st2) st = st2; } return st ? advGadgetSnapshot(st) : null; },
     _trackGadget: function (id) { return advTrackGadgetNow(id); },
@@ -56863,6 +57940,21 @@
     },
     _advLookNow: function () { var gear = advGearEquippedNow() || {}; var skill = advActiveSkillNow(); var look = (window.G3D && G3D.advLook) ? G3D.advLook(gear, skill) : null; return { gear: gear, skill: skill, look: look, humanLook: (humanObj && humanObj.userData && (humanObj.userData.look || (humanObj.userData.rig && humanObj.userData.rig.look))) || null, hasModel: !!humanObj, gliding: !!advGlideOn, doubleUsed: !!advDoubleUsed }; },
     _gadgetMeshes: function () { var ids = Object.keys(advGadgetMeshes || {}); return { count: ids.length, ids: ids, inScene: !!(advGadgetGroup && view3d && view3d.view && advGadgetGroup.parent === view3d.view.scene) }; },
+    _natureHintsInfo: function () { return { active: !!advNatureInfo.active, count: advNatureInfo.count || 0, targets: (advNatureInfo.targets || []).map(function (x) { return { key: x.key, kind: x.kind, x: x.x, z: x.z, dist: x.dist, label: x.label }; }), sprites: advNatureGroup ? advNatureSprites.length : 0, visible: !!(advNatureGroup && advNatureGroup.visible) }; },
+    _advSkillFxInfo: function () {
+      var g = advSkillFx; if (!g) return { exists: false, skill: advActiveSkillNow(), nodes: {} };
+      var nodes = {};
+      ["windRing", "fireLight", "fireGlow", "tideFx", "rockFx", "natureFx"].forEach(function (nm) { var o = g.getObjectByName(nm); nodes[nm] = !!(o && o.visible); });
+      return { exists: true, skill: (g.userData && g.userData.skill) || "", nodes: nodes };
+    },
+    _gadgetMeshInfo: function () {
+      var out = {};
+      Object.keys(advGadgetMeshes || {}).forEach(function (id) {
+        var o = advGadgetMeshes[id]; if (!o) return;
+        out[id] = { solved: !!o.solved, baseVisible: !!(o.base && o.base.visible), solvedVisible: !!(o.solvedMesh && o.solvedMesh.visible), closedVisible: !!(o.closedMesh && o.closedMesh.visible), wheelAngle: o.spin ? Math.round(((o.spinAxis === "z" ? o.spin.rotation.z : o.spin.rotation.y) || 0) * 100) / 100 : null, baby: o.babyMesh ? o.babyMesh.position.toArray().map(function (n) { return Math.round(n * 100) / 100; }) : null };
+      });
+      return { count: Object.keys(out).length, items: out };
+    },
     _guide: GUIDE_STEPS,
     _crisis: function () { return crisisThreat; },
     _stepCrisis: function (dt) { stepCrisis(dt || 0.016); updateTarget(); },
@@ -57086,15 +58178,22 @@
     pteranodon: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAYAAAD0eNT6AAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAACAKADAAQAAAABAAACAAAAAAAL+LWFAABAAElEQVR4Aey9B5hkZ3km+lfo3D3dEzWaGWUZSWSDhEVUDcg23r3e64C967sX7zoQRLABCwM20NVr+zFrsMGALVjBAo+ee7m2MdiPyQi6ZGQQGQwKCOU4ebp7pnN11X3f7/v/U6d6ekYzowndPe/pPvXncN5Tdd7v+/5wQtAhBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJACAgBISAEhIAQEAJCQAgIASEgBISAEBACQkAICAEhIASEgBAQAkJgxSNQWPFXoAsQAmcAAj/56j9XNwx1h6Gh/hB6yyHU50J45B5ceaNW+Onfqp0BEOgShYAQOMEI4EmiQwgIgeWGwPe+9PHKuv7eytb1A1eV1vVWQmE+hH07QjiwN4T9C+D9ZghNnPDiqNmnPoSAEBACx4CALADHAJayCoGTicBPvvqP1c1rekP/UPdw6G6EMDeJczaEebA8yZ6k30D8Ak64DbhNxC80GyNdP/Oy6snsm+oWAkJg9SEgAWD13VNd0QpE4G6Q/9Z1fcNdgx0hFEH6jTrIH1r/LEz94H0jfpJ/FABI/nUKAPxDes9zXq7f8gq87+qyEDidCBRPZ+NqWwgIgRB+fNM/VjcMdA939ZZA/iB92vUXcNZxzkMQWODZiqsjfg7nfO4cv+m6qrAUAkJACBwLAtIajgUt5RUCJxiBH2Ks/6yh/tGN1Px7UXkRZN8A2c9CEJiZC43JmVCkmF4omMm/DgtAHcJAvd7ASAAsAjhoIOBHo9kc2fii11YZ1CEEhIAQeCwENAnwsRBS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gAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAiIgAhMEIH/D58xQlf/qGOfAAAAAElFTkSuQmCC"
   };
   /* v180：三角龙/剑龙/迅猛龙成年+幼年使用 assets/clay 透明 WebP（懒加载，不塞 bundle）；缺图/失败回退原写实图 */
-  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1 };
+  /* v183a：A 批接入——甲龙/翼手龙 成年+幼年，霸王龙/无齿翼龙 幼年（成年仍用 v179 内嵌黏土精灵，不重导） */
+  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1 };
+  var CLAY_ASSET_STAGES = { tyranno: { 1: 1 }, pteranodon: { 1: 1 } };
   function claySpriteUrl(speciesId, stage) {
     var sid = String(speciesId == null ? "" : speciesId);
     var st = Number(stage);
     if (CLAY_ASSET_SPECIES[sid]) {
-      if (st === 1) return "assets/clay/" + sid + "_juvenile.webp";
-      if (st === 2) return "assets/clay/" + sid + "_adult.webp";
-      return "";
+      var only = CLAY_ASSET_STAGES[sid];
+      if (!only) {
+        if (st === 1) return "assets/clay/" + sid + "_juvenile.webp";
+        if (st === 2) return "assets/clay/" + sid + "_adult.webp";
+        return "";
+      }
+      if (only[st]) return "assets/clay/" + sid + (st === 1 ? "_juvenile.webp" : "_adult.webp");
     }
+    /* 仅幼年打样的物种（霸王龙/无齿翼龙）成年继续沿用 v179 内嵌黏土精灵 */
     if (st === 2) return CLAY_PARTNER_SPRITES[sid] || "";
     return "";
   }
@@ -57671,11 +58770,32 @@
   function advSkillSvg(id, fb) { return advUiSvg(({ wind: "wind", fire: "flame", tide: "tide", rock: "rock", nature: "nature" })[id] || "sparkle", fb || "✦"); }
   function advLookSafe(gear, skill) {
     if (window.G3D && typeof window.G3D.advLook === "function") { try { return window.G3D.advLook(gear, skill); } catch (e) {} }
-    var sk = String(skill || "").toLowerCase(); if (sk !== "wind" && sk !== "fire") sk = "";
-    return { hat: "cream", scarf: "orange", vest: "khaki", backpack: "brown", shoes: "run", cape: "", skill: sk, colors: {
-      hat: 0xf0dfc0, hat2: 0xe4cfa9, hatBand: 0x8a6a45, scarf: 0xe8782f, scarf2: 0xc95f22, shirt: 0xf6ecd8, vest: 0xc9a46e, vest2: 0xa9854f,
-      pants: 0x566a4b, pack: 0x8a5a34, pack2: 0x6d4527, shoe: 0x6d4a32, sole: 0xe8dcc0, cape: 0x7fb7a6, cape2: 0xead9b4,
-      skill: sk === "fire" ? 0xf08a45 : 0x69bfe0, skill2: sk === "fire" ? 0xffd18a : 0xd8f4ff } };
+    var sk = String(skill || "").toLowerCase(); if (["wind", "fire", "tide", "rock", "nature"].indexOf(sk) === -1) sk = "";
+    function gid(slot, d) { try { var v = gear && gear[slot]; return v ? String(typeof v === "object" ? (v.id || v.itemId || "") : v).toLowerCase() : d; } catch (e0) { return d; } }
+    function has(id, ks) { for (var i = 0; i < ks.length; i++) if (String(id || "").indexOf(ks[i]) >= 0) return true; return false; }
+    var hatId = gid("hat", "cream_hat"), scarfId = gid("scarf", "orange_scarf"), packId = gid("backpack", "brown_backpack"), shoesId = gid("shoes", "run_shoes"), capeId = gid("cape", "");
+    var hat = has(hatId, ["miner", "矿灯", "lamp"]) ? "lamp" : (has(hatId, ["sun", "遮阳"]) ? "sun" : (has(hatId, ["snow", "雪", "护耳", "winter"]) ? "snow" : (hatId ? "cream" : "none")));
+    var scarf = has(scarfId, ["lakeside", "湖畔", "浪"]) ? "lakeside" : (has(scarfId, ["sky", "天青", "蓝"]) ? "sky" : (has(scarfId, ["green", "湖绿", "草绿"]) ? "green" : (scarfId ? "orange" : "none")));
+    var vest = has(gid("vest", "khaki_vest"), ["overall", "背带", "工装"]) ? "overall" : (gear && gear.vest !== null ? "khaki" : "none");
+    var backpack = has(packId, ["glow", "夜灯", "lamp"]) ? "lamp" : (has(packId, ["gather", "采集"]) ? "gather" : (packId ? "brown" : "none"));
+    var shoes = has(shoesId, ["stream", "溯溪"]) ? "stream" : (has(shoesId, ["grip", "防滑", "靴"]) ? "grip" : (shoesId ? "run" : "none"));
+    var cape = has(capeId, ["rain", "雨披", "poncho"]) ? "rain" : (has(capeId, ["star", "星"]) ? "star" : (has(capeId, ["winter", "冬", "毛"]) ? "winter" : (capeId ? "light" : "")));
+    return { hat: hat, scarf: scarf, vest: vest, backpack: backpack, shoes: shoes, cape: cape, skill: sk, colors: {
+      hat: hat === "sun" ? 0xf3dfa8 : hat === "snow" ? 0xd9e7ee : hat === "lamp" ? 0xe9d2a6 : 0xf0dfc0,
+      hat2: hat === "sun" ? 0xe6c77c : hat === "snow" ? 0xc4d8e2 : 0xe4cfa9,
+      hatBand: hat === "sun" ? 0xd9784e : hat === "snow" ? 0x7fa6b8 : 0x8a6a45,
+      scarf: scarf === "sky" ? 0x6fc1de : scarf === "lakeside" ? 0x4fae9a : scarf === "green" ? 0x6fbf9a : 0xe8782f,
+      scarf2: scarf === "sky" ? 0x4ea6c8 : scarf === "lakeside" ? 0xf2f8ee : scarf === "green" ? 0x4f9f7c : 0xc95f22,
+      shirt: 0xf6ecd8, vest: vest === "overall" ? 0x6b8aa8 : 0xc9a46e, vest2: vest === "overall" ? 0x52708e : 0xa9854f, pants: vest === "overall" ? 0x5a7694 : 0x566a4b,
+      pack: backpack === "gather" ? 0x7a8f4e : backpack === "lamp" ? 0x3f5f4a : 0x8a5a34,
+      pack2: backpack === "gather" ? 0x5d7038 : backpack === "lamp" ? 0x2f4b3a : 0x6d4527, packLamp: 0xffdf8a,
+      shoe: shoes === "grip" ? 0x4a5a63 : shoes === "stream" ? 0x3f9a94 : 0x6d4a32,
+      sole: shoes === "grip" ? 0x2f3a40 : shoes === "stream" ? 0xc8f1ef : 0xe8dcc0,
+      cape: cape === "star" ? 0x3f5580 : cape === "winter" ? 0xb46a4a : cape === "rain" ? 0x8fc6e2 : 0x7fb7a6,
+      cape2: cape === "star" ? 0xf0d27a : cape === "winter" ? 0xf3e4cf : cape === "rain" ? 0xe8f6fb : 0xead9b4, capeWarm: 0xf2a35e,
+      skill: sk === "fire" ? 0xf08a45 : sk === "tide" ? 0x3f9ee6 : sk === "rock" ? 0x8b7058 : sk === "nature" ? 0x5fc457 : 0x69bfe0,
+      skill2: sk === "fire" ? 0xffd18a : sk === "tide" ? 0xd6f5ff : sk === "rock" ? 0xe6d6bd : sk === "nature" ? 0xb6ef8e : 0xd8f4ff,
+      skill3: sk === "tide" ? 0x45c7a2 : sk === "rock" ? 0x5c5044 : sk === "nature" ? 0xffd2de : 0xffffff } };
   }
   function advEquippedRawForSvg() {
     try { var sb = S.state && S.state.sandbox; if (sb && sb.adventurer && sb.adventurer.equipped) return sb.adventurer.equipped; } catch (e) {}
@@ -57700,18 +58820,39 @@
     p.push('<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>');
     if (look.cape) {
       p.push('<path d="M54 88 Q80 78 106 88 L116 142 Q98 149 80 147 Q62 149 44 142 Z" fill="' + hx(C.cape) + '" stroke="' + hx(C.cape2) + '" stroke-width="3"/>');
-      if (look.cape === "winter") p.push('<path d="M50 84 Q80 74 110 84 L108 94 Q80 85 52 94 Z" fill="' + hx(C.cape2) + '"/>');
-      if (look.cape === "star") p.push('<circle cx="66" cy="114" r="3" fill="' + hx(C.cape2) + '"/><circle cx="92" cy="126" r="2.6" fill="' + hx(C.cape2) + '"/><circle cx="98" cy="104" r="2.2" fill="' + hx(C.cape2) + '"/>');
+      if (look.cape === "winter") {
+        p.push('<path d="M50 84 Q80 74 110 84 L108 94 Q80 85 52 94 Z" fill="' + hx(C.cape2) + '"/>');
+        p.push('<path d="M78 90 L82 90 L83 142 L77 142 Z" fill="' + hx(C.capeWarm || 0xf2a35e) + '"/>');
+        p.push('<circle cx="53" cy="87" r="5" fill="' + hx(C.cape2) + '"/><circle cx="107" cy="87" r="5" fill="' + hx(C.cape2) + '"/>');
+      }
+      if (look.cape === "star") {
+        p.push('<circle cx="66" cy="114" r="3" fill="' + hx(C.cape2) + '"/><circle cx="92" cy="126" r="2.6" fill="' + hx(C.cape2) + '"/><circle cx="98" cy="104" r="2.2" fill="' + hx(C.cape2) + '"/>');
+        p.push('<path d="M80 106 l4 8 8 1 -6 6 1.5 8 -7.5 -4 -7.5 4 1.5 -8 -6 -6 8 -1z" fill="' + hx(C.cape2) + '"/>');
+      }
+      if (look.cape === "rain") {
+        p.push('<path d="M58 86 Q80 74 102 86 Q106 78 98 72 Q80 64 62 72 Q54 78 58 86 Z" fill="' + hx(C.cape) + '" stroke="' + hx(C.cape2) + '" stroke-width="2.5"/>');
+        p.push('<path d="M70 80 Q80 76 90 80" stroke="' + hx(C.cape2) + '" stroke-width="3" fill="none" stroke-linecap="round"/>');
+        p.push('<path d="M72 92 L70 104M88 92 L90 104" stroke="' + hx(C.cape2) + '" stroke-width="2.4" stroke-linecap="round"/>');
+        p.push('<path d="M64 120 q3 5 0 8M98 126 q3 5 0 8" stroke="#e8f6fb" stroke-width="3" fill="none" stroke-linecap="round"/>');
+      }
     }
     if (look.backpack === "brown") {
       p.push('<ellipse cx="123" cy="112" rx="23" ry="31" fill="' + hx(C.pack) + '"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="' + hx(C.pack2) + '"/>');
     } else if (look.backpack === "gather" || look.backpack === "lamp") {
       p.push('<ellipse cx="126" cy="110" rx="26" ry="34" fill="' + hx(C.pack) + '"/><ellipse cx="131" cy="106" rx="13" ry="18" fill="' + hx(C.pack2) + '"/>');
       p.push('<rect x="110" y="74" width="34" height="12" rx="6" fill="#c9a46e"/><circle cx="117" cy="130" r="7" fill="' + hx(C.pack2) + '"/>');
-      if (look.backpack === "lamp") p.push('<circle cx="136" cy="88" r="5" fill="#ffe08a"/>');
+      if (look.backpack === "lamp") {
+        p.push('<rect x="134" y="82" width="12" height="5" rx="2" fill="#3a3a32"/><circle cx="140" cy="95" r="8" fill="#ffdf8a" stroke="#e0ae55" stroke-width="2"/><circle cx="138" cy="93" r="2.4" fill="#fff6c8"/>');
+      }
     }
     p.push('<rect x="63" y="108" width="13" height="37" rx="6" fill="' + hx(C.pants) + '"/><rect x="84" y="108" width="13" height="37" rx="6" fill="' + hx(C.pants) + '"/>');
-    if (look.shoes === "grip") {
+    if (look.shoes === "stream") {
+      p.push('<rect x="60" y="137" width="20" height="17" rx="6" fill="' + hx(C.shoe) + '"/><rect x="81" y="137" width="20" height="17" rx="6" fill="' + hx(C.shoe) + '"/>');
+      p.push('<rect x="60" y="137" width="20" height="5" rx="2.5" fill="' + hx(C.sole) + '"/><rect x="81" y="137" width="20" height="5" rx="2.5" fill="' + hx(C.sole) + '"/>');
+      p.push('<path d="M63 146 L77 151M98 146 L84 151" stroke="' + hx(C.cape2) + '" stroke-width="3" stroke-linecap="round"/>');
+      p.push('<rect x="59" y="152" width="22" height="6" rx="3" fill="' + hx(C.sole) + '"/><rect x="80" y="152" width="22" height="6" rx="3" fill="' + hx(C.sole) + '"/>');
+      p.push('<circle cx="70" cy="159" r="2.2" fill="#e8fbff"/><circle cx="93" cy="159" r="2" fill="#e8fbff"/>');
+    } else if (look.shoes === "grip") {
       p.push('<rect x="60" y="136" width="19" height="20" rx="6" fill="' + hx(C.shoe) + '"/><rect x="81" y="136" width="19" height="20" rx="6" fill="' + hx(C.shoe) + '"/>');
       p.push('<rect x="60" y="136" width="19" height="5" rx="2" fill="' + hx(C.cape2) + '"/><rect x="81" y="136" width="19" height="5" rx="2" fill="' + hx(C.cape2) + '"/>');
       p.push('<path d="M61 152 Q70 157 79 152 L79 157 Q70 162 61 157 Z" fill="' + hx(C.sole) + '"/><path d="M82 152 Q91 157 100 152 L100 157 Q91 162 82 157 Z" fill="' + hx(C.sole) + '"/>');
@@ -57738,6 +58879,11 @@
     p.push('<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>');
     if (look.scarf !== "none") {
       p.push('<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="' + hx(C.scarf) + '"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="' + hx(C.scarf) + '"/><path d="M122 105 L130 107 L127 113 Z" fill="' + hx(C.scarf2) + '"/>');
+      if (look.scarf === "lakeside") {
+        p.push('<path d="M55 80 Q80 94 105 80" stroke="' + hx(C.scarf2) + '" stroke-width="3.4" fill="none" stroke-linecap="round"/>');
+        p.push('<path d="M107 90 Q118 96 123 107" stroke="' + hx(C.scarf2) + '" stroke-width="3" fill="none" stroke-linecap="round"/>');
+        p.push('<circle cx="62" cy="84" r="2" fill="' + hx(C.scarf2) + '"/><circle cx="83" cy="90" r="2" fill="' + hx(C.scarf2) + '"/>');
+      }
     }
     if (look.hat === "cream") {
       p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M54 35 Q56 10 80 9 Q104 10 106 35 Z" fill="' + hx(C.hat) + '"/><path d="M54 32 Q80 40 106 32 L105 38 Q80 46 55 38 Z" fill="' + hx(C.hatBand) + '"/>');
@@ -57749,7 +58895,8 @@
       p.push('<rect x="49" y="50" width="13" height="22" rx="6" fill="' + hx(C.hat) + '"/><rect x="98" y="50" width="13" height="22" rx="6" fill="' + hx(C.hat) + '"/>');
       p.push('<circle cx="80" cy="17" r="7" fill="#f7efe2"/>');
     } else if (look.hat === "lamp") {
-      p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M56 35 Q60 11 80 10 Q100 11 104 35 Z" fill="' + hx(C.hat) + '"/><path d="M56 32 Q80 40 104 32 L103 38 Q80 46 57 38 Z" fill="' + hx(C.hatBand) + '"/><circle cx="80" cy="28" r="5.5" fill="#fff0b0" stroke="#d9a94e" stroke-width="2"/>');
+      p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M56 35 Q60 11 80 10 Q100 11 104 35 Z" fill="' + hx(C.hat) + '"/><path d="M56 32 Q80 40 104 32 L103 38 Q80 46 57 38 Z" fill="' + hx(C.hatBand) + '"/>');
+      p.push('<rect x="71" y="22" width="18" height="10" rx="4" fill="#5a5348"/><circle cx="80" cy="30" r="7" fill="#ffe07a" stroke="#d9a94e" stroke-width="2"/><circle cx="78" cy="28" r="2.2" fill="#fff6c8"/>');
     }
     /* v182b：首页/2D 试穿只画装扮本身，形态外观只在大世界 3D 展示 */
     p.push('</svg></div>');

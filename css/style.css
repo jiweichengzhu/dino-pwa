@@ -5816,3 +5816,32 @@ body.world-immersive .sb3d-skillbtn{bottom:calc(12px + env(safe-area-inset-botto
 .sb-skill-tip b svg{width:15px;height:15px;vertical-align:-2px;display:inline-block}
 .advd-tab i svg{width:16px;height:16px;display:block}
 .advd-ico svg{width:24px;height:24px;display:block;color:#6b4f32}
+
+/* ===== v183b：5 形态轮盘（锁定条件/教学跳过）与 19 件装扮 ===== */
+.sb-skill-opt.locked{min-height:84px;border-style:dashed}
+.sb-skill-opt.locked b{display:flex;align-items:center;justify-content:center;gap:3px}
+.sb-skill-lock{font-size:12px;line-height:1}
+.sb-skill-opt.locked small{padding:0 4px;line-height:1.3}
+.sb-skill-grid.two > .sb-skill-opt:last-child:nth-child(odd){grid-column:1 / -1}
+.sb-skill-foot{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;width:100%}
+.sb-skill-skip{min-height:44px;padding:6px 14px;border-radius:14px;border:1.5px solid #d8cfba;background:#fff;color:#33434f;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+
+/* ===== v183c：区域进入提示单例（沉浸下只保留 #sbPop 一条，不压小地图/左上工具条/追踪条）+ 锁定机关图标放大 ===== */
+body.world-immersive .sb3d-msg{display:none!important}
+body.world-immersive .sb3d-viewport .sb3d-pop{top:calc(52px + env(safe-area-inset-top,0px));left:calc(50% + 5px);right:auto;transform:translateX(-50%);max-width:calc(100% - 176px);padding:4px 10px;border-radius:12px;font-size:12px;line-height:1.35;white-space:normal;text-align:center;z-index:14;box-shadow:0 3px 10px rgba(20,40,30,.24)}
+body.world-immersive .sb3d-viewport:not(.build-on) .sb3d-pop{top:calc(52px + env(safe-area-inset-top,0px))}
+body.world-immersive .sb3d-viewport.build-on .sb3d-pop{top:calc(52px + env(safe-area-inset-top,0px))}
+.sb3d-act.locked{background:linear-gradient(135deg,#5f6a62,#4a554d);border-color:rgba(255,232,180,.85);box-shadow:0 5px 14px rgba(30,40,35,.32)}
+.sb3d-act.locked .ico{font-size:28px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.25))}
+.sb3d-act.locked .txt{font-size:12px}
+
+/* ===== v183c：形态/机关两页轮盘 ===== */
+.sb-skill-tabs{display:flex;gap:8px;margin:6px 0 8px}
+.sb-skill-tab{flex:1 1 0;min-height:44px;border-radius:14px;border:1.5px solid #d8cfba;background:#fffdf8;color:#4a4034;font-family:inherit;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+.sb-skill-tab small{font-size:12px;font-weight:800;color:#6b5b4a}
+.sb-skill-tab.on{background:#2c6fc9;border-color:#255fb5;color:#fff}
+.sb-skill-tab.on small{color:#fff3d0}
+.sb-skill-page[hidden]{display:none!important}
+/* v183c：沉浸 toast 隐藏时立即不可见，避免淡出 0.18s 内与重新出现的坐骑/操作提示条叠影 */
+body.world-immersive .sb3d-viewport .sb3d-pop{transition:none}
+body.world-immersive .sb3d-viewport .sb3d-pop:not(.show){visibility:hidden}
