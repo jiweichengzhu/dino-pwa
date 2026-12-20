@@ -28268,27 +28268,94 @@
   /* ===== v179：小探险家黏土模型（从 sandbox 迁移到 G3D，沙盒与预览页/伙伴页打样共用同一套代码）
    * 9 部件比例与骨架分组完全沿用 v160：hat/head/eyes/scarf/vest/backpack/arms/legs/boots。
    * 黏土配色：奶油帽 + 卡其背心 + 橙围巾 + 棕背包；眼睛与 2 个白点高光用 roughness 0.25 的光泽材质。 */
+  /* ===== v182：冒险家装扮/形态外观解析（3D 与首页 SVG 共用；id 关键词容错，后端未定义时按槽位默认初始装） ===== */
+  G3D.advLook = function (gear, skill) {
+    function raw(slot) {
+      if (!gear || typeof gear !== "object") return { absent: true };
+      if (!Object.prototype.hasOwnProperty.call(gear, slot)) return { absent: true };
+      var v = gear[slot];
+      var id = typeof v === "string" ? v : (v && typeof v === "object" ? String(v.id || v.itemId || "") : "");
+      return { id: id };
+    }
+    function pick(slot, def) { var r = raw(slot); if (r.absent) return def; return r.id ? String(r.id).toLowerCase() : ""; }
+    function has(id, keys) { for (var i = 0; i < keys.length; i++) if (id.indexOf(keys[i]) >= 0) return true; return false; }
+    var hatId = pick("hat", "hat_cream"), scarfId = pick("scarf", "scarf_orange"), vestId = pick("vest", "vest_khaki"),
+        packId = pick("backpack", "pack_brown"), shoesId = pick("shoes", "shoes_run"), capeId = pick("cape", "");
+    var look = { hat: "cream", scarf: "orange", vest: "khaki", backpack: "brown", shoes: "run", cape: "", skill: String(skill == null ? "" : skill).toLowerCase() };
+    if (!hatId || hatId === "none") look.hat = "none";
+    else if (has(hatId, ["sun", "遮阳"])) look.hat = "sun";
+    else if (has(hatId, ["snow", "雪", "防风", "护耳", "ear", "fur", "winter"])) look.hat = "snow";
+    else if (has(hatId, ["lamp", "矿灯", "night", "灯"])) look.hat = "lamp";
+    if (!scarfId || scarfId === "none") look.scarf = "none";
+    else if (has(scarfId, ["sky", "blue", "天青", "蓝", "cyan"])) look.scarf = "sky";
+    else if (has(scarfId, ["green", "湖绿", "潮汐", "草绿"])) look.scarf = "green";
+    if (!vestId || vestId === "none") look.vest = "none";
+    else if (has(vestId, ["overall", "背带", "工装", "denim"])) look.vest = "overall";
+    if (!packId || packId === "none") look.backpack = "none";
+    else if (has(packId, ["gather", "采集", "collect"])) look.backpack = "gather";
+    else if (has(packId, ["lamp", "夜灯", "night"])) look.backpack = "lamp";
+    if (!shoesId || shoesId === "none") look.shoes = "none";
+    else if (has(shoesId, ["grip", "防滑", "boot", "靴", "winter", "溯溪"])) look.shoes = "grip";
+    if (!capeId || capeId === "none") look.cape = "";
+    else if (has(capeId, ["star", "星", "night"])) look.cape = "star";
+    else if (has(capeId, ["winter", "冬", "fur", "毛"])) look.cape = "winter";
+    else look.cape = "light";
+    if (look.skill !== "wind" && look.skill !== "fire") look.skill = "";
+    look.colors = {
+      hat: look.hat === "sun" ? 0xf3dfa8 : look.hat === "snow" ? 0xd9e7ee : look.hat === "lamp" ? 0xe9d2a6 : 0xf0dfc0,
+      hat2: look.hat === "sun" ? 0xe6c77c : look.hat === "snow" ? 0xc4d8e2 : 0xe4cfa9,
+      hatBand: look.hat === "sun" ? 0xd9784e : look.hat === "snow" ? 0x7fa6b8 : 0x8a6a45,
+      scarf: look.scarf === "sky" ? 0x6fc1de : look.scarf === "green" ? 0x6fbf9a : 0xe8782f,
+      scarf2: look.scarf === "sky" ? 0x4ea6c8 : look.scarf === "green" ? 0x4f9f7c : 0xc95f22,
+      shirt: 0xf6ecd8,
+      vest: look.vest === "overall" ? 0x6b8aa8 : 0xc9a46e,
+      vest2: look.vest === "overall" ? 0x52708e : 0xa9854f,
+      pants: look.vest === "overall" ? 0x5a7694 : 0x566a4b,
+      pack: look.backpack === "gather" ? 0x7a8f4e : look.backpack === "lamp" ? 0x6a5b48 : 0x8a5a34,
+      pack2: look.backpack === "gather" ? 0x5d7038 : look.backpack === "lamp" ? 0x4e4335 : 0x6d4527,
+      shoe: look.shoes === "grip" ? 0x4a5a63 : 0x6d4a32,
+      sole: look.shoes === "grip" ? 0x2f3a40 : 0xe8dcc0,
+      cape: look.cape === "star" ? 0x3f5580 : look.cape === "winter" ? 0xb46a4a : 0x7fb7a6,
+      cape2: look.cape === "star" ? 0xf0d27a : look.cape === "winter" ? 0xf3e4cf : 0xead9b4,
+      skill: look.skill === "fire" ? 0xf08a45 : 0x69bfe0,
+      skill2: look.skill === "fire" ? 0xffd18a : 0xd8f4ff
+    };
+    return look;
+  };
   G3D.clayExplorer = function (opts) {
     opts = opts || {};
     if (!T) return null;
+    var look = G3D.advLook(opts.gear, opts.skill);
+    var C = look.colors;
     var root = new T.Group();
     var rig = new T.Group(); root.add(rig);
-    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, HAT = 0xf0dfc0, HAT2 = 0xe4cfa9, BAND = 0x8a6a45,
-        SHIRT = 0xf6ecd8, VEST = 0xc9a46e, VEST2 = 0xa9854f, SCARF = 0xe8782f, SCARF2 = 0xc95f22,
-        SHORTS = 0x566a4b, BOOT = 0x5c3f2a, SOLE = 0x3d2a1c, PACK = 0x8a5a34, PACK2 = 0x6d4527,
+    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, SHIRT = C.shirt,
         EYE = 0x1c1a1a, WHITE = 0xffffff, BLUSH = 0xf0a58f;
     var HIP = 0.42;
     var mVC = clayMat || vcMat;
     var NB = function () { return (G3D.batchLinear ? G3D.batchLinear() : G3D.batch()); };
     function partMesh(batch) { return new T.Mesh(batch.geometry(), mVC); }
     function makeLeg(side) {
-      var g = new T.Group();
-      var b = NB();
-      b.add(G3D.prim.sph(1, 8, 6), SHORTS, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
+      var g = new T.Group(); var b = NB();
+      b.add(G3D.prim.sph(1, 8, 6), C.pants, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
+      if (look.vest === "overall") b.add(G3D.prim.cyl(0.072, 0.082, 0.13, 8), C.pants, [0, -0.15, 0]);
       b.add(G3D.prim.cyl(0.045, 0.052, 0.19, 8), SKIN, [0, -0.21, 0]);
-      b.add(G3D.prim.cyl(0.056, 0.058, 0.055, 8), WHITE, [0, -0.31, 0]);
-      b.add(G3D.prim.sph(1, 8, 6), BOOT, [0, -0.365, 0.025], null, [0.07, 0.058, 0.112]);
-      b.add(G3D.prim.box(0.125, 0.035, 0.2), SOLE, [0, -0.402, 0.035]);
+      if (look.shoes === "grip") {
+        /* 防滑靴：靴筒更高、深色厚底、奶油袜口与绑带 */
+        b.add(G3D.prim.cyl(0.060, 0.070, 0.10, 9), C.shoe, [0, -0.285, 0]);
+        b.add(G3D.prim.cyl(0.066, 0.068, 0.032, 9), C.cape2, [0, -0.245, 0]);
+        b.add(G3D.prim.cyl(0.063, 0.064, 0.022, 9), C.cape2, [0, -0.325, 0]);
+        b.add(G3D.prim.sph(1, 8, 6), C.shoe, [0, -0.365, 0.025], null, [0.078, 0.058, 0.118]);
+        b.add(G3D.prim.box(0.14, 0.04, 0.215), C.sole, [0, -0.405, 0.035]);
+        b.add(G3D.prim.sph(1, 8, 5), C.shoe, [0, -0.36, 0.125], null, [0.066, 0.045, 0.036]);
+      } else if (look.shoes === "none") {
+        b.add(G3D.prim.sph(1, 8, 6), SKIN, [0, -0.365, 0.03], null, [0.066, 0.05, 0.11]);
+      } else {
+        /* 跑鞋：轻便鞋面 + 奶油厚底 + 橙色小点缀 */
+        b.add(G3D.prim.sph(1, 8, 6), C.shoe, [0, -0.362, 0.025], null, [0.072, 0.055, 0.118]);
+        b.add(G3D.prim.box(0.132, 0.03, 0.205), C.sole, [0, -0.4, 0.035]);
+        b.add(G3D.prim.sph(1, 7, 5), 0xe8782f, [0, -0.345, 0.12], null, [0.045, 0.028, 0.03]);
+      }
       g.add(partMesh(b));
       g.position.set(side * 0.096, HIP, 0);
       rig.add(g);
@@ -28299,35 +28366,99 @@
     body.position.set(0, HIP, 0);
     rig.add(body);
     var bb = NB();
-    bb.add(G3D.prim.sph(1, 10, 7), SHORTS, [0, 0.05, 0], null, [0.185, 0.10, 0.13]);
+    bb.add(G3D.prim.sph(1, 10, 7), C.pants, [0, 0.05, 0], null, [0.185, 0.10, 0.13]);
     bb.add(G3D.prim.sph(1, 10, 7), SHIRT, [0, 0.25, 0], null, [0.205, 0.22, 0.14]);
-    bb.add(G3D.prim.box(0.33, 0.28, 0.055), VEST, [0, 0.265, -0.125]);
-    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [0.115, 0.27, 0.105]);
-    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [-0.115, 0.27, 0.105]);
-    bb.add(G3D.prim.box(0.36, 0.035, 0.075), VEST2, [0, 0.13, 0.06]);
-    bb.add(G3D.prim.box(0.07, 0.055, 0.03), 0xf0c965, [0, 0.13, 0.115]);
-    bb.add(G3D.prim.sph(1, 8, 6), PACK, [0, 0.28, -0.19], null, [0.135, 0.16, 0.075]);
-    bb.add(G3D.prim.sph(1, 8, 6), PACK2, [0, 0.37, -0.185], null, [0.11, 0.06, 0.06]);
-    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [0.105, 0.30, 0.108]);
-    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [-0.105, 0.30, 0.108]);
-    bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), SCARF, [0, 0.44, 0]);
-    bb.add(G3D.prim.sph(0.05, 7, 5), SCARF, [0.11, 0.43, -0.07]);
+    if (look.vest === "khaki") {
+      bb.add(G3D.prim.box(0.33, 0.28, 0.055), C.vest, [0, 0.265, -0.125]);
+      bb.add(G3D.prim.box(0.115, 0.27, 0.06), C.vest, [0.115, 0.27, 0.105]);
+      bb.add(G3D.prim.box(0.115, 0.27, 0.06), C.vest, [-0.115, 0.27, 0.105]);
+      bb.add(G3D.prim.box(0.125, 0.10, 0.035), C.vest2, [0.112, 0.235, 0.14]);
+      bb.add(G3D.prim.box(0.125, 0.10, 0.035), C.vest2, [-0.112, 0.235, 0.14]);
+      bb.add(G3D.prim.box(0.36, 0.035, 0.075), C.vest2, [0, 0.13, 0.06]);
+      bb.add(G3D.prim.box(0.07, 0.055, 0.03), 0xf0c965, [0, 0.13, 0.115]);
+    } else if (look.vest === "overall") {
+      /* 工装背带裤：背带 + 胸兜 + 背片 + 侧扣 */
+      bb.add(G3D.prim.box(0.32, 0.26, 0.05), C.vest, [0, 0.27, -0.125]);
+      bb.add(G3D.prim.box(0.22, 0.17, 0.045), C.vest, [0, 0.285, 0.128]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [0.092, 0.35, 0.13]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [-0.092, 0.35, 0.13]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [0.092, 0.35, -0.13]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [-0.092, 0.35, -0.13]);
+      bb.add(G3D.prim.box(0.135, 0.085, 0.03), C.vest2, [0, 0.265, 0.155]);
+      bb.add(G3D.prim.sph(0.022, 6, 4), 0xf0c965, [0.092, 0.39, 0.145]);
+      bb.add(G3D.prim.sph(0.022, 6, 4), 0xf0c965, [-0.092, 0.39, 0.145]);
+    }
+    if (look.backpack === "brown") {
+      bb.add(G3D.prim.sph(1, 8, 6), C.pack, [0, 0.28, -0.19], null, [0.135, 0.16, 0.075]);
+      bb.add(G3D.prim.sph(1, 8, 6), C.pack2, [0, 0.37, -0.185], null, [0.11, 0.06, 0.06]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), C.pack2, [0.105, 0.30, 0.108]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), C.pack2, [-0.105, 0.30, 0.108]);
+    } else if (look.backpack === "gather" || look.backpack === "lamp") {
+      /* 采集背包：更大包体 + 顶部卷垫 + 侧挂小袋/水壶（夜灯款加暖灯珠） */
+      bb.add(G3D.prim.sph(1, 9, 7), C.pack, [0, 0.28, -0.205], null, [0.156, 0.18, 0.088]);
+      bb.add(G3D.prim.sph(1, 8, 6), C.pack2, [0, 0.375, -0.20], null, [0.13, 0.065, 0.07]);
+      bb.add(G3D.prim.cyl(0.04, 0.04, 0.27, 8), 0xc9a46e, [0, 0.455, -0.20], [0, 0, Math.PI / 2]);
+      bb.add(G3D.prim.sph(1, 7, 5), C.pack2, [0.16, 0.21, -0.19], null, [0.055, 0.075, 0.05]);
+      bb.add(G3D.prim.sph(1, 7, 5), C.pack2, [-0.16, 0.21, -0.19], null, [0.055, 0.075, 0.05]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), 0x5d7038, [0.11, 0.30, 0.108]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), 0x5d7038, [-0.11, 0.30, 0.108]);
+      bb.add(G3D.prim.box(0.12, 0.11, 0.045), C.vest2, [0, 0.245, -0.285]);
+      if (look.backpack === "lamp") bb.add(G3D.prim.sph(0.035, 7, 5), 0xffe08a, [0, 0.33, -0.29]);
+      else bb.add(G3D.prim.sph(0.04, 7, 5), 0xe8782f, [0.04, 0.22, -0.28]);
+    }
+    if (look.scarf !== "none") {
+      bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), C.scarf, [0, 0.44, 0]);
+      bb.add(G3D.prim.sph(0.05, 7, 5), C.scarf, [0.11, 0.43, -0.07]);
+    }
     body.add(partMesh(bb));
+    /* 围巾垂片（随奔跑摆动） */
     var scarfTail1 = new T.Group(); scarfTail1.position.set(0.12, 0.43, -0.09);
-    var sb1 = NB();
-    sb1.add(G3D.prim.box(0.075, 0.25, 0.035), SCARF, [0, -0.125, -0.02]);
-    sb1.add(G3D.prim.box(0.06, 0.06, 0.03), SCARF2, [0, -0.25, -0.02]);
-    scarfTail1.add(partMesh(sb1)); body.add(scarfTail1);
     var scarfTail2 = new T.Group(); scarfTail2.position.set(0.04, 0.43, -0.10); scarfTail2.rotation.z = -0.25;
-    var sb2 = NB();
-    sb2.add(G3D.prim.box(0.065, 0.20, 0.03), SCARF2, [0, -0.10, -0.03]);
-    scarfTail2.add(partMesh(sb2)); body.add(scarfTail2);
+    if (look.scarf !== "none") {
+      var sb1 = NB();
+      sb1.add(G3D.prim.box(0.075, 0.25, 0.035), C.scarf, [0, -0.125, -0.02]);
+      sb1.add(G3D.prim.box(0.06, 0.06, 0.03), C.scarf2, [0, -0.25, -0.02]);
+      scarfTail1.add(partMesh(sb1));
+      var sb2 = NB();
+      sb2.add(G3D.prim.box(0.065, 0.20, 0.03), C.scarf2, [0, -0.10, -0.03]);
+      scarfTail2.add(partMesh(sb2));
+    }
+    body.add(scarfTail1); body.add(scarfTail2);
+    /* 披风（可选槽位；独立 1 个 mesh 挂在背后，轻微摆动） */
+    var cape = null;
+    if (look.cape) {
+      cape = new T.Group(); cape.position.set(0, 0.38, -0.17);
+      var cb = NB();
+      cb.add(G3D.prim.sph(1, 10, 7), C.cape, [0, -0.12, -0.03], null, [0.19, 0.21, 0.035]);
+      cb.add(G3D.prim.sph(1, 10, 7), C.cape, [0, -0.27, -0.055], null, [0.215, 0.15, 0.032]);
+      cb.add(G3D.prim.box(0.34, 0.035, 0.04), C.cape2, [0, -0.385, -0.07]);
+      if (look.cape === "winter") {
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0, 0.045, -0.015], null, [0.20, 0.055, 0.045]);
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0.0, -0.39, -0.07], null, [0.19, 0.045, 0.035]);
+      } else if (look.cape === "star") {
+        cb.add(G3D.prim.sph(0.032, 6, 4), C.cape2, [0.09, -0.12, -0.074]);
+        cb.add(G3D.prim.sph(0.026, 6, 4), C.cape2, [-0.10, -0.23, -0.088]);
+        cb.add(G3D.prim.sph(0.03, 6, 4), C.cape2, [0.04, -0.31, -0.102]);
+      } else {
+        cb.add(G3D.prim.sph(0.028, 6, 4), C.cape2, [0.075, -0.16, -0.058]);
+      }
+      cb.add(G3D.prim.sph(0.05, 7, 5), C.cape2, [0, 0.01, -0.01]);
+      cape.add(partMesh(cb)); body.add(cape);
+    }
     function makeArm(side) {
       var g = new T.Group();
       var b = NB();
       b.add(G3D.prim.sph(1, 8, 6), SHIRT, [0, -0.03, 0], null, [0.075, 0.09, 0.08]);
       b.add(G3D.prim.cyl(0.042, 0.05, 0.2, 8), SKIN, [0, -0.19, 0]);
       b.add(G3D.prim.sph(0.055, 8, 6), SKIN2, [0, -0.31, 0.01]);
+      if (look.skill === "wind") {
+        /* 风羽护腕/小羽片（形态外观叠加在手臂上） */
+        b.add(G3D.prim.cyl(0.053, 0.058, 0.055, 8), C.skill, [0, -0.255, 0]);
+        b.add(G3D.prim.sph(1, 7, 5), C.skill2, [-side * 0.055, -0.245, -0.01], null, [0.022, 0.07, 0.035]);
+      } else if (look.skill === "fire") {
+        b.add(G3D.prim.cyl(0.053, 0.058, 0.055, 8), C.skill, [0, -0.255, 0]);
+        b.add(G3D.prim.sph(0.024, 6, 4), C.skill2, [0, -0.255, 0.055]);
+      }
       g.add(partMesh(b));
       g.position.set(side * 0.22, 0.37, 0);
       body.add(g);
@@ -28345,11 +28476,46 @@
     hb.add(G3D.prim.box(0.05, 0.012, 0.02), 0x9a5648, [0, -0.07, 0.172]);
     hb.add(G3D.prim.sph(0.19, 12, 8), HAIR, [0, 0.05, -0.035], null, [0.98, 0.88, 0.95]);
     hb.add(G3D.prim.sph(1, 14, 8), HAIR, [0, 0.118, 0.038], null, [0.172, 0.04, 0.108]);
-    hb.add(G3D.prim.cyl(0.285, 0.285, 0.032, 16), HAT2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
-    hb.add(G3D.prim.cyl(0.172, 0.19, 0.05, 14), BAND, [0, 0.188, 0]);
-    hb.add(G3D.prim.cyl(0.155, 0.185, 0.15, 14), HAT, [0, 0.275, 0]);
-    hb.add(G3D.prim.sph(1, 10, 6), HAT, [0, 0.352, 0], null, [0.15, 0.035, 0.15]);
-    hb.add(G3D.prim.sph(0.035, 6, 4), 0xf0c965, [0.135, 0.26, 0.105]);
+    if (look.hat === "cream") {
+      hb.add(G3D.prim.cyl(0.285, 0.285, 0.032, 16), C.hat2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
+      hb.add(G3D.prim.cyl(0.172, 0.19, 0.05, 14), C.hatBand, [0, 0.188, 0]);
+      hb.add(G3D.prim.cyl(0.155, 0.185, 0.15, 14), C.hat, [0, 0.275, 0]);
+      hb.add(G3D.prim.sph(1, 10, 6), C.hat, [0, 0.352, 0], null, [0.15, 0.035, 0.15]);
+      hb.add(G3D.prim.sph(0.035, 6, 4), 0xf0c965, [0.135, 0.26, 0.105]);
+    } else if (look.hat === "sun") {
+      /* 遮阳帽：宽平帽檐 + 浅圆帽顶 + 珊瑚帽带 */
+      hb.add(G3D.prim.cyl(0.305, 0.315, 0.026, 16), C.hat, [0, 0.15, 0.015], [0.06, 0, 0], [1, 1, 1.1]);
+      hb.add(G3D.prim.cyl(0.18, 0.205, 0.045, 14), C.hatBand, [0, 0.18, 0]);
+      hb.add(G3D.prim.cyl(0.16, 0.185, 0.115, 14), C.hat, [0, 0.25, 0]);
+      hb.add(G3D.prim.sph(1, 10, 6), C.hat, [0, 0.31, 0], null, [0.15, 0.035, 0.15]);
+      hb.add(G3D.prim.sph(0.04, 6, 4), C.hatBand, [0.165, 0.195, 0.05]);
+    } else if (look.hat === "snow") {
+      /* 防风雪帽：圆顶护耳毛帽 + 护耳片 + 毛球 */
+      hb.add(G3D.prim.sph(1, 12, 9), C.hat, [0, 0.19, -0.005], null, [0.205, 0.155, 0.195]);
+      hb.add(G3D.prim.cyl(0.205, 0.21, 0.055, 14), C.hatBand, [0, 0.125, 0], [0.08, 0, 0]);
+      hb.add(G3D.prim.sph(1, 8, 6), C.hat, [0.185, 0.055, -0.01], null, [0.055, 0.115, 0.085]);
+      hb.add(G3D.prim.sph(1, 8, 6), C.hat, [-0.185, 0.055, -0.01], null, [0.055, 0.115, 0.085]);
+      hb.add(G3D.prim.sph(0.058, 8, 6), 0xf7efe2, [0, 0.345, -0.01]);
+      hb.add(G3D.prim.sph(0.04, 6, 4), 0x7fa6b8, [0, 0.19, 0.165]);
+    } else if (look.hat === "lamp") {
+      /* 矿灯帽（v183 装备/暖灯形态兼容）：圆帽 + 帽前小灯 */
+      hb.add(G3D.prim.cyl(0.285, 0.285, 0.03, 16), C.hat2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
+      hb.add(G3D.prim.cyl(0.158, 0.185, 0.14, 14), C.hat, [0, 0.27, 0]);
+      hb.add(G3D.prim.cyl(0.166, 0.186, 0.042, 14), C.hatBand, [0, 0.202, 0]);
+      hb.add(G3D.prim.sph(0.036, 7, 5), 0xfff0b0, [0, 0.255, 0.172]);
+    }
+    if (look.skill === "fire") {
+      /* 暖灯形态：帽灯/额灯 + 暖橙光带（叠加在帽子或头发上） */
+      if (look.hat === "none" || look.hat === "lamp") {
+        hb.add(G3D.prim.cyl(0.19, 0.195, 0.045, 14), C.skill, [0, 0.12, 0.005], [0.04, 0, 0]);
+        hb.add(G3D.prim.sph(0.042, 7, 5), 0xfff0b0, [0, 0.13, 0.18]);
+      } else if (look.hat === "snow") {
+        hb.add(G3D.prim.sph(0.04, 7, 5), 0xfff0b0, [0, 0.2, 0.172]);
+      } else {
+        hb.add(G3D.prim.sph(0.04, 7, 5), 0xfff0b0, [0, 0.2, 0.175]);
+        hb.add(G3D.prim.cyl(0.172, 0.19, 0.028, 14), C.skill, [0, 0.165, 0.02], [0.05, 0, 0]);
+      }
+    }
     head.add(partMesh(hb));
     /* 大眼 + 每只眼 2 个白点高光（独立 roughness 0.25 光泽材质，仅 +1 draw call） */
     var eyeParts = [];
@@ -28359,7 +28525,31 @@
       eyeParts.push({ g: G3D.prim.sph(0.0055, 5, 4), c: WHITE, p: [es * 0.07 - 0.001, 0.036, 0.188] });
     }
     head.add(new T.Mesh(merge(eyeParts, { linear: true }), clayGlossVC));
-    root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2 }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true };
+    /* 技能形态外观（独立 1 个 mesh 叠加在背部/肩部，不与装扮槽冲突） */
+    var skillMesh = null;
+    if (look.skill === "wind" || look.skill === "fire") {
+      var kb = NB();
+      if (look.skill === "wind") {
+        /* 风羽：天青羽披（3 层羽片在肩背展开）+ 背后风环 */
+        for (var wi = -2; wi <= 2; wi++) {
+          var aw = Math.abs(wi);
+          kb.add(G3D.prim.sph(1, 8, 5), (wi % 2 === 0 ? C.skill : C.skill2), [wi * 0.075, 0.35 - aw * 0.02, -0.145 - aw * 0.012], [-0.35 - aw * 0.08, 0, -wi * 0.32], [0.052, 0.16 - aw * 0.02, 0.030]);
+        }
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [0, 0.395, -0.12], null, [0.20, 0.065, 0.075]);
+        kb.add(G3D.prim.torus(0.245, 0.018, 5, 18), C.skill2, [0, 0.30, -0.19], [0.18, 0, 0]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill2, [0.235, 0.37, -0.09], [0, 0, -0.65], [0.088, 0.034, 0.06]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill2, [-0.235, 0.37, -0.09], [0, 0, 0.65], [0.088, 0.034, 0.06]);
+      } else {
+        /* 暖灯：暖橙小披肩 + 肩头火苗羽 + 暖金领扣 */
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0, 0.35, -0.115], null, [0.225, 0.115, 0.105]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill2, [0, 0.295, -0.165], null, [0.18, 0.075, 0.06]);
+        kb.add(G3D.prim.sph(1, 7, 5), C.skill2, [0.17, 0.40, -0.07], [0, 0, -0.5], [0.045, 0.10, 0.04]);
+        kb.add(G3D.prim.sph(1, 7, 5), C.skill2, [-0.17, 0.40, -0.07], [0, 0, 0.5], [0.045, 0.10, 0.04]);
+        kb.add(G3D.prim.sph(0.038, 7, 5), 0xfff0b0, [0, 0.455, 0.105]);
+      }
+      skillMesh = partMesh(kb); body.add(skillMesh);
+    }
+    root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2, cape: cape, skillMesh: skillMesh, look: look }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true, look: look };
     markNoCull(root);
     return root;
   };
@@ -31502,6 +31692,7 @@
       progressCard() +
       ecoLifeCard() +
       marketParentCard() +
+      adventurerParentCard() +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">' + ic("chart", "📊") + ' 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
@@ -31953,6 +32144,38 @@
   }
 
   /* v177：家长面板 · 真实经济统计（🐚 贝壳币；不排名、不夸大财商、不催消费） */
+  /* v182：冒险家装扮 / 技能形态 / 探索机关 真实统计（不排名、不评价、不比较孩子） */
+  function adventurerParentCard() {
+    var sum = null;
+    try { if (window.Sandbox && typeof window.Sandbox._advParentSummary === "function") sum = window.Sandbox._advParentSummary(); } catch (e0) {}
+    if (!sum || !sum.gear || !sum.skills) {
+      try { if (window.Sandbox && typeof window.Sandbox._advSnapshot === "function") { var sn = window.Sandbox._advSnapshot(); if (sn && sn.parent) sum = sn.parent; } } catch (e1) {}
+    }
+    if (!sum || !sum.gear || !sum.skills) return "";
+    var g = sum.gear, sk = sum.skills, gd = sum.gadgets || { solved: 0, total: 0, list: [] };
+    var gearIcons = (g.list || []).map(function (it) { return (it.icon || "🎁") + esc(it.name || it.id || ""); }).join("、");
+    var skillRows = (sk.list || []).map(function (x) {
+      return '<span class="pv182-chip' + (x.unlocked ? " on" : "") + '" data-adv-skill="' + esc(x.id || "") + '">' + (x.icon || "✨") + " " + esc(x.name || "") + (x.unlocked ? " · 用过 " + (Number(x.used) || 0) + " 次" : " · 未解锁") + (x.active ? " · 当前" : "") + '</span>';
+    }).join("");
+    var gadgetRows = (gd.list || []).map(function (x) {
+      return '<span class="pv182-chip' + (x.solved ? " on" : "") + '" data-adv-gadget="' + esc(x.id || "") + '">' + (x.solved ? "✅" : (x.icon || "🌀")) + " " + esc(x.name || "") + (x.solved ? " · 已解开" : " · 待探索") + '</span>';
+    }).join("");
+    return '<div class="card" id="parentAdventurerCard">' +
+      '<div class="section-title" style="margin-top:0">' + ic("sparkle", "✨") + ' 冒险家装扮与技能形态（真实统计）</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">只记录孩子真实穿过的装扮、用过的形态和解开的机关；不排名、不比较孩子，也不评价“玩得好不好”。装扮没有耐久、不损坏；形态没有能量条，也没有倒计时压力。</div>' +
+      '<div class="parent-v182-box" id="parentAdventurerV182">' +
+        '<div class="parent-v178-grid">' +
+          '<div class="parent-v178-cell" data-parent-adv="gear"><span>🧵 冒险家装扮</span><b>已收集 ' + (Number(g.owned) || 0) + "/" + (Number(g.total) || 0) + ' · 已穿 ' + (Number(g.equippedCount) || 0) + '/6</b></div>' +
+          '<div class="parent-v178-cell" data-parent-adv="skills"><span>✨ 技能形态</span><b>已解锁 ' + (Number(sk.unlockedCount) || 0) + "/" + (Number(sk.total) || 0) + ' · 当前 ' + esc(sk.activeName || sk.active || "风羽") + '</b></div>' +
+          '<div class="parent-v178-cell" data-parent-adv="gadgets"><span>🌀 探索机关</span><b>已解开 ' + (Number(gd.solved) || 0) + "/" + (Number(gd.total) || 0) + '</b></div>' +
+        '</div>' +
+        (skillRows ? '<div class="pv182-row"><span class="pv182-label">形态使用</span><div class="pv182-chips">' + skillRows + '</div></div>' : "") +
+        (gadgetRows ? '<div class="pv182-row"><span class="pv182-label">机关进度</span><div class="pv182-chips">' + gadgetRows + '</div></div>' : "") +
+        (gearIcons ? '<div class="sub" style="text-align:left;font-size:12px;margin-top:4px">已拥有装扮：' + esc(gearIcons) + (g.attrsText && g.attrsText !== "纯外观" ? " · 当前小帮助：" + esc(g.attrsText) : "") + '</div>' : "") +
+      '</div>' +
+    '</div>';
+  }
+
   function marketParentCard() {
     var st = S.state || {};
     var sum = null;
@@ -33141,7 +33364,7 @@
   /* ---------- 野外资源点 ---------- */
   var NODE_DEFS = [
     { id: "tree", name: "树", icon: "🌳", yields: { wood: 2 }, bonusTool: "axe", bonusAdd: { wood: 1 }, cooldown: 30000, desc: "2 木头（有石斧 +1）" },
-    { id: "rock", name: "石头", icon: "🪨", yields: { stone: 2 }, cooldown: 40000, desc: "2 石头" },
+    { id: "rock", available: false, name: "石头", icon: "🪨", yields: { stone: 2 }, cooldown: 40000, desc: "2 石头" },
     { id: "berry", name: "莓果丛", icon: "🫐", yields: { berry: 2, fiber: 1 }, bonusTool: "hat", bonusAdd: { berry: 1 }, cooldown: 35000, desc: "2 莓果 + 1 纤维（有草帽多 +1 莓果）" },
     { id: "fossil", name: "化石", icon: "🦴", oneTime: true, cooldown: 0, desc: "挖出一段古生物小故事（首次发现由前端 +2 ⭐）" },
     { id: "ore", name: "矿脉", icon: "⛏️", yields: { ore: ORE_YIELD }, requiresTool: "pickaxe", cooldown: ORE_COOLDOWN_MS, desc: "用石镐挖矿：2 矿石（冷却 60 秒；没有石镐挖不动）" }
@@ -34072,6 +34295,638 @@
     return all;
   }
 
+  /* =====================================================================
+   * v182：冒险家装扮装备系统 + 技能形态系统（风羽/暖灯 + 4 个探索机关）
+   * 纯数据与纯逻辑；不改星币/恐龙 XP/生态数值，不伤害恐龙。
+   * ===================================================================== */
+  var ADVENTURER_V = 1;
+  var ADVENTURER_SLOTS = ["hat", "scarf", "vest", "backpack", "shoes", "cape"];
+  var ADVENTURER_SLOT_NAMES = { hat: "帽子", scarf: "围巾", vest: "背心", backpack: "背包", shoes: "鞋子", cape: "披风" };
+  var ADVENTURER_INITIAL = ["cream_hat", "orange_scarf", "khaki_vest", "brown_backpack", "run_shoes"];
+  var ADVENTURER_INITIAL_BY_SLOT = { hat: "cream_hat", scarf: "orange_scarf", vest: "khaki_vest", backpack: "brown_backpack", shoes: "run_shoes", cape: null };
+  var ADVENTURER_GEAR = [];
+  var ADVENTURER_GEAR_BY_ID = {};
+  function defGear(id, slot, name, icon, desc, attrs, unlock, cost, initial, unlockHint) {
+    var it = {
+      id: id, slot: slot, name: name, icon: icon, desc: desc,
+      attrs: attrs || {}, unlock: unlock, cost: cost || {}, initial: !!initial,
+      unlockHint: unlockHint || ""
+    };
+    ADVENTURER_GEAR.push(it);
+    ADVENTURER_GEAR_BY_ID[id] = it;
+    return it;
+  }
+  defGear("cream_hat", "hat", "奶油探险帽", "🧢", "软软的奶油色探险帽，帽檐挡住太阳，陪冒险家走遍小岛。",
+    {}, "initial", {}, true, "初始套装，开局就有。");
+  defGear("sun_hat", "hat", "遮阳帽", "👒", "宽宽的遮阳帽，夏天出门更清爽，也能挡一点风雨。",
+    { weatherSlowReduce: 0.05, sunShade: 1 }, "craft_or_buy", { craft: { fiber: 3 }, buyCoins: 20 }, false,
+    "工坊用 3 捆纤维制作，或在集市花 20 🐚 购买。");
+  defGear("snow_hat", "hat", "防风雪帽", "❄️", "带护耳的防风雪帽，在雪山上走得更稳、更暖和。",
+    { weatherSlowReduce: 0.15, coldResist: 1 }, "explore_or_buy", { explore: "snow_peak", buyCoins: 35 }, false,
+    "首次发现云顶雪峰地标后获得，或在集市花 35 🐚 购买。");
+  defGear("orange_scarf", "scarf", "橙围巾", "🧣", "暖橙色的小围巾，风一吹就飘起来，是冒险家的标志。",
+    {}, "initial", {}, true, "初始套装，开局就有。");
+  defGear("sky_scarf", "scarf", "天青围巾", "🪶", "像天空一样清爽的天青色围巾，观察生态时更容易注意到小线索。",
+    { gatherHint: 1, exploreHint: 1 }, "observe_or_buy", { observe: 1, buyCoins: 15 }, false,
+    "完成第一次生态观察后获得，或在集市花 15 🐚 购买。");
+  defGear("khaki_vest", "vest", "卡其背心", "🦺", "卡其色多口袋背心，装得下小石子、树叶和好奇心。",
+    {}, "initial", {}, true, "初始套装，开局就有。");
+  defGear("overalls", "vest", "工装背带裤", "👖", "耐穿的工装背带裤，做手工和搭建时更顺手。",
+    { craftHint: 1 }, "orders_or_buy", { orders: 3, buyCoins: 30 }, false,
+    "完成 3 张镇民订单后获得，或在集市花 30 🐚 购买。");
+  defGear("brown_backpack", "backpack", "棕背包", "🎒", "棕色小背包，装着水壶、地图和一点点勇气。",
+    {}, "initial", {}, true, "初始套装，开局就有。");
+  defGear("gather_backpack", "backpack", "采集背包", "🧺", "多隔层的采集背包，找果子、石头和纤维时更方便。",
+    { gatherHint: 1 }, "craft_or_buy", { craft: { fiber: 2, plank: 1 }, buyCoins: 35 }, false,
+    "工坊用 2 捆纤维 + 1 块木板制作，或在集市花 35 🐚 购买。");
+  defGear("run_shoes", "shoes", "跑鞋", "👟", "轻便的跑鞋，跑起来像小风一样快。",
+    {}, "initial", {}, true, "初始套装，开局就有。");
+  defGear("grip_boots", "shoes", "防滑靴", "🥾", "鞋底有防滑纹的靴子，雨雪天走路不容易打滑。",
+    { weatherSlowReduce: 0.10, gripHint: 1 }, "craft_or_buy", { craft: { fiber: 4, plank: 1 }, buyCoins: 30 }, false,
+    "工坊用 4 捆纤维 + 1 块木板制作，或在集市花 30 🐚 购买。");
+  defGear("light_cape", "cape", "轻便披风", "🧥", "轻软的探险披风，滑翔时能兜住一点风，夜里还有柔柔的微光。",
+    { weatherSlowReduce: 0.05, glideBonus: 0.10, nightLight: 4 }, "explore_or_buy", { explore: "any_landmark", buyCoins: 25 }, false,
+    "第一次发现任意地标后获得，或在集市花 25 🐚 购买。");
+
+  var GEAR_ALIASES = {};
+  ADVENTURER_GEAR.forEach(function (it) { GEAR_ALIASES[it.id] = it.id; GEAR_ALIASES[it.name] = it.id; });
+  function resolveGearId(raw) {
+    if (typeof raw !== "string") return "";
+    var s = raw.trim();
+    if (!s) return "";
+    if (ADVENTURER_GEAR_BY_ID[s]) return s;
+    var low = s.toLowerCase();
+    if (ADVENTURER_GEAR_BY_ID[low]) return low;
+    if (GEAR_ALIASES[s]) return GEAR_ALIASES[s];
+    if (GEAR_ALIASES[low]) return GEAR_ALIASES[low];
+    return "";
+  }
+  function advCopy(o) {
+    if (Array.isArray(o)) return o.map(advCopy);
+    if (o && typeof o === "object") {
+      var out = {};
+      Object.keys(o).forEach(function (k) { out[k] = advCopy(o[k]); });
+      return out;
+    }
+    return o;
+  }
+  function copyGearDef(it) {
+    if (!it) return null;
+    return {
+      id: it.id, slot: it.slot, name: it.name, icon: it.icon, desc: it.desc,
+      attrs: advCopy(it.attrs), unlock: it.unlock, cost: advCopy(it.cost),
+      initial: !!it.initial, unlockHint: it.unlockHint || ""
+    };
+  }
+  function ensureAdventurer(state) {
+    if (!state || typeof state !== "object") return null;
+    var adv = state.adventurer;
+    if (!adv || typeof adv !== "object" || Array.isArray(adv)) { adv = {}; state.adventurer = adv; }
+    adv.v = ADVENTURER_V;
+    if (!adv.owned || typeof adv.owned !== "object" || Array.isArray(adv.owned)) adv.owned = {};
+    var cleanOwned = {};
+    Object.keys(adv.owned).forEach(function (k) {
+      var id = resolveGearId(k) || k;
+      if (ADVENTURER_GEAR_BY_ID[id] && adv.owned[k]) cleanOwned[id] = true;
+    });
+    adv.owned = cleanOwned;
+    ADVENTURER_INITIAL.forEach(function (id) { adv.owned[id] = true; });
+    var hadEquipped = !!(adv.equipped && typeof adv.equipped === "object" && !Array.isArray(adv.equipped));
+    var eq = hadEquipped ? adv.equipped : {};
+    var cleanEq = {};
+    ADVENTURER_SLOTS.forEach(function (slot) {
+      var cur;
+      if (hadEquipped && Object.prototype.hasOwnProperty.call(eq, slot)) cur = eq[slot];
+      else cur = ADVENTURER_INITIAL_BY_SLOT[slot] || null;
+      if (cur === null || cur === undefined || cur === "") { cleanEq[slot] = null; return; }
+      var id = resolveGearId(cur) || cur;
+      var it = ADVENTURER_GEAR_BY_ID[id];
+      if (it && it.slot === slot && adv.owned[id]) cleanEq[slot] = id;
+      else {
+        var initId = ADVENTURER_INITIAL_BY_SLOT[slot] || null;
+        cleanEq[slot] = (initId && adv.owned[initId]) ? initId : null;
+      }
+    });
+    adv.equipped = cleanEq;
+    return adv;
+  }
+  function gearAttrs(state) {
+    var adv = ensureAdventurer(state);
+    if (!adv) return null;
+    var acc = {
+      weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0,
+      craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0
+    };
+    ADVENTURER_SLOTS.forEach(function (slot) {
+      var id = adv.equipped[slot];
+      var it = id ? ADVENTURER_GEAR_BY_ID[id] : null;
+      if (!it) return;
+      var at = it.attrs || {};
+      Object.keys(at).forEach(function (k) {
+        if (!fin(at[k])) return;
+        if (acc[k] === undefined) acc[k] = 0;
+        acc[k] += at[k];
+      });
+    });
+    acc.weatherSlowReduce = Math.round(Math.min(0.20, Math.max(0, acc.weatherSlowReduce)) * 100) / 100;
+    acc.glideBonus = Math.round(Math.min(0.10, Math.max(0, acc.glideBonus)) * 100) / 100;
+    acc.nightLight = Math.round(Math.min(8, Math.max(0, acc.nightLight)));
+    acc.gatherHint = acc.gatherHint > 0;
+    acc.exploreHint = acc.exploreHint > 0;
+    acc.craftHint = acc.craftHint > 0;
+    acc.sunShade = acc.sunShade > 0;
+    acc.coldResist = acc.coldResist > 0;
+    acc.gripHint = acc.gripHint > 0;
+    return acc;
+  }
+  function gearSnapshot(state) {
+    if (!state || typeof state !== "object") return null;
+    var adv = ensureAdventurer(state);
+    var ownedIds = [];
+    var items = ADVENTURER_GEAR.map(function (def) {
+      var owned = !!adv.owned[def.id];
+      if (owned) ownedIds.push(def.id);
+      var out = copyGearDef(def);
+      out.owned = owned;
+      out.equipped = adv.equipped[def.slot] === def.id;
+      return out;
+    });
+    var missingIds = ADVENTURER_GEAR.filter(function (def) { return !adv.owned[def.id]; }).map(function (def) { return def.id; });
+    return {
+      ok: true, v: adv.v, slots: ADVENTURER_SLOTS.slice(), slotNames: advCopy(ADVENTURER_SLOT_NAMES),
+      items: items, owned: advCopy(adv.owned), equipped: advCopy(adv.equipped),
+      attrs: gearAttrs(state), initial: ADVENTURER_INITIAL.slice(),
+      collection: {
+        ownedCount: ownedIds.length, total: ADVENTURER_GEAR.length,
+        percent: Math.round(ownedIds.length / ADVENTURER_GEAR.length * 100),
+        ownedIds: ownedIds, missingIds: missingIds
+      }
+    };
+  }
+  function grantGear(state, id, reason) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state", id: id };
+    var adv = ensureAdventurer(state);
+    var gid = resolveGearId(id);
+    if (!gid) return { ok: false, reason: "bad_item", id: id, owned: advCopy(adv.owned) };
+    var def = ADVENTURER_GEAR_BY_ID[gid];
+    if (adv.owned[gid]) {
+      return { ok: true, gained: false, alreadyOwned: true, id: gid, item: copyGearDef(def), owned: advCopy(adv.owned), equipped: advCopy(adv.equipped) };
+    }
+    adv.owned[gid] = true;
+    return {
+      ok: true, gained: true, alreadyOwned: false, id: gid, item: copyGearDef(def),
+      owned: advCopy(adv.owned), equipped: advCopy(adv.equipped),
+      reason: typeof reason === "string" ? reason : ""
+    };
+  }
+  function equipGear(state, slot, itemId) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var adv = ensureAdventurer(state);
+    if (ADVENTURER_SLOTS.indexOf(slot) === -1) return { ok: false, reason: "bad_slot", slot: slot, allowed: ADVENTURER_SLOTS.slice() };
+    var gid = resolveGearId(itemId);
+    if (!gid) return { ok: false, reason: "bad_item", slot: slot, itemId: itemId };
+    var def = ADVENTURER_GEAR_BY_ID[gid];
+    if (def.slot !== slot) return { ok: false, reason: "wrong_slot", slot: slot, itemId: gid, itemSlot: def.slot };
+    if (!adv.owned[gid]) return { ok: false, reason: "not_owned", slot: slot, itemId: gid };
+    adv.equipped[slot] = gid;
+    return { ok: true, slot: slot, itemId: gid, equipped: advCopy(adv.equipped), attrs: gearAttrs(state), item: copyGearDef(def) };
+  }
+  function unequipGear(state, slot) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var adv = ensureAdventurer(state);
+    if (ADVENTURER_SLOTS.indexOf(slot) === -1) return { ok: false, reason: "bad_slot", slot: slot, allowed: ADVENTURER_SLOTS.slice() };
+    var prev = adv.equipped[slot] || null;
+    adv.equipped[slot] = null;
+    return { ok: true, slot: slot, previous: prev, itemId: null, equipped: advCopy(adv.equipped), attrs: gearAttrs(state) };
+  }
+  function craftGear(state, id) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var adv = ensureAdventurer(state);
+    var gid = resolveGearId(id);
+    if (!gid) return { ok: false, reason: "bad_item", id: id };
+    var def = ADVENTURER_GEAR_BY_ID[gid];
+    if (adv.owned[gid]) return { ok: false, reason: "already_owned", id: gid, item: copyGearDef(def) };
+    var craft = def.cost && def.cost.craft;
+    if (!craft || typeof craft !== "object" || !Object.keys(craft).length) {
+      return { ok: false, reason: "not_craftable", id: gid, item: copyGearDef(def) };
+    }
+    if (!state.inv || typeof state.inv !== "object") state.inv = {};
+    var missing = {};
+    Object.keys(craft).forEach(function (k) {
+      var have = fin(state.inv[k]) ? Math.max(0, Math.floor(state.inv[k])) : 0;
+      if (have < craft[k]) missing[k] = craft[k] - have;
+    });
+    if (Object.keys(missing).length) {
+      return { ok: false, reason: "missing", id: gid, missing: missing, cost: advCopy(craft), inv: advCopy(state.inv) };
+    }
+    Object.keys(craft).forEach(function (k) { state.inv[k] = Math.max(0, Math.floor(state.inv[k])) - craft[k]; });
+    adv.owned[gid] = true;
+    return {
+      ok: true, gained: true, id: gid, item: copyGearDef(def),
+      owned: advCopy(adv.owned), equipped: advCopy(adv.equipped),
+      cost: advCopy(craft), inv: advCopy(state.inv)
+    };
+  }
+  function gearEcoDay(state) {
+    if (state && state.eco && fin(state.eco.timeMs) && state.eco.timeMs >= 0) return Math.floor(state.eco.timeMs / GAME_DAY_MS);
+    return 0;
+  }
+  function spendGearCoins(state, id, name, price, now) {
+    if (!state.market || typeof state.market !== "object") {
+      return { ok: false, reason: "need_market", cost: price, total: price, balance: 0 };
+    }
+    var coins = fin(state.market.coins) ? Math.max(0, Math.floor(state.market.coins)) : 0;
+    if (coins < price) {
+      return { ok: false, reason: "not_enough_coins", cost: price, total: price, shortage: price - coins, balance: coins };
+    }
+    var before = coins;
+    state.market.coins = before - price;
+    var at = fin(now) ? Math.floor(now) : Date.now();
+    var day = gearEcoDay(state);
+    if (!Array.isArray(state.market.ledger)) state.market.ledger = [];
+    if (!fin(state.market.seq) || state.market.seq < 0) state.market.seq = 0;
+    var usedIds = {};
+    state.market.ledger.forEach(function (e) { if (e && typeof e.id === "string") usedIds[e.id] = 1; });
+    var seq = Math.floor(state.market.seq);
+    do { seq++; } while (usedIds["led_" + seq]);
+    state.market.seq = seq;
+    var entry = {
+      id: "led_" + seq, day: day, type: "buy", title: "购买冒险家装扮：" + name,
+      items: {}, delta: -price, balance: state.market.coins, at: at
+    };
+    entry.items[id] = 1;
+    state.market.ledger.push(entry);
+    if (state.market.ledger.length > 100) state.market.ledger.splice(0, state.market.ledger.length - 100);
+    var t = state.market.totals;
+    if (t && typeof t === "object") {
+      t.spend = (fin(t.spend) ? t.spend : 0) + price;
+      t.buySpend = (fin(t.buySpend) ? t.buySpend : 0) + price;
+      if (t.counts && typeof t.counts === "object") t.counts.buy = (fin(t.counts.buy) ? t.counts.buy : 0) + 1;
+      if (!t.items || typeof t.items !== "object") t.items = {};
+      if (!t.items[id]) t.items[id] = { bought: 0, sold: 0, ordered: 0, buySpend: 0, sellIncome: 0, orderIncome: 0 };
+      t.items[id].bought = (fin(t.items[id].bought) ? t.items[id].bought : 0) + 1;
+      t.items[id].buySpend = (fin(t.items[id].buySpend) ? t.items[id].buySpend : 0) + price;
+    }
+    return { ok: true, entry: entry, balance: state.market.coins, cost: price };
+  }
+  function buyGear(state, id, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var adv = ensureAdventurer(state);
+    var gid = resolveGearId(id);
+    if (!gid) return { ok: false, reason: "bad_item", id: id };
+    var def = ADVENTURER_GEAR_BY_ID[gid];
+    if (adv.owned[gid]) return { ok: false, reason: "already_owned", id: gid, item: copyGearDef(def) };
+    var price = def.cost && fin(def.cost.buyCoins) ? Math.floor(def.cost.buyCoins) : 0;
+    if (price <= 0) return { ok: false, reason: "not_for_sale", id: gid, item: copyGearDef(def) };
+    var paid = spendGearCoins(state, gid, def.name, price, now);
+    if (!paid.ok) {
+      paid.id = gid; paid.item = copyGearDef(def);
+      return paid;
+    }
+    adv.owned[gid] = true;
+    return {
+      ok: true, gained: true, id: gid, item: copyGearDef(def),
+      owned: advCopy(adv.owned), equipped: advCopy(adv.equipped),
+      cost: price, balance: paid.balance, entry: paid.entry, inv: advCopy(state.inv)
+    };
+  }
+
+  /* ---------- 技能形态（v182：风羽/暖灯可用；潮汐/岩心/自然聆听数据预留） ---------- */
+  var SKILLS_V = 1;
+  var SKILL_SWITCH_CD_MS = 1000;
+  var GADGET_USE_CD_MS = 1000;
+  var SKILL_IDS = ["wind", "fire", "tide", "rock", "nature"];
+  var SKILL_DEFS = [
+    { id: "wind", available: true, name: "风羽", icon: "🪽", color: "#7fd6f0",
+      look: "天青羽披 + 风环", desc: "风羽让冒险家在风中滑翔、借风跃过高台和断桥，也能吹散落叶找到隐藏的小东西。",
+      unlockHint: "初始形态：风会托着你滑翔，借风跃过高台和断桥。" },
+    { id: "fire", available: true, name: "暖灯", icon: "🏮", color: "#ffb45e",
+      look: "暖橙披风 + 帽灯 + 暖光晕", desc: "暖灯在身边亮起柔和的暖光，能照亮夜雾、融开标记的薄冰、点亮小火盆。",
+      unlockHint: "首次发现云顶雪山或黑曜火山的地标后自动解锁。" },
+    { id: "tide", available: false, name: "潮汐", icon: "💧", color: "#5fb7e8",
+      look: "湖绿围巾 + 泡泡光环", desc: "潮汐让冒险家在标记的潜水点下潜，寻找水下宝箱，也能打开水闸让水车转起来。",
+      unlockHint: "下一版本开放：在星光湖与群岛遇见潮汐。" },
+    { id: "rock", name: "岩心", icon: "🪨", color: "#a8927a",
+      look: "灰褐护肩 + 岩石手套", desc: "岩心让冒险家敲碎带裂纹的挡路石、踩稳石开关，挖矿时也更省力。",
+      unlockHint: "下一版本开放：在高地与化石谷读懂岩石。" },
+    { id: "nature", available: false, name: "自然聆听", icon: "🌿", color: "#7fc06a",
+      look: "草绿披风 + 小灵光随从", desc: "自然聆听让冒险家安静下来，发现附近的幼崽和隐藏植物线索，轻轻安抚受惊的草食群。",
+      unlockHint: "下一版本开放：完成更多生态观察后聆听自然。" }
+  ];
+  var SKILL_BY_ID = {};
+  SKILL_DEFS.forEach(function (d) { SKILL_BY_ID[d.id] = d; });
+  var SKILL_ALIASES = { wind: "wind", "风羽": "wind", fire: "fire", "暖灯": "fire", tide: "tide", "潮汐": "tide", rock: "rock", "岩心": "rock", nature: "nature", "自然聆听": "nature" };
+  function resolveSkillId(raw) {
+    if (typeof raw !== "string") return "";
+    var s = raw.trim();
+    if (!s) return "";
+    if (SKILL_BY_ID[s]) return s;
+    var low = s.toLowerCase();
+    if (SKILL_BY_ID[low]) return low;
+    if (SKILL_ALIASES[s]) return SKILL_ALIASES[s];
+    if (SKILL_ALIASES[low]) return SKILL_ALIASES[low];
+    return "";
+  }
+  function copySkillDef(d) {
+    if (!d) return null;
+    return { id: d.id, available: d.available === true, name: d.name, icon: d.icon, color: d.color, look: d.look, desc: d.desc, unlockHint: d.unlockHint };
+  }
+  function ensureSkills(state) {
+    if (!state || typeof state !== "object") return null;
+    var s = state.skills;
+    if (!s || typeof s !== "object" || Array.isArray(s)) { s = {}; state.skills = s; }
+    s.v = SKILLS_V;
+    if (!s.unlocked || typeof s.unlocked !== "object" || Array.isArray(s.unlocked)) s.unlocked = {};
+    SKILL_IDS.forEach(function (id) {
+      if (id === "wind") s.unlocked[id] = true;
+      else s.unlocked[id] = s.unlocked[id] === true;
+    });
+    var lm = (state.seen && state.seen.landmarks && typeof state.seen.landmarks === "object") ? state.seen.landmarks : null;
+    if (lm && (lm.snow_peak || lm.obsidian_volcano)) s.unlocked.fire = true;
+    if (typeof s.active !== "string" || SKILL_IDS.indexOf(s.active) === -1 || !s.unlocked[s.active]) s.active = "wind";
+    var hadUsed = (s.used && typeof s.used === "object" && !Array.isArray(s.used)) ? s.used : {};
+    var cleanUsed = {};
+    SKILL_IDS.forEach(function (id) { cleanUsed[id] = Math.max(0, int(hadUsed[id], 0, 0)); });
+    s.used = cleanUsed;
+    if (!s.gadgets || typeof s.gadgets !== "object" || Array.isArray(s.gadgets)) s.gadgets = {};
+    var cleanG = {};
+    Object.keys(s.gadgets).forEach(function (k) {
+      if (!GADGET_BY_ID[k]) return;
+      var g = s.gadgets[k];
+      var solved = g === true || (g && typeof g === "object" && g.solved === true);
+      if (!solved) return;
+      cleanG[k] = {
+        solved: true,
+        solvedAt: (g && typeof g === "object" && fin(g.solvedAt)) ? Math.floor(g.solvedAt) : 0,
+        day: (g && typeof g === "object" && fin(g.day)) ? Math.floor(g.day) : 0
+      };
+    });
+    s.gadgets = cleanG;
+    if (!fin(s.lastSwitchAt)) s.lastSwitchAt = -1;
+    else s.lastSwitchAt = s.lastSwitchAt < 0 ? -1 : Math.floor(s.lastSwitchAt);
+    if (!fin(s.lastUseAt)) s.lastUseAt = -1;
+    else s.lastUseAt = s.lastUseAt < 0 ? -1 : Math.floor(s.lastUseAt);
+    return s;
+  }
+  function setSkill(state, skillId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var s = ensureSkills(state);
+    var id = resolveSkillId(skillId);
+    if (!id) return { ok: false, reason: "bad_skill", skill: skillId, allowed: SKILL_IDS.slice() };
+    var def = SKILL_BY_ID[id];
+    if (!s.unlocked[id]) {
+      return { ok: false, reason: "locked", skill: id, active: s.active, unlocked: advCopy(s.unlocked), unlockHint: def.unlockHint };
+    }
+    if (s.active === id) {
+      return { ok: true, skill: id, active: id, alreadyActive: true, changed: false, used: advCopy(s.used), lastSwitchAt: s.lastSwitchAt };
+    }
+    var t = fin(now) ? Math.floor(now) : Date.now();
+    var last = s.lastSwitchAt;
+    var delta = last >= 0 ? t - last : SKILL_SWITCH_CD_MS;
+    if (last >= 0 && delta >= 0 && delta < SKILL_SWITCH_CD_MS) {
+      return {
+        ok: false, reason: "cooldown", skill: id, active: s.active,
+        remainingMs: SKILL_SWITCH_CD_MS - delta, cooldownMs: SKILL_SWITCH_CD_MS, lastSwitchAt: last
+      };
+    }
+    var prev = s.active;
+    s.active = id;
+    s.lastSwitchAt = t;
+    s.used[id] = (s.used[id] || 0) + 1;
+    return {
+      ok: true, skill: id, active: id, previous: prev, changed: true, alreadyActive: false,
+      used: advCopy(s.used), lastSwitchAt: t, cooldownMs: SKILL_SWITCH_CD_MS, skillDef: copySkillDef(def)
+    };
+  }
+  function skillSnapshot(state, now) {
+    if (!state || typeof state !== "object") return null;
+    var s = ensureSkills(state);
+    var t = fin(now) ? Math.floor(now) : null;
+    var switchReadyAt = s.lastSwitchAt >= 0 ? s.lastSwitchAt + SKILL_SWITCH_CD_MS : 0;
+    var useReadyAt = s.lastUseAt >= 0 ? s.lastUseAt + GADGET_USE_CD_MS : 0;
+    var switchRemaining = (t !== null && s.lastSwitchAt >= 0) ? Math.max(0, switchReadyAt - t) : 0;
+    var useRemaining = (t !== null && s.lastUseAt >= 0) ? Math.max(0, useReadyAt - t) : 0;
+    var unlockHints = {}, skills = [];
+    SKILL_DEFS.forEach(function (def) {
+      var unlocked = !!s.unlocked[def.id];
+      unlockHints[def.id] = def.unlockHint;
+      var item = copySkillDef(def);
+      item.unlocked = unlocked;
+      item.active = s.active === def.id;
+      item.used = s.used[def.id] || 0;
+      item.availableInV182 = def.id === "wind" || def.id === "fire";
+      skills.push(item);
+    });
+    return {
+      ok: true, v: s.v, active: s.active, unlocked: advCopy(s.unlocked), used: advCopy(s.used),
+      lastSwitchAt: s.lastSwitchAt, lastUseAt: s.lastUseAt,
+      cooldownMs: SKILL_SWITCH_CD_MS, useCooldownMs: GADGET_USE_CD_MS,
+      cooldownRemainingMs: switchRemaining,
+      cooldown: {
+        switchMs: SKILL_SWITCH_CD_MS, useMs: GADGET_USE_CD_MS,
+        lastSwitchAt: s.lastSwitchAt, lastUseAt: s.lastUseAt,
+        switchReadyAt: switchReadyAt, useReadyAt: useReadyAt,
+        switchRemainingMs: switchRemaining, useRemainingMs: useRemaining
+      },
+      unlockHints: unlockHints, skills: skills, gadgets: advCopy(s.gadgets)
+    };
+  }
+
+  /* ---------- v182 世界机关（风/火 4 个；坐标均为 land，避开地标/建筑/水/资源点） ---------- */
+  var GADGET_USE_RADIUS = 4;
+  var GADGETS = [
+    { id: "wind_gale", name: "高地风场", icon: "🌪️", x: 35, z: -17, region: "highland", needSkill: "wind", radius: GADGET_USE_RADIUS,
+      desc: "高地石阵旁有一处旋转的风场，风羽可以借着风跃上高台。", hint: "高地的远古石阵附近，风一直在打转。",
+      reward: { xp: 8, items: { fiber: 2 } } },
+    { id: "wind_bridge", name: "群岛断桥", icon: "🌉", x: 89, z: 77, region: "star_archipelago", needSkill: "wind", radius: GADGET_USE_RADIUS,
+      desc: "椰林岛边有一段被海风断开的木桥，风羽滑翔就能越过去。", hint: "星落群岛椰林岛靠近海边的地方。",
+      reward: { xp: 10, items: { wood: 2, plank: 1 } } },
+    { id: "fire_ice", name: "雪峰薄冰桥", icon: "🧊", x: -108, z: -84, region: "snow_peak", needSkill: "fire", radius: GADGET_USE_RADIUS,
+      desc: "雪峰山腰的小溪上结了一层薄冰，暖灯照一照就会融开，露出后面的小路。", hint: "云顶雪峰地标附近的山坡上。",
+      reward: { xp: 10, items: { berry: 2, fiber: 2 } } },
+    { id: "fire_brazier", name: "火山火盆", icon: "🔥", x: 98, z: -90, region: "obsidian_volcano", needSkill: "fire", radius: GADGET_USE_RADIUS,
+      desc: "黑曜火山旁有个熄灭的小火盆，暖灯能把它点亮，打开后面的石门。", hint: "黑曜火山地标附近。",
+      reward: { xp: 12, items: { ore: 1, stone: 2 } } }
+  ];
+  var GADGET_BY_ID = {};
+  GADGETS.forEach(function (g) { GADGET_BY_ID[g.id] = g; });
+  var GADGET_IDS = GADGETS.map(function (g) { return g.id; });
+  function copyGadgetDef(g) {
+    if (!g) return null;
+    return {
+      id: g.id, name: g.name, icon: g.icon, x: g.x, z: g.z, region: g.region,
+      regionName: (REGIONS[g.region] && REGIONS[g.region].name) || g.region,
+      needSkill: g.needSkill, needSkillName: (SKILL_BY_ID[g.needSkill] && SKILL_BY_ID[g.needSkill].name) || g.needSkill,
+      radius: g.radius || GADGET_USE_RADIUS, desc: g.desc, hint: g.hint, reward: advCopy(g.reward || { xp: 0, items: {} })
+    };
+  }
+  function gadgetList() { return GADGETS.map(copyGadgetDef); }
+  function solveGadgetIds(state) {
+    var s = ensureSkills(state);
+    return Object.keys(s.gadgets).filter(function (k) { return s.gadgets[k] && s.gadgets[k].solved; });
+  }
+  function gadgetSnapshot(state, now) {
+    if (!state || typeof state !== "object") return null;
+    var s = ensureSkills(state);
+    var t = fin(now) ? Math.floor(now) : null;
+    var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
+    var solvedIds = [];
+    var items = GADGETS.map(function (g) {
+      var rec = s.gadgets[g.id];
+      var solved = !!(rec && rec.solved);
+      if (solved) solvedIds.push(g.id);
+      var dist = Math.sqrt((px - g.x) * (px - g.x) + (pz - g.z) * (pz - g.z));
+      var reach = g.radius || GADGET_USE_RADIUS;
+      var unlocked = !!s.unlocked[g.needSkill];
+      var activeMatch = s.active === g.needSkill;
+      var inRange = dist <= reach + 1e-9;
+      var onCd = false, cdRem = 0;
+      if (t !== null && s.lastUseAt >= 0) {
+        cdRem = Math.max(0, s.lastUseAt + GADGET_USE_CD_MS - t);
+        onCd = cdRem > 0;
+      }
+      var block = "";
+      if (solved) block = "已经解开";
+      else if (!unlocked) block = SKILL_BY_ID[g.needSkill].unlockHint;
+      else if (!activeMatch) block = "需要切换到「" + SKILL_BY_ID[g.needSkill].name + "」形态";
+      else if (!inRange) block = "再靠近一点（" + Math.round(dist * 10) / 10 + " 格，需 ≤" + reach + " 格）";
+      else if (onCd) block = "稍等一下，机关还在回应";
+      var out = copyGadgetDef(g);
+      out.solved = solved;
+      out.solvedAt = solved ? (rec.solvedAt || 0) : 0;
+      out.day = solved ? (rec.day || 0) : 0;
+      out.distance = Math.round(dist * 10) / 10;
+      out.inRange = inRange;
+      out.skillUnlocked = unlocked;
+      out.activeSkillMatch = activeMatch;
+      out.onCooldown = onCd;
+      out.cooldownRemainingMs = cdRem;
+      out.canUse = !solved && unlocked && activeMatch && inRange && !onCd;
+      out.block = block;
+      return out;
+    });
+    return {
+      ok: true, activeSkill: s.active, activeSkillName: SKILL_BY_ID[s.active].name,
+      items: items, solvedIds: solvedIds, solvedCount: solvedIds.length,
+      total: GADGETS.length, allSolved: solvedIds.length === GADGETS.length,
+      radius: GADGET_USE_RADIUS, cooldownMs: GADGET_USE_CD_MS
+    };
+  }
+  function useGadget(state, gadgetId, now) {
+    if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
+    var s = ensureSkills(state);
+    var gid = typeof gadgetId === "string" ? gadgetId.trim() : gadgetId;
+    var g = GADGET_BY_ID[gid];
+    if (!g) return { ok: false, reason: "not_found", gadgetId: gadgetId, gadget: null };
+    var t = fin(now) ? Math.floor(now) : Date.now();
+    var rec = s.gadgets[g.id];
+    if (rec && rec.solved) {
+      return {
+        ok: true, done: true, status: "done", reason: "done", solved: true,
+        alreadyDone: true, alreadySolved: true, first: false,
+        gadgetId: g.id, gadget: copyGadgetDef(g), needSkill: g.needSkill, active: s.active,
+        xp: 0, items: {}, reward: { xp: 0, items: {} }, message: "这个机关已经解开了。"
+      };
+    }
+    var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
+    var reach = g.radius || GADGET_USE_RADIUS;
+    var dist = Math.sqrt((px - g.x) * (px - g.x) + (pz - g.z) * (pz - g.z));
+    if (dist > reach + 1e-9) {
+      return {
+        ok: false, reason: "too_far", gadgetId: g.id, needSkill: g.needSkill, active: s.active,
+        distance: Math.round(dist * 10) / 10, maxDistance: reach, gadget: copyGadgetDef(g)
+      };
+    }
+    var needDef = SKILL_BY_ID[g.needSkill];
+    if (!s.unlocked[g.needSkill]) {
+      return {
+        ok: false, reason: "skill_locked", gadgetId: g.id, needSkill: g.needSkill, active: s.active,
+        unlockHint: needDef.unlockHint, gadget: copyGadgetDef(g)
+      };
+    }
+    if (s.active !== g.needSkill) {
+      return {
+        ok: false, reason: "wrong_skill", gadgetId: g.id, needSkill: g.needSkill, active: s.active,
+        needSkillName: needDef.name, message: "需要切换到「" + needDef.name + "」形态。", gadget: copyGadgetDef(g)
+      };
+    }
+    var last = s.lastUseAt;
+    var delta = last >= 0 ? t - last : GADGET_USE_CD_MS;
+    if (last >= 0 && delta >= 0 && delta < GADGET_USE_CD_MS) {
+      return {
+        ok: false, reason: "cooldown", gadgetId: g.id, needSkill: g.needSkill, active: s.active,
+        remainingMs: GADGET_USE_CD_MS - delta, cooldownMs: GADGET_USE_CD_MS, gadget: copyGadgetDef(g)
+      };
+    }
+    var day = gearEcoDay(state);
+    s.gadgets[g.id] = { solved: true, solvedAt: t, day: day };
+    s.lastUseAt = t;
+    var reward = g.reward || {};
+    var xp = fin(reward.xp) ? Math.max(0, Math.floor(reward.xp)) : 0;
+    var itemsOut = {};
+    if (!state.inv || typeof state.inv !== "object") state.inv = {};
+    if (reward.items && typeof reward.items === "object") {
+      Object.keys(reward.items).forEach(function (k) {
+        if (INV_KEYS.indexOf(k) === -1) return;
+        var n = Math.max(0, Math.floor(num(reward.items[k], 0)));
+        if (n <= 0) return;
+        state.inv[k] = Math.max(0, int(state.inv[k], 0, 0)) + n;
+        itemsOut[k] = n;
+      });
+    }
+    return {
+      ok: true, done: true, status: "done", solved: true, first: true,
+      alreadyDone: false, alreadySolved: false,
+      gadgetId: g.id, gadget: copyGadgetDef(g), needSkill: g.needSkill, needSkillName: needDef.name,
+      active: s.active, xp: xp, items: itemsOut, reward: { xp: xp, items: advCopy(itemsOut) },
+      day: day, solvedAt: t, solvedCount: solveGadgetIds(state).length, total: GADGETS.length
+    };
+  }
+
+  function adventurerParentSummary(state) {
+    if (!state || typeof state !== "object") return null;
+    var adv = ensureAdventurer(state);
+    var sk = ensureSkills(state);
+    var gs = gearSnapshot(state);
+    var gd = gadgetSnapshot(state);
+    var usedTotal = 0, unlockedCount = 0, unlockedIds = [];
+    SKILL_IDS.forEach(function (k) {
+      usedTotal += (sk.used[k] || 0);
+      if (sk.unlocked[k]) { unlockedCount++; unlockedIds.push(k); }
+    });
+    return {
+      ok: true,
+      gear: {
+        ownedCount: gs.collection.ownedCount, total: gs.collection.total, percent: gs.collection.percent,
+        ownedIds: gs.collection.ownedIds.slice(), missingIds: gs.collection.missingIds.slice(),
+        equipped: advCopy(adv.equipped)
+      },
+      ownedCount: gs.collection.ownedCount, gearTotal: gs.collection.total, gearPercent: gs.collection.percent,
+      ownedIds: gs.collection.ownedIds.slice(), equipped: advCopy(adv.equipped), owned: advCopy(adv.owned),
+      skills: {
+        active: sk.active, unlocked: advCopy(sk.unlocked), unlockedCount: unlockedCount, unlockedIds: unlockedIds,
+        used: advCopy(sk.used), usedTotal: usedTotal
+      },
+      skillsUnlocked: advCopy(sk.unlocked), skillsUnlockedCount: unlockedCount,
+      skillUsed: advCopy(sk.used), skillUsedTotal: usedTotal,
+      gadgets: { solved: gd.solvedCount, total: gd.total, solvedIds: gd.solvedIds.slice() },
+      gadgetsSolved: gd.solvedCount, gadgetsTotal: gd.total, gadgetSolvedIds: gd.solvedIds.slice(),
+      noRanking: true
+    };
+  }
+  function adventurerSnapshot(state) {
+    if (!state || typeof state !== "object") return null;
+    var gs = gearSnapshot(state);
+    var ss = skillSnapshot(state);
+    var gd = gadgetSnapshot(state);
+    return {
+      ok: true, v: gs.v,
+      gear: gs, items: gs.items, owned: advCopy(gs.owned), equipped: advCopy(gs.equipped),
+      attrs: advCopy(gs.attrs), slots: gs.slots.slice(), slotNames: advCopy(gs.slotNames),
+      skills: ss, gadgets: gd
+    };
+  }
+
   function normalizeState(state) {
     if (!state || typeof state !== "object") return state;
     var prevWorldV = fin(state.worldV) ? state.worldV : 0;
@@ -34145,8 +35000,15 @@
     state.seen.lookoutHints = hintClean;
     if (state.seen.tracked && typeof state.seen.tracked === "object") {
       var tk = normalizeTrackedKind(state.seen.tracked.kind), ti = state.seen.tracked.id;
-      var td = tk === "landmark" ? LANDMARKS[ti] : (tk === "chest" ? CHESTS[ti] : (tk === "lookout" ? LOOKOUTS[ti] : null));
-      state.seen.tracked = td ? { kind: tk, id: ti } : null;
+      if (tk === "gadget") {
+        var gdef = (typeof GADGET_BY_ID === "object" && GADGET_BY_ID) ? GADGET_BY_ID[ti] : null;
+        var gsk = gdef ? ensureSkills(state) : null;
+        var gok = !!(gdef && gsk && !(gsk.gadgets[ti] && gsk.gadgets[ti].solved) && gsk.unlocked[gdef.needSkill]);
+        state.seen.tracked = gok ? { kind: "gadget", id: ti } : null;
+      } else {
+        var td = tk === "landmark" ? LANDMARKS[ti] : (tk === "chest" ? CHESTS[ti] : (tk === "lookout" ? LOOKOUTS[ti] : null));
+        state.seen.tracked = td ? { kind: tk, id: ti } : null;
+      }
     } else {
       state.seen.tracked = null;
     }
@@ -34380,6 +35242,8 @@
         skippedAt: skipped && fin(oe.skippedAt) ? oe.skippedAt : 0
       };
     });
+    ensureAdventurer(state);
+    ensureSkills(state);
     ensureEco(state);
     return state;
   }
@@ -34422,6 +35286,8 @@
     if (old.mount && typeof old.mount === "object") st.mount = { speciesId: old.mount.speciesId, mode: old.mount.mode, active: !!old.mount.active };
     if (old.eco && typeof old.eco === "object") st.eco = old.eco;
     if (old.market && typeof old.market === "object" && !Array.isArray(old.market)) st.market = old.market;
+    if (old.adventurer && typeof old.adventurer === "object" && !Array.isArray(old.adventurer)) st.adventurer = old.adventurer;
+    if (old.skills && typeof old.skills === "object" && !Array.isArray(old.skills)) st.skills = old.skills;
     if (old.nodes && typeof old.nodes === "object" && !Array.isArray(old.nodes)) st.nodes = Object.assign({}, old.nodes);
     if (oldWorldOk && Array.isArray(old.wilds)) st.wilds = old.wilds;
     if (Array.isArray(old.tamed)) st.tamed = old.tamed;
@@ -35453,6 +36319,8 @@
         found.push(lm);
       }
     });
+    /* v182：发现云顶雪山/黑曜火山地标后立即自动解锁暖灯形态（老档在 normalize/ensureSkills 时同样补解锁） */
+    if (found.length) ensureSkills(state);
     return found;
   }
 
@@ -35735,6 +36603,15 @@
     if (kind === "landmark") { t.biome = def.biome || ""; t.r = def.r || 5; }
     else if (kind === "chest") { t.hint = def.hint || ""; t.reward = def.reward || null; }
     else if (kind === "lookout") { t.r = def.r || 3; }
+    else if (kind === "gadget") {
+      t.region = def.region || "";
+      t.regionName = (REGIONS[def.region] && REGIONS[def.region].name) || def.region || "";
+      t.needSkill = def.needSkill || "";
+      t.needSkillName = (SKILL_BY_ID[def.needSkill] && SKILL_BY_ID[def.needSkill].name) || def.needSkill || "";
+      t.radius = def.radius || GADGET_USE_RADIUS;
+      t.hint = def.hint || "";
+      t.desc = def.desc || "";
+    }
     return t;
   }
   function useLookout(state, lookoutId, now) {
@@ -35811,7 +36688,24 @@
     if (kind === "landmark" || kind === "landmarks" || kind === "poi") return "landmark";
     if (kind === "chest" || kind === "chests") return "chest";
     if (kind === "lookout" || kind === "lookouts") return "lookout";
+    if (kind === "gadget" || kind === "gadgets") return "gadget";
     return "";
+  }
+  function gadgetTrackDef(state, def) {
+    var sk = ensureSkills(state);
+    var rec = sk.gadgets[def.id];
+    if (rec && rec.solved) {
+      return { ok: false, reason: "solved", kind: "gadget", id: def.id, needSkill: def.needSkill, gadget: copyGadgetDef(def) };
+    }
+    if (!sk.unlocked[def.needSkill]) {
+      var needDef = SKILL_BY_ID[def.needSkill] || null;
+      return {
+        ok: false, reason: "skill_locked", kind: "gadget", id: def.id,
+        needSkill: def.needSkill, needSkillName: needDef ? needDef.name : def.needSkill,
+        unlockHint: needDef ? needDef.unlockHint : "", gadget: copyGadgetDef(def)
+      };
+    }
+    return null;
   }
   function setTrackedTarget(state, target) {
     if (!state || typeof state !== "object") return { ok: false, reason: "bad_state" };
@@ -35826,6 +36720,7 @@
       if (LANDMARKS[id]) kind = "landmark";
       else if (CHESTS[id]) kind = "chest";
       else if (LOOKOUTS[id]) kind = "lookout";
+      else if (GADGET_BY_ID[id]) kind = "gadget";
     } else if (typeof target === "object") {
       id = (typeof target.id === "string") ? target.id : "";
       kind = normalizeTrackedKind(target.kind || target.type);
@@ -35833,11 +36728,18 @@
         if (LANDMARKS[id]) kind = "landmark";
         else if (CHESTS[id]) kind = "chest";
         else if (LOOKOUTS[id]) kind = "lookout";
+        else if (GADGET_BY_ID[id]) kind = "gadget";
       }
     }
     if (!id || !kind) return { ok: false, reason: "not_found", target: target };
-    var def = kind === "landmark" ? LANDMARKS[id] : (kind === "chest" ? CHESTS[id] : (kind === "lookout" ? LOOKOUTS[id] : null));
+    var def = kind === "landmark" ? LANDMARKS[id] : (kind === "chest" ? CHESTS[id] : (kind === "lookout" ? LOOKOUTS[id] : (kind === "gadget" ? GADGET_BY_ID[id] : null)));
     if (!def) return { ok: false, reason: "not_found", kind: kind, id: id };
+    if (kind === "gadget") {
+      var gBlock = gadgetTrackDef(state, def);
+      if (gBlock) return gBlock;
+      s.tracked = { kind: "gadget", id: id };
+      return { ok: true, kind: "gadget", id: id, tracked: { kind: "gadget", id: id }, target: targetInfo("gadget", def, state) };
+    }
     var hints = s.lookoutHints || [];
     var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
     var visible = false;
@@ -35853,14 +36755,16 @@
     var s = state.seen;
     if (!s || !s.tracked || typeof s.tracked !== "object") return null;
     var tr = s.tracked, kind = normalizeTrackedKind(tr.kind), id = tr.id;
-    var def = kind === "landmark" ? LANDMARKS[id] : (kind === "chest" ? CHESTS[id] : (kind === "lookout" ? LOOKOUTS[id] : null));
+    var def = kind === "landmark" ? LANDMARKS[id] : (kind === "chest" ? CHESTS[id] : (kind === "lookout" ? LOOKOUTS[id] : (kind === "gadget" ? GADGET_BY_ID[id] : null)));
     if (!def) { s.tracked = null; return null; }
+    if (kind === "gadget" && gadgetTrackDef(state, def)) { s.tracked = null; return null; }
     var info = targetInfo(kind, def, state);
     var px = fin(state.px) ? state.px : 0, pz = fin(state.pz) ? state.pz : 0;
     info.dist = round1(Math.hypot(px - def.x, pz - def.z));
     if (kind === "landmark") info.seen = !!(s.landmarks && s.landmarks[id]);
     else if (kind === "chest") info.opened = !!(s.chests && s.chests[id] && s.chests[id].opened);
-    else info.used = !!(s.lookouts && s.lookouts[id] && s.lookouts[id].used);
+    else if (kind === "lookout") info.used = !!(s.lookouts && s.lookouts[id] && s.lookouts[id].used);
+    else if (kind === "gadget") info.solved = false;
     return info;
   }
   function explorationSummary(state) {
@@ -38906,7 +39810,18 @@
     observationTasks: observationTasks, recordObservation: recordObservation, skipObservation: skipObservation, observationSummary: observationSummary,
     nearbyHerds: nearbyHerds,
     setMount: setMount, getMount: getMount, cycleMountMode: cycleMountMode,
-    playerStats: playerStats, eatBerry: eatBerry, nearWorkbench: nearWorkbench
+    playerStats: playerStats, eatBerry: eatBerry, nearWorkbench: nearWorkbench,
+    /* v182：冒险家装扮 + 技能形态 + 探索机关 */
+    ADVENTURER_V: ADVENTURER_V, ADVENTURER_SLOTS: ADVENTURER_SLOTS, ADVENTURER_SLOT_NAMES: ADVENTURER_SLOT_NAMES,
+    ADVENTURER_INITIAL: ADVENTURER_INITIAL, ADVENTURER_GEAR: ADVENTURER_GEAR, ADVENTURER_GEAR_BY_ID: ADVENTURER_GEAR_BY_ID,
+    ensureAdventurer: ensureAdventurer, grantGear: grantGear, equipGear: equipGear, unequipGear: unequipGear,
+    craftGear: craftGear, buyGear: buyGear, gearSnapshot: gearSnapshot, gearAttrs: gearAttrs,
+    resolveGearId: resolveGearId,
+    SKILLS_V: SKILLS_V, SKILL_IDS: SKILL_IDS, SKILL_DEFS: SKILL_DEFS, SKILL_SWITCH_CD_MS: SKILL_SWITCH_CD_MS,
+    ensureSkills: ensureSkills, setSkill: setSkill, skillSnapshot: skillSnapshot, resolveSkillId: resolveSkillId,
+    GADGETS: GADGETS, GADGET_IDS: GADGET_IDS, GADGET_BY_ID: GADGET_BY_ID, GADGET_USE_CD_MS: GADGET_USE_CD_MS,
+    gadgetList: gadgetList, gadgetSnapshot: gadgetSnapshot, useGadget: useGadget,
+    adventurerSnapshot: adventurerSnapshot, adventurerParentSummary: adventurerParentSummary
   };
   if (typeof window !== "undefined") window.SandboxCore = API;
   if (typeof module !== "undefined" && module.exports) module.exports = API;
@@ -41776,6 +42691,23 @@
   E("eco_owner_what", "what", { kind: "eco", id: "eco_owner_what" }, ["恐龙有朋友吗", "群居还是独居", "herd_or_solo", "凶龙独居", "eco_owner_what"],
     "草食龙大多成群生活，一起找食物、互相提醒危险；凶龙则各自守着领地，只在繁殖或领地相遇时靠近。不同的生活方式都能帮助它们活下去。");
 
+  /* ---------- v182 冒险家技能形态（5 条；what 问法覆盖 what/why 回退） ---------- */
+  E("skill_wind_what", "what", { kind: "system", id: "skill_wind" },
+    ["skill:wind", "skill_wind", "wind", "风羽", "风羽形态", "风羽是什么"],
+    "风羽是冒险家的风之形态：披上轻轻的天青羽色，能在空中滑翔、借风跃过高台和断桥，也能吹散落叶找到隐藏的小东西。它只是探索和解谜的好帮手，不会伤害恐龙。");
+  E("skill_fire_what", "what", { kind: "system", id: "skill_fire" },
+    ["skill:fire", "skill_fire", "fire", "暖灯", "暖灯形态", "暖灯是什么"],
+    "暖灯是冒险家的温暖光之形态：身边会亮起柔和的暖光，能照亮夜雾，也能慢慢融开标记的薄冰、点亮小火盆。它不会烧伤或驱赶恐龙，只用来帮忙解开探索机关。");
+  E("skill_tide_what", "what", { kind: "system", id: "skill_tide" },
+    ["skill:tide", "skill_tide", "tide", "潮汐", "潮汐形态", "潮汐是什么"],
+    "潮汐是冒险家的水之形态：在标记的潜水点能轻松下潜，去发现水下的宝箱，也能打开水闸让水车转起来。它和坐骑的游水本领互相补充，不是用来比赛或伤害谁的。");
+  E("skill_rock_what", "what", { kind: "system", id: "skill_rock" },
+    ["skill:rock", "skill_rock", "rock", "岩心", "岩心形态", "岩心是什么"],
+    "岩心是冒险家的岩石之形态：戴上灰褐护肩和手套，能敲碎带裂纹的挡路石、踩稳石开关，挖矿时也更省力。它只对裂纹岩石和机关有用，不会砸向野生恐龙。");
+  E("skill_nature_what", "what", { kind: "system", id: "skill_nature" },
+    ["skill:nature", "skill_nature", "nature", "自然聆听", "自然聆听形态", "自然聆听是什么"],
+    "自然聆听是冒险家的进阶形态：安静下来听一听，就能发现附近的幼崽、隐藏的植物线索，也能轻轻安抚受惊的草食群。它只给出提示和安抚，不会改变恐龙的数量和生态规律。");
+
   /* ---------- 当前地区模板（由 askFor(context,type,state/meta) 依据真实生态数据填充） ---------- */
   var HERE_TEMPLATES = {
     what: "{weatherSentence}。{creatureSentence}。",
@@ -42897,7 +43829,47 @@
     if (Math.hypot(x - lake.x, z - lake.z) <= (Number(lake.r) || 8)) return true;
     return false;
   }
+  /* v182d：水域判定与核心对齐；4 个机关及其交互半径内始终视为陆地（雪峰薄冰桥 r≈136.8 靠海，不能误判成水） */
+  function worldWaterEdge() {
+    var C = CORE();
+    if (C && isFinite(C.WATER_EDGE_R) && Number(C.WATER_EDGE_R) > 60) return Number(C.WATER_EDGE_R);
+    return V174_FB.WATER_EDGE;
+  }
+  var V182D_GADGET_FB = [
+    { id: "wind_gale", x: 35, z: -17, radius: 4 },
+    { id: "wind_bridge", x: 89, z: 77, radius: 4 },
+    { id: "fire_ice", x: -108, z: -84, radius: 4 },
+    { id: "fire_brazier", x: 98, z: -90, radius: 4 }
+  ];
+  var _v182dGadgetDry = null;
+  function gadgetDryZones() {
+    if (_v182dGadgetDry) return _v182dGadgetDry;
+    var C = CORE();
+    var arr = (C && Array.isArray(C.GADGETS) && C.GADGETS.length) ? C.GADGETS : V182D_GADGET_FB;
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var g = arr[i]; if (!g || g.x == null || g.z == null) continue;
+      var gx = Number(g.x), gz = Number(g.z);
+      if (!isFinite(gx) || !isFinite(gz)) continue;
+      out.push({ id: String(g.id || ""), x: gx, z: gz, r: Math.max(3, Number(g.radius || g.r) || 4) });
+    }
+    _v182dGadgetDry = out;
+    return out;
+  }
+  function gadgetDryAt(x, z) {
+    var zones = gadgetDryZones();
+    for (var i = 0; i < zones.length; i++) {
+      var g = zones[i], dx = x - g.x, dz = z - g.z, rr = g.r + 0.15;
+      if (dx * dx + dz * dz <= rr * rr) return true;
+    }
+    return false;
+  }
   function inWaterNow(x, z) {
+    if (gadgetDryAt(x, z)) return false;
+    var C = CORE();
+    if (C && typeof C.waterAt === "function") {
+      try { return !!C.waterAt(x, z); } catch (e) {}
+    }
     if (waterAtXY(x, z)) return true;
     return groundY(x, z) < -0.45;
   }
@@ -43218,12 +44190,41 @@
     var C = CORE(), tr = state.seen.tracked;
     if (C && typeof C.trackedTarget === "function") { try { var t = C.trackedTarget(state); if (t && t.kind && t.id != null) tr = t; } catch (e) {} }
     if (!tr || !tr.kind || tr.id == null) return null;
+    if (tr.kind === "gadget") {
+      var gd = null, gdefs = advGadgetDefs();
+      for (var gi2 = 0; gi2 < gdefs.length; gi2++) if (String(gdefs[gi2].id) === String(tr.id)) gd = gdefs[gi2];
+      if (!gd) return null;
+      var need2 = gd.skill || gd.needSkill;
+      return { kind: "gadget", id: gd.id, name: gd.name || (tr.name || "探索机关"), icon: gd.icon || "🌀", x: tr.x != null ? Number(tr.x) : Number(gd.x) || 0, z: tr.z != null ? Number(tr.z) : Number(gd.z) || 0, region: gd.region || "", needSkill: need2 };
+    }
     var obj = tr.kind === "landmark" ? landmarkById(tr.id) : (tr.kind === "chest" ? chestById(tr.id) : (tr.kind === "lookout" ? lookoutById(tr.id) : null));
     return { kind: tr.kind, id: tr.id, name: tr.name || (obj && obj.name) || ("目标"), x: tr.x != null ? Number(tr.x) : (obj ? Number(obj.x) : 0), z: tr.z != null ? Number(tr.z) : (obj ? Number(obj.z) : 0) };
   }
   function setTrackedNow(kind, id) {
     if (!state) return null;
     var C = CORE();
+    if (kind === "gadget") {
+      if (id == null) {
+        state.seen = state.seen || {}; state.seen.tracked = null;
+        var Cc = C;
+        if (Cc && typeof Cc.setTrackedTarget === "function") { try { Cc.setTrackedTarget(state, null); } catch (e0) {} }
+        save(); updateTracker(); drawMiniMap(); if (mapOpen) drawBigMapOverlay();
+        return null;
+      }
+      var gdefsT = advGadgetDefs(), gdT = null;
+      for (var giT = 0; giT < gdefsT.length; giT++) if (String(gdefsT[giT].id) === String(id)) gdT = gdefsT[giT];
+      if (!gdT) return null;
+      try { advEnsureAll(state); } catch (eT1) {}
+      var skT = state.skills || {}, solvedT = skT.gadgets && skT.gadgets[gdT.id] && (skT.gadgets[gdT.id] === true || skT.gadgets[gdT.id].solved);
+      var needT = gdT.skill || gdT.needSkill;
+      if (solvedT || !(skT.unlocked && skT.unlocked[needT])) return null;
+      var resT = null;
+      if (C && typeof C.setTrackedTarget === "function") { try { resT = C.setTrackedTarget(state, { kind: "gadget", id: String(gdT.id) }); } catch (eT2) { resT = null; } }
+      if (resT && resT.ok) state.seen.tracked = resT.tracked || { kind: "gadget", id: String(gdT.id) };
+      else state.seen.tracked = { kind: "gadget", id: String(gdT.id) };
+      save(); updateTracker(); drawMiniMap(); if (mapOpen) drawBigMapOverlay();
+      return trackedNow();
+    }
     var clearing = (kind == null || id == null);
     if (C && typeof C.setTrackedTarget === "function") {
       var resT = null;
@@ -44694,13 +45695,30 @@
       var ky = 0.34 + 0.55 * Math.max(0, 1 - dd * dd);
       return Math.max(y, ky);
     }
-    if (isArchipelagoSeaAt(x, z)) return -1.9;
-    var edge = worldR - 5.0;
-    if (rr > edge) {
-      var k = clamp((rr - edge) / 4.0, 0, 1);
+    /* v182d：机关及其交互半径内保持干地，外侧柔和过渡回海岸/海床 */
+    var dryBase = y, dryW = 0, dryY = Math.max(y, 0.04);
+    var zones = gadgetDryZones();
+    for (var gi = 0; gi < zones.length; gi++) {
+      var gd = zones[gi], gdx = x - gd.x, gdz = z - gd.z, gdd = Math.sqrt(gdx * gdx + gdz * gdz);
+      var inner = gd.r + 0.6, outer = inner + 2.2;
+      if (gdd >= outer) continue;
+      var wt = gdd <= inner ? 1 : 1 - (gdd - inner) / (outer - inner);
+      wt = wt * wt * (3 - 2 * wt);
+      if (wt > dryW) dryW = wt;
+    }
+    if (isArchipelagoSeaAt(x, z)) {
+      if (dryW <= 0) return -1.9;
+      return (-1.9) * (1 - dryW) + dryY * dryW;
+    }
+    /* v182d：海岸坡与核心 WATER_EDGE_R 对齐（雪峰薄冰桥 r≈136.8 在旧坡里被压到海面以下） */
+    var edge = worldWaterEdge();
+    var slopeStart = edge - 1.5;
+    if (rr > slopeStart) {
+      var k = clamp((rr - slopeStart) / 4.0, 0, 1);
       k = k * k * (3 - 2 * k);
       y = y * (1 - k) + (-1.9) * k;
     }
+    if (dryW > 0 && y < dryY) y = y * (1 - dryW) + dryY * dryW;
     return y;
   }
   var _terrainPal = null;
@@ -44786,12 +45804,441 @@
     return sbVcMatCache;
   }
   /* ---------- v160：人类小探险家 3D 模型 + 程序动画（v179 黏土材质/大眼高光由 G3D.clayExplorer 提供） ---------- */
+  function advGearEquippedNow() {
+    var st = advStoreState(false);
+    if (!st) return null;
+    try { advEnsureAll(st); } catch (e) {}
+    return st.adventurer ? st.adventurer.equipped : null;
+  }
+  function advActiveSkillNow() {
+    var st = advStoreState(false);
+    if (!st) return "wind";
+    try { advEnsureAll(st); } catch (e) {}
+    return (st.skills && st.skills.active) || "wind";
+  }
   function buildHumanModel() {
     var G3D = window.G3D, T = window.THREE;
     if (!G3D || !T || typeof G3D.clayExplorer !== "function") return null;
-    var m = G3D.clayExplorer({ scale: HUMAN_SCALE });
+    var m = G3D.clayExplorer({ scale: HUMAN_SCALE, gear: advGearEquippedNow(), skill: advActiveSkillNow() });
     if (m && m.userData) m.userData.clay = true;
     return m;
+  }
+  /* v182：装备/形态切换后原地重造 3D 小人（保留骑乘/步行变换），首页立绘与技能外观同步刷新 */
+  function refreshHumanModel() {
+    if (!window.G3D || typeof window.G3D.clayExplorer !== "function") return false;
+    var T = window.THREE;
+    var old = humanObj;
+    var parent = old ? old.parent : playerObj;
+    if (!parent) return false;
+    var m = buildHumanModel();
+    if (!m) return false;
+    if (m.userData) m.userData.clay = true;
+    if (old) {
+      m.position.copy(old.position); m.rotation.copy(old.rotation); m.scale.copy(old.scale);
+    } else {
+      m.position.set(0, 0, 0); m.scale.setScalar(HUMAN_SCALE); m.rotation.set(0, 0, 0);
+    }
+    parent.add(m);
+    if (old) { if (old.parent) old.parent.remove(old); try { disposeObj(old); } catch (eD) {} }
+    humanObj = m;
+    updateAdvSkillFx();
+    return true;
+  }
+  function applyAdventurerLook() {
+    try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (e0) {}
+    updateSkillHud();
+    if (!playerObj) { updateAdvSkillFx(); return false; }
+    var ok = refreshHumanModel();
+    updateAdvSkillFx();
+    return ok;
+  }
+  /* v182：技能形态 3D 外观附加（风环 / 暖灯光晕），1 个 group，随玩家移动 */
+  function ensureAdvSkillFx() {
+    if (!playerObj || !window.THREE || !window.G3D) return null;
+    if (advSkillFx) return advSkillFx;
+    var T = window.THREE, G3D = window.G3D;
+    var g = new T.Group(); g.name = "advSkillFx";
+    var ringMat = new T.MeshBasicMaterial({ color: 0x8fdcf4, transparent: true, opacity: 0.55, depthWrite: false });
+    ringMat.__owned = true;
+    var ring = new T.Mesh(G3D.prim.torus(0.62, 0.034, 5, 22), ringMat);
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.18; ring.name = "windRing"; g.add(ring);
+    var glowMat = new T.MeshBasicMaterial({ color: 0xffc47a, transparent: true, opacity: 0.16, depthWrite: false });
+    glowMat.__owned = true;
+    var glow = new T.Mesh(G3D.prim.sph(0.52, 10, 7), glowMat);
+    glow.position.y = 0.42; glow.name = "fireGlow"; g.add(glow);
+    var light = new T.PointLight(0xffb466, 0.95, 6.0, 2);
+    light.position.set(0, 1.0, 0.2); light.name = "fireLight"; g.add(light);
+    playerObj.add(g);
+    advSkillFx = g;
+    return g;
+  }
+  function updateAdvSkillFx() {
+    var g = ensureAdvSkillFx();
+    if (!g) return;
+    var sk = advActiveSkillNow();
+    var ring = g.getObjectByName("windRing"), light = g.getObjectByName("fireLight"), glow = g.getObjectByName("fireGlow");
+    if (ring) ring.visible = sk === "wind";
+    if (light) light.visible = sk === "fire";
+    if (glow) glow.visible = sk === "fire";
+    g.userData.skill = sk;
+  }
+  function tickAdvSkillFx(t, dt) {
+    if (!advSkillFx) return;
+    var ring = advSkillFx.getObjectByName("windRing"), light = advSkillFx.getObjectByName("fireLight"), glow = advSkillFx.getObjectByName("fireGlow");
+    if (ring && ring.visible) {
+      ring.rotation.z = (ring.rotation.z || 0) + dt * (advGlideOn ? 2.6 : 1.5);
+      ring.position.y = 0.18 + (advGlideOn ? 0.16 : 0);
+      var sc = advGlideOn ? 1.18 : 1; ring.scale.set(sc, sc, sc);
+      if (ring.material) ring.material.opacity = advGlideOn ? 0.78 : 0.42 + Math.sin(t * 2.4) * 0.10;
+    }
+    if (light && light.visible) light.intensity = 0.82 + Math.sin(t * 5.2) * 0.12;
+    if (glow && glow.visible && glow.material) glow.material.opacity = 0.14 + Math.sin(t * 4.1) * 0.035;
+  }
+  /* v182：世界机关 3D 轻量模型（风场 / 断桥 / 薄冰桥 / 火盆），位置取 GADGETS，解谜后切换状态 */
+  var advGadgetGroup = null, advGadgetMeshes = {};
+  function buildGadgetMeshes() {
+    var T = window.THREE, G3D = window.G3D;
+    if (!T || !G3D || !view3d || !view3d.view) return;
+    if (advGadgetGroup) { try { view3d.view.scene.remove(advGadgetGroup); disposeObj(advGadgetGroup); } catch (eR) {} advGadgetGroup = null; }
+    advGadgetMeshes = {};
+    advGadgetGroup = new T.Group(); advGadgetGroup.name = "advGadgets";
+    var defs = advGadgetDefs();
+    function batchMesh(grp, fn, mat, name) {
+      var b = G3D.batch(); fn(b);
+      var m = new T.Mesh(b.geometry(), mat || G3D.vcMat);
+      if (m.geometry) m.geometry.__owned = true;
+      if (name) m.name = name;
+      grp.add(m); return m;
+    }
+    defs.forEach(function (g) {
+      if (!g || g.x == null || g.z == null) return;
+      var grp = new T.Group(); var gy = 0; try { gy = groundY(Number(g.x), Number(g.z)); } catch (e0) { gy = 0; }
+      grp.position.set(Number(g.x) || 0, gy + 0.01, Number(g.z) || 0);
+      var o = { group: grp, def: g, base: null, solvedMesh: null, spin: null, flame: null, hideBaseWhenSolved: false };
+      if (g.id === "wind_gale") {
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cyl(1.05, 1.25, 0.28, 10), 0x9aa3a6, [0, 0.14, 0]);
+          b.add(G3D.prim.cyl(0.72, 0.86, 0.2, 9), 0xb9b2a2, [0, 0.34, 0]);
+          b.add(G3D.prim.cone(0.17, 0.95, 6), 0x7fd0e8, [0.62, 0.86, -0.35], [0, 0, -0.18]);
+          b.add(G3D.prim.cone(0.14, 0.78, 6), 0xd9f2ff, [-0.58, 0.78, -0.22], [0, 0, 0.2]);
+          b.add(G3D.prim.cone(0.13, 0.7, 6), 0x9fdff0, [0.1, 0.82, -0.58], [0.16, 0, 0]);
+          b.add(G3D.prim.sph(0.22, 8, 6), 0xe8e2d0, [0, 0.58, 0.12], null, [0.85, 0.5, 0.85]);
+        });
+        o.solvedMesh = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cyl(0.035, 0.04, 1.15, 6), 0xc9a46e, [0, 0.96, 0]);
+          b.add(G3D.prim.cone(0.32, 0.42, 4), 0xffd45e, [0.25, 1.42, 0], [0, 0, -Math.PI / 2]);
+          b.add(G3D.prim.sph(0.16, 8, 6), 0xffe28a, [0, 1.6, 0]);
+        });
+        o.spin = batchMesh(grp, function (b) {
+          b.add(G3D.prim.torus(1.12, 0.055, 5, 20), 0x8fdcf4, [0, 0.42, 0], [Math.PI / 2, 0, 0]);
+          b.add(G3D.prim.torus(0.82, 0.045, 5, 18), 0xd8f4ff, [0, 0.85, 0], [Math.PI / 2, 0, 0.18]);
+          b.add(G3D.prim.torus(0.58, 0.04, 5, 16), 0x8fdcf4, [0, 1.22, 0], [Math.PI / 2, 0, -0.15]);
+        });
+      } else if (g.id === "wind_bridge") {
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cyl(0.14, 0.18, 1.45, 7), 0x8a6a45, [-1.9, 0.72, 0]);
+          b.add(G3D.prim.cyl(0.14, 0.18, 1.45, 7), 0x8a6a45, [1.9, 0.72, 0]);
+          b.add(G3D.prim.box(0.7, 0.12, 1.25), 0xb07845, [-1.72, 0.42, 0]);
+          b.add(G3D.prim.box(0.7, 0.12, 1.25), 0xb07845, [1.72, 0.42, 0]);
+          b.add(G3D.prim.cyl(0.06, 0.07, 0.62, 6), 0x6d4a2b, [-1.4, 1.02, 0.58]);
+          b.add(G3D.prim.cyl(0.06, 0.07, 0.62, 6), 0x6d4a2b, [1.4, 1.02, -0.58]);
+        });
+        o.solvedMesh = batchMesh(grp, function (b) {
+          for (var bi = -2; bi <= 2; bi++) b.add(G3D.prim.box(0.72, 0.10, 1.25), bi % 2 === 0 ? 0xc08a54 : 0xb07845, [bi * 0.74, 0.46, 0]);
+          b.add(G3D.prim.cyl(0.045, 0.05, 3.6, 6), 0xd9c39a, [0, 0.88, 0.6], [0, 0, Math.PI / 2]);
+          b.add(G3D.prim.cyl(0.045, 0.05, 3.6, 6), 0xd9c39a, [0, 0.88, -0.6], [0, 0, Math.PI / 2]);
+          b.add(G3D.prim.cone(0.18, 0.42, 4), 0xffd45e, [1.9, 1.62, 0], [0, 0, -Math.PI / 2]);
+        });
+        o.spin = null;
+      } else if (g.id === "fire_ice") {
+        o.hideBaseWhenSolved = true;
+        var iceMat = new T.MeshLambertMaterial({ color: 0xa9e3f5, transparent: true, opacity: 0.82 });
+        iceMat.__owned = true;
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.box(3.8, 0.14, 1.35), 0xbfeaf7, [0, 0.42, 0]);
+          b.add(G3D.prim.box(3.4, 0.10, 1.1), 0x8fd8ef, [0, 0.52, 0]);
+          b.add(G3D.prim.cone(0.18, 0.72, 5), 0xd8f4ff, [-1.65, 0.78, 0.5]);
+          b.add(G3D.prim.cone(0.15, 0.58, 5), 0xbfeaf7, [-1.45, 0.72, -0.52]);
+          b.add(G3D.prim.cone(0.16, 0.64, 5), 0xd8f4ff, [1.6, 0.74, 0.48]);
+        }, iceMat);
+        o.solvedMesh = batchMesh(grp, function (b) {
+          for (var pi = -2; pi <= 2; pi++) b.add(G3D.prim.box(0.72, 0.12, 1.3), pi % 2 === 0 ? 0xc08a54 : 0xb07845, [pi * 0.74, 0.36, 0]);
+          b.add(G3D.prim.cyl(0.12, 0.16, 0.9, 6), 0x8a6a45, [-1.85, 0.45, 0.6]);
+          b.add(G3D.prim.cyl(0.12, 0.16, 0.9, 6), 0x8a6a45, [1.85, 0.45, -0.6]);
+          b.add(G3D.prim.sph(0.14, 8, 6), 0xffd18a, [0, 0.76, 0.48]);
+        });
+        o.spin = null;
+      } else if (g.id === "fire_brazier") {
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cyl(0.92, 1.05, 0.24, 10), 0x8f8a80, [0, 0.12, 0]);
+          b.add(G3D.prim.torus(0.78, 0.12, 5, 16), 0x9aa3a6, [0, 0.3, 0], [Math.PI / 2, 0, 0]);
+          b.add(G3D.prim.cyl(0.52, 0.34, 0.42, 9), 0x5f5a55, [0, 0.58, 0]);
+          b.add(G3D.prim.cyl(0.1, 0.11, 0.78, 6), 0x6d4a2b, [0.18, 0.86, 0], [0, 0, 0.95]);
+          b.add(G3D.prim.cyl(0.1, 0.11, 0.78, 6), 0x7a5433, [-0.16, 0.86, 0.08], [0.2, 0, -0.9]);
+        });
+        o.flame = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cone(0.36, 0.92, 6), 0xff9b45, [0, 1.32, 0]);
+          b.add(G3D.prim.cone(0.24, 0.66, 5), 0xffd166, [0.06, 1.2, 0.04], [0, 0, -0.08]);
+          b.add(G3D.prim.cone(0.15, 0.44, 5), 0xfff0b0, [-0.02, 1.14, -0.02], [0, 0, 0.06]);
+        });
+        o.spin = null;
+      } else {
+        o.base = batchMesh(grp, function (b) {
+          b.add(G3D.prim.cyl(0.85, 0.98, 0.25, 9), 0x9aa3a6, [0, 0.13, 0]);
+          b.add(G3D.prim.sph(0.8, 10, 7), 0x8fbf8a, [0, 0.42, 0], null, [1, 0.45, 1]);
+        });
+        o.spin = null;
+      }
+      if (o.solvedMesh) o.solvedMesh.visible = false;
+      if (o.flame) o.flame.visible = false;
+      advGadgetGroup.add(grp);
+      advGadgetMeshes[g.id] = o;
+    });
+    view3d.view.scene.add(advGadgetGroup);
+    syncGadgetMeshes();
+  }
+  function syncGadgetMeshes() {
+    if (!advGadgetGroup) return;
+    var st = advStoreState(false);
+    var solvedMap = (st && st.skills && st.skills.gadgets) || {};
+    Object.keys(advGadgetMeshes).forEach(function (id) {
+      var o = advGadgetMeshes[id];
+      var solved = !!solvedMap[id];
+      o.solved = solved;
+      if (o.base) o.base.visible = !(solved && o.hideBaseWhenSolved);
+      if (o.solvedMesh) o.solvedMesh.visible = solved;
+      if (o.flame) o.flame.visible = solved;
+      if (o.spin) o.spin.visible = true;
+    });
+  }
+  function tickGadgetsFx(t, dt) {
+    if (!advGadgetGroup) return;
+    Object.keys(advGadgetMeshes).forEach(function (id) {
+      var o = advGadgetMeshes[id];
+      if (!o || !o.group) return;
+      if (o.spin) {
+        o.spin.rotation.y += dt * (o.solved ? 2.3 : 1.4);
+        o.spin.position.y = Math.sin(t * 1.8 + (o.group.position.x || 0) * 0.1) * 0.05;
+      }
+      if (o.flame && o.flame.visible) {
+        var fs = 1 + Math.sin(t * 7.5 + (o.group.position.z || 0) * 0.2) * 0.08;
+        o.flame.scale.set(fs, fs * 1.04, fs);
+      }
+    });
+  }
+  /* v182：位置附近的可互动机关（未解谜；提示按当前形态变化） */
+  function nearestGadgetNow() {
+    if (!state) return null;
+    var defs = advGadgetDefs();
+    var st = advStoreState(false); if (!st) return null;
+    try { advEnsureAll(st); } catch (e) {}
+    var solved = (st.skills && st.skills.gadgets) || {};
+    var sk = (st.skills && st.skills.active) || "wind";
+    var px = Number(st.px) || 0, pz = Number(st.pz) || 0;
+    var best = null, bd = 1e9;
+    for (var i = 0; i < defs.length; i++) {
+      var g = defs[i]; if (!g || solved[g.id]) continue;
+      var d = Math.hypot(px - (Number(g.x) || 0), pz - (Number(g.z) || 0));
+      var range = Number(g.r) || 3.2;
+      if (d <= range && d < bd) { bd = d; best = { g: g, dist: d, range: range, sk: sk }; }
+    }
+    return best;
+  }
+  function gadgetInteractLabel(g, sk) {
+    var defs = advSkillDefs(); var sd = null; for (var i = 0; i < defs.length; i++) if (defs[i].id === g.skill) sd = defs[i];
+    var name = sd ? sd.name : (g.skill || "技能");
+    if (sk === g.skill) return { icon: g.icon || "✨", txt: g.prompt || "互动", ok: true };
+    return { icon: "🔒", txt: "需要" + name + "形态", ok: false };
+  }
+  function doGadgetInteract(g) {
+    var st = advStoreState(true); if (!st) return;
+    advEnsureAll(st);
+    var sk = (st.skills && st.skills.active) || "wind";
+    var need = g.skill || g.needSkill;
+    var sd = null; var defs = advSkillDefs(); for (var i = 0; i < defs.length; i++) if (defs[i].id === need) sd = defs[i];
+    var sname = sd ? sd.name : (g.needSkillName || "技能");
+    var solved = st.skills && st.skills.gadgets && (st.skills.gadgets[g.id] === true || (st.skills.gadgets[g.id] && st.skills.gadgets[g.id].solved));
+    if (solved) { msg("这个机关已经解开啦～"); return; }
+    if (!(st.skills.unlocked && st.skills.unlocked[need])) { msg("🔒 这里需要「" + sname + "」形态：" + (g.hint || (sd && sd.unlock) || "继续探索解锁")); return; }
+    if (sk !== need) { msg("🔒 这里需要「" + sname + "」形态，点右下角形态键切换一下～"); return; }
+    var res = advUseGadgetNow(g.id);
+    if (!res || !res.ok) {
+      if (res && res.reason === "cooldown") msg("形态的能量还在聚拢，稍等一小下～");
+      else if (res && (res.reason === "wrong_skill" || res.reason === "need_skill")) msg("这里需要「" + (res.needSkillName || res.need || sname) + "」形态，点右下角形态键切换～");
+      else if (res && res.reason === "skill_locked") msg("🔒 " + (res.unlockHint || ("需要先解锁「" + sname + "」形态")));
+      else if (res && res.reason === "too_far") msg("再走近一点试试～");
+      else msg("现在还用不了这个机关");
+      return;
+    }
+    if (res.alreadyDone || res.first === false) { msg(res.message || "这个机关已经解开啦～"); return; }
+    if (res.xp > 0 && S && S.addXP) { try { S.addXP(res.xp); } catch (eX1) {} }
+    var gotTxt = "";
+    if (res.items) Object.keys(res.items).forEach(function (k) { if (res.items[k]) { var it = (CORE() && CORE().ITEMS && CORE().ITEMS[k]) || {}; gotTxt += " " + (it.icon || "🎁") + (it.name || k) + "×" + res.items[k]; } });
+    msg((res.text || res.message || g.solvedText || ("解开了「" + g.name + "」！")) + (res.xp ? " +" + res.xp + " XP" : "") + (gotTxt ? " ·" + gotTxt : "") + (res.clearedTrack ? " · 🎯 追踪完成" : ""));
+    try { syncGadgetMeshes(); updateTarget(); updateHud(); } catch (eU) {}
+    save();
+    try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (eA) {}
+  }
+  /* v182：技能形态 HUD 按钮 + 形态轮盘 + 解锁教学 + 周期解锁/赠送检查 */
+  function updateSkillHud() {
+    var btn = $("sbSkillBtn"); if (!btn) return;
+    var st = advStoreState(false); var skId = "wind"; var d = null;
+    if (st) {
+      try {
+        advEnsureAll(st); skId = (st.skills && st.skills.active) || "wind";
+        var snap = fbSkillSnapshot(st); if (snap && snap.activeDef) d = snap.activeDef;
+      } catch (e) {}
+    }
+    if (!d) d = advSkillDef(skId) || ADV_SKILL_FB[0];
+    var ico = $("sbSkillIco"), tx = $("sbSkillTxt");
+    if (ico) { var svgI = advSvgIcon(advSkillIconName(skId), d.icon); if (ico.innerHTML !== svgI) ico.innerHTML = svgI; }
+    if (tx) tx.textContent = d.name;
+    btn.style.setProperty ? btn.style.setProperty("--sk", d.color || "#69bfe0") : null;
+    btn.setAttribute && btn.setAttribute("aria-label", "切换技能形态，当前" + d.name + "；点击打开形态轮盘");
+  }
+  function advTrackGadgetNow(id) {
+    var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+    advEnsureAll(st);
+    var g = null, defs = advGadgetDefs(); for (var i = 0; i < defs.length; i++) if (String(defs[i].id) === String(id)) g = defs[i];
+    if (!g) return { ok: false, reason: "not_found" };
+    var sk = st.skills || {}, need = g.skill || g.needSkill;
+    var rec = sk.gadgets && sk.gadgets[g.id];
+    var solved = !!(rec === true || (rec && rec.solved));
+    if (solved) return { ok: false, reason: "done", snapshot: fbSkillSnapshot(st) };
+    if (!(sk.unlocked && sk.unlocked[need])) return { ok: false, reason: "locked", hidden: true, snapshot: fbSkillSnapshot(st) };
+    var cur = st.seen && st.seen.tracked;
+    var same = !!(cur && cur.kind === "gadget" && String(cur.id) === String(g.id));
+    if (same) {
+      st.seen.tracked = null;
+      var Cc = CORE();
+      if (Cc && typeof Cc.setTrackedTarget === "function") { try { Cc.setTrackedTarget(st, null); } catch (e0) {} }
+      save(); updateTracker(); drawMiniMap(); if (mapOpen) drawBigMapOverlay();
+      return { ok: true, tracked: false, id: g.id, snapshot: fbSkillSnapshot(st) };
+    }
+    var C = CORE(), res = null;
+    if (C && typeof C.setTrackedTarget === "function") { try { res = C.setTrackedTarget(st, { kind: "gadget", id: String(g.id) }); } catch (e1) { res = null; } }
+    if (res && res.ok) st.seen.tracked = res.tracked || { kind: "gadget", id: String(g.id) };
+    else st.seen.tracked = { kind: "gadget", id: String(g.id) };
+    save(); updateTracker(); drawMiniMap(); if (mapOpen) drawBigMapOverlay();
+    return { ok: true, tracked: true, id: g.id, snapshot: fbSkillSnapshot(st) };
+  }
+  function advClearTrackedIf(id) {
+    if (!state || !state.seen || !state.seen.tracked) return false;
+    var t = state.seen.tracked;
+    if (t && t.kind === "gadget" && String(t.id) === String(id)) {
+      state.seen.tracked = null;
+      try { var C = CORE(); if (C && typeof C.setTrackedTarget === "function") C.setTrackedTarget(state, null); } catch (e) {}
+      return true;
+    }
+    return false;
+  }
+  function advSvgIcon(name, fallback) {
+    try { if (window.UI && typeof window.UI.icon === "function") return window.UI.icon(name); } catch (e) {}
+    return '<span aria-hidden="true">' + (fallback || "✨") + '</span>';
+  }
+  function advSkillIconName(id) { return ({ wind: "wind", fire: "flame", tide: "tide", rock: "rock", nature: "nature" })[id] || "sparkle"; }
+  function advSlotIconName(slot) { return ({ hat: "hat", scarf: "scarf", vest: "vest", backpack: "backpack", shoes: "shoes", cape: "cape" })[slot] || "shirt"; }
+  function openSkillWheel() {
+    var st = advStoreState(true); if (!st) return;
+    advEnsureAll(st);
+    var info = fbSkillSnapshot(st);
+    var old = $("advSkillOverlay"); if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = document.createElement("div"); ov.id = "advSkillOverlay"; ov.className = "sb-skill-overlay";
+    var activeDef = info.activeDef || advSkillDef(info.active) || ADV_SKILL_FB[0];
+    var usable = info.skills.filter(function (s) { return !s.future; });
+    var gs = info.gadgets || { gadgets: [], solvedCount: 0, total: 4 };
+    var curT = st.seen && st.seen.tracked;
+    var curGid = (curT && curT.kind === "gadget") ? String(curT.id) : "";
+    var gadgetRows = (gs.gadgets || []).map(function (g) {
+      var needSk = null; info.skills.forEach(function (x) { if (x.id === g.skill) needSk = x; });
+      var sname = (needSk && needSk.name) || g.skillName || "";
+      var trackable = !g.solved && g.unlocked;
+      var tracked = curGid === String(g.id);
+      var btn = g.solved ? '<span class="sb-gadget-done">✓ 已解开</span>' : (trackable
+        ? '<button type="button" class="sb-gadget-track' + (tracked ? " on" : "") + '" data-track-gadget="' + esc(g.id) + '" aria-label="' + (tracked ? "取消追踪 " : "追踪机关 ") + esc(g.name) + '">' + (tracked ? "取消追踪" : "🎯 追踪") + '</button>'
+        : '<span class="sb-gadget-lock">需解锁' + esc(sname) + '</span>');
+      return '<div class="sb-gadget-row' + (g.solved ? " done" : "") + '" data-gadget-row="' + esc(g.id) + '">' +
+        '<span class="sb-gadget-ico" aria-hidden="true">' + (g.icon || "🌀") + '</span>' +
+        '<div class="sb-gadget-info"><b>' + esc(g.name) + ' <small>' + esc(sname) + ' · ' + (g.unlocked ? (g.solved ? "已解开" : "未解") : "形态未解锁") + '</small></b>' +
+          '<span>' + esc(g.hint || g.desc || "") + '</span></div>' +
+        '<div class="sb-gadget-act">' + btn + '</div></div>';
+    }).join("");
+    ov.innerHTML = '<div class="sb-skill-panel" role="dialog" aria-modal="true" aria-label="选择技能形态">' +
+      '<div class="sb-skill-head"><b>✨ 技能形态</b><button type="button" class="sb-skill-close" id="advSkillClose" aria-label="关闭形态面板">关闭</button></div>' +
+      '<div class="sb-skill-sub">随时切换，没有能量条，也不催你。选一种形态看看它的本领：</div>' +
+      '<div class="sb-skill-grid two">' + usable.map(function (s) {
+        return '<button type="button" class="sb-skill-opt' + (s.active ? " on" : "") + (s.unlocked ? "" : " locked") + '" data-skill="' + s.id + '" aria-label="' + esc(s.name + (s.unlocked ? "" : " 未解锁")) + '">' +
+          '<i>' + advSvgIcon(advSkillIconName(s.id), s.icon) + '</i><b>' + esc(s.name) + '</b><small>' + (s.unlocked ? (s.active ? "使用中" : esc(s.glyph || "")) : "未解锁") + '</small></button>';
+      }).join("") + '</div>' +
+      '<div class="sb-skill-tip"><b>' + advSvgIcon(advSkillIconName(activeDef.id), activeDef.icon) + ' ' + esc(activeDef.name) + '</b>：' + esc(activeDef.desc) + '</div>' +
+      '<div class="sb-skill-gadgets"><div class="sb-gadget-head"><b>🧭 探索机关</b><small>已解开 ' + (Number(gs.solvedCount) || 0) + '/' + (Number(gs.total) || 4) + ' · 追踪后小地图/追踪箭头会指向机关</small></div>' + (gadgetRows || "") + '</div>' +
+      '<div class="sb-skill-note">暖灯在首次发现云顶雪峰或黑曜火山后自动解锁；更多形态后续开放。</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click", function (e) {
+      var t = e.target;
+      if (t === ov || (t && t.closest && t.closest("#advSkillClose"))) { if (ov.parentNode) ov.parentNode.removeChild(ov); return; }
+      var tb = t && t.closest ? t.closest("[data-track-gadget]") : null;
+      if (tb) {
+        if (window.SFX) { try { SFX.click(); } catch (eS) {} }
+        var tid = tb.getAttribute("data-track-gadget");
+        var tres = advTrackGadgetNow(tid);
+        if (tres && tres.ok) {
+          var gdefT = null, gsT = advGadgetDefs(); for (var gi = 0; gi < gsT.length; gi++) if (String(gsT[gi].id) === String(tid)) gdefT = gsT[gi];
+          msg(tres.tracked ? ("🎯 开始追踪「" + ((gdefT && gdefT.name) || "机关") + "」，跟着追踪箭头/小地图走～") : "已取消机关追踪");
+          openSkillWheel();
+        } else msg("现在还不能追踪这个机关");
+        return;
+      }
+      var b = t && t.closest ? t.closest("[data-skill]") : null;
+      if (!b) return;
+      var id = b.getAttribute("data-skill");
+      var res = advSetSkillNow(id);
+      if (res && res.ok) {
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+        var nm = (res.snapshot && res.snapshot.activeDef && res.snapshot.activeDef.name) || ((advSkillDef(id) || {}).name || id);
+        msg("✨ 切换到「" + nm + "」形态" + (id === "wind" ? "：空中再按跳可二段跳，按住跳能滑翔～" : (id === "fire" ? "：脚边亮起暖光，靠近薄冰桥/火盆试试互动键～" : "")));
+      } else if (res && res.reason === "locked") {
+        msg("🔒 " + (res.hint || res.unlockHint || "这个形态还没解锁"));
+      } else if (res && res.reason === "cooldown") {
+        msg("形态变换正在收拢，稍等一小下～");
+      }
+    });
+  }
+  function closeSkillOverlay() { var ov = $("advSkillOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }
+  function showSkillIntro(id) {
+    var st = advStoreState(true); if (!st) return;
+    advEnsureAll(st);
+    var d = advSkillDef(id); if (!d) return;
+    var old = $("advSkillIntroOverlay"); if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = document.createElement("div"); ov.id = "advSkillIntroOverlay"; ov.className = "sb-skill-overlay";
+    ov.innerHTML = '<div class="sb-skill-panel sb-skill-intro" role="dialog" aria-modal="true" aria-label="解锁新形态">' +
+      '<div class="sb-skill-intro-ico">' + d.icon + '</div>' +
+      '<b class="sb-skill-intro-name">解锁新形态：' + esc(d.name) + '</b>' +
+      '<div class="sb-skill-sub">' + esc(d.desc) + '</div>' +
+      '<div class="sb-skill-note">外形：' + esc(d.glyph) + '。靠近发光的机关时，右下互动键会变成对应的动作；没有能量条，随时可以换回风羽。</div>' +
+      '<button type="button" class="sb-skill-ok" id="advSkillIntroOk">知道啦，去试试</button></div>';
+    document.body.appendChild(ov);
+    var okb = ov.querySelector("#advSkillIntroOk");
+    if (okb) okb.addEventListener("click", function () { try { advMarkFireIntro(); } catch (e) {} if (ov.parentNode) ov.parentNode.removeChild(ov); updateSkillHud(); });
+  }
+  function advTickCheck() {
+    var nw = nowMs();
+    if (nw - advLastUnlockCheck < 700) return;
+    advLastUnlockCheck = nw;
+    var st = advStoreState(false); if (!st) return;
+    try { advEnsureAll(st); } catch (e) {}
+    var s = st.skills;
+    if (s && s.unlocked && s.unlocked.fire && !s.ui.fireIntro && !$("advSkillIntroOverlay")) {
+      s.ui.fireIntro = true; save(); updateSkillHud();
+      showSkillIntro("fire");
+    }
+    var grants = advCheckGearGrants(st, true);
+    if (grants.length) {
+      grants.forEach(function (g) { var it = advGearDef(g.id); msg("🎁 获得冒险家装扮：" + ((it && it.name) || g.id) + "（" + g.reason + "）"); });
+      try { if (window.App && typeof window.App.refreshAdventurerLook === "function") window.App.refreshAdventurerLook(); } catch (eG) {}
+    }
+    if (s && s.active) updateSkillHud();
   }
   /* 程序动画 8 套：idle 待机 / stroll 散步 / walk 行走 / run 奔跑 / sprint 冲刺 / jump 跳跃 / ride 骑乘 / swim 游水 */
   function updateHumanPose(dt) {
@@ -44847,6 +46294,11 @@
     u.head.rotation.x = headX;
     if (u.scarfTail1) { u.scarfTail1.rotation.x = scarfX; u.scarfTail1.rotation.z = Math.sin(t * 4) * 0.08; }
     if (u.scarfTail2) { u.scarfTail2.rotation.x = scarfX * 0.85; u.scarfTail2.rotation.z = -0.25 + Math.cos(t * 3.4) * 0.08; }
+    if (u.cape) {
+      u.cape.rotation.x = 0.08 + (anim === "jump" || anim === "ride" ? 0.26 : 0) + (anim === "sprint" ? 0.24 + Math.sin(t * 8) * 0.06 : (anim === "run" ? 0.14 + Math.sin(t * 6) * 0.04 : Math.sin(t * 2.2) * 0.035));
+      u.cape.rotation.z = Math.sin(t * 3.1) * 0.03;
+    }
+    if (u.skillMesh) u.skillMesh.rotation.x = Math.sin(t * 2.2) * 0.02;
   }
 
   /* ---------- v160：坐骑模型 / 鞍具 / 特效 ---------- */
@@ -44978,22 +46430,12 @@
       b.add(G3D.prim.box(0.045, 0.20, 0.05), strap, [s * 0.38, sy - 0.13, sz + 0.03]);
       b.add(G3D.prim.torus(0.072, 0.022, 5, 12), trim, [s * 0.385, sy - 0.25, sz + 0.03], [0, s * 0.25, 0]);
     }
-    /* 两条清晰缰绳：从鞍前两侧（手部位置）弧形连到坐骑颈侧/头侧，末端小环扣在颈上 */
-    var neckUp = plan === "saur" ? 0.78 : (plan === "pter" ? 0.46 : 0.54);
-    var neckFwd = plan === "saur" ? 0.98 : (plan === "pter" ? 0.72 : 0.86);
-    for (var r = -1; r <= 1; r += 2) {
-      /* 起点在骑手双手处，弧形前伸到坐骑颈侧，两条缰绳左右分明 */
-      var p0 = [r * 0.19, sy + 0.27, sz + 0.20];
-      var pc = [r * 0.24, sy + 0.44, sz + 0.50];
-      var p1 = [r * 0.12, sy + neckUp, sz + neckFwd];
-      /* 用密集重叠小球串成连续软缰绳（避免看起来像一串断珠） */
-      for (var k = 0; k <= 26; k++) {
-        var pt = reinPoint(p0, pc, p1, k / 26);
-        b.add(G3D.prim.sph(0.034, 5, 4), k >= 25 ? reinHi : rein, [pt[0], pt[1], pt[2]]);
-      }
-      b.add(G3D.prim.torus(0.055, 0.02, 4, 10), trim, [p1[0], p1[1], p1[2]], [0, Math.PI / 2, 0]);
-      b.add(G3D.prim.sph(0.045, 6, 4), trim, [p0[0], p0[1], p0[2]]);
-    }
+    /* v182：删掉从骑手手部坐标起绳的两条 26 球“悬浮缰绳”与末端环（用户反馈出戏）；
+       改为鞍前一个低矮圆润扶手鞍桥（宽约 0.28m、贴近坐骑背、低于骑手手部），保留鞍垫/毯/短镫带 */
+    b.add(G3D.prim.sph(1, 12, 8), trim, [0, sy + 0.165, sz + 0.245], null, [0.14, 0.058, 0.085]);
+    b.add(G3D.prim.sph(1, 10, 6), padHi, [0, sy + 0.135, sz + 0.25], null, [0.095, 0.045, 0.06]);
+    b.add(G3D.prim.sph(1, 9, 6), rein, [0.135, sy + 0.125, sz + 0.245], null, [0.032, 0.045, 0.05]);
+    b.add(G3D.prim.sph(1, 9, 6), rein, [-0.135, sy + 0.125, sz + 0.245], null, [0.032, 0.045, 0.05]);
     var mesh = new T.Mesh(b.geometry(), sbVcMat());
     mount.add(mesh);
     return mesh;
@@ -45055,6 +46497,7 @@
   }
   function disposeAvatarAll() {
     stopAltHold();
+    advSkillFx = null; advJumpHeld = false; advDoubleUsed = false; advGlideOn = false;
     if (mountObj) {
       if (humanObj && humanObj.parent === mountObj) mountObj.remove(humanObj);
       disposeObj(mountObj); mountObj = null;
@@ -45077,6 +46520,7 @@
     avatar.sprintT = 0; avatar.sprinting = false; avatar.gait = "idle"; avatar.speed = 0; avatar.moving = false; avatar.inputMag = 0;
     avatar.yaw = 0; avatar.humanSwim = false; avatar.anim = "idle"; avatar.animT = 0;
     avatar.camReturn = null; avatar.flyResume = null; avatar.sprintResume = null; avatar._wasFly = false; avatar._wasSprint = false;
+    avatar._wasMountedCam = false; avatar._rideCamReturn = null;
     avatar.flyTrans = null; avatar.flyBank = 0; avatar._flight = null;
     avatar.seat = null; avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
   }
@@ -45341,8 +46785,17 @@
       if (avatar.mode !== "land" || avatar.jumpActive) return;
       avatar.jumpActive = true; avatar.jumpVy = (moveSpeeds().human.jump || 6.4) * 0.9; avatar.jumpY = 0.01;
     } else {
-      if (avatar.humanSwim || inWaterNow(Number(state.px) || 0, Number(state.pz) || 0) || avatar.jumpActive) return;
+      if (avatar.humanSwim || inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)) return;
+      if (avatar.jumpActive) {
+        /* v182 风羽：空中再按一次跳 = 二段跳（每段腾空一次） */
+        if (advActiveSkillNow() === "wind" && !advDoubleUsed) {
+          advDoubleUsed = true; avatar.jumpVy = 5.35; avatar.jumpY = Math.max(avatar.jumpY || 0, 0.08);
+          if (window.SFX) { try { SFX.click(); } catch (e) {} }
+        }
+        return;
+      }
       avatar.jumpActive = true; avatar.jumpVy = moveSpeeds().human.jump || 6.4; avatar.jumpY = 0.01;
+      advDoubleUsed = false; advGlideOn = false;
     }
     if (window.SFX) { try { SFX.click(); } catch (e) {} }
   }
@@ -45394,6 +46847,11 @@
     return "摇杆轻推散步/推满奔跑/🦘跳/拖屏转视角/点小地图放大";
   }
   function updateAvatarHud() {
+    var vpM = $("sbViewport");
+    if (vpM && vpM.classList) {
+      vpM.classList.toggle("sb-mounted", !!(avatar && avatar.mounted));
+      vpM.classList.toggle("sb-flying", !!(avatar && avatar.mounted && avatar.mode === "fly"));
+    }
     var g = $("sbGait");
     if (g) { var txt = gaitText(); if (g.textContent !== txt) g.textContent = txt; }
     var jb = $("sbJump");
@@ -45429,6 +46887,8 @@
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     playerObj.position.set(px, groundY(px, pz), pz);
     view3d.view.scene.add(playerObj);
+    try { updateAdvSkillFx(); } catch (eSkFx0) {}
+    try { buildGadgetMeshes(); } catch (eGdBuild0) {}
     restoreAvatarMount();
     updateAvatarHud();
   }
@@ -46675,10 +48135,11 @@
     root.name = "waterFx";
     var SEA_Y = -0.58;
     /* 海岸 3 层半透明白/浅蓝浪环，柔和脉动、缓慢漂移；贴海面放置，被岸上地形自然遮挡不盖住角色 */
+    var seaEdge = worldWaterEdge();
     var seaSpecs = [
-      { r: worldR - 3.68, w: 0.52, amp: 0.26, waves: 9, phase: 0.4, color: 0xffffff, opacity: 0.88, speed: 0.95, spin: 0.012 },
-      { r: worldR - 3.05, w: 0.44, amp: 0.36, waves: 7, phase: 2.1, color: 0x9fe8ff, opacity: 0.72, speed: 0.75, spin: -0.009 },
-      { r: worldR - 2.35, w: 0.36, amp: 0.45, waves: 6, phase: 4.0, color: 0x4fd0ff, opacity: 0.58, speed: 0.6, spin: 0.007 }
+      { r: seaEdge + 0.45, w: 0.52, amp: 0.26, waves: 9, phase: 0.4, color: 0xffffff, opacity: 0.88, speed: 0.95, spin: 0.012 },
+      { r: seaEdge + 1.08, w: 0.44, amp: 0.36, waves: 7, phase: 2.1, color: 0x9fe8ff, opacity: 0.72, speed: 0.75, spin: -0.009 },
+      { r: seaEdge + 1.78, w: 0.36, amp: 0.45, waves: 6, phase: 4.0, color: 0x4fd0ff, opacity: 0.58, speed: 0.6, spin: 0.007 }
     ];
     seaSpecs.forEach(function (q, i) {
       var m = foamRingMesh(T, Object.assign({ y: SEA_Y + 0.028 + i * 0.004 }, q));
@@ -47092,7 +48553,31 @@
   function nearestTarget() {
     if (!state) return null;
     if (isDownNow() || mapOpen) return null;
-    if (avatar.mounted || avatar.humanSwim) return null;
+    if (avatar.mounted) return null;
+    /* v182d：人在水里时只让「当前形态可用且未解」的机关优先于「上岸」；其余情况仍保留上岸 */
+    if (avatar.humanSwim) {
+      var swimG = null;
+      try {
+        var stSw = advStoreState(false);
+        if (stSw) {
+          advEnsureAll(stSw);
+          var solvedSw = (stSw.skills && stSw.skills.gadgets) || {};
+          var skSw = (stSw.skills && stSw.skills.active) || "wind";
+          var bdSw = 1e9;
+          advGadgetDefs().forEach(function (g) {
+            if (!g || g.x == null || g.z == null || solvedSw[g.id]) return;
+            var rSw = Number(g.r) || 3.2;
+            var dSw = distUnits(Number(g.x) || 0, Number(g.z) || 0);
+            if (dSw > rSw || dSw >= bdSw) return;
+            var lbSw = gadgetInteractLabel(g, skSw);
+            if (!lbSw.ok) return;
+            bdSw = dSw;
+            swimG = { kind: "gadget", obj: g, x: Number(g.x) || 0, z: Number(g.z) || 0, icon: lbSw.icon, txt: lbSw.txt, key: "gadget:" + g.id };
+          });
+        }
+      } catch (eSwG) {}
+      return swimG;
+    }
     var best = null, bd = 1e9;
     function consider(kind, obj, x, z, range, icon, txt) {
       var d = distUnits(x, z);
@@ -47136,6 +48621,22 @@
     try { var mpT = marketStallPos(); consider("market", { id: "market", x: mpT.x, z: mpT.z }, mpT.x, mpT.z, 3.4, "🏪", "逛集市"); } catch (eMktT) {}
     /* v178：给予箱 */
     try { var gpT = giveBoxPos(); consider("givebox", { id: "givebox", x: gpT.x, z: gpT.z }, gpT.x, gpT.z, 3.1, "❤️", "给予箱"); } catch (eGiveT) {}
+    /* v182：风羽/暖灯机关（靠近时按当前形态给互动提示） */
+    try {
+      var stGd = advStoreState(false);
+      if (stGd) {
+        advEnsureAll(stGd);
+        var solvedG = (stGd.skills && stGd.skills.gadgets) || {};
+        var skG = (stGd.skills && stGd.skills.active) || "wind";
+        advGadgetDefs().forEach(function (g) {
+          if (!g || g.x == null || g.z == null || solvedG[g.id]) return;
+          var rG = Number(g.r) || 3.2;
+          if (distUnits(Number(g.x) || 0, Number(g.z) || 0) > rG) return;
+          var lb = gadgetInteractLabel(g, skG);
+          consider("gadget", g, g.x, g.z, rG, lb.icon, lb.txt);
+        });
+      }
+    } catch (eGdN) {}
     /* v159：随机事件（可做可不做） */
     activeEventsList().forEach(function (ev) {
       var def = eventDef(ev.defId);
@@ -47194,6 +48695,13 @@
     }
     if (avatar.humanSwim) {
       btn.hidden = false;
+      var tSwim = currentTarget;
+      if (tSwim && tSwim.kind === "gadget") {
+        if (ico) ico.textContent = tSwim.icon;
+        if (txt) txt.textContent = tSwim.txt;
+        btn.setAttribute && btn.setAttribute("aria-label", tSwim.txt);
+        return;
+      }
       if (ico) ico.textContent = "🛟";
       if (txt) txt.textContent = "上岸";
       btn.setAttribute && btn.setAttribute("aria-label", "上岸");
@@ -47209,7 +48717,7 @@
   function updateTarget() {
     currentTarget = nearestTarget();
     var flyWaterKey = (avatar.mounted && avatar.mode === "fly" && inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)) ? ":water" : "";
-    var key = buildMode ? ("build:" + buildPiece) : (avatar.mounted ? ("mount:" + avatar.mode + flyWaterKey) : (avatar.humanSwim ? "humanSwim" : (currentTarget ? currentTarget.key : "")));
+    var key = buildMode ? ("build:" + buildPiece) : (avatar.mounted ? ("mount:" + avatar.mode + flyWaterKey) : (avatar.humanSwim ? ("humanSwim:" + (currentTarget && currentTarget.kind === "gadget" ? currentTarget.key : "")) : (currentTarget ? currentTarget.key : "")));
     if (!buildMode && !avatar.mounted && !avatar.humanSwim && currentTarget && currentTarget.kind === "node" && currentTarget.obj && (currentTarget.obj.type || currentTarget.obj.kind) === "ore") {
       var owi = oreWaitInfo(currentTarget.obj);
       key += owi.ready ? ":ready" : (":wait" + owi.seconds);
@@ -47401,9 +48909,21 @@
         if (avatar.humanSwim && avatar.jumpActive) { avatar.jumpActive = false; avatar.jumpY = 0; avatar.jumpVy = 0; }
       }
       if (avatar.jumpActive) {
+        var advSkJ = "";
+        try { if (!avatar.mounted) advSkJ = advActiveSkillNow(); } catch (eSkJ) {}
+        var glideNow = !!(advSkJ === "wind" && advJumpHeld && !avatar.mounted && avatar.jumpVy < 0 && avatar.jumpY > 0.04 && !avatar.humanSwim);
         avatar.jumpVy -= 20 * dt;
+        if (glideNow) {
+          var gAttr = { glide: 0 };
+          try { var stG0 = advStoreState(false); if (stG0) gAttr = advGearAttrs(stG0); } catch (eGA) {}
+          var minVy = -(1.45 + (Number(gAttr.glide) || 0) * 3.0);
+          if (avatar.jumpVy < minVy) avatar.jumpVy = minVy;
+        }
         avatar.jumpY += avatar.jumpVy * dt;
-        if (avatar.jumpY <= 0) { avatar.jumpY = 0; avatar.jumpActive = false; avatar.jumpVy = 0; avatar.landSquash = 0.16; }
+        if (avatar.jumpY <= 0) { avatar.jumpY = 0; avatar.jumpActive = false; avatar.jumpVy = 0; avatar.landSquash = 0.16; advDoubleUsed = false; advGlideOn = false; }
+        advGlideOn = glideNow;
+      } else {
+        if (!avatar.mounted) { advDoubleUsed = false; advGlideOn = false; }
       }
       if (avatar.landSquash > 0) avatar.landSquash = Math.max(0, avatar.landSquash - dt);
       if (avatar.mounted) avatar.anim = "ride";
@@ -47529,6 +49049,7 @@
     }
     if (humanObj && humanObj.parent === playerObj) humanObj.position.set(0, 0, 0);
     updateHumanPose(dt);
+    try { advTickCheck(); tickAdvSkillFx(t, dt); tickGadgetsFx(t, dt); } catch (eAdvFx) {}
     if (avatarRing) {
       var landLike = avatar.mounted ? avatar.mode === "land" : !avatar.humanSwim;
       avatarRing.visible = !!landLike;
@@ -47645,16 +49166,30 @@
     var rig = view3d.rig;
     if (rig) {
       var k = 1 - Math.exp(-3 * dt);
-      if (avatar.mounted && avatar.mode === "fly") {
-        rig.dist = rig.dist + (24 - rig.dist) * k;
-      } else if (avatar.sprinting && avatar.moving && (!avatar.mounted || avatar.mode === "land")) {
-        rig.dist = rig.dist + (Math.min(rig.maxDist || 28, 18.4) - rig.dist) * k;
-      } else if (!avatar.mounted && avatar.moving && avatar.gait === "run") {
-        /* v160b：步行放大后，奔跑时镜头略拉远到约 17.2，仍能读清人物与前方路 */
-        rig.dist = rig.dist + (17.2 - rig.dist) * k * 0.4;
-      } else if (avatar.camReturn != null) {
-        rig.dist = rig.dist + (avatar.camReturn - rig.dist) * k;
-        if (Math.abs(rig.dist - avatar.camReturn) < 0.12) avatar.camReturn = null;
+      if (avatar.mounted) {
+        /* v182b：骑乘/飞行镜头拉近并居中取景，让坐骑+骑手在 375/428 的干净可视区清晰露出（不再缩成一点点被 HUD 遮住） */
+        if (!avatar._wasMountedCam) {
+          avatar._wasMountedCam = true;
+          avatar._rideCamReturn = (avatar.camReturn != null) ? avatar.camReturn : rig.dist;
+          rig.pitch = clamp(Math.min(rig.pitch, 0.46), 0.22, 0.9);
+        }
+        var vpWc = ($("sbViewport") && $("sbViewport").clientWidth) || (window.innerWidth || 375);
+        var narrowC = vpWc <= 400;
+        var wantDist = avatar.mode === "fly" ? (narrowC ? 11.4 : 12.4) : (narrowC ? 9.8 : 10.8);
+        rig.dist = rig.dist + (wantDist - rig.dist) * Math.min(1, k * 1.5);
+      } else {
+        if (avatar._wasMountedCam) {
+          avatar._wasMountedCam = false;
+          if (avatar._rideCamReturn != null) { avatar.camReturn = avatar._rideCamReturn; avatar._rideCamReturn = null; }
+        }
+        if (avatar.sprinting && avatar.moving) {
+          rig.dist = rig.dist + (Math.min(rig.maxDist || 28, 18.4) - rig.dist) * k;
+        } else if (avatar.moving && avatar.gait === "run") {
+          rig.dist = rig.dist + (17.2 - rig.dist) * k * 0.4;
+        } else if (avatar.camReturn != null) {
+          rig.dist = rig.dist + (avatar.camReturn - rig.dist) * k;
+          if (Math.abs(rig.dist - avatar.camReturn) < 0.12) avatar.camReturn = null;
+        }
       }
     }
   }
@@ -47770,8 +49305,7 @@
     updateAvatarVisuals(dt || 0.016, t);
     updateWaterWorldFx(dt || 0.016, t);
     if (view3d.rig) {
-      var focusOff = avatar.mounted ? 1.55 : 0.95;
-      if (avatar.mounted && avatar.mode === "fly") focusOff = 1.35;
+      var focusOff = avatar.mounted ? 1.18 : 0.95;
       var playerY = playerObj ? playerObj.position.y : groundY(px, pz);
       view3d.rig.setTarget(px, playerY + focusOff, pz);
       view3d.rig.update(dt || 0.016);
@@ -47917,6 +49451,8 @@
       var ecoR0 = hudOverlayRect(eco); if (ecoR0) guards.push(ecoR0);
       if (isShown(gait)) guards.push(gait.getBoundingClientRect());
       var miniR0 = hudOverlayRect(mini); if (miniR0) guards.push(miniR0);
+      /* v182e：沉浸左上工具条（返回/全屏/玩法）也纳入坐骑提示避让，放不下时暂隐而不是压按钮 */
+      var toolsR0 = hudOverlayRect($("sbHudTools")); if (toolsR0) guards.push(toolsR0);
       var bad = mrAfter.bottom > vpR.bottom - 2;
       for (var g = 0; g < guards.length && !bad; g++) { if (inter(mrAfter, guards[g])) bad = true; }
       if (bad) {
@@ -48034,13 +49570,17 @@
     if (buildMode) { placeBuild(); return; }
     if (avatar.mounted) { mountAction(); return; }
     if (crisisThreat) { openCourageQuestion(); return; }
-    if (avatar.humanSwim) { shoreUpHuman(); return; }
+    if (avatar.humanSwim) {
+      if (currentTarget && currentTarget.kind === "gadget") { doGadgetInteract(currentTarget.obj); return; }
+      shoreUpHuman(); return;
+    }
     var t = currentTarget;
     if (!t) return;
     if (t.kind === "mount") { tryMountTamed(t.obj); return; }
     if (t.kind === "worldBuilding") { openWorldBuildingPanel(t.obj); return; }
     if (t.kind === "market") { openMarket("buy", { atStall: true }); return; }
     if (t.kind === "givebox") { openGivePanel(); return; }
+    if (t.kind === "gadget") { doGadgetInteract(t.obj); return; }
     if (t.kind === "event") { openEventPanel(t.obj); return; }
     if (t.kind === "realm") { openRealmPanel(t.obj); return; }
     if (t.kind === "lookout") { startLookoutFlow(t.obj); return; }
@@ -48318,7 +49858,7 @@
     var dirs = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
     var di = Math.round(((rel + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8;
     var arrow = dirs[di] || "↑";
-    var kindIco = tr.kind === "chest" ? "🎁" : (tr.kind === "lookout" ? "🔭" : (tr.kind === "landmark" ? "✨" : "🎯"));
+    var kindIco = tr.kind === "chest" ? "🎁" : (tr.kind === "lookout" ? "🔭" : (tr.kind === "landmark" ? "✨" : (tr.kind === "gadget" ? (tr.icon || "🌀") : "🎯")));
     el.hidden = false;
     el.innerHTML = '<span class="sb-track-arrow" aria-hidden="true">' + arrow + '</span><span class="sb-track-txt">' + esc(kindIco + " " + (tr.name || tr.id)) + " · " + Math.round(dist) + "m</span>";
     el.setAttribute && el.setAttribute("aria-label", "追踪目标 " + (tr.name || tr.id) + "，距离 " + Math.round(dist) + " 米，方向 " + arrow);
@@ -52705,6 +54245,27 @@
         ctx.fillText("🦴", rp0[0], rp0[1] + 1);
       });
     } catch (eRm) {}
+    /* v182c：已解锁形态的未解机关（小地图附近 ≤50 格显示 ?，按形态色描边） */
+    try {
+      var stGM = advStoreState(false);
+      if (stGM) {
+        advEnsureAll(stGM);
+        var skGM = stGM.skills || {}, solGM = skGM.gadgets || {};
+        advGadgetDefs().forEach(function (g) {
+          if (!g || g.x == null || g.z == null) return;
+          var needG = g.skill || g.needSkill;
+          if (!(skGM.unlocked && skGM.unlocked[needG])) return;
+          var recG = solGM[g.id];
+          if (recG === true || (recG && recG.solved)) return;
+          if (!inSpan(Number(g.x), Number(g.z))) return;
+          var gpM = L(Number(g.x), Number(g.z));
+          ctx.beginPath(); ctx.arc(gpM[0], gpM[1], W * 0.062, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,252,242,.95)"; ctx.fill();
+          ctx.lineWidth = 2.2; ctx.strokeStyle = needG === "fire" ? "#e8843c" : "#3f9ac9"; ctx.stroke();
+          ctx.fillStyle = "#3a2a12"; ctx.font = "bold " + Math.round(W * 0.086) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("?", gpM[0], gpM[1] + 1);
+        });
+      }
+    } catch (eGMini) {}
     /* 追踪目标方向箭头（在目标位置画一个小三角 + 从玩家指向目标的细线） */
     var tr = trackedNow();
     if (tr && inSpan(tr.x, tr.z)) {
@@ -53045,6 +54606,33 @@
         }
       });
     }
+    /* v182c：已解锁形态的未解机关标记（1× 只显示带色 ?；放大到 1.5× 或追踪中显示名称） */
+    try {
+      var stGMB = advStoreState(false);
+      if (stGMB) {
+        advEnsureAll(stGMB);
+        var skGMB = stGMB.skills || {}, solGMB = skGMB.gadgets || {};
+        var trGB = trackedNow();
+        advGadgetDefs().forEach(function (g) {
+          if (!g || g.x == null || g.z == null) return;
+          var needGB = g.skill || g.needSkill;
+          if (!(skGMB.unlocked && skGMB.unlocked[needGB])) return;
+          var recGB = solGMB[g.id];
+          if (recGB === true || (recGB && recGB.solved)) return;
+          if (!detailOn) return;
+          var gpB = P(Number(g.x), Number(g.z));
+          ctx.beginPath(); ctx.arc(gpB[0], gpB[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,252,242,.96)"; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = needGB === "fire" ? "#e8843c" : "#3f9ac9"; ctx.stroke();
+          ctx.fillStyle = "#3a2a12"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("?", gpB[0], gpB[1] + 1);
+          {
+            var gLabel = (needGB === "fire" ? "🔥 " : "🪽 ") + (g.name || "机关");
+            ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
+            ctx.strokeText(gLabel, gpB[0], gpB[1] + 31); ctx.fillStyle = "#3a2a12"; ctx.fillText(gLabel, gpB[0], gpB[1] + 31);
+          }
+        });
+      }
+    } catch (eGMap) {}
     /* 追踪目标：金圈 + 从玩家到目标的虚线 + 目标名（指向真实坐标，不传送） */
     var tr = trackedNow();
     if (tr) {
@@ -53276,7 +54864,7 @@
         '<div class="sb-map-legend-wrap">' +
           '<div class="sb-map-legend" id="sbMapLegend" aria-label="地图图层">' + legend + "</div>" +
         "</div>" +
-        '<div class="sb-map-note">拖动查看 · 双指或 ± 三档缩放（1× 看全岛地形/区名，放大到 1.8× / 2.8× 看已探明细节）· 可追踪目标但不传送</div>' +
+        '<div class="sb-map-note">拖动查看 · 双指或 ± 三档缩放（1× 看全岛地形/区名，放大到 1.8× / 2.8× 看已探明细节）· 可追踪目标但不传送<br>🌀 探索机关：风羽/暖灯解锁后，放大地图到 1.8× / 2.8× 才显示未解机关「?」与名称（1× 不显示、不剧透）；已解后自动隐藏；可在技能形态面板点「🎯 追踪」</div>' +
       "</div>";
     document.body.appendChild(el);
     var closeB = el.querySelector("#sbMapClose");
@@ -53727,6 +55315,12 @@
           '<div class="sb3d-gait" id="sbGait">🧍 待机</div>' +
           '<button class="sb3d-act" id="sbAct" hidden><span class="ico" id="sbActIco">🎁</span><span class="txt" id="sbActTxt">互动</span></button>' +
           '<button class="sb3d-jump" id="sbJump" type="button" aria-label="跳跃"><span class="ico">🦘</span><span class="txt">跳</span></button>' +
+          '<button class="sb3d-skillbtn" id="sbSkillBtn" type="button" aria-label="切换技能形态"><i id="sbSkillIco">🪽</i><span id="sbSkillTxt">风羽</span></button>' +
+          '<div class="sb3d-hudtools" id="sbHudTools">' +
+            '<button type="button" id="sbBackHud" aria-label="返回首页，退出恐龙大世界"><i aria-hidden="true">←</i><span>返回</span></button>' +
+            '<button type="button" id="sbFsBtn" aria-label="全屏"><i id="sbFsIco" aria-hidden="true">⛶</i><span id="sbFsTxt">全屏</span></button>' +
+            '<button type="button" id="sbHowHud" aria-label="玩法说明：怎么玩恐龙大世界"><i aria-hidden="true">❓</i><span>玩法</span></button>' +
+          '</div>' +
           '<button class="sb3d-altbtn" id="sbAltUp" type="button" aria-label="升高" hidden>▲</button>' +
           '<button class="sb3d-altbtn" id="sbAltDown" type="button" aria-label="降低" hidden>▼</button>' +
           '<div class="sb3d-pop" id="sbPop"></div>' +
@@ -53738,11 +55332,16 @@
       "</div>";
     bind("sbBack", function () {
       if (window.SFX) { try { SFX.click(); } catch (e) {} }
+      exitWorldFullscreen();
       if (window.App && typeof window.App.closeWorld === "function") { window.App.closeWorld(); return; }
       stopAll();
       if (App) App.go("home");
     });
     bind("sbHow", showGuide);
+    bind("sbHowHud", function () {
+      if (window.SFX) { try { SFX.click(); } catch (e) {} }
+      showGuide();
+    });
     bind("sbPack", function () { if (!pausedUI && !isDownNow()) openPack(sheetTab || "items"); });
     bind("sbMiniMap", function () { if (!pausedUI && !isDownNow()) openMapOverlay(false); });
     var miniCv = $("sbMiniMap");
@@ -53760,6 +55359,21 @@
     bind("sbAskBtn", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openAsk("what"); });
     bind("sbWallet", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openMarket("buy", { atStall: false }); });
     bind("sbJump", function () { requestJump(); });
+    (function bindJumpHold() {
+      var jb = $("sbJump"); if (!jb || !jb.addEventListener) return;
+      jb.addEventListener("pointerdown", function () { advJumpHeld = true; });
+      jb.addEventListener("pointerup", function () { advJumpHeld = false; });
+      jb.addEventListener("pointercancel", function () { advJumpHeld = false; });
+      jb.addEventListener("pointerleave", function () { advJumpHeld = false; });
+    })();
+    bind("sbSkillBtn", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } openSkillWheel(); });
+    bind("sbFsBtn", function () { if (window.SFX) { try { SFX.click(); } catch (e) {} } toggleWorldFullscreen(); });
+    bind("sbBackHud", function () {
+      if (window.SFX) { try { SFX.click(); } catch (e) {} }
+      exitWorldFullscreen();
+      if (window.App && typeof window.App.closeWorld === "function") { window.App.closeWorld(); return; }
+      stopAll(); if (window.App && App.go) App.go("home");
+    });
     bindAltHold($("sbAltUp"), 1);
     bindAltHold($("sbAltDown"), -1);
     bind("sbRemoveNear", removeNearestBuilding);
@@ -53767,6 +55381,8 @@
     bindStick($("sbStick"));
     updateHud();
     updateModeUI();
+    try { updateSkillHud(); } catch (eSkH) {}
+    try { applyWorldChromeClasses(); updateWorldFsUi(); } catch (eFs0) {}
     var G3D = window.G3D;
     var canPre = !!(G3D && G3D.preloadModels && G3D.modelStats && G3D.modelStats().available);
     if (!canPre) { finishBoot(seq); return; }
@@ -54498,6 +56114,686 @@
     };
   }
 
+
+  /* ================= v182：冒险家装扮 / 技能形态 / 世界机关（前端兜底；若 SandboxCore v182 已提供同名接口则优先走核心） ================= */
+  var ADV_SLOTS = [
+    { id: "hat", name: "帽子", icon: "🎩" },
+    { id: "scarf", name: "围巾", icon: "🧣" },
+    { id: "vest", name: "背心", icon: "🦺" },
+    { id: "backpack", name: "背包", icon: "🎒" },
+    { id: "shoes", name: "鞋子", icon: "👟" },
+    { id: "cape", name: "披风", icon: "🧥" }
+  ];
+  var ADV_INITIAL = ["hat_cream", "scarf_orange", "vest_khaki", "pack_brown", "shoes_run"];
+  var ADV_GEAR_FB = [
+    { id: "hat_cream", slot: "hat", name: "奶油探险帽", icon: "👒", desc: "软软的奶油色探险帽，陪你走进大世界。", attrs: {}, unlock: "初始", cost: null },
+    { id: "hat_sun", slot: "hat", name: "遮阳帽", icon: "🌞", desc: "宽宽帽檐挡住太阳，小雨里走得更稳。", attrs: { rainSlow: 0.08 }, unlock: "工坊制作（纤维×3） / 集市 20🐚", cost: { craft: { fiber: 3 }, coins: 20 } },
+    { id: "hat_snow", slot: "hat", name: "防风雪帽", icon: "🧢", desc: "带护耳和毛球，雪山的风雪不再那么冷。", attrs: { snowSlow: 0.20 }, unlock: "发现云顶雪峰或黑曜火山赠送 / 集市 35🐚", cost: { coins: 35 } },
+    { id: "scarf_orange", slot: "scarf", name: "橙围巾", icon: "🧣", desc: "奔跑时飘起来的橙色围巾，暖和又精神。", attrs: {}, unlock: "初始", cost: null },
+    { id: "scarf_sky", slot: "scarf", name: "天青围巾", icon: "🌬️", desc: "像晴天一样的颜色；雾气里更容易看清附近。", attrs: { fogSight: 8 }, unlock: "生态观察 3 次赠送 / 集市 15🐚", cost: { coins: 15 } },
+    { id: "vest_khaki", slot: "vest", name: "卡其背心", icon: "🦺", desc: "口袋多多的卡其背心，适合到处探索。", attrs: {}, unlock: "初始", cost: null },
+    { id: "vest_overall", slot: "vest", name: "工装背带裤", icon: "👖", desc: "结实耐穿的工装背带裤，干活更方便。", attrs: { gatherHint: 1 }, unlock: "镇民订单 / 集市 30🐚", cost: { coins: 30 } },
+    { id: "pack_brown", slot: "backpack", name: "棕背包", icon: "🎒", desc: "装着水壶和莓果的小背包。", attrs: {}, unlock: "初始", cost: null },
+    { id: "pack_gather", slot: "backpack", name: "采集背包", icon: "🧺", desc: "侧袋能装更多小材料，采集时会有小提示。", attrs: { gatherHint: 1 }, unlock: "工坊制作（纤维×4 + 木头×2） / 集市 35🐚", cost: { craft: { fiber: 4, wood: 2 }, coins: 35 } },
+    { id: "shoes_run", slot: "shoes", name: "跑鞋", icon: "👟", desc: "轻便跑鞋，走路轻快一点点。", attrs: { moveSpeed: 0.04 }, unlock: "初始", cost: null },
+    { id: "shoes_grip", slot: "shoes", name: "防滑靴", icon: "🥾", desc: "高高的防滑靴筒，雪地和雨天更稳。", attrs: { snowSlow: 0.12, moveSpeed: 0.02 }, unlock: "工坊制作（纤维×4 + 木板×1） / 集市 30🐚", cost: { craft: { fiber: 4, plank: 1 }, coins: 30 } },
+    { id: "cape_light", slot: "cape", name: "轻便披风", icon: "🧥", desc: "轻轻的一小片披风；滑翔时更省力。", attrs: { glide: 0.10 }, unlock: "集市 25🐚", cost: { coins: 25 } }
+  ];
+  var ADV_SKILL_FB = [
+    { id: "wind", name: "风羽", icon: "🪽", color: "#69bfe0", glyph: "天青羽披 + 风环", desc: "空中再按一次「跳」可以二段跳；下落时按住「跳」能张开风羽滑翔，乘着风越过高台和断桥。", unlock: "初始形态" },
+    { id: "fire", name: "暖灯", icon: "🔥", color: "#f08a45", glyph: "暖橙披肩 + 帽灯", desc: "脚边亮起暖暖的光，夜里也能看清路；还能融化薄冰桥、点燃古老火盆。不烫伤、不驱赶恐龙。", unlock: "发现云顶雪峰或黑曜火山后自动解锁" },
+    { id: "tide", name: "潮汐", icon: "💧", color: "#5bb7d6", glyph: "湖绿围巾 + 泡泡", desc: "潜到水下找宝箱、转动水闸，让水车重新转起来。", unlock: "v183 开放（星光湖 / 星落群岛）", future: true },
+    { id: "rock", name: "岩心", icon: "🪨", color: "#9b8a78", glyph: "灰褐护肩 + 手套", desc: "击碎带裂纹的挡路岩、踩动石开关。只对机关，不砸野生恐龙。", unlock: "v183 开放（高地 / 龙骨峡谷）", future: true },
+    { id: "nature", name: "自然聆听", icon: "🌿", color: "#6fbf7f", glyph: "草绿披风 + 小灵光", desc: "安抚受惊的护幼草群，看见附近的幼崽和隐藏植物线索，只改状态提示、不改生态数值。", unlock: "v183 进阶开放（观察累计解锁）", future: true }
+  ];
+  var ADV_GADGET_FB = [
+    { id: "wind_gale", name: "高地风场", icon: "🌀", skill: "wind", x: 58, z: -22, prompt: "乘风", desc: "乘着旋转的风场跃上高台，吹散落叶找到隐藏的宝箱线索。", solvedText: "风场转起来啦！高台上的落叶被吹开，露出闪光的小宝箱线索～", reward: { xp: 6, items: { fiber: 2 } } },
+    { id: "wind_bridge", name: "群岛断桥", icon: "🌉", skill: "wind", x: 89.5, z: 77.5, prompt: "乘风", desc: "用风羽滑翔越过断桥，到对面的小岛上看看。", solvedText: "风羽托着你滑过断桥，稳稳落在小岛上！", reward: { xp: 8, items: { wood: 2 } } },
+    { id: "fire_ice", name: "雪峰薄冰桥", icon: "🧊", skill: "fire", x: -90, z: -72, prompt: "融冰", desc: "薄冰桥太滑了，用暖灯把它融化成能走的小桥。", solvedText: "薄冰慢慢化成水汽，一座暖暖的小木桥露了出来！", reward: { xp: 8, items: { ore: 1 } } },
+    { id: "fire_brazier", name: "火山火盆", icon: "🔥", skill: "fire", x: 90, z: -72, prompt: "点燃火盆", desc: "古老的火盆冷冰冰的，用暖灯把它点亮。", solvedText: "火盆亮起温暖的火光，旁边的小石门缓缓打开了！", reward: { xp: 8, items: { stone: 2 } } }
+  ];
+  function advCatalog() {
+    var C = CORE();
+    var arr = C && (C.ADV_GEAR || C.GEAR || C.ADVENTURER_GEAR);
+    if (Array.isArray(arr) && arr.length && arr[0] && arr[0].slot) return arr;
+    return ADV_GEAR_FB;
+  }
+  function advGadgetDefs() {
+    var C = CORE();
+    var arr = (C && Array.isArray(C.GADGETS) && C.GADGETS.length) ? C.GADGETS : ADV_GADGET_FB;
+    var prompts = { wind_gale: "乘风", wind_bridge: "乘风", fire_ice: "融冰", fire_brazier: "点燃火盆" };
+    var solvedTexts = {};
+    ADV_GADGET_FB.forEach(function (x) { solvedTexts[x.id] = x.solvedText; });
+    return arr.map(function (g) {
+      var fb = null; for (var i = 0; i < ADV_GADGET_FB.length; i++) if (ADV_GADGET_FB[i].id === g.id) fb = ADV_GADGET_FB[i];
+      fb = fb || {};
+      return Object.assign({}, fb, g, {
+        skill: g.skill || g.needSkill || fb.skill,
+        needSkill: g.needSkill || g.skill || fb.skill,
+        r: Number(g.r || g.radius || fb.r || 4),
+        radius: Number(g.radius || g.r || fb.r || 4),
+        prompt: g.prompt || prompts[g.id] || fb.prompt || "互动",
+        solvedText: g.solvedText || solvedTexts[g.id] || fb.solvedText || ("解开了「" + (g.name || "机关") + "」！"),
+        desc: g.desc || fb.desc || "",
+        hint: g.hint || "",
+        icon: g.icon || fb.icon || "✨"
+      });
+    });
+  }
+  function advSkillDefs() { return ADV_SKILL_FB; }
+  function advSkillDef(id) { var a = ADV_SKILL_FB; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function advGadgetDef(id) { var a = advGadgetDefs(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function advGearDef(id) { var a = advCatalog(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function advAttrText(attrs) {
+    if (!attrs || typeof attrs !== "object") return "纯外观";
+    var out = [];
+    if (attrs.weatherSlowReduce) out.push("雨雪减速 -" + Math.round(Number(attrs.weatherSlowReduce) * 100) + "%");
+    if (attrs.rainSlow) out.push("雨天减速 -" + Math.round(Number(attrs.rainSlow) * 100) + "%");
+    if (attrs.snowSlow) out.push("雪天减速 -" + Math.round(Number(attrs.snowSlow) * 100) + "%");
+    if (attrs.moveSpeed) out.push("移动速度 +" + Math.round(Number(attrs.moveSpeed) * 100) + "%");
+    if (attrs.fogSight) out.push("迷雾视野 +" + attrs.fogSight + "m");
+    if (attrs.glideBonus || attrs.glide) out.push("滑翔省力 +" + Math.round(Number(attrs.glideBonus || attrs.glide) * 100) + "%");
+    if (attrs.gatherHint) out.push("采集小提示");
+    if (attrs.exploreHint) out.push("探索小提示");
+    if (attrs.craftHint) out.push("制作小提示");
+    if (attrs.nightLight) out.push("夜间照明 +" + attrs.nightLight + "m");
+    if (attrs.sunShade) out.push("遮阳");
+    if (attrs.coldResist) out.push("抗寒");
+    if (attrs.gripHint) out.push("防滑");
+    return out.length ? out.join(" · ") : "纯外观";
+  }
+  function advCostParts(cost) {
+    cost = cost || {};
+    var craft = cost.craft || cost.items || cost.materials || null;
+    var coins = cost.coins != null ? Number(cost.coins) : (cost.buyCoins != null ? Number(cost.buyCoins) : (cost.price != null ? Number(cost.price) : 0));
+    if (!craft && !coins && !cost.coins) {
+      var maybe = {}, any = false;
+      Object.keys(cost).forEach(function (k) { if (k !== "craft" && k !== "coins" && typeof cost[k] === "number") { maybe[k] = cost[k]; any = true; } });
+      if (any) craft = maybe;
+    }
+    return { craft: craft && typeof craft === "object" ? craft : null, coins: coins || 0 };
+  }
+  function advCostText(cost) {
+    if (!cost) return "";
+    var cp = advCostParts(cost), arr = [];
+    if (cp.craft) Object.keys(cp.craft).forEach(function (k) {
+      var it = (window.SandboxCore && SandboxCore.ITEMS && SandboxCore.ITEMS[k]) || null;
+      arr.push((it ? it.icon + it.name : k) + "×" + cp.craft[k]);
+    });
+    if (cp.coins) arr.push("🐚 " + cp.coins);
+    return arr.join(" + ") || "免费";
+  }
+  function advInvCount(st, id) {
+    try { return Math.max(0, Math.floor(Number(st && st.inv && st.inv[id]) || 0)); } catch (e) { return 0; }
+  }
+  function advEnsureMarket(st) {
+    if (!st) return null;
+    if (st.market && typeof st.market === "object") {
+      if (st.market.coins == null) st.market.coins = 20;
+      if (!Array.isArray(st.market.ledger)) st.market.ledger = [];
+      return st.market;
+    }
+    var MC = (typeof window !== "undefined" && window.MarketCore) || null;
+    if (MC && typeof MC.ensureMarket === "function") { try { var r = MC.ensureMarket(st, nowMs()); if (r && r.market) st.market = r.market; else if (!st.market && r && r.coins != null) st.market = r; } catch (e0) {} }
+    if (!st.market) st.market = { v: 1, coins: 20, ledger: [], orders: [], goal: null, stock: {}, stockDay: 0, earned: {}, decor: {}, backpackLv: 0, seq: 0, orderSeq: 0, _fb: true };
+    return st.market;
+  }
+  function advStoreState(create) {
+    if (state) return state;
+    try {
+      var S2 = window.Store, C = CORE();
+      if (!S2 || !S2.state) return null;
+      var st = S2.state.sandbox;
+      if (!st || typeof st !== "object" || st.v !== 2) {
+        if (!create || !C || typeof C.createState !== "function") return (st && typeof st === "object") ? st : null;
+        var seed = (st && st.seed != null) ? st.seed : ((Date.now() ^ 0x5bd1e995) >>> 0);
+        st = C.createState(st || null, seed) || {};
+        if (C.normalizeState) { try { st = C.normalizeState(st) || st; } catch (e) {} }
+        if (st.seed == null) st.seed = seed;
+        S2.state.sandbox = st;
+        try { if (S2.save) S2.save(); } catch (e2) {}
+      }
+      return st;
+    } catch (e) { return null; }
+  }
+  function advCoreCall(name, args) {
+    var C = CORE();
+    if (!C || typeof C[name] !== "function") return undefined;
+    try { return C[name].apply(C, args || []); } catch (e) { return undefined; }
+  }
+  function initialGearForSlot(slot) {
+    var cat = advCatalog();
+    for (var i = 0; i < cat.length; i++) if (cat[i].slot === slot && (ADV_INITIAL.indexOf(cat[i].id) >= 0 || (cat[i].initial && slot !== "cape"))) return cat[i].id;
+    if (slot === "hat") return "hat_cream"; if (slot === "scarf") return "scarf_orange"; if (slot === "vest") return "vest_khaki";
+    if (slot === "backpack") return "pack_brown"; if (slot === "shoes") return "shoes_run";
+    return "";
+  }
+  function fbEnsureAdventurer(st) {
+    if (!st) return null;
+    var a = st.adventurer;
+    if (!a || typeof a !== "object") a = st.adventurer = { v: 1, owned: {}, equipped: {} };
+    if (!a.v) a.v = 1;
+    if (!a.owned || typeof a.owned !== "object") a.owned = {};
+    if (!a.equipped || typeof a.equipped !== "object") a.equipped = {};
+    var cat = advCatalog(), byId = {};
+    cat.forEach(function (it) { byId[it.id] = it; });
+    ADV_INITIAL.forEach(function (id) { if (byId[id] && !a.owned[id]) a.owned[id] = true; });
+    ADV_SLOTS.forEach(function (s) {
+      var slot = s.id;
+      if (!Object.prototype.hasOwnProperty.call(a.equipped, slot)) {
+        var d0 = initialGearForSlot(slot);
+        a.equipped[slot] = d0 || null;
+      }
+      var eq = a.equipped[slot];
+      if (eq != null && eq !== "" && (!a.owned[eq] || !byId[eq] || byId[eq].slot !== slot)) a.equipped[slot] = initialGearForSlot(slot) || null;
+      if (eq === "") a.equipped[slot] = null;
+      if (slot === "cape" && a.equipped[slot] == null) a.equipped[slot] = null;
+    });
+    return a;
+  }
+  function fbEnsureSkills(st) {
+    if (!st) return null;
+    var s = st.skills;
+    if (!s || typeof s !== "object") s = st.skills = {};
+    if (!s.v) s.v = 1;
+    if (!s.unlocked || typeof s.unlocked !== "object") s.unlocked = {};
+    if (s.unlocked.wind !== true) s.unlocked.wind = true;
+    ["fire", "tide", "rock", "nature"].forEach(function (k) { if (s.unlocked[k] == null) s.unlocked[k] = false; });
+    if (!s.used || typeof s.used !== "object") s.used = {};
+    ["wind", "fire", "tide", "rock", "nature"].forEach(function (k) { if (typeof s.used[k] !== "number") s.used[k] = 0; });
+    if (!s.gadgets || typeof s.gadgets !== "object") s.gadgets = {};
+    if (typeof s.lastSwitchAt !== "number") s.lastSwitchAt = 0;
+    if (typeof s.lastUseAt !== "number") s.lastUseAt = 0;
+    if (!s.ui || typeof s.ui !== "object") s.ui = {};
+    var lm = st.seen && st.seen.landmarks;
+    if (lm && (lm.snow_peak || lm.obsidian_volcano)) {
+      if (s.unlocked.fire !== true) { s.unlocked.fire = true; s.fireAutoAt = nowMs(); }
+    }
+    if (!s.active || !s.unlocked[s.active]) s.active = "wind";
+    return s;
+  }
+  function advEnsureAll(st) {
+    if (!st) return null;
+    if (typeof advCoreCall("ensureAdventurer", [st]) === "undefined") { /* core absent or failed */ }
+    fbEnsureAdventurer(st);
+    if (typeof advCoreCall("ensureSkills", [st]) === "undefined") { /* core absent or failed */ }
+    fbEnsureSkills(st);
+    return st;
+  }
+  function advGearAttrs(st) {
+    if (!st) return { labels: [], weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0, craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0 };
+    fbEnsureAdventurer(st);
+    var core = advCoreCall("gearAttrs", [st]);
+    var raw;
+    if (core && typeof core === "object") raw = Object.assign({}, core);
+    else {
+      var a = st.adventurer, cat = advCatalog(), byId = {};
+      cat.forEach(function (x) { byId[x.id] = x; });
+      var acc = { weatherSlowReduce: 0, nightLight: 0, gatherHint: 0, exploreHint: 0, craftHint: 0, glideBonus: 0, sunShade: 0, coldResist: 0, gripHint: 0 };
+      Object.keys(a.equipped || {}).forEach(function (slot) {
+        var it = byId[a.equipped[slot]]; if (!it || !it.attrs) return;
+        var at = it.attrs;
+        Object.keys(at).forEach(function (k) { if (typeof at[k] === "number") acc[k] = (Number(acc[k]) || 0) + at[k]; });
+      });
+      acc.weatherSlowReduce = Math.min(0.2, Math.max(0, acc.weatherSlowReduce));
+      acc.glideBonus = Math.min(0.10, Math.max(0, acc.glideBonus));
+      acc.nightLight = Math.min(8, Math.max(0, acc.nightLight));
+      raw = acc;
+    }
+    raw.labels = advAttrText(raw).split(" · ").filter(function (x) { return x && x !== "纯外观"; });
+    raw.glide = Number(raw.glideBonus || raw.glide || 0);
+    raw.rainSlow = Number(raw.weatherSlowReduce || raw.rainSlow || 0);
+    raw.snowSlow = raw.rainSlow;
+    return raw;
+  }
+  function fbGearSnapshot(st) {
+    advEnsureAll(st);
+    var a = st.adventurer, cat = advCatalog();
+    var attrs = advGearAttrs(st);
+    var items = cat.map(function (it) {
+      var at = it.attrs || {};
+      var cp = advCostParts(it.cost);
+      var costText = advCostText(it.cost);
+      var unlockText = it.unlockHint || it.unlock || costText || "";
+      return { id: it.id, slot: it.slot, name: it.name, icon: it.icon, desc: it.desc || "", attrs: at, attrsText: advAttrText(at), unlock: unlockText, unlockHint: unlockText, unlockCode: it.unlock || "", cost: it.cost || {}, buyCoins: cp.coins || 0, craftCost: cp.craft || null, costText: costText, owned: !!a.owned[it.id], equipped: a.equipped[it.slot] === it.id };
+    });
+    var mk = advEnsureMarket(st);
+    var inv = {};
+    Object.keys(st.inv || {}).forEach(function (k) { inv[k] = Number(st.inv[k]) || 0; });
+    var eqCount = 0; ADV_SLOTS.forEach(function (s) { if (a.equipped[s.id]) eqCount++; });
+    return {
+      v: 1, slots: ADV_SLOTS, slotNames: { hat: "帽子", scarf: "围巾", vest: "背心", backpack: "背包", shoes: "鞋子", cape: "披风" },
+      items: items, owned: (function () { var o = {}; Object.keys(a.owned).forEach(function (k) { if (a.owned[k]) o[k] = true; }); return o; })(),
+      ownedIds: Object.keys(a.owned).filter(function (k) { return !!a.owned[k]; }),
+      equipped: Object.assign({}, a.equipped), ownedCount: items.filter(function (i) { return i.owned; }).length, total: items.length,
+      equippedCount: eqCount, attrs: attrs,
+      coins: mk ? Math.max(0, Number(mk.coins) || 0) : 20, inv: inv
+    };
+  }
+  function advFindGearId(ids) {
+    var cat = advCatalog();
+    for (var i = 0; i < ids.length; i++) for (var j = 0; j < cat.length; j++) if (cat[j].id === ids[i]) return ids[i];
+    return ids[0];
+  }
+  function fbGrantGear(st, id, reason) {
+    if (!st) return { ok: false, reason: "bad_state" };
+    advEnsureAll(st);
+    var core = advCoreCall("grantGear", [st, id, reason || "grant"]);
+    if (core && typeof core === "object" && core.ok) return { ok: true, id: core.id || id, first: !!core.gained, alreadyOwned: !!core.alreadyOwned, reason: reason || "grant" };
+    if (core && typeof core === "object" && core.ok === false) return core;
+    var it = advGearDef(id); if (!it) return { ok: false, reason: "bad_gear" };
+    var a = st.adventurer;
+    if (a.owned[id]) return { ok: true, id: id, first: false, reason: reason || "grant" };
+    a.owned[id] = true; a.grantedAt = a.grantedAt || {}; a.grantedAt[id] = { at: nowMs(), reason: reason || "grant" };
+    return { ok: true, id: id, first: true, reason: reason || "grant" };
+  }
+  function advMarkPendingWear(st, id) {
+    try {
+      var it = advGearDef(id); if (!it || !st || !st.adventurer) return;
+      var eq = st.adventurer.equipped || {};
+      if (eq[it.slot]) return;
+      st.adventurer.pendingWear = st.adventurer.pendingWear || {};
+      st.adventurer.pendingWear[it.slot] = id;
+    } catch (e) {}
+  }
+  function advApplyPendingWear(st) {
+    try {
+      if (!st || !st.adventurer || !st.adventurer.pendingWear) return false;
+      var pw = st.adventurer.pendingWear, eq = st.adventurer.equipped || (st.adventurer.equipped = {});
+      var changed = false;
+      Object.keys(pw).forEach(function (slot) {
+        var id = pw[slot]; if (!id) return;
+        if (!eq[slot] && st.adventurer.owned && st.adventurer.owned[id]) {
+          var core = advCoreCall("equipGear", [st, slot, id]);
+          if (!(core && typeof core === "object" && core.ok)) eq[slot] = id;
+          changed = true;
+        }
+        delete pw[slot];
+      });
+      if (changed) save();
+      return changed;
+    } catch (e) { return false; }
+  }
+  function advCheckGearGrants(st, silent) {
+    var out = [];
+    if (!st) return out;
+    var lm = st.seen && st.seen.landmarks;
+    var hasAnyLm = !!(lm && Object.keys(lm).some(function (k) { return !!lm[k]; }));
+    var snowId = advFindGearId(["snow_hat", "hat_snow"]);
+    var skyId = advFindGearId(["sky_scarf", "scarf_sky"]);
+    var capeId = advFindGearId(["light_cape", "cape_light"]);
+    if (lm && lm.snow_peak) { var r1 = fbGrantGear(st, snowId, "landmark"); if (r1 && r1.ok && r1.first) { out.push({ id: snowId, reason: "发现云顶雪峰" }); advMarkPendingWear(st, snowId); } }
+    var obs = 0;
+    try { var C = CORE(); var os = C && C.observationSummary ? C.observationSummary(st) : null; if (os) obs = Number(os.doneCount != null ? os.doneCount : (os.completed != null ? os.completed : (os.done || 0))) || 0; } catch (e) { obs = 0; }
+    if (obs >= 1) { var r2 = fbGrantGear(st, skyId, "observe"); if (r2 && r2.ok && r2.first) out.push({ id: skyId, reason: "完成生态观察" }); }
+    if (hasAnyLm) { var r3 = fbGrantGear(st, capeId, "landmark"); if (r3 && r3.ok && r3.first) { out.push({ id: capeId, reason: "首次发现地标" }); advMarkPendingWear(st, capeId); } }
+    if (out.length) save();
+    return out;
+  }
+  function advEquipNow(slot, itemId) {
+    var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+    advEnsureAll(st);
+    var core = advCoreCall("equipGear", [st, slot, itemId]);
+    if (core && typeof core === "object" && core.ok === false) return core;
+    var a = st.adventurer, it = advGearDef(itemId);
+    if (itemId != null && itemId !== "") {
+      if (!it) return { ok: false, reason: "bad_gear" };
+      if (it.slot !== slot) return { ok: false, reason: "wrong_slot" };
+      if (!a.owned[itemId]) return { ok: false, reason: "not_owned" };
+      a.equipped[it.slot] = itemId;
+    } else {
+      a.equipped[slot] = null;
+    }
+    try { advApplyPendingWear(st); } catch (ePW0) {}
+    save(); try { applyAdventurerLook(); } catch (e) {}
+    return { ok: true, slot: slot, itemId: itemId || null, snapshot: fbGearSnapshot(st) };
+  }
+  function advCraftNow(id) {
+    var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+    advEnsureAll(st);
+    var core = advCoreCall("craftGear", [st, id]);
+    if (core && typeof core === "object") { if (core.ok) { try { advApplyPendingWear(st); } catch (ePW1) {} save(); try { applyAdventurerLook(); } catch (e) {} } return Object.assign({}, core, { first: !!core.gained, snapshot: fbGearSnapshot(st) }); }
+    var it = advGearDef(id); if (!it) return { ok: false, reason: "bad_gear" };
+    if (st.adventurer.owned[id]) return { ok: false, reason: "owned", snapshot: fbGearSnapshot(st) };
+    var cp = advCostParts(it.cost);
+    if (!cp.craft) {
+      if (cp.coins) return advBuyNow(id);
+      return { ok: false, reason: "no_craft", snapshot: fbGearSnapshot(st) };
+    }
+    var lack = [];
+    Object.keys(cp.craft).forEach(function (k) { var need = cp.craft[k], have = advInvCount(st, k); if (have < need) lack.push({ id: k, need: need, have: have }); });
+    if (lack.length) return { ok: false, reason: "missing", lack: lack, needText: advCostText(it.cost), snapshot: fbGearSnapshot(st) };
+    if (!st.inv) st.inv = {};
+    Object.keys(cp.craft).forEach(function (k) { st.inv[k] = Math.max(0, (Number(st.inv[k]) || 0) - cp.craft[k]); });
+    var gr = fbGrantGear(st, id, "craft");
+    save();
+    return { ok: true, id: id, first: !!gr.first, costText: advCostText(it.cost), snapshot: fbGearSnapshot(st) };
+  }
+  function advBuyNow(id) {
+    var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+    advEnsureAll(st);
+    advEnsureMarket(st);
+    var core = advCoreCall("buyGear", [st, id, nowMs()]);
+    if (core && typeof core === "object") { if (core.ok) { try { advApplyPendingWear(st); } catch (ePW1) {} save(); try { applyAdventurerLook(); } catch (e) {} } return Object.assign({}, core, { first: !!core.gained, snapshot: fbGearSnapshot(st) }); }
+    var it = advGearDef(id); if (!it) return { ok: false, reason: "bad_gear" };
+    if (st.adventurer.owned[id]) return { ok: false, reason: "owned", snapshot: fbGearSnapshot(st) };
+    var cp = advCostParts(it.cost), price = cp.coins || 0;
+    if (!price) return { ok: false, reason: "not_for_sale", snapshot: fbGearSnapshot(st) };
+    var mk = advEnsureMarket(st), coins = Math.max(0, Number(mk.coins) || 0);
+    if (coins < price) return { ok: false, reason: "poor", need: price, have: coins, snapshot: fbGearSnapshot(st) };
+    mk.coins = coins - price;
+    mk.seq = (Number(mk.seq) || 0) + 1;
+    mk.ledger.push({ id: "led_" + mk.seq, day: st.eco && st.eco.day != null ? st.eco.day : 0, type: "buy", title: "购买装扮 · " + it.name, items: [{ id: id, n: 1, name: it.name, icon: it.icon }], delta: -price, balance: mk.coins, at: nowMs() });
+    fbGrantGear(st, id, "buy");
+    save();
+    return { ok: true, id: id, price: price, balance: mk.coins, snapshot: fbGearSnapshot(st) };
+  }
+  function fbSkillSnapshot(st) {
+    advEnsureAll(st);
+    var s = st.skills, now = nowMs();
+    var cs = advCoreCall("skillSnapshot", [st, now]);
+    var list = [];
+    if (cs && cs.skills && cs.skills.length) {
+      list = cs.skills.map(function (x) {
+        var fb = advSkillDef(x.id) || {};
+        return { id: x.id, name: x.name || fb.name || x.id, icon: x.icon || fb.icon || "✨", color: x.color || fb.color || "#69bfe0", glyph: x.look || x.glyph || fb.glyph || "", desc: x.desc || fb.desc || "", unlock: x.unlockHint || x.unlock || fb.unlock || "", unlocked: !!x.unlocked, future: x.availableInV182 === false || (!x.unlocked && x.availableInV182 !== true && x.id !== "fire"), active: !!x.active, used: Number(x.used) || 0 };
+      });
+    } else {
+      list = ADV_SKILL_FB.map(function (d) {
+        var unlocked = !!s.unlocked[d.id];
+        return { id: d.id, name: d.name, icon: d.icon, color: d.color, glyph: d.glyph, desc: d.desc, unlock: d.unlock, unlocked: unlocked, future: !!d.future, active: s.active === d.id, used: Number(s.used[d.id]) || 0 };
+      });
+    }
+    var activeDef = null; list.forEach(function (x) { if (x.active) activeDef = x; });
+    if (!activeDef) activeDef = list[0] || { id: "wind", name: "风羽", icon: "🪽", desc: "" };
+    var cd = 0;
+    if (cs) {
+      cd = cs.cooldown && cs.cooldown.switchRemainingMs != null ? Number(cs.cooldown.switchRemainingMs) : (cs.cooldownRemainingMs != null ? Number(cs.cooldownRemainingMs) : (Number(cs.cooldownMs) || 1000));
+      if (!(now - (Number(s.lastSwitchAt) || 0) < 1000) && s.lastSwitchAt >= 0) cd = 0;
+    } else cd = Math.max(0, 1000 - (now - (Number(s.lastSwitchAt) || 0)));
+    var gs = advGadgetSnapshot(st);
+    return { ok: true, v: 1, active: s.active, activeDef: activeDef, skills: list, unlocked: Object.assign({}, s.unlocked), used: Object.assign({}, s.used), cooldownMs: cd, canSwitch: cd <= 0, pendingIntro: (s.unlocked.fire && !s.ui.fireIntro) ? "fire" : "", gadgets: gs, solvedCount: gs.solvedCount, total: gs.total };
+  }
+  function advSetSkillNow(id, opts) {
+    var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+    advEnsureAll(st);
+    var d = advSkillDef(id); if (!d) return { ok: false, reason: "bad_skill" };
+    var s = st.skills, now = (opts && opts.now != null) ? opts.now : nowMs();
+    if (s.unlocked[id] !== true) {
+      var snapL = fbSkillSnapshot(st), hintL = d.unlock;
+      snapL.skills.forEach(function (x) { if (x.id === id && x.unlock) hintL = x.unlock; });
+      return { ok: false, reason: "locked", hint: hintL, unlockHint: hintL, skill: snapL };
+    }
+    if (s.active !== id) {
+      var core = advCoreCall("setSkill", [st, id, now]);
+      if (core && typeof core === "object") {
+        if (core.ok === false) return Object.assign({}, core, { hint: core.unlockHint || core.hint || (advSkillDef(core.skill || id) || {}).unlock, snapshot: fbSkillSnapshot(st) });
+      } else {
+        if (Number(s.lastSwitchAt) >= 0 && now - Number(s.lastSwitchAt) < 1000) return { ok: false, reason: "cooldown", remainMs: 1000 - (now - Number(s.lastSwitchAt)), snapshot: fbSkillSnapshot(st) };
+        s.active = id; s.lastSwitchAt = now; s.used[id] = (Number(s.used[id]) || 0) + 1;
+      }
+    }
+    save();
+    try { applyAdventurerLook(); } catch (e) {}
+    try { updateTarget(); refreshActionBtn(); } catch (eUT) {}
+    var snap = fbSkillSnapshot(st);
+    return { ok: true, active: id, alreadyActive: false, snapshot: snap };
+  }
+  function advMarkFireIntro() {
+    var st = advStoreState(true); if (!st) return false;
+    advEnsureAll(st); st.skills.ui.fireIntro = true; save(); return true;
+  }
+  function advGadgetSnapshot(st) {
+    advEnsureAll(st);
+    var s = st.skills, solved = s.gadgets || {}, defs = advGadgetDefs();
+    var trNow = null; try { trNow = trackedNow(); } catch (eTr) {}
+    var trackedGid = (trNow && trNow.kind === "gadget") ? String(trNow.id) : "";
+    var list = defs.map(function (g) {
+      var sk = g.skill || g.needSkill;
+      var rec = solved[g.id];
+      var isSolved = !!(rec === true || (rec && rec.solved));
+      return { id: g.id, name: g.name, icon: g.icon || "✨", skill: sk, needSkill: sk, skillName: (advSkillDef(sk) || {}).name || (CORE() && CORE().SKILL_BY_ID && CORE().SKILL_BY_ID[sk] && CORE().SKILL_BY_ID[sk].name) || sk, prompt: g.prompt || "互动", x: Number(g.x) || 0, z: Number(g.z) || 0, r: Number(g.r || g.radius) || 4, radius: Number(g.radius || g.r) || 4, region: g.region || "", desc: g.desc || "", hint: g.hint || "", solvedText: g.solvedText || "", reward: g.reward || null, solved: isSolved, unlocked: !!s.unlocked[sk], trackable: !isSolved && !!s.unlocked[sk], tracked: trackedGid === String(g.id) };
+    });
+    var px = Number(st.px) || 0, pz = Number(st.pz) || 0;
+    var near = null, bd = 1e9;
+    list.forEach(function (g) { if (g.solved) return; var d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; near = { id: g.id, dist: d, inRange: d <= (g.radius || 4) }; } });
+    return { ok: true, v: 1, total: list.length, solvedCount: list.filter(function (g) { return g.solved; }).length, gadgets: list, items: list, nearest: near, active: s.active, tracked: trackedGid || null, trackedGadget: trNow && trNow.kind === "gadget" ? { id: trNow.id, name: trNow.name, x: trNow.x, z: trNow.z } : null };
+  }
+  function advUseGadgetNow(id, opts) {
+    var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+    advEnsureAll(st);
+    var now = (opts && opts.now != null) ? opts.now : nowMs();
+    var core = advCoreCall("useGadget", [st, id, now]);
+    if (core && typeof core === "object") {
+      if (core.ok) { var cl0 = false; try { cl0 = (core.first === true || core.alreadyDone === false) ? advClearTrackedIf(id) : false; } catch (eC0) {} save(); try { syncGadgetMeshes(); updateTracker(); } catch (e) {} return Object.assign({}, core, { clearedTrack: cl0, snapshot: fbSkillSnapshot(st) }); }
+      return Object.assign({}, core, { snapshot: fbSkillSnapshot(st) });
+    }
+    var g = null, defs = advGadgetDefs(); for (var gi = 0; gi < defs.length; gi++) if (defs[gi].id === id) g = defs[gi];
+    if (!g) return { ok: false, reason: "not_found" };
+    var s = st.skills;
+    var rec0 = s.gadgets[id];
+    if (rec0 === true || (rec0 && rec0.solved)) return { ok: true, done: true, status: "done", reason: "done", alreadyDone: true, first: false, id: id, gadgetId: id, xp: 0, items: {}, message: "这个机关已经解开了。", snapshot: fbSkillSnapshot(st) };
+    var dist = Math.hypot((Number(st.px) || 0) - (Number(g.x) || 0), (Number(st.pz) || 0) - (Number(g.z) || 0));
+    if (dist > (Number(g.r || g.radius) || 4)) return { ok: false, reason: "too_far", distance: dist, maxDistance: Number(g.r || g.radius) || 4, snapshot: fbSkillSnapshot(st) };
+    if (!s.unlocked[g.skill]) return { ok: false, reason: "skill_locked", needSkill: g.skill, unlockHint: (advSkillDef(g.skill) || {}).unlock || "", snapshot: fbSkillSnapshot(st) };
+    if (s.active !== g.skill) return { ok: false, reason: "wrong_skill", needSkill: g.skill, needSkillName: (advSkillDef(g.skill) || {}).name || g.skill, message: "需要切换到「" + ((advSkillDef(g.skill) || {}).name || g.skill) + "」形态。", snapshot: fbSkillSnapshot(st) };
+    if (now - (Number(s.lastUseAt) || 0) < 1000 && Number(s.lastUseAt) >= 0) return { ok: false, reason: "cooldown", remainingMs: 1000 - (now - Number(s.lastUseAt)), snapshot: fbSkillSnapshot(st) };
+    s.gadgets[id] = { solved: true, solvedAt: now, day: 0 };
+    s.lastUseAt = now;
+    s.used[g.skill || "wind"] = (Number(s.used[g.skill || "wind"]) || 0) + 1;
+    var rw = g.reward || {}, got = {};
+    if (rw.items) { if (!st.inv) st.inv = {}; Object.keys(rw.items).forEach(function (k) { var n = Number(rw.items[k]) || 0; if (n > 0) { st.inv[k] = (Number(st.inv[k]) || 0) + n; got[k] = n; } }); }
+    var cl1 = false; try { cl1 = advClearTrackedIf(id); } catch (eC1) {}
+    save();
+    try { syncGadgetMeshes(); updateTracker(); } catch (e) {}
+    var solvedIds = Object.keys(s.gadgets).filter(function (k) { return s.gadgets[k] === true || (s.gadgets[k] && s.gadgets[k].solved); });
+    return { ok: true, done: true, status: "done", solved: true, first: true, alreadyDone: false, id: id, gadgetId: id, needSkill: g.skill, needSkillName: (advSkillDef(g.skill) || {}).name || g.skill, xp: Number(rw.xp) || 0, items: got, reward: { xp: Number(rw.xp) || 0, items: got }, text: g.solvedText || ("解开了「" + g.name + "」！"), message: g.solvedText || ("解开了「" + g.name + "」！"), clearedTrack: cl1, solvedCount: solvedIds.length, total: defs.length, snapshot: fbSkillSnapshot(st) };
+  }
+  function advParentSummary(st) {
+    st = st || advStoreState(false); if (!st) return { gear: null, skills: null, gadgets: null };
+    advEnsureAll(st);
+    var gs = fbGearSnapshot(st), sk = fbSkillSnapshot(st), gd = advGadgetSnapshot(st);
+    return {
+      ok: true, noRanking: true,
+      gear: { owned: gs.ownedCount, ownedCount: gs.ownedCount, total: gs.total, percent: gs.total ? Math.round(gs.ownedCount / gs.total * 100) : 0, equippedCount: gs.equippedCount, list: gs.items.filter(function (i) { return i.owned; }).map(function (i) { return { id: i.id, name: i.name, icon: i.icon, slot: i.slot, equipped: i.equipped }; }), attrsText: (gs.attrs && gs.attrs.labels || []).join(" · ") || "纯外观", ownedIds: (gs.ownedIds || Object.keys(gs.owned || {}).filter(function (k) { return gs.owned[k]; })).slice() },
+      skills: { active: sk.active, activeName: sk.activeDef.name, unlockedCount: sk.skills.filter(function (x) { return x.unlocked; }).length, total: sk.skills.length, unlocked: sk.unlocked, used: sk.used, usedTotal: Object.keys(sk.used).reduce(function (a, k) { return a + (Number(sk.used[k]) || 0); }, 0), list: sk.skills.map(function (x) { return { id: x.id, name: x.name, icon: x.icon, unlocked: x.unlocked, used: x.used, active: x.active }; }) },
+      gadgets: { solved: gd.solvedCount, total: gd.total, list: gd.gadgets.map(function (g) { return { id: g.id, name: g.name, icon: g.icon, skill: g.skill, solved: g.solved }; }) }
+    };
+  }
+  function advSkillsSnapshotAll(st) {
+    st = st || advStoreState(false); if (!st) return null;
+    return { skills: fbSkillSnapshot(st), gear: fbGearSnapshot(st) };
+  }
+  /* 形态 / 外观运行时状态 */
+  var advJumpHeld = false, advDoubleUsed = false, advGlideOn = false, advSkillFx = null, advSkillWheelOpen = false, advLastUnlockCheck = 0;
+
+
+  /* ================= v182b：恐龙大世界全屏 / 沉浸模式 ================= */
+  var worldImmersiveOn = false, worldFsHintShown = false;
+  try { worldFsHintShown = (window.localStorage && localStorage.getItem("dino_fs_hint_v182") === "1"); } catch (eFsL) {}
+  function worldStandalone() {
+    try { return !!(window.navigator && window.navigator.standalone) || !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches); } catch (e) { return false; }
+  }
+  function worldFsApi() {
+    var el = document.documentElement;
+    var req = el && (el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen);
+    var en = true;
+    try {
+      if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled === false) en = false;
+      if (document.fullscreenEnabled === false && document.webkitFullscreenEnabled === undefined) en = false;
+    } catch (e) {}
+    return { el: el, req: req, supported: !!(req && en) };
+  }
+  function worldNativeFsActive() { return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement); }
+  function resizeWorldAfterChrome() {
+    try {
+      var vp = $("sbViewport"), cv = $("sb3dCanvas");
+      if (view3d && view3d.view) {
+        var w = (vp && vp.clientWidth) || (cv && cv.clientWidth) || 360;
+        var h = (vp && vp.clientHeight) || (cv && cv.clientHeight) || 300;
+        view3d.view.resize(w, h);
+      }
+    } catch (eR0) {}
+    try { window.dispatchEvent(new Event("resize")); } catch (eR1) {}
+  }
+  function scheduleWorldResize() {
+    [0, 60, 180, 360].forEach(function (ms) { try { setTimeout(resizeWorldAfterChrome, ms); } catch (e) {} });
+  }
+  function applyWorldChromeClasses() {
+    var native = worldNativeFsActive();
+    var root = document.documentElement, body = document.body;
+    if (root && root.classList) { root.classList.toggle("world-immersive", !!worldImmersiveOn); root.classList.toggle("world-fs-native", native && !!worldImmersiveOn); }
+    if (body && body.classList) { body.classList.toggle("world-immersive", !!worldImmersiveOn); body.classList.toggle("world-fs-native", native && !!worldImmersiveOn); }
+  }
+  function updateWorldFsUi() {
+    var btn = $("sbFsBtn"), ico = $("sbFsIco"), tx = $("sbFsTxt");
+    var native = worldNativeFsActive(), api = worldFsApi();
+    if (btn) {
+      var label = native ? "退出全屏" : "全屏";
+      if (tx) tx.textContent = label;
+      if (ico) ico.textContent = native ? "⤢" : "⛶";
+      btn.classList.toggle("on", native);
+      btn.setAttribute("aria-label", native ? "退出全屏（回到沉浸模式）" : "进入全屏");
+      btn.setAttribute("aria-pressed", native ? "true" : "false");
+    }
+    return { supported: api.supported, native: native, immersive: !!worldImmersiveOn };
+  }
+  function requestWorldNativeFs() {
+    var api = worldFsApi();
+    if (!api.supported || worldNativeFsActive()) return false;
+    try {
+      var p = api.req.call(api.el, { navigationUI: "hide" });
+      if (p && typeof p.catch === "function") p.catch(function () {});
+      return true;
+    } catch (e) {
+      try { var p2 = api.req.call(api.el); if (p2 && typeof p2.catch === "function") p2.catch(function () {}); return true; } catch (e2) { return false; }
+    }
+  }
+  function exitWorldNativeFs() {
+    if (!worldNativeFsActive()) return false;
+    try {
+      var fn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+      if (fn) { var p = fn.call(document); if (p && typeof p.catch === "function") p.catch(function () {}); return true; }
+    } catch (e) {}
+    return false;
+  }
+  function worldFsInfoNow() {
+    var api = worldFsApi(), native = worldNativeFsActive();
+    var btn = $("sbFsBtn"), back = $("sbBackHud"), howBtn = $("sbHowHud");
+    function BR(el) { if (!el) return null; var r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; }
+    return {
+      ok: true, supported: api.supported, native: native, immersive: !!worldImmersiveOn,
+      mode: native ? "native" : (worldImmersiveOn ? "immersive" : "normal"),
+      standalone: worldStandalone(), hintShown: worldFsHintShown,
+      htmlClass: document.documentElement && document.documentElement.className || "",
+      bodyClass: document.body && document.body.className || "",
+      btn: btn ? { exists: true, text: ($("sbFsTxt") && $("sbFsTxt").textContent) || "", aria: btn.getAttribute("aria-label") || "", rect: BR(btn) } : { exists: false },
+      back: back ? { exists: true, text: (back.textContent || "").trim(), rect: BR(back) } : { exists: false },
+      how: howBtn ? { exists: true, text: (howBtn.textContent || "").trim(), aria: howBtn.getAttribute("aria-label") || "", rect: BR(howBtn) } : { exists: false },
+      tools: ["sbBackHud", "sbFsBtn", "sbHowHud"].map(function (id) { var e = $(id); return e ? BR(e) : null; })
+    };
+  }
+  function enterWorldFullscreen(opts) {
+    opts = opts || {};
+    worldImmersiveOn = true;
+    if (opts.requestNative !== false) requestWorldNativeFs();
+    applyWorldChromeClasses();
+    updateWorldFsUi();
+    scheduleWorldResize();
+    if (!worldFsApi().supported && !worldStandalone() && !worldFsHintShown) {
+      worldFsHintShown = true;
+      try { if (window.localStorage) localStorage.setItem("dino_fs_hint_v182", "1"); } catch (eL) {}
+      setTimeout(function () {
+        try {
+          var tip = "🖥️ 已进入沉浸模式；iPhone 可在 分享 → 添加到主屏幕，从桌面打开可真正全屏";
+          if (window.App && typeof window.App.toast === "function") window.App.toast(tip);
+          else msg(tip);
+        } catch (eT) {}
+      }, 1000);
+    }
+    return worldFsInfoNow();
+  }
+  function exitWorldFullscreen() {
+    worldImmersiveOn = false;
+    exitWorldNativeFs();
+    applyWorldChromeClasses();
+    updateWorldFsUi();
+    scheduleWorldResize();
+    return worldFsInfoNow();
+  }
+  function toggleWorldFullscreen() {
+    var api = worldFsApi();
+    if (worldNativeFsActive()) { exitWorldNativeFs(); }
+    else if (api.supported) { requestWorldNativeFs(); }
+    else {
+      try {
+        var tip2 = "当前浏览器不支持原生全屏，已使用沉浸模式；iPhone 可在 分享 → 添加到主屏幕 全屏";
+        if (window.App && typeof window.App.toast === "function") window.App.toast(tip2);
+        else msg(tip2);
+      } catch (e) {}
+    }
+    applyWorldChromeClasses();
+    updateWorldFsUi();
+    scheduleWorldResize();
+    return worldFsInfoNow();
+  }
+  function onWorldFsChange() {
+    applyWorldChromeClasses();
+    updateWorldFsUi();
+    scheduleWorldResize();
+  }
+  try { document.addEventListener("fullscreenchange", onWorldFsChange); document.addEventListener("webkitfullscreenchange", onWorldFsChange); } catch (eFsEv) {}
+  try { window.addEventListener("orientationchange", function () { scheduleWorldResize(); }); } catch (eOri) {}
+  /* QA：角色/坐骑在当前视口的真实投影包围盒 & 与 HUD 元素矩形相交检测 */
+  function charFrameInfoNow() {
+    if (!view3d || !view3d.view || !playerObj || !window.THREE) return null;
+    var T = window.THREE, cam = view3d.view.camera, vp = $("sbViewport");
+    var vpR = vp ? vp.getBoundingClientRect() : null; if (!vpR) return null;
+    var pts = [], v = new T.Vector3();
+    function addObj(obj) {
+      if (!obj) return;
+      obj.traverse(function (o) {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+        if (o.material && o.material.isMeshBasicMaterial && o.material.transparent) return;
+        var vis = o.visible, p = o.parent; while (p) { if (!p.visible) vis = false; p = p.parent; } if (!vis) return;
+        var pa = o.geometry.attributes.position, step = Math.max(1, Math.floor(pa.count / 160));
+        for (var i = 0; i < pa.count; i += step) {
+          v.fromBufferAttribute(pa, i);
+          if (o.isSkinnedMesh && o.skeleton) { try { o.boneTransform(i, v); } catch (eBt) { continue; } }
+          v.applyMatrix4(o.matrixWorld);
+          if (!isFinite(v.x) || !isFinite(v.y) || !isFinite(v.z)) continue;
+          pts.push(v.x, v.y, v.z);
+        }
+      });
+    }
+    playerObj.updateMatrixWorld(true);
+    if (avatar && avatar.mounted && mountObj) { addObj(mountObj); addObj(humanObj); }
+    else addObj(humanObj);
+    if (!pts.length) return { ok: false, reason: "no_points" };
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, proj = new T.Vector3();
+    for (var k = 0; k < pts.length; k += 3) {
+      proj.set(pts[k], pts[k + 1], pts[k + 2]).project(cam);
+      if (proj.z > 1 || proj.z < -1) continue;
+      var sx = vpR.left + (proj.x * 0.5 + 0.5) * vpR.width;
+      var sy = vpR.top + (-proj.y * 0.5 + 0.5) * vpR.height;
+      if (sx < minX) minX = sx; if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy; if (sy > maxY) maxY = sy;
+    }
+    if (maxX <= minX || maxY <= minY) return { ok: false, reason: "offscreen" };
+    var rect = { l: Math.round(minX), t: Math.round(minY), r: Math.round(maxX), b: Math.round(maxY), w: Math.round(maxX - minX), h: Math.round(maxY - minY) };
+    function inter(a, b) { return a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5; }
+    var ids = ["sbPack", "sbMount", "sbMode", "sbAskBtn", "sbWallet", "sbSkillBtn", "sbJump", "sbAct", "sbStick", "sbEcoBar", "sbHpBar", "sbMiniMap", "sbHint", "sbMountHint", "sbTracker", "sbPop", "sbGait", "sbAltUp", "sbAltDown", "sbBackHud", "sbFsBtn", "sbHowHud", "sbDangerMark"];
+    var hits = [];
+    ids.forEach(function (id) {
+      var e = $(id); if (!e) return;
+      var cs = null; try { cs = window.getComputedStyle ? window.getComputedStyle(e) : null; } catch (e0) {}
+      if (!cs || cs.display === "none" || cs.visibility === "hidden") return;
+      var r = e.getBoundingClientRect(); if (r.width <= 0 || r.height <= 0) return;
+      if (inter(rect, { l: r.left, t: r.top, r: r.right, b: r.bottom })) hits.push(id);
+    });
+    return { ok: true, rect: rect, rel: { l: Math.round((rect.l - vpR.left) / vpR.width * 1000) / 10, t: Math.round((rect.t - vpR.top) / vpR.height * 1000) / 10, w: Math.round(rect.w / vpR.width * 1000) / 10, h: Math.round(rect.h / vpR.height * 1000) / 10 }, viewport: { x: Math.round(vpR.left), y: Math.round(vpR.top), w: Math.round(vpR.width), h: Math.round(vpR.height) }, overlapsHud: hits, mounted: !!(avatar && avatar.mounted), cam: view3d.rig ? { yaw: view3d.rig.yaw, pitch: view3d.rig.pitch, dist: view3d.rig.dist } : null };
+  }
+
   window.Sandbox = {
     render: render,
     stop: stop,
@@ -54505,6 +56801,68 @@
     _rec: function () { return state || ensureState(); },
     _three: function () { return !!(view3d && view3d.view); },
     _core: function () { return CORE(); },
+    /* v182：冒险家装扮 / 技能形态 / 机关钩子（QA/前端联调） */
+    _worldFullscreenInfo: function () { return worldFsInfoNow(); },
+    _enterWorldFullscreen: function (opts) { return enterWorldFullscreen(opts); },
+    _exitWorldFullscreen: function () { return exitWorldFullscreen(); },
+    _toggleWorldFullscreen: function () { return toggleWorldFullscreen(); },
+    _charFrameInfo: function () { return charFrameInfoNow(); },
+    _advDressInfo: function () {
+      var st = advStoreState(true); if (!st) return null;
+      advEnsureAll(st);
+      var grants = [];
+      try { grants = advCheckGearGrants(st, true); } catch (eG) {}
+      var snap = fbGearSnapshot(st);
+      snap.grantedNow = grants; snap.skill = advActiveSkillNow(); snap.attrs = advGearAttrs(st);
+      return snap;
+    },
+    _openAdvDress: function (slot) { try { return (window.App && App.openAdvDress) ? App.openAdvDress(slot) : { ok: false }; } catch (e) { return { ok: false }; } },
+    _advDressClose: function () { try { if (window.App && App.closeAdvDress) App.closeAdvDress(); } catch (e) {} return { ok: true }; },
+    _equipGear: function (slot, itemId) { return advEquipNow(slot, itemId); },
+    _unequipGear: function (slot) { return advEquipNow(slot, null); },
+    _craftGear: function (id) {
+      var r = advCraftNow(id);
+      if (r && r.ok) { try { msg("🧵 制作成功：" + ((advGearDef(id) || {}).name || id) + "！可在冒险家装扮里穿上～"); } catch (eM) {} try { applyAdventurerLook(); } catch (eA) {} }
+      return r;
+    },
+    _buyGear: function (id) {
+      var r = advBuyNow(id);
+      if (r && r.ok) { try { msg("🛍️ 买到装扮：" + ((advGearDef(id) || {}).name || id) + "！可在冒险家装扮里穿上～"); } catch (eM) {} try { applyAdventurerLook(); updateHud(); } catch (eA) {} }
+      return r;
+    },
+    _advGrant: function (id, reason) {
+      var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+      advEnsureAll(st);
+      var r = fbGrantGear(st, id, reason || "grant");
+      if (r.ok && r.first) { save(); try { applyAdventurerLook(); } catch (e) {} }
+      return Object.assign({}, r, { snapshot: fbGearSnapshot(st) });
+    },
+    _gearAttrs: function () { var st = advStoreState(false); return st ? advGearAttrs(st) : { rainSlow: 0, snowSlow: 0, moveSpeed: 0, glide: 0, fogSight: 0, gatherHint: 0, nightLight: 0, labels: [] }; },
+    _gearCatalog: function () { return advCatalog().map(function (it) { return { id: it.id, slot: it.slot, name: it.name, icon: it.icon, desc: it.desc, attrs: it.attrs || {}, unlock: it.unlock, cost: it.cost || null }; }); },
+    _skillsInfo: function () { var st = advStoreState(true); if (!st) return null; return fbSkillSnapshot(st); },
+    _setSkill: function (id) { return advSetSkillNow(id); },
+    _skillIntroClose: function () { try { advMarkFireIntro(); var ov = $("advSkillIntroOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); } catch (e) {} updateSkillHud(); return true; },
+    _skillWheelClose: function () { closeSkillOverlay(); return true; },
+    _gadgetInfo: function () { var st = advStoreState(false); if (!st) { var st2 = advStoreState(true); if (st2) st = st2; } return st ? advGadgetSnapshot(st) : null; },
+    _trackGadget: function (id) { return advTrackGadgetNow(id); },
+    _useGadget: function (id, at) {
+      var st = advStoreState(true); if (!st) return { ok: false, reason: "no_state" };
+      var r = advUseGadgetNow(id, at);
+      if (r && r.ok && r.first !== false && !r.alreadyDone) {
+        if (r.xp > 0 && S && S.addXP) { try { S.addXP(r.xp); } catch (eX) {} }
+        save(); try { syncGadgetMeshes(); updateHud(); updateTarget(); } catch (eS) {}
+        try { if (window.App && App.refreshAdventurerLook) App.refreshAdventurerLook(); } catch (eA) {}
+      }
+      return r;
+    },
+    _advParentSummary: function () { var st = advStoreState(false); return advParentSummary(st); },
+    _advSnapshot: function () {
+      var st = advStoreState(true); if (!st) return null;
+      advEnsureAll(st);
+      return { gear: fbGearSnapshot(st), skills: fbSkillSnapshot(st), parent: advParentSummary(st), attrs: advGearAttrs(st) };
+    },
+    _advLookNow: function () { var gear = advGearEquippedNow() || {}; var skill = advActiveSkillNow(); var look = (window.G3D && G3D.advLook) ? G3D.advLook(gear, skill) : null; return { gear: gear, skill: skill, look: look, humanLook: (humanObj && humanObj.userData && (humanObj.userData.look || (humanObj.userData.rig && humanObj.userData.rig.look))) || null, hasModel: !!humanObj, gliding: !!advGlideOn, doubleUsed: !!advDoubleUsed }; },
+    _gadgetMeshes: function () { var ids = Object.keys(advGadgetMeshes || {}); return { count: ids.length, ids: ids, inScene: !!(advGadgetGroup && view3d && view3d.view && advGadgetGroup.parent === view3d.view.scene) }; },
     _guide: GUIDE_STEPS,
     _crisis: function () { return crisisThreat; },
     _stepCrisis: function (dt) { stepCrisis(dt || 0.016); updateTarget(); },
@@ -54855,6 +57213,23 @@
     trash: '<path d="M5.5 7h13M9.5 7V4.8h5V7M7.2 7l.9 12.2h7.8L16.8 7M10.2 10.2v6M13.8 10.2v6"/>'
   };
   UI_ICONS.talk = UI_ICONS.mic; UI_ICONS.chest = UI_ICONS.box; UI_ICONS.reading = UI_ICONS.book;
+  /* v182b：装扮槽位 + 技能形态 SVG 图标（不用 emoji） */
+  (function () {
+    var extra = {
+      hat: '<path d="M4 14.2c2.2-1.2 4.8-1.8 8-1.8s5.8.6 8 1.8"/><path d="M7 13.2V8.8c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v4.4"/><path d="M12 6.8V4.6"/>',
+      scarf: '<path d="M5 8.2c2.2 1 4.5 1.5 7 1.5s4.8-.5 7-1.5"/><path d="M7 9.6c1.8.6 3.3 1.9 3.8 3.7l1 4.3-3.4.8-1.1-4.6c-.3-1.5-.5-3-.3-4.2z"/><path d="M17 10.4l1.2 6.4-2.8.5-1.4-4.8"/>',
+      backpack: '<rect x="6" y="8" width="12" height="12" rx="4"/><path d="M9 8V6.8a3 3 0 0 1 6 0V8"/><path d="M9 13.2h6v4H9z"/><path d="M9 11.2h6"/>',
+      shoes: '<path d="M4 15.2c2.7 0 4.1-1 5.6-3l1.1 1.7c1.8 2.5 4.3 2.9 7.1 2.9 1.2 0 2.2.8 2.2 1.9v1.1H4z"/><path d="M4.6 18.6h15"/>',
+      cape: '<path d="M8 4.4c4 1.2 8 1.2 12 0l1.4 13.4c-2.5 1.4-5 1.8-7.8 1.8s-5.3-.4-7.8-1.8z"/><path d="M9.4 6c1.7 1.6 3.4 2.2 5.4 2.2"/>',
+      wind: '<path d="M4 9h9a2.6 2.6 0 1 0-2.4-3.6"/><path d="M4 13h13a2.6 2.6 0 1 1-2.4 3.6"/><path d="M4 17h5.5"/>',
+      fire: UI_ICONS.flame,
+      tide: '<path d="M12 3.5c3.2 4.2 5 7 5 9.6a5 5 0 0 1-10 0c0-2.6 1.8-5.4 5-9.6z"/><path d="M9 14.6c.6 1.2 1.6 1.8 3 1.8"/>',
+      rock: '<path d="M5 16.2 8 8l5-3 5 4 1 7-4 3H9z"/><path d="M8 8l4 4 6-3"/>',
+      nature: '<path d="M12 20v-8"/><path d="M12 13c-3.2.2-5.3-1.5-5.8-4.6 3-.1 5.2 1.4 5.8 4.6zM12 11c2.7-.2 4.6-1.7 5.2-4.4-2.7-.1-4.6 1.3-5.2 4.4z"/>'
+    };
+    Object.keys(extra).forEach(function (k) { UI_ICONS[k] = extra[k]; });
+    UI_ICONS.vest = UI_ICONS.shirt;
+  })();
   function uiIcon(name) {
     var body = UI_ICONS[name] || UI_ICONS.quiz;
     return '<svg class="ui-svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + "</svg>";
@@ -54907,6 +57282,13 @@
   function worldSyncChrome() {
     var bar = document.getElementById("tabbar");
     if (bar) bar.style.display = worldMode ? "none" : "";
+    if (!worldMode) {
+      try { if (window.Sandbox && typeof window.Sandbox._exitWorldFullscreen === "function") window.Sandbox._exitWorldFullscreen(); } catch (eFsX) {}
+      try {
+        if (document.documentElement && document.documentElement.classList) { document.documentElement.classList.remove("world-immersive"); document.documentElement.classList.remove("world-fs-native"); }
+        if (document.body && document.body.classList) { document.body.classList.remove("world-immersive"); document.body.classList.remove("world-fs-native"); }
+      } catch (eFsY) {}
+    }
     var btn = ensureWorldHomeBtn();
     var showHome = !!(worldMode && !worldAtWorld && !worldOverlay && !worldLaunching);
     if (btn) btn.hidden = !showHome;
@@ -54985,6 +57367,8 @@
       if (!window.Sandbox || typeof window.Sandbox.render !== "function") { App.toast("大世界暂时打不开，请刷新再试"); return; }
       worldMode = true; worldAtWorld = true; worldLaunching = false; worldOverlay = false;
       curTab = "home";
+      /* v182b：用户手势内同步请求浏览器原生全屏，并始终开启沉浸模式 */
+      try { if (window.Sandbox._enterWorldFullscreen) window.Sandbox._enterWorldFullscreen({ requestNative: true }); } catch (eFs) {}
       worldSyncChrome();
       try {
         window.Sandbox.render();
@@ -55059,6 +57443,11 @@
     _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
     _homeInfo: function () { return homeInfo(); },
     _openPartner: function () { return App.openPartner(); },
+    openAdvDress: openAdvDress,
+    closeAdvDress: closeAdvDress,
+    refreshAdventurerLook: refreshAdventurerLook,
+    _advDressOpen: function () { return advDressOpenFlag && !!document.getElementById("advDressOverlay"); },
+    _advDressSlot: function () { return advDressSlot; },
 
     toast: function (msg) {
       var t = document.getElementById("toast");
@@ -55275,26 +57664,256 @@
   }
 
   /* ---------- v175：冒险家主页 + 伙伴页 ---------- */
-  function explorerSvg() {
-    return '<div class="explorer-art" id="homeExplorer" aria-hidden="true">' +
-      '<svg viewBox="0 0 160 170" role="img" aria-label="小小探险家">' +
-        '<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>' +
-        '<ellipse cx="123" cy="112" rx="23" ry="31" fill="#8a5a34"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="#a97548"/>' +
-        '<path d="M64 148 Q80 143 96 148 L99 158 Q80 164 61 158 Z" fill="#5c3f2a"/>' +
-        '<rect x="63" y="108" width="13" height="37" rx="6" fill="#566a4b"/><rect x="84" y="108" width="13" height="37" rx="6" fill="#566a4b"/>' +
-        '<rect x="60" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/><rect x="81" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/>' +
-        '<path d="M56 86 Q80 76 104 86 L108 124 Q80 135 52 124 Z" fill="#f4e8d0"/>' +
-        '<path d="M62 86 L62 123 Q76 128 80 128 L80 82 Z" fill="#c8a26a"/><path d="M98 86 L98 123 Q88 127 80 128 L80 82 Z" fill="#c8a26a"/>' +
-        '<path d="M52 124 Q80 136 108 124 L106 132 Q80 143 54 132 Z" fill="#a9854f"/>' +
-        '<path d="M54 88 Q36 98 32 120" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="32" cy="122" r="8" fill="#f2c69d"/>' +
-        '<path d="M106 88 Q124 96 128 112" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="128" cy="114" r="8" fill="#f2c69d"/>' +
-        '<circle cx="80" cy="57" r="30" fill="#f2c69d"/><path d="M52 52 Q54 26 80 25 Q106 26 108 52 Q96 43 80 43 Q64 43 52 52 Z" fill="#4a3323"/>' +
-        '<circle cx="69" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="91" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="70.3" cy="56.7" r="1.2" fill="#fff"/><circle cx="92.3" cy="56.7" r="1.2" fill="#fff"/>' +
-        '<ellipse cx="62" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/><ellipse cx="98" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/>' +
-        '<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>' +
-        '<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="#e8782f"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="#e8782f"/><path d="M122 105 L130 107 L127 113 Z" fill="#c95f22"/>' +
-        '<ellipse cx="80" cy="38" rx="42" ry="11" fill="#5f7d48"/><path d="M54 37 Q56 11 80 10 Q104 11 106 37 Z" fill="#5f7d48"/><path d="M54 34 Q80 42 106 34 L105 40 Q80 48 55 40 Z" fill="#6b4a2c"/>' +
-      "</svg></div>";
+  /* v182：冒险家装扮（6 槽）—— 3D 外观由 engine3d.advLook 统一解析，首页/伙伴页 SVG 共用同一份外观与装备数据 */
+  var ADV_SLOT_FALLBACK = [{ id: "hat", name: "帽子", icon: "🎩" }, { id: "scarf", name: "围巾", icon: "🧣" }, { id: "vest", name: "背心", icon: "🦺" }, { id: "backpack", name: "背包", icon: "🎒" }, { id: "shoes", name: "鞋子", icon: "👟" }, { id: "cape", name: "披风", icon: "🧥" }];
+  function advUiSvg(name, fb) { try { if (window.UI && typeof UI.icon === "function") return UI.icon(name); } catch (e) {} return '<span aria-hidden="true">' + (fb || "•") + '</span>'; }
+  function advSlotSvg(slot, fb) { return advUiSvg(({ hat: "hat", scarf: "scarf", vest: "vest", backpack: "backpack", shoes: "shoes", cape: "cape" })[slot] || "shirt", fb || "•"); }
+  function advSkillSvg(id, fb) { return advUiSvg(({ wind: "wind", fire: "flame", tide: "tide", rock: "rock", nature: "nature" })[id] || "sparkle", fb || "✦"); }
+  function advLookSafe(gear, skill) {
+    if (window.G3D && typeof window.G3D.advLook === "function") { try { return window.G3D.advLook(gear, skill); } catch (e) {} }
+    var sk = String(skill || "").toLowerCase(); if (sk !== "wind" && sk !== "fire") sk = "";
+    return { hat: "cream", scarf: "orange", vest: "khaki", backpack: "brown", shoes: "run", cape: "", skill: sk, colors: {
+      hat: 0xf0dfc0, hat2: 0xe4cfa9, hatBand: 0x8a6a45, scarf: 0xe8782f, scarf2: 0xc95f22, shirt: 0xf6ecd8, vest: 0xc9a46e, vest2: 0xa9854f,
+      pants: 0x566a4b, pack: 0x8a5a34, pack2: 0x6d4527, shoe: 0x6d4a32, sole: 0xe8dcc0, cape: 0x7fb7a6, cape2: 0xead9b4,
+      skill: sk === "fire" ? 0xf08a45 : 0x69bfe0, skill2: sk === "fire" ? 0xffd18a : 0xd8f4ff } };
+  }
+  function advEquippedRawForSvg() {
+    try { var sb = S.state && S.state.sandbox; if (sb && sb.adventurer && sb.adventurer.equipped) return sb.adventurer.equipped; } catch (e) {}
+    return null;
+  }
+  function advSkillRawForSvg() {
+    try { var sb = S.state && S.state.sandbox; return (sb && sb.skills && sb.skills.active) || "wind"; } catch (e) {}
+    return "wind";
+  }
+  function advEquippedCountNow() {
+    var eq = advEquippedRawForSvg(); if (!eq) return 5;
+    var n = 0; ADV_SLOT_FALLBACK.forEach(function (s) { if (eq[s.id]) n++; }); return n;
+  }
+  function explorerSvg(gear, skill, opts) {
+    opts = opts || {};
+    var look = advLookSafe(gear, skill);
+    var C = look.colors;
+    function hx(n) { return "#" + ("000000" + (Number(n) || 0).toString(16)).slice(-6); }
+    var p = [];
+    p.push('<div class="' + (opts.className || "explorer-art") + '" id="' + (opts.id || "homeExplorer") + '" aria-hidden="true">');
+    p.push('<svg viewBox="0 0 160 170" role="img" aria-label="小小探险家">');
+    p.push('<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>');
+    if (look.cape) {
+      p.push('<path d="M54 88 Q80 78 106 88 L116 142 Q98 149 80 147 Q62 149 44 142 Z" fill="' + hx(C.cape) + '" stroke="' + hx(C.cape2) + '" stroke-width="3"/>');
+      if (look.cape === "winter") p.push('<path d="M50 84 Q80 74 110 84 L108 94 Q80 85 52 94 Z" fill="' + hx(C.cape2) + '"/>');
+      if (look.cape === "star") p.push('<circle cx="66" cy="114" r="3" fill="' + hx(C.cape2) + '"/><circle cx="92" cy="126" r="2.6" fill="' + hx(C.cape2) + '"/><circle cx="98" cy="104" r="2.2" fill="' + hx(C.cape2) + '"/>');
+    }
+    if (look.backpack === "brown") {
+      p.push('<ellipse cx="123" cy="112" rx="23" ry="31" fill="' + hx(C.pack) + '"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="' + hx(C.pack2) + '"/>');
+    } else if (look.backpack === "gather" || look.backpack === "lamp") {
+      p.push('<ellipse cx="126" cy="110" rx="26" ry="34" fill="' + hx(C.pack) + '"/><ellipse cx="131" cy="106" rx="13" ry="18" fill="' + hx(C.pack2) + '"/>');
+      p.push('<rect x="110" y="74" width="34" height="12" rx="6" fill="#c9a46e"/><circle cx="117" cy="130" r="7" fill="' + hx(C.pack2) + '"/>');
+      if (look.backpack === "lamp") p.push('<circle cx="136" cy="88" r="5" fill="#ffe08a"/>');
+    }
+    p.push('<rect x="63" y="108" width="13" height="37" rx="6" fill="' + hx(C.pants) + '"/><rect x="84" y="108" width="13" height="37" rx="6" fill="' + hx(C.pants) + '"/>');
+    if (look.shoes === "grip") {
+      p.push('<rect x="60" y="136" width="19" height="20" rx="6" fill="' + hx(C.shoe) + '"/><rect x="81" y="136" width="19" height="20" rx="6" fill="' + hx(C.shoe) + '"/>');
+      p.push('<rect x="60" y="136" width="19" height="5" rx="2" fill="' + hx(C.cape2) + '"/><rect x="81" y="136" width="19" height="5" rx="2" fill="' + hx(C.cape2) + '"/>');
+      p.push('<path d="M61 152 Q70 157 79 152 L79 157 Q70 162 61 157 Z" fill="' + hx(C.sole) + '"/><path d="M82 152 Q91 157 100 152 L100 157 Q91 162 82 157 Z" fill="' + hx(C.sole) + '"/>');
+    } else if (look.shoes === "run") {
+      p.push('<rect x="60" y="141" width="20" height="14" rx="6" fill="' + hx(C.shoe) + '"/><rect x="81" y="141" width="20" height="14" rx="6" fill="' + hx(C.shoe) + '"/>');
+      p.push('<rect x="60" y="151" width="20" height="6" rx="3" fill="' + hx(C.sole) + '"/><rect x="81" y="151" width="20" height="6" rx="3" fill="' + hx(C.sole) + '"/>');
+    }
+    p.push('<path d="M56 86 Q80 76 104 86 L108 124 Q80 135 52 124 Z" fill="' + hx(C.shirt) + '"/>');
+    if (look.vest === "khaki") {
+      p.push('<path d="M62 86 L62 123 Q76 128 80 128 L80 82 Z" fill="' + hx(C.vest) + '"/><path d="M98 86 L98 123 Q88 127 80 128 L80 82 Z" fill="' + hx(C.vest) + '"/>');
+      p.push('<path d="M52 124 Q80 136 108 124 L106 132 Q80 143 54 132 Z" fill="' + hx(C.vest2) + '"/>');
+      p.push('<rect x="66" y="104" width="10" height="10" rx="2" fill="' + hx(C.vest2) + '"/><rect x="84" y="104" width="10" height="10" rx="2" fill="' + hx(C.vest2) + '"/>');
+    } else if (look.vest === "overall") {
+      p.push('<path d="M64 90 Q80 84 96 90 L97 126 Q80 133 63 126 Z" fill="' + hx(C.vest) + '"/>');
+      p.push('<path d="M68 90 L68 80 L76 78 L76 88 Z" fill="' + hx(C.vest) + '"/><path d="M92 90 L92 80 L84 78 L84 88 Z" fill="' + hx(C.vest) + '"/>');
+      p.push('<rect x="70" y="104" width="20" height="14" rx="3" fill="' + hx(C.vest2) + '"/>');
+      p.push('<circle cx="72" cy="90" r="2.3" fill="#f0c965"/><circle cx="88" cy="90" r="2.3" fill="#f0c965"/>');
+    }
+    p.push('<path d="M54 88 Q36 98 32 120" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="32" cy="122" r="8" fill="#f2c69d"/>');
+    p.push('<path d="M106 88 Q124 96 128 112" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="128" cy="114" r="8" fill="#f2c69d"/>');
+    p.push('<circle cx="80" cy="57" r="30" fill="#f2c69d"/><path d="M52 52 Q54 26 80 25 Q106 26 108 52 Q96 43 80 43 Q64 43 52 52 Z" fill="#4a3323"/>');
+    p.push('<circle cx="69" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="91" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="70.3" cy="56.7" r="1.2" fill="#fff"/><circle cx="92.3" cy="56.7" r="1.2" fill="#fff"/>');
+    p.push('<ellipse cx="62" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/><ellipse cx="98" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/>');
+    p.push('<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>');
+    if (look.scarf !== "none") {
+      p.push('<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="' + hx(C.scarf) + '"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="' + hx(C.scarf) + '"/><path d="M122 105 L130 107 L127 113 Z" fill="' + hx(C.scarf2) + '"/>');
+    }
+    if (look.hat === "cream") {
+      p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M54 35 Q56 10 80 9 Q104 10 106 35 Z" fill="' + hx(C.hat) + '"/><path d="M54 32 Q80 40 106 32 L105 38 Q80 46 55 38 Z" fill="' + hx(C.hatBand) + '"/>');
+    } else if (look.hat === "sun") {
+      p.push('<ellipse cx="80" cy="37" rx="48" ry="11" fill="' + hx(C.hat) + '"/><path d="M56 35 Q60 14 80 13 Q100 14 104 35 Q80 42 56 35 Z" fill="' + hx(C.hat) + '"/><path d="M57 31 Q80 39 103 31 L102 37 Q80 45 58 37 Z" fill="' + hx(C.hatBand) + '"/>');
+    } else if (look.hat === "snow") {
+      p.push('<path d="M52 56 Q50 22 80 20 Q110 22 108 56 Q80 45 52 56 Z" fill="' + hx(C.hat) + '"/>');
+      p.push('<path d="M50 40 Q80 51 110 40 L109 49 Q80 60 51 49 Z" fill="' + hx(C.hatBand) + '"/>');
+      p.push('<rect x="49" y="50" width="13" height="22" rx="6" fill="' + hx(C.hat) + '"/><rect x="98" y="50" width="13" height="22" rx="6" fill="' + hx(C.hat) + '"/>');
+      p.push('<circle cx="80" cy="17" r="7" fill="#f7efe2"/>');
+    } else if (look.hat === "lamp") {
+      p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M56 35 Q60 11 80 10 Q100 11 104 35 Z" fill="' + hx(C.hat) + '"/><path d="M56 32 Q80 40 104 32 L103 38 Q80 46 57 38 Z" fill="' + hx(C.hatBand) + '"/><circle cx="80" cy="28" r="5.5" fill="#fff0b0" stroke="#d9a94e" stroke-width="2"/>');
+    }
+    /* v182b：首页/2D 试穿只画装扮本身，形态外观只在大世界 3D 展示 */
+    p.push('</svg></div>');
+    return p.join("");
+  }
+
+  /* ---------- v182：冒险家装扮弹层（伙伴页入口；2D 分层试穿即时预览；不跑额外 3D） ---------- */
+  var advDressSlot = "hat", advDressOpenFlag = false;
+  function advSnapshotForPanel() {
+    try { if (window.Sandbox && typeof window.Sandbox._advDressInfo === "function") { var r = window.Sandbox._advDressInfo(); if (r && r.items) return r; } } catch (e0) {}
+    try {
+      var st = S.state && S.state.sandbox, C = window.SandboxCore;
+      if (st && C && typeof C.adventurerSnapshot === "function") { var sn = C.adventurerSnapshot(st); if (sn && sn.gear && sn.gear.items) return Object.assign({ skill: sn.skills && sn.skills.active }, sn.gear); }
+    } catch (e1) {}
+    return null;
+  }
+  function advDressLackText(item, info) {
+    var out = [];
+    var cost = item.cost || {};
+    var craft = cost.craft || cost.items || cost.materials || null;
+    var priceCoins = cost.coins != null ? Number(cost.coins) : (cost.buyCoins != null ? Number(cost.buyCoins) : 0);
+    if (!craft && !priceCoins) {
+      var tmp = {}, any = false;
+      Object.keys(cost).forEach(function (k) { if (k !== "craft" && k !== "coins" && k !== "buyCoins" && typeof cost[k] === "number") { tmp[k] = cost[k]; any = true; } });
+      if (any) craft = tmp;
+    }
+    if (craft) {
+      var lack = [];
+      Object.keys(craft).forEach(function (k) {
+        var need = Number(craft[k]) || 0, have = Number(info.inv && info.inv[k]) || 0;
+        if (have < need) {
+          var it = (window.SandboxCore && SandboxCore.ITEMS && SandboxCore.ITEMS[k]) || null;
+          lack.push((it ? it.icon + it.name : k) + " " + have + "/" + need);
+        }
+      });
+      if (lack.length) out.push("材料不够：" + lack.join("、"));
+    }
+    var coins = priceCoins || 0;
+    if (coins && (Number(info.coins) || 0) < coins) out.push("贝壳币不足：还差 " + (coins - (Number(info.coins) || 0)) + " 🐚");
+    return out.join("；");
+  }
+  function renderAdvDressPanel() {
+    var ov = document.getElementById("advDressOverlay"); if (!ov) return false;
+    var info = advSnapshotForPanel();
+    if (!info) { ov.innerHTML = '<div class="advd-panel"><div class="advd-head"><b>冒险家装扮</b><button type="button" class="advd-close" id="advDressClose">关闭</button></div><div class="advd-empty">大世界还没准备好，稍后再来看看吧～</div></div>'; return false; }
+    var slots = info.slots && info.slots.length ? info.slots : ADV_SLOT_FALLBACK;
+    var items = info.items || [];
+    if (!slots.some(function (s) { return s.id === advDressSlot; })) advDressSlot = slots[0].id;
+    var eq = info.equipped || {};
+    var skill = info.skill || advSkillRawForSvg();
+    var list = items.filter(function (it) { return it.slot === advDressSlot; });
+    var slotTabs = slots.map(function (s) {
+      var all = items.filter(function (it) { return it.slot === s.id; });
+      var own = all.filter(function (it) { return it.owned; }).length;
+      return '<button type="button" class="advd-tab' + (s.id === advDressSlot ? " on" : "") + '" data-adv-slot="' + s.id + '" aria-label="' + s.name + '，已拥有 ' + own + '/' + all.length + '">' +
+        '<i>' + advSlotSvg(s.id) + '</i><span>' + s.name + '</span><small>' + own + '/' + all.length + '</small></button>';
+    }).join("");
+    var listHtml = list.map(function (it) {
+      var eqd = eq[it.slot] === it.id;
+      var lack = !it.owned ? advDressLackText(it, info) : "";
+      var btns = [];
+      if (it.owned) {
+        if (eqd) btns.push('<button type="button" class="advd-btn ghost" data-adv-action="unequip" data-adv-id="' + it.id + '">脱下</button>');
+        else btns.push('<button type="button" class="advd-btn ok" data-adv-action="equip" data-adv-id="' + it.id + '">穿上</button>');
+      } else {
+        var cost = it.cost || {};
+        var hasCraft = !!(cost.craft || cost.items || cost.materials);
+        var buyPrice = cost.buyCoins != null ? Number(cost.buyCoins) : (cost.coins != null ? Number(cost.coins) : 0);
+        if (hasCraft) btns.push('<button type="button" class="advd-btn make" data-adv-action="craft" data-adv-id="' + it.id + '">制作</button>');
+        if (buyPrice) btns.push('<button type="button" class="advd-btn buy" data-adv-action="buy" data-adv-id="' + it.id + '">购买 🐚' + buyPrice + '</button>');
+        if (!btns.length && !it.owned) btns.push('<button type="button" class="advd-btn ghost" data-adv-action="grant" data-adv-id="' + it.id + '">探索获取</button>');
+      }
+      return '<div class="advd-item' + (eqd ? " on" : "") + '" data-adv-item="' + it.id + '">' +
+        '<div class="advd-ico" aria-hidden="true">' + advSlotSvg(it.slot, it.icon) + '</div>' +
+        '<div class="advd-info"><b>' + esc(it.name) + (eqd ? ' <span class="advd-on">已穿</span>' : (it.owned ? ' <span class="advd-owned">已拥有</span>' : '')) + '</b>' +
+          '<div class="advd-desc">' + esc(it.desc || "") + '</div>' +
+          '<div class="advd-meta"><span class="advd-attr">' + esc(it.attrsText || "纯外观") + '</span><span class="advd-unlock">获取：' + esc(it.unlock || it.costText || "") + '</span></div>' +
+          (lack ? '<div class="advd-lack">' + esc(lack) + '</div>' : '') +
+        '</div>' +
+        '<div class="advd-acts">' + btns.join("") + '</div>' +
+      '</div>';
+    }).join("");
+    var attrsText = (info.attrs && info.attrs.labels && info.attrs.labels.length) ? info.attrs.labels.join(" · ") : "纯外观（不改变数值）";
+    ov.innerHTML = '<div class="advd-panel" role="dialog" aria-modal="true" aria-label="冒险家装扮">' +
+      '<div class="advd-head"><b>🧵 冒险家装扮</b><span class="advd-count" id="advDressCount">已收集 ' + (info.ownedCount || 0) + '/' + (info.total || items.length) + '</span><button type="button" class="advd-close" id="advDressClose" aria-label="关闭冒险家装扮">关闭</button></div>' +
+      '<div class="advd-top">' +
+        '<div class="advd-preview"><div class="advd-preview-tag">2D 试穿示意</div>' + explorerSvg(eq, skill, { id: "advDressPreviewArt", className: "explorer-art advd-preview-art" }) +
+          '<div class="advd-preview-cap">已穿 ' + (info.equippedCount || 0) + '/6 · 🐚 ' + (info.coins != null ? info.coins : 20) + '<span class="advd-preview-note">图里只画装扮 · 实际样子与形态外观看大世界 3D</span></div></div>' +
+        '<div class="advd-side"><div class="advd-attrs"><b>小帮助</b><br>' + esc(attrsText) + '</div>' +
+          '<div class="advd-note">装扮只改外观和小帮助，不锁主线、不加战斗数值、没有耐久。制作或购买一次就永久拥有。</div></div>' +
+      '</div>' +
+      '<div class="advd-tabs" role="tablist">' + slotTabs + '</div>' +
+      '<div class="advd-list">' + (listHtml || '<div class="advd-empty">这个槽位还没有装备。</div>') + '</div>' +
+      '<div class="advd-foot">共 ' + (info.total || items.length) + ' 件装扮；工坊材料在营地背包里查看，贝壳币在营地集市获得。</div>' +
+    '</div>';
+    return true;
+  }
+  function onAdvDressClick(e) {
+    var ov = document.getElementById("advDressOverlay"); if (!ov) return;
+    var t = e.target;
+    if (t === ov || (t && t.closest && (t.closest("#advDressClose") || t.closest(".advd-close")))) { closeAdvDress(); return; }
+    var tab = t && t.closest ? t.closest("[data-adv-slot]") : null;
+    if (tab) { advDressSlot = tab.getAttribute("data-adv-slot") || "hat"; if (window.SFX) { try { SFX.click(); } catch (eT) {} } renderAdvDressPanel(); return; }
+    var b = t && t.closest ? t.closest("[data-adv-action]") : null;
+    if (!b) return;
+    var act = b.getAttribute("data-adv-action"), id = b.getAttribute("data-adv-id"), res = null;
+    try {
+      if (act === "equip") res = window.Sandbox && Sandbox._equipGear ? Sandbox._equipGear(advDressSlot, id) : null;
+      else if (act === "unequip") res = window.Sandbox && Sandbox._unequipGear ? Sandbox._unequipGear(advDressSlot) : null;
+      else if (act === "craft") res = window.Sandbox && Sandbox._craftGear ? Sandbox._craftGear(id) : null;
+      else if (act === "buy") res = window.Sandbox && Sandbox._buyGear ? Sandbox._buyGear(id) : null;
+      else if (act === "grant") res = window.Sandbox && Sandbox._advGrant ? Sandbox._advGrant(id, "explore") : null;
+    } catch (eA) { res = { ok: false, reason: "error" }; }
+    if (res && res.ok) {
+      if (act === "equip") App.toast("✨ 穿上了新装扮！");
+      else if (act === "unequip") App.toast("已脱下这个槽位");
+      else if (act === "craft") App.toast("🧵 制作成功，已放进装扮衣柜！");
+      else if (act === "buy") App.toast("🛍️ 购买成功，已放进装扮衣柜！");
+      else if (act === "grant") App.toast("🎁 获得新装扮！");
+    } else {
+      var reason = res && res.reason;
+      if (reason === "missing") App.toast("材料不够：先在大世界采集纤维/木头，再回来制作吧～");
+      else if (reason === "poor" || reason === "not_enough_coins") App.toast("贝壳币不够：去营地集市卖点东西或完成订单吧～");
+      else if (reason === "owned" || reason === "already_owned") App.toast("已经拥有这件装扮啦～");
+      else if (reason === "not_craftable" || reason === "not_for_sale") App.toast("这件装扮需要探索/观察获得，或去集市看看～");
+      else if (reason === "need_market") App.toast("先去大世界营地集市逛一逛，就可以购买啦～");
+      else if (reason === "cooldown") App.toast("稍等一小下再试试～");
+      else App.toast("现在还不能操作，稍后再试");
+    }
+    refreshAdventurerLook();
+    renderAdvDressPanel();
+  }
+  function openAdvDress(slot) {
+    if (slot) advDressSlot = slot;
+    var ov = document.getElementById("advDressOverlay");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "advDressOverlay"; ov.className = "advd-overlay";
+      document.body.appendChild(ov);
+      ov.addEventListener("click", onAdvDressClick);
+    }
+    advDressOpenFlag = true;
+    renderAdvDressPanel();
+    return { ok: true, slot: advDressSlot };
+  }
+  function closeAdvDress() {
+    var ov = document.getElementById("advDressOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    advDressOpenFlag = false; return true;
+  }
+  function refreshAdventurerLook() {
+    try {
+      var look = advLookSafe(advEquippedRawForSvg(), advSkillRawForSvg());
+      function replaceArt(oldEl, html) {
+        if (!oldEl || !oldEl.parentNode) return;
+        var tmp = document.createElement("div"); tmp.innerHTML = html;
+        var fresh = tmp.firstChild || tmp.firstElementChild;
+        if (fresh) { try { oldEl.parentNode.replaceChild(fresh, oldEl); } catch (eR) { oldEl.parentNode.innerHTML = html; } }
+      }
+      var home = document.querySelector("#homeExplorer");
+      if (home) replaceArt(home, explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg(), { id: "homeExplorer", className: "explorer-art" }));
+      var prev = document.getElementById("advDressPreviewArt");
+      if (prev) replaceArt(prev, explorerSvg((advSnapshotForPanel() || {}).equipped || advEquippedRawForSvg(), advSkillRawForSvg(), { id: "advDressPreviewArt", className: "explorer-art advd-preview-art" }));
+      var cnt = document.getElementById("advDressCount");
+      if (cnt) { var info = advSnapshotForPanel(); if (info) { cnt.textContent = "已收集 " + (info.ownedCount || 0) + "/" + (info.total || 0); } }
+    } catch (e) {}
   }
   function seasonMetaOf(name) {
     var map = { "春": ["🌱", "spring"], "夏": ["☀️", "summer"], "秋": ["🍂", "autumn"], "冬": ["❄️", "winter"] };
@@ -55424,7 +58043,7 @@
       '<div class="view home-v175">' +
       '<div class="card explorer-hero">' +
         '<div class="explorer-top">' +
-          explorerSvg() +
+          explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg()) +
           '<div class="explorer-main">' +
             '<div class="hero-kicker">我的冒险家</div>' +
             '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
@@ -55571,6 +58190,7 @@
         '<div class="partner-hero-actions">' +
           '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">' + uiIcon("book") + ' 恐龙档案 <small>可朗读</small></button>' +
           '<button class="btn ghost sm" id="btnPartnerWardrobe" style="margin-top:8px">' + uiIcon("shirt") + ' 装扮 <small>已穿 ' + eqCount + "/7 件</small></button>" +
+          '<button class="btn ghost sm" id="btnAdvDress" style="margin-top:8px">' + uiIcon("shirt") + ' 冒险家装扮 <small>已穿 ' + advEquippedCountNow() + "/6 件</small></button>" +
         "</div>" +
         renderTag() +
       "</div>" +
@@ -55589,6 +58209,8 @@
     if (profBtn) profBtn.addEventListener("click", function () { SFX.click(); if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "partner" }); });
     var wb = view.querySelector("#btnPartnerWardrobe");
     if (wb) wb.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
+    var advBtn = view.querySelector("#btnAdvDress");
+    if (advBtn) advBtn.addEventListener("click", function () { SFX.click(); openAdvDress("hat"); });
     var pworld = view.querySelector("#btnPartnerWorld");
     if (pworld) pworld.addEventListener("click", function () { SFX.click(); App.openWorld(); });
     view.querySelectorAll("[data-partner-id]").forEach(function (b) {

@@ -5648,3 +5648,171 @@ body.world-subgame .pf-view.pf-play #pfShip{bottom:calc(10px + env(safe-area-ins
   .sb3d-mounthint{width:calc(100% - 152px);max-width:calc(100% - 152px);box-sizing:border-box}
   .sb3d-mounthint .sb-mh-txt{min-width:0;width:auto;flex:1 1 auto}
 }
+
+/* ===== v182：骑乘鞍桥（无手部缰绳）、冒险家装扮、技能形态 / 世界机关 ===== */
+.sb3d-skillbtn{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:11;width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(255,255,255,.82);background:linear-gradient(180deg,#e9f8ff,#bfe8f6);color:#17425a;font-family:inherit;font-size:12px;font-weight:900;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 4px 12px rgba(20,60,80,.3);cursor:pointer;touch-action:manipulation;padding:2px;--sk:#69bfe0}
+.sb3d-skillbtn i{font-style:normal;font-size:18px;line-height:1.05}
+.sb3d-skillbtn span{font-size:12px;line-height:1.05;white-space:nowrap}
+.sb3d-skillbtn:active{transform:translateX(-50%) scale(.94)}
+.sb3d-skillbtn::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px dashed var(--sk);opacity:.55;pointer-events:none}
+@media (max-width:400px){
+  .sb3d-skillbtn{width:44px;height:44px;bottom:12px}
+  .sb3d-skillbtn i{font-size:17px}
+}
+.sb-skill-overlay{position:fixed;inset:0;z-index:170;background:rgba(18,34,28,.55);display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.sb-skill-panel{width:92vw;max-width:440px;max-height:84vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fffdf8;border:1px solid #d8cfba;border-radius:20px;box-shadow:0 12px 36px rgba(20,30,20,.4);padding:12px;display:flex;flex-direction:column;gap:8px;color:#26352e}
+.sb-skill-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sb-skill-head b{font-size:17px;font-weight:900}
+.sb-skill-close{min-height:44px;min-width:64px;padding:4px 12px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;color:#33434f;font-family:inherit;font-size:13px;font-weight:900;cursor:pointer;flex:0 0 auto}
+.sb-skill-sub{font-size:12.5px;line-height:1.5;color:#4a5a52;font-weight:600}
+.sb-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.sb-skill-opt{min-height:74px;padding:6px 4px;border-radius:14px;border:1.5px solid #d8cfba;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-family:inherit;color:#26352e;cursor:pointer;touch-action:manipulation}
+.sb-skill-opt i{font-style:normal;font-size:22px;line-height:1.05}
+.sb-skill-opt b{font-size:13px;font-weight:900}
+.sb-skill-opt small{font-size:12px;line-height:1.2;color:#63706a;text-align:center}
+.sb-skill-opt.on{border-color:#3d9ac0;background:#eaf7fd;box-shadow:0 0 0 2px rgba(105,191,224,.3)}
+.sb-skill-opt.locked{background:#f5f1e7;color:#7b7168}
+.sb-skill-opt.locked small{color:#9a8d80}
+.sb-skill-tip{background:#f4f9ef;border:1.5px solid #b8d9be;border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.55;font-weight:600}
+.sb-skill-note{font-size:12px;line-height:1.45;color:#6b5b4a}
+.sb-skill-intro{align-items:center;text-align:center}
+.sb-skill-intro-ico{font-size:44px;line-height:1.1}
+.sb-skill-intro-name{font-size:18px;font-weight:900}
+.sb-skill-ok{min-height:46px;padding:6px 18px;border-radius:14px;border:1.5px solid #e08b3c;background:linear-gradient(180deg,#ffb25c,#f08a45);color:#3a2000;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 3px 0 #c66a2a}
+.advd-overlay{position:fixed;inset:0;z-index:180;background:rgba(18,34,28,.55);display:flex;align-items:center;justify-content:center;padding:10px;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.advd-panel{width:96vw;max-width:520px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fffdf8;border:1px solid #d8cfba;border-radius:20px;box-shadow:0 14px 40px rgba(20,30,20,.42);padding:10px;display:flex;flex-direction:column;gap:8px;color:#26352e}
+.advd-head{display:flex;align-items:center;gap:8px;position:sticky;top:-10px;z-index:4;background:#fffdf8;padding:6px 2px;border-bottom:1px solid #ece2cf}
+.advd-head b{font-size:16px;font-weight:900;white-space:nowrap}
+.advd-count{margin-left:auto;font-size:12px;font-weight:800;color:#1e6b43;white-space:nowrap}
+.advd-close{min-height:44px;min-width:60px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;font-family:inherit;font-size:13px;font-weight:900;color:#33434f;cursor:pointer;flex:0 0 auto}
+.advd-top{display:flex;gap:8px;align-items:stretch}
+.advd-preview{flex:0 0 132px;width:132px;min-height:140px;border-radius:16px;background:#FFF4E4;border:1.5px solid #EBD6B8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px}
+.advd-preview-art{width:112px}
+.advd-preview-art svg{display:block;width:100%;height:auto}
+.advd-preview-cap{font-size:12px;font-weight:800;color:#6b5236;line-height:1.35;text-align:center;margin-top:2px}
+.advd-side{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.advd-attrs{background:#f4f9ef;border:1.5px solid #b8d9be;border-radius:12px;padding:6px 8px;font-size:12px;line-height:1.5;font-weight:700;color:#25432f}
+.advd-note{font-size:12px;line-height:1.45;color:#6b5b4a}
+.advd-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.advd-tab{min-height:46px;padding:4px 3px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;color:#33434f;font-family:inherit;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;touch-action:manipulation}
+.advd-tab i{font-style:normal;font-size:16px;line-height:1}
+.advd-tab small{font-size:12px;color:#7a7066;font-weight:700}
+.advd-tab.on{background:#eaf7fd;border-color:#8cc0dc;color:#17425a}
+.advd-list{display:flex;flex-direction:column;gap:6px}
+.advd-item{display:flex;align-items:center;gap:7px;padding:7px;border:1.5px solid #e7dcc8;border-radius:14px;background:#fffaf1}
+.advd-item.on{border-color:#8cc0dc;background:#f2fbff}
+.advd-ico{flex:0 0 42px;width:42px;height:42px;border-radius:12px;background:#FFF4E4;border:1px solid #EBD6B8;display:flex;align-items:center;justify-content:center;font-size:22px}
+.advd-info{flex:1 1 auto;min-width:0}
+.advd-info b{font-size:13px;font-weight:900;display:block;line-height:1.3}
+.advd-on,.advd-owned{font-size:12px;font-weight:800;color:#1e6b43;background:#e8f6ee;border-radius:999px;padding:1px 6px;margin-left:3px;white-space:nowrap}
+.advd-desc{font-size:12px;line-height:1.4;color:#4f5d55;margin-top:1px}
+.advd-meta{font-size:12px;line-height:1.35;color:#6b5b4a;margin-top:2px;display:flex;flex-direction:column;gap:1px}
+.advd-attr{color:#1e6b43;font-weight:800}
+.advd-lack{font-size:12px;line-height:1.35;color:#a14b22;font-weight:800;margin-top:2px}
+.advd-acts{flex:0 0 auto;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.advd-btn{min-height:44px;min-width:64px;padding:4px 8px;border-radius:12px;border:1.5px solid #d8cfba;background:#fff;color:#33434f;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.advd-btn.ok{background:#e8f6ee;border-color:#8cc9a2;color:#1e6b43}
+.advd-btn.make{background:#fff4d6;border-color:#e0ae55;color:#6a4210}
+.advd-btn.buy{background:#eaf7fd;border-color:#8cc0dc;color:#17425a}
+.advd-btn:active{transform:scale(.97)}
+.advd-foot,.advd-empty{font-size:12px;color:#6b5b4a;line-height:1.4;text-align:center;padding:2px 4px}
+@media (max-width:400px){
+  .advd-panel{padding:8px;gap:6px;max-height:92vh}
+  .advd-top{gap:6px}
+  .advd-preview{flex:0 0 112px;width:112px;min-height:126px}
+  .advd-preview-art{width:96px}
+  .advd-ico{flex:0 0 38px;width:38px;height:38px;font-size:20px}
+  .advd-btn{min-width:56px;padding:4px 6px}
+}
+.parent-v182-box{margin-top:10px}
+.pv182-row{display:flex;gap:6px;align-items:flex-start;margin-top:6px;flex-wrap:wrap}
+.pv182-label{font-size:12px;font-weight:800;color:#5f5140;flex:0 0 auto;padding-top:4px}
+.pv182-chips{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 180px;min-width:0}
+.pv182-chip{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700;background:#f2f7ee;border:1px solid #d6e4cf;border-radius:999px;padding:2px 8px;color:#4a5a52;line-height:1.45;max-width:100%;white-space:normal}
+.pv182-chip.on{background:#e8f6ee;border-color:#8cc9a2;color:#1e6b43}
+
+/* v182：飞行升降键左移，避开右上 5 按钮列（含钱包/问一问），也不挡底部跳跃/互动/形态键 */
+#sbAltUp{right:66px;bottom:88px}
+#sbAltDown{right:116px;bottom:88px;color:#1f6a9a}
+@media (max-width:400px){
+  #sbAltUp{right:60px;bottom:78px}
+  #sbAltDown{right:110px;bottom:78px}
+}
+
+/* ===== v182b：骑乘/飞行 HUD 精简 + 形态轮盘 2 项 + 机关列表 + 2D 试穿标注 ===== */
+.sb-mounted .sb3d-hint,
+.sb-mounted #sbGait,
+.sb-mounted #sbHpBar,
+.sb-mounted #sbEcoBar{display:none!important}
+.sb-mounted .sb3d-side #sbMount{display:none!important}
+.sb-loaded{}
+.sb-skill-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sb-skill-gadgets{margin-top:2px;border-top:1px solid #ece2cf;padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.sb-gadget-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.sb-gadget-head b{font-size:14px;font-weight:900;color:#26352e}
+.sb-gadget-head small{font-size:12px;color:#6b5b4a;line-height:1.35}
+.sb-gadget-row{display:flex;align-items:center;gap:6px;padding:5px 6px;border:1.5px solid #e7dcc8;border-radius:12px;background:#fffaf1}
+.sb-gadget-row.done{background:#f1f8ef;border-color:#b8d9be}
+.sb-gadget-ico{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:#FFF4E4;border:1px solid #EBD6B8;display:flex;align-items:center;justify-content:center;font-size:19px}
+.sb-gadget-info{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sb-gadget-info b{font-size:13px;font-weight:900;line-height:1.25;color:#26352e}
+.sb-gadget-info b small{font-size:12px;font-weight:700;color:#6b5b4a;margin-left:3px;white-space:nowrap}
+.sb-gadget-info span{font-size:12px;line-height:1.35;color:#5a5248}
+.sb-gadget-act{flex:0 0 auto}
+.sb-gadget-track{min-height:44px;min-width:64px;padding:4px 8px;border-radius:12px;border:1.5px solid #8cc0dc;background:#eaf7fd;color:#17425a;font-family:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.sb-gadget-track.on{background:#fff4d6;border-color:#e0ae55;color:#6a4210}
+.sb-gadget-track:active{transform:scale(.97)}
+.sb-gadget-done,.sb-gadget-lock{display:inline-block;font-size:12px;font-weight:800;color:#1e6b43;white-space:nowrap;padding:2px 4px}
+.sb-gadget-lock{color:#8a7d70}
+.advd-preview{background:radial-gradient(circle at 50% 42%,#fffaf0 0%,#FFF4E4 72%,#f7e8d2 100%)}
+.advd-preview-tag{display:inline-block;font-size:12px;font-weight:900;color:#8a5a12;background:#fff3d6;border:1px solid #e8c98a;border-radius:999px;padding:1px 7px;line-height:1.4;margin-bottom:1px;white-space:nowrap}
+.advd-preview-art svg{filter:drop-shadow(0 3px 3px rgba(120,80,30,.18))}
+.advd-preview-note{display:block;color:#8a7a66;font-weight:700;line-height:1.3;margin-top:1px}
+@media (max-width:400px){
+  .sb-gadget-info b small{white-space:normal}
+  .sb-gadget-track{min-width:56px;padding:3px 6px}
+}
+
+/* ===== v182b：全屏 / 沉浸模式 + 左上 HUD 工具（返回/全屏）+ SVG 图标 ===== */
+body.world-immersive{overflow:hidden!important;height:100dvh;max-height:100dvh;overscroll-behavior:none}
+body.world-immersive .topbar,
+body.world-immersive #tabbar{display:none!important}
+body.world-immersive #view{padding:0!important;height:100dvh;max-height:100dvh;overflow:hidden!important}
+body.world-immersive .sb3d-wrap{position:fixed;inset:0;z-index:40;width:100vw;height:100dvh;max-width:none;margin:0;padding:0;display:flex;flex-direction:column;overflow:hidden;background:#16241c}
+body.world-immersive .sb3d-head{display:none!important}
+body.world-immersive .sb3d-tip{display:none!important}
+body.world-immersive .sb3d-viewport{flex:1 1 auto;height:auto!important;min-height:0!important;max-height:none!important;width:100%;border-radius:0!important;border:0!important;box-shadow:none!important}
+body.world-immersive .sb3d-msg{position:absolute;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top,0px));z-index:28;margin:0;max-width:calc(100% - 24px);padding:5px 10px;border-radius:12px;background:rgba(20,40,35,.86);color:#fff;font-size:12px;line-height:1.35;text-align:center;pointer-events:none;min-height:0}
+body.world-immersive .sb3d-msg:empty{display:none}
+.sb3d-hudtools{display:none}
+body.world-immersive .sb3d-hudtools{display:flex;position:absolute;left:8px;top:calc(98px + env(safe-area-inset-top,0px));z-index:15;gap:4px;align-items:center}
+.sb3d-hudtools button{width:50px;height:44px;min-height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.78);background:rgba(255,253,248,.95);color:#26352e;font-family:inherit;font-size:12px;font-weight:900;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px;box-shadow:0 2px 8px rgba(20,40,30,.24);cursor:pointer;touch-action:manipulation}
+.sb3d-hudtools button i{font-style:normal;font-size:16px;line-height:1.05}
+.sb3d-hudtools button span{font-size:12px;line-height:1.05;white-space:nowrap}
+.sb3d-hudtools button:active{transform:scale(.96)}
+.sb3d-hudtools #sbFsBtn.on{background:#eaf7fd;border-color:#8cc0dc;color:#17425a}
+/* v182e：左上工具条新增「玩法」后，窄屏追踪条移到工具条右侧与右列按钮之间，避免压住玩法键 */
+@media (max-width:400px){
+  body.world-immersive .sb3d-viewport .sb3d-tracker{left:auto!important;right:calc(56px + env(safe-area-inset-right,0px));transform:none!important;max-width:calc(100% - 232px);top:calc(96px + env(safe-area-inset-top,0px))!important;bottom:auto!important}
+  body.world-immersive .sb3d-viewport .sb3d-alert:not([hidden]) ~ .sb3d-tracker{top:calc(96px + env(safe-area-inset-top,0px))!important;bottom:auto!important}
+}
+body.world-immersive .sb3d-minimap{top:calc(8px + env(safe-area-inset-top,0px))}
+body.world-immersive .sb3d-side{top:calc(8px + env(safe-area-inset-top,0px))}
+body.world-immersive .sb3d-hint{top:calc(8px + env(safe-area-inset-top,0px))}
+body.world-immersive #sbHpBar{top:calc(146px + env(safe-area-inset-top,0px))!important}
+body.world-immersive .sb3d-ecowrap{top:calc(170px + env(safe-area-inset-top,0px))!important}
+body.world-immersive #sbGait{display:none!important}
+body.world-immersive .sb3d-stick{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+body.world-immersive #sbJump{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+body.world-immersive #sbAct{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+body.world-immersive .sb3d-skillbtn{bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+@media (max-width:400px){
+  body.world-immersive .sb3d-stick{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  body.world-immersive #sbJump{bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  body.world-immersive #sbAct{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+}
+.sb3d-skillbtn i svg{width:17px;height:17px;display:block}
+.sb-skill-opt i svg{width:22px;height:22px;display:block;color:#2f6d86}
+.sb-skill-tip b svg{width:15px;height:15px;vertical-align:-2px;display:inline-block}
+.advd-tab i svg{width:16px;height:16px;display:block}
+.advd-ico svg{width:24px;height:24px;display:block;color:#6b4f32}

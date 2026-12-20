@@ -143,6 +143,23 @@
     trash: '<path d="M5.5 7h13M9.5 7V4.8h5V7M7.2 7l.9 12.2h7.8L16.8 7M10.2 10.2v6M13.8 10.2v6"/>'
   };
   UI_ICONS.talk = UI_ICONS.mic; UI_ICONS.chest = UI_ICONS.box; UI_ICONS.reading = UI_ICONS.book;
+  /* v182b：装扮槽位 + 技能形态 SVG 图标（不用 emoji） */
+  (function () {
+    var extra = {
+      hat: '<path d="M4 14.2c2.2-1.2 4.8-1.8 8-1.8s5.8.6 8 1.8"/><path d="M7 13.2V8.8c0-1.1.9-2 2-2h6c1.1 0 2 .9 2 2v4.4"/><path d="M12 6.8V4.6"/>',
+      scarf: '<path d="M5 8.2c2.2 1 4.5 1.5 7 1.5s4.8-.5 7-1.5"/><path d="M7 9.6c1.8.6 3.3 1.9 3.8 3.7l1 4.3-3.4.8-1.1-4.6c-.3-1.5-.5-3-.3-4.2z"/><path d="M17 10.4l1.2 6.4-2.8.5-1.4-4.8"/>',
+      backpack: '<rect x="6" y="8" width="12" height="12" rx="4"/><path d="M9 8V6.8a3 3 0 0 1 6 0V8"/><path d="M9 13.2h6v4H9z"/><path d="M9 11.2h6"/>',
+      shoes: '<path d="M4 15.2c2.7 0 4.1-1 5.6-3l1.1 1.7c1.8 2.5 4.3 2.9 7.1 2.9 1.2 0 2.2.8 2.2 1.9v1.1H4z"/><path d="M4.6 18.6h15"/>',
+      cape: '<path d="M8 4.4c4 1.2 8 1.2 12 0l1.4 13.4c-2.5 1.4-5 1.8-7.8 1.8s-5.3-.4-7.8-1.8z"/><path d="M9.4 6c1.7 1.6 3.4 2.2 5.4 2.2"/>',
+      wind: '<path d="M4 9h9a2.6 2.6 0 1 0-2.4-3.6"/><path d="M4 13h13a2.6 2.6 0 1 1-2.4 3.6"/><path d="M4 17h5.5"/>',
+      fire: UI_ICONS.flame,
+      tide: '<path d="M12 3.5c3.2 4.2 5 7 5 9.6a5 5 0 0 1-10 0c0-2.6 1.8-5.4 5-9.6z"/><path d="M9 14.6c.6 1.2 1.6 1.8 3 1.8"/>',
+      rock: '<path d="M5 16.2 8 8l5-3 5 4 1 7-4 3H9z"/><path d="M8 8l4 4 6-3"/>',
+      nature: '<path d="M12 20v-8"/><path d="M12 13c-3.2.2-5.3-1.5-5.8-4.6 3-.1 5.2 1.4 5.8 4.6zM12 11c2.7-.2 4.6-1.7 5.2-4.4-2.7-.1-4.6 1.3-5.2 4.4z"/>'
+    };
+    Object.keys(extra).forEach(function (k) { UI_ICONS[k] = extra[k]; });
+    UI_ICONS.vest = UI_ICONS.shirt;
+  })();
   function uiIcon(name) {
     var body = UI_ICONS[name] || UI_ICONS.quiz;
     return '<svg class="ui-svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + "</svg>";
@@ -195,6 +212,13 @@
   function worldSyncChrome() {
     var bar = document.getElementById("tabbar");
     if (bar) bar.style.display = worldMode ? "none" : "";
+    if (!worldMode) {
+      try { if (window.Sandbox && typeof window.Sandbox._exitWorldFullscreen === "function") window.Sandbox._exitWorldFullscreen(); } catch (eFsX) {}
+      try {
+        if (document.documentElement && document.documentElement.classList) { document.documentElement.classList.remove("world-immersive"); document.documentElement.classList.remove("world-fs-native"); }
+        if (document.body && document.body.classList) { document.body.classList.remove("world-immersive"); document.body.classList.remove("world-fs-native"); }
+      } catch (eFsY) {}
+    }
     var btn = ensureWorldHomeBtn();
     var showHome = !!(worldMode && !worldAtWorld && !worldOverlay && !worldLaunching);
     if (btn) btn.hidden = !showHome;
@@ -273,6 +297,8 @@
       if (!window.Sandbox || typeof window.Sandbox.render !== "function") { App.toast("大世界暂时打不开，请刷新再试"); return; }
       worldMode = true; worldAtWorld = true; worldLaunching = false; worldOverlay = false;
       curTab = "home";
+      /* v182b：用户手势内同步请求浏览器原生全屏，并始终开启沉浸模式 */
+      try { if (window.Sandbox._enterWorldFullscreen) window.Sandbox._enterWorldFullscreen({ requestNative: true }); } catch (eFs) {}
       worldSyncChrome();
       try {
         window.Sandbox.render();
@@ -347,6 +373,11 @@
     _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
     _homeInfo: function () { return homeInfo(); },
     _openPartner: function () { return App.openPartner(); },
+    openAdvDress: openAdvDress,
+    closeAdvDress: closeAdvDress,
+    refreshAdventurerLook: refreshAdventurerLook,
+    _advDressOpen: function () { return advDressOpenFlag && !!document.getElementById("advDressOverlay"); },
+    _advDressSlot: function () { return advDressSlot; },
 
     toast: function (msg) {
       var t = document.getElementById("toast");
@@ -563,26 +594,256 @@
   }
 
   /* ---------- v175：冒险家主页 + 伙伴页 ---------- */
-  function explorerSvg() {
-    return '<div class="explorer-art" id="homeExplorer" aria-hidden="true">' +
-      '<svg viewBox="0 0 160 170" role="img" aria-label="小小探险家">' +
-        '<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>' +
-        '<ellipse cx="123" cy="112" rx="23" ry="31" fill="#8a5a34"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="#a97548"/>' +
-        '<path d="M64 148 Q80 143 96 148 L99 158 Q80 164 61 158 Z" fill="#5c3f2a"/>' +
-        '<rect x="63" y="108" width="13" height="37" rx="6" fill="#566a4b"/><rect x="84" y="108" width="13" height="37" rx="6" fill="#566a4b"/>' +
-        '<rect x="60" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/><rect x="81" y="142" width="19" height="15" rx="6" fill="#5c3f2a"/>' +
-        '<path d="M56 86 Q80 76 104 86 L108 124 Q80 135 52 124 Z" fill="#f4e8d0"/>' +
-        '<path d="M62 86 L62 123 Q76 128 80 128 L80 82 Z" fill="#c8a26a"/><path d="M98 86 L98 123 Q88 127 80 128 L80 82 Z" fill="#c8a26a"/>' +
-        '<path d="M52 124 Q80 136 108 124 L106 132 Q80 143 54 132 Z" fill="#a9854f"/>' +
-        '<path d="M54 88 Q36 98 32 120" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="32" cy="122" r="8" fill="#f2c69d"/>' +
-        '<path d="M106 88 Q124 96 128 112" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="128" cy="114" r="8" fill="#f2c69d"/>' +
-        '<circle cx="80" cy="57" r="30" fill="#f2c69d"/><path d="M52 52 Q54 26 80 25 Q106 26 108 52 Q96 43 80 43 Q64 43 52 52 Z" fill="#4a3323"/>' +
-        '<circle cx="69" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="91" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="70.3" cy="56.7" r="1.2" fill="#fff"/><circle cx="92.3" cy="56.7" r="1.2" fill="#fff"/>' +
-        '<ellipse cx="62" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/><ellipse cx="98" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/>' +
-        '<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>' +
-        '<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="#e8782f"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="#e8782f"/><path d="M122 105 L130 107 L127 113 Z" fill="#c95f22"/>' +
-        '<ellipse cx="80" cy="38" rx="42" ry="11" fill="#5f7d48"/><path d="M54 37 Q56 11 80 10 Q104 11 106 37 Z" fill="#5f7d48"/><path d="M54 34 Q80 42 106 34 L105 40 Q80 48 55 40 Z" fill="#6b4a2c"/>' +
-      "</svg></div>";
+  /* v182：冒险家装扮（6 槽）—— 3D 外观由 engine3d.advLook 统一解析，首页/伙伴页 SVG 共用同一份外观与装备数据 */
+  var ADV_SLOT_FALLBACK = [{ id: "hat", name: "帽子", icon: "🎩" }, { id: "scarf", name: "围巾", icon: "🧣" }, { id: "vest", name: "背心", icon: "🦺" }, { id: "backpack", name: "背包", icon: "🎒" }, { id: "shoes", name: "鞋子", icon: "👟" }, { id: "cape", name: "披风", icon: "🧥" }];
+  function advUiSvg(name, fb) { try { if (window.UI && typeof UI.icon === "function") return UI.icon(name); } catch (e) {} return '<span aria-hidden="true">' + (fb || "•") + '</span>'; }
+  function advSlotSvg(slot, fb) { return advUiSvg(({ hat: "hat", scarf: "scarf", vest: "vest", backpack: "backpack", shoes: "shoes", cape: "cape" })[slot] || "shirt", fb || "•"); }
+  function advSkillSvg(id, fb) { return advUiSvg(({ wind: "wind", fire: "flame", tide: "tide", rock: "rock", nature: "nature" })[id] || "sparkle", fb || "✦"); }
+  function advLookSafe(gear, skill) {
+    if (window.G3D && typeof window.G3D.advLook === "function") { try { return window.G3D.advLook(gear, skill); } catch (e) {} }
+    var sk = String(skill || "").toLowerCase(); if (sk !== "wind" && sk !== "fire") sk = "";
+    return { hat: "cream", scarf: "orange", vest: "khaki", backpack: "brown", shoes: "run", cape: "", skill: sk, colors: {
+      hat: 0xf0dfc0, hat2: 0xe4cfa9, hatBand: 0x8a6a45, scarf: 0xe8782f, scarf2: 0xc95f22, shirt: 0xf6ecd8, vest: 0xc9a46e, vest2: 0xa9854f,
+      pants: 0x566a4b, pack: 0x8a5a34, pack2: 0x6d4527, shoe: 0x6d4a32, sole: 0xe8dcc0, cape: 0x7fb7a6, cape2: 0xead9b4,
+      skill: sk === "fire" ? 0xf08a45 : 0x69bfe0, skill2: sk === "fire" ? 0xffd18a : 0xd8f4ff } };
+  }
+  function advEquippedRawForSvg() {
+    try { var sb = S.state && S.state.sandbox; if (sb && sb.adventurer && sb.adventurer.equipped) return sb.adventurer.equipped; } catch (e) {}
+    return null;
+  }
+  function advSkillRawForSvg() {
+    try { var sb = S.state && S.state.sandbox; return (sb && sb.skills && sb.skills.active) || "wind"; } catch (e) {}
+    return "wind";
+  }
+  function advEquippedCountNow() {
+    var eq = advEquippedRawForSvg(); if (!eq) return 5;
+    var n = 0; ADV_SLOT_FALLBACK.forEach(function (s) { if (eq[s.id]) n++; }); return n;
+  }
+  function explorerSvg(gear, skill, opts) {
+    opts = opts || {};
+    var look = advLookSafe(gear, skill);
+    var C = look.colors;
+    function hx(n) { return "#" + ("000000" + (Number(n) || 0).toString(16)).slice(-6); }
+    var p = [];
+    p.push('<div class="' + (opts.className || "explorer-art") + '" id="' + (opts.id || "homeExplorer") + '" aria-hidden="true">');
+    p.push('<svg viewBox="0 0 160 170" role="img" aria-label="小小探险家">');
+    p.push('<ellipse cx="80" cy="160" rx="47" ry="7" fill="rgba(60,45,20,.16)"/>');
+    if (look.cape) {
+      p.push('<path d="M54 88 Q80 78 106 88 L116 142 Q98 149 80 147 Q62 149 44 142 Z" fill="' + hx(C.cape) + '" stroke="' + hx(C.cape2) + '" stroke-width="3"/>');
+      if (look.cape === "winter") p.push('<path d="M50 84 Q80 74 110 84 L108 94 Q80 85 52 94 Z" fill="' + hx(C.cape2) + '"/>');
+      if (look.cape === "star") p.push('<circle cx="66" cy="114" r="3" fill="' + hx(C.cape2) + '"/><circle cx="92" cy="126" r="2.6" fill="' + hx(C.cape2) + '"/><circle cx="98" cy="104" r="2.2" fill="' + hx(C.cape2) + '"/>');
+    }
+    if (look.backpack === "brown") {
+      p.push('<ellipse cx="123" cy="112" rx="23" ry="31" fill="' + hx(C.pack) + '"/><ellipse cx="128" cy="108" rx="12" ry="18" fill="' + hx(C.pack2) + '"/>');
+    } else if (look.backpack === "gather" || look.backpack === "lamp") {
+      p.push('<ellipse cx="126" cy="110" rx="26" ry="34" fill="' + hx(C.pack) + '"/><ellipse cx="131" cy="106" rx="13" ry="18" fill="' + hx(C.pack2) + '"/>');
+      p.push('<rect x="110" y="74" width="34" height="12" rx="6" fill="#c9a46e"/><circle cx="117" cy="130" r="7" fill="' + hx(C.pack2) + '"/>');
+      if (look.backpack === "lamp") p.push('<circle cx="136" cy="88" r="5" fill="#ffe08a"/>');
+    }
+    p.push('<rect x="63" y="108" width="13" height="37" rx="6" fill="' + hx(C.pants) + '"/><rect x="84" y="108" width="13" height="37" rx="6" fill="' + hx(C.pants) + '"/>');
+    if (look.shoes === "grip") {
+      p.push('<rect x="60" y="136" width="19" height="20" rx="6" fill="' + hx(C.shoe) + '"/><rect x="81" y="136" width="19" height="20" rx="6" fill="' + hx(C.shoe) + '"/>');
+      p.push('<rect x="60" y="136" width="19" height="5" rx="2" fill="' + hx(C.cape2) + '"/><rect x="81" y="136" width="19" height="5" rx="2" fill="' + hx(C.cape2) + '"/>');
+      p.push('<path d="M61 152 Q70 157 79 152 L79 157 Q70 162 61 157 Z" fill="' + hx(C.sole) + '"/><path d="M82 152 Q91 157 100 152 L100 157 Q91 162 82 157 Z" fill="' + hx(C.sole) + '"/>');
+    } else if (look.shoes === "run") {
+      p.push('<rect x="60" y="141" width="20" height="14" rx="6" fill="' + hx(C.shoe) + '"/><rect x="81" y="141" width="20" height="14" rx="6" fill="' + hx(C.shoe) + '"/>');
+      p.push('<rect x="60" y="151" width="20" height="6" rx="3" fill="' + hx(C.sole) + '"/><rect x="81" y="151" width="20" height="6" rx="3" fill="' + hx(C.sole) + '"/>');
+    }
+    p.push('<path d="M56 86 Q80 76 104 86 L108 124 Q80 135 52 124 Z" fill="' + hx(C.shirt) + '"/>');
+    if (look.vest === "khaki") {
+      p.push('<path d="M62 86 L62 123 Q76 128 80 128 L80 82 Z" fill="' + hx(C.vest) + '"/><path d="M98 86 L98 123 Q88 127 80 128 L80 82 Z" fill="' + hx(C.vest) + '"/>');
+      p.push('<path d="M52 124 Q80 136 108 124 L106 132 Q80 143 54 132 Z" fill="' + hx(C.vest2) + '"/>');
+      p.push('<rect x="66" y="104" width="10" height="10" rx="2" fill="' + hx(C.vest2) + '"/><rect x="84" y="104" width="10" height="10" rx="2" fill="' + hx(C.vest2) + '"/>');
+    } else if (look.vest === "overall") {
+      p.push('<path d="M64 90 Q80 84 96 90 L97 126 Q80 133 63 126 Z" fill="' + hx(C.vest) + '"/>');
+      p.push('<path d="M68 90 L68 80 L76 78 L76 88 Z" fill="' + hx(C.vest) + '"/><path d="M92 90 L92 80 L84 78 L84 88 Z" fill="' + hx(C.vest) + '"/>');
+      p.push('<rect x="70" y="104" width="20" height="14" rx="3" fill="' + hx(C.vest2) + '"/>');
+      p.push('<circle cx="72" cy="90" r="2.3" fill="#f0c965"/><circle cx="88" cy="90" r="2.3" fill="#f0c965"/>');
+    }
+    p.push('<path d="M54 88 Q36 98 32 120" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="32" cy="122" r="8" fill="#f2c69d"/>');
+    p.push('<path d="M106 88 Q124 96 128 112" stroke="#f2c69d" stroke-width="12" stroke-linecap="round" fill="none"/><circle cx="128" cy="114" r="8" fill="#f2c69d"/>');
+    p.push('<circle cx="80" cy="57" r="30" fill="#f2c69d"/><path d="M52 52 Q54 26 80 25 Q106 26 108 52 Q96 43 80 43 Q64 43 52 52 Z" fill="#4a3323"/>');
+    p.push('<circle cx="69" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="91" cy="58" r="3.6" fill="#1c1a1a"/><circle cx="70.3" cy="56.7" r="1.2" fill="#fff"/><circle cx="92.3" cy="56.7" r="1.2" fill="#fff"/>');
+    p.push('<ellipse cx="62" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/><ellipse cx="98" cy="67" rx="5.5" ry="3.2" fill="#f0a58f" opacity=".8"/>');
+    p.push('<path d="M72 70 Q80 77 88 70" stroke="#8a4a30" stroke-width="3" stroke-linecap="round" fill="none"/>');
+    if (look.scarf !== "none") {
+      p.push('<path d="M56 72 Q80 86 104 72 L106 82 Q80 97 54 82 Z" fill="' + hx(C.scarf) + '"/><path d="M103 79 Q121 88 127 106 L118 109 Q112 94 99 87 Z" fill="' + hx(C.scarf) + '"/><path d="M122 105 L130 107 L127 113 Z" fill="' + hx(C.scarf2) + '"/>');
+    }
+    if (look.hat === "cream") {
+      p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M54 35 Q56 10 80 9 Q104 10 106 35 Z" fill="' + hx(C.hat) + '"/><path d="M54 32 Q80 40 106 32 L105 38 Q80 46 55 38 Z" fill="' + hx(C.hatBand) + '"/>');
+    } else if (look.hat === "sun") {
+      p.push('<ellipse cx="80" cy="37" rx="48" ry="11" fill="' + hx(C.hat) + '"/><path d="M56 35 Q60 14 80 13 Q100 14 104 35 Q80 42 56 35 Z" fill="' + hx(C.hat) + '"/><path d="M57 31 Q80 39 103 31 L102 37 Q80 45 58 37 Z" fill="' + hx(C.hatBand) + '"/>');
+    } else if (look.hat === "snow") {
+      p.push('<path d="M52 56 Q50 22 80 20 Q110 22 108 56 Q80 45 52 56 Z" fill="' + hx(C.hat) + '"/>');
+      p.push('<path d="M50 40 Q80 51 110 40 L109 49 Q80 60 51 49 Z" fill="' + hx(C.hatBand) + '"/>');
+      p.push('<rect x="49" y="50" width="13" height="22" rx="6" fill="' + hx(C.hat) + '"/><rect x="98" y="50" width="13" height="22" rx="6" fill="' + hx(C.hat) + '"/>');
+      p.push('<circle cx="80" cy="17" r="7" fill="#f7efe2"/>');
+    } else if (look.hat === "lamp") {
+      p.push('<ellipse cx="80" cy="36" rx="39" ry="10" fill="' + hx(C.hat2) + '"/><path d="M56 35 Q60 11 80 10 Q100 11 104 35 Z" fill="' + hx(C.hat) + '"/><path d="M56 32 Q80 40 104 32 L103 38 Q80 46 57 38 Z" fill="' + hx(C.hatBand) + '"/><circle cx="80" cy="28" r="5.5" fill="#fff0b0" stroke="#d9a94e" stroke-width="2"/>');
+    }
+    /* v182b：首页/2D 试穿只画装扮本身，形态外观只在大世界 3D 展示 */
+    p.push('</svg></div>');
+    return p.join("");
+  }
+
+  /* ---------- v182：冒险家装扮弹层（伙伴页入口；2D 分层试穿即时预览；不跑额外 3D） ---------- */
+  var advDressSlot = "hat", advDressOpenFlag = false;
+  function advSnapshotForPanel() {
+    try { if (window.Sandbox && typeof window.Sandbox._advDressInfo === "function") { var r = window.Sandbox._advDressInfo(); if (r && r.items) return r; } } catch (e0) {}
+    try {
+      var st = S.state && S.state.sandbox, C = window.SandboxCore;
+      if (st && C && typeof C.adventurerSnapshot === "function") { var sn = C.adventurerSnapshot(st); if (sn && sn.gear && sn.gear.items) return Object.assign({ skill: sn.skills && sn.skills.active }, sn.gear); }
+    } catch (e1) {}
+    return null;
+  }
+  function advDressLackText(item, info) {
+    var out = [];
+    var cost = item.cost || {};
+    var craft = cost.craft || cost.items || cost.materials || null;
+    var priceCoins = cost.coins != null ? Number(cost.coins) : (cost.buyCoins != null ? Number(cost.buyCoins) : 0);
+    if (!craft && !priceCoins) {
+      var tmp = {}, any = false;
+      Object.keys(cost).forEach(function (k) { if (k !== "craft" && k !== "coins" && k !== "buyCoins" && typeof cost[k] === "number") { tmp[k] = cost[k]; any = true; } });
+      if (any) craft = tmp;
+    }
+    if (craft) {
+      var lack = [];
+      Object.keys(craft).forEach(function (k) {
+        var need = Number(craft[k]) || 0, have = Number(info.inv && info.inv[k]) || 0;
+        if (have < need) {
+          var it = (window.SandboxCore && SandboxCore.ITEMS && SandboxCore.ITEMS[k]) || null;
+          lack.push((it ? it.icon + it.name : k) + " " + have + "/" + need);
+        }
+      });
+      if (lack.length) out.push("材料不够：" + lack.join("、"));
+    }
+    var coins = priceCoins || 0;
+    if (coins && (Number(info.coins) || 0) < coins) out.push("贝壳币不足：还差 " + (coins - (Number(info.coins) || 0)) + " 🐚");
+    return out.join("；");
+  }
+  function renderAdvDressPanel() {
+    var ov = document.getElementById("advDressOverlay"); if (!ov) return false;
+    var info = advSnapshotForPanel();
+    if (!info) { ov.innerHTML = '<div class="advd-panel"><div class="advd-head"><b>冒险家装扮</b><button type="button" class="advd-close" id="advDressClose">关闭</button></div><div class="advd-empty">大世界还没准备好，稍后再来看看吧～</div></div>'; return false; }
+    var slots = info.slots && info.slots.length ? info.slots : ADV_SLOT_FALLBACK;
+    var items = info.items || [];
+    if (!slots.some(function (s) { return s.id === advDressSlot; })) advDressSlot = slots[0].id;
+    var eq = info.equipped || {};
+    var skill = info.skill || advSkillRawForSvg();
+    var list = items.filter(function (it) { return it.slot === advDressSlot; });
+    var slotTabs = slots.map(function (s) {
+      var all = items.filter(function (it) { return it.slot === s.id; });
+      var own = all.filter(function (it) { return it.owned; }).length;
+      return '<button type="button" class="advd-tab' + (s.id === advDressSlot ? " on" : "") + '" data-adv-slot="' + s.id + '" aria-label="' + s.name + '，已拥有 ' + own + '/' + all.length + '">' +
+        '<i>' + advSlotSvg(s.id) + '</i><span>' + s.name + '</span><small>' + own + '/' + all.length + '</small></button>';
+    }).join("");
+    var listHtml = list.map(function (it) {
+      var eqd = eq[it.slot] === it.id;
+      var lack = !it.owned ? advDressLackText(it, info) : "";
+      var btns = [];
+      if (it.owned) {
+        if (eqd) btns.push('<button type="button" class="advd-btn ghost" data-adv-action="unequip" data-adv-id="' + it.id + '">脱下</button>');
+        else btns.push('<button type="button" class="advd-btn ok" data-adv-action="equip" data-adv-id="' + it.id + '">穿上</button>');
+      } else {
+        var cost = it.cost || {};
+        var hasCraft = !!(cost.craft || cost.items || cost.materials);
+        var buyPrice = cost.buyCoins != null ? Number(cost.buyCoins) : (cost.coins != null ? Number(cost.coins) : 0);
+        if (hasCraft) btns.push('<button type="button" class="advd-btn make" data-adv-action="craft" data-adv-id="' + it.id + '">制作</button>');
+        if (buyPrice) btns.push('<button type="button" class="advd-btn buy" data-adv-action="buy" data-adv-id="' + it.id + '">购买 🐚' + buyPrice + '</button>');
+        if (!btns.length && !it.owned) btns.push('<button type="button" class="advd-btn ghost" data-adv-action="grant" data-adv-id="' + it.id + '">探索获取</button>');
+      }
+      return '<div class="advd-item' + (eqd ? " on" : "") + '" data-adv-item="' + it.id + '">' +
+        '<div class="advd-ico" aria-hidden="true">' + advSlotSvg(it.slot, it.icon) + '</div>' +
+        '<div class="advd-info"><b>' + esc(it.name) + (eqd ? ' <span class="advd-on">已穿</span>' : (it.owned ? ' <span class="advd-owned">已拥有</span>' : '')) + '</b>' +
+          '<div class="advd-desc">' + esc(it.desc || "") + '</div>' +
+          '<div class="advd-meta"><span class="advd-attr">' + esc(it.attrsText || "纯外观") + '</span><span class="advd-unlock">获取：' + esc(it.unlock || it.costText || "") + '</span></div>' +
+          (lack ? '<div class="advd-lack">' + esc(lack) + '</div>' : '') +
+        '</div>' +
+        '<div class="advd-acts">' + btns.join("") + '</div>' +
+      '</div>';
+    }).join("");
+    var attrsText = (info.attrs && info.attrs.labels && info.attrs.labels.length) ? info.attrs.labels.join(" · ") : "纯外观（不改变数值）";
+    ov.innerHTML = '<div class="advd-panel" role="dialog" aria-modal="true" aria-label="冒险家装扮">' +
+      '<div class="advd-head"><b>🧵 冒险家装扮</b><span class="advd-count" id="advDressCount">已收集 ' + (info.ownedCount || 0) + '/' + (info.total || items.length) + '</span><button type="button" class="advd-close" id="advDressClose" aria-label="关闭冒险家装扮">关闭</button></div>' +
+      '<div class="advd-top">' +
+        '<div class="advd-preview"><div class="advd-preview-tag">2D 试穿示意</div>' + explorerSvg(eq, skill, { id: "advDressPreviewArt", className: "explorer-art advd-preview-art" }) +
+          '<div class="advd-preview-cap">已穿 ' + (info.equippedCount || 0) + '/6 · 🐚 ' + (info.coins != null ? info.coins : 20) + '<span class="advd-preview-note">图里只画装扮 · 实际样子与形态外观看大世界 3D</span></div></div>' +
+        '<div class="advd-side"><div class="advd-attrs"><b>小帮助</b><br>' + esc(attrsText) + '</div>' +
+          '<div class="advd-note">装扮只改外观和小帮助，不锁主线、不加战斗数值、没有耐久。制作或购买一次就永久拥有。</div></div>' +
+      '</div>' +
+      '<div class="advd-tabs" role="tablist">' + slotTabs + '</div>' +
+      '<div class="advd-list">' + (listHtml || '<div class="advd-empty">这个槽位还没有装备。</div>') + '</div>' +
+      '<div class="advd-foot">共 ' + (info.total || items.length) + ' 件装扮；工坊材料在营地背包里查看，贝壳币在营地集市获得。</div>' +
+    '</div>';
+    return true;
+  }
+  function onAdvDressClick(e) {
+    var ov = document.getElementById("advDressOverlay"); if (!ov) return;
+    var t = e.target;
+    if (t === ov || (t && t.closest && (t.closest("#advDressClose") || t.closest(".advd-close")))) { closeAdvDress(); return; }
+    var tab = t && t.closest ? t.closest("[data-adv-slot]") : null;
+    if (tab) { advDressSlot = tab.getAttribute("data-adv-slot") || "hat"; if (window.SFX) { try { SFX.click(); } catch (eT) {} } renderAdvDressPanel(); return; }
+    var b = t && t.closest ? t.closest("[data-adv-action]") : null;
+    if (!b) return;
+    var act = b.getAttribute("data-adv-action"), id = b.getAttribute("data-adv-id"), res = null;
+    try {
+      if (act === "equip") res = window.Sandbox && Sandbox._equipGear ? Sandbox._equipGear(advDressSlot, id) : null;
+      else if (act === "unequip") res = window.Sandbox && Sandbox._unequipGear ? Sandbox._unequipGear(advDressSlot) : null;
+      else if (act === "craft") res = window.Sandbox && Sandbox._craftGear ? Sandbox._craftGear(id) : null;
+      else if (act === "buy") res = window.Sandbox && Sandbox._buyGear ? Sandbox._buyGear(id) : null;
+      else if (act === "grant") res = window.Sandbox && Sandbox._advGrant ? Sandbox._advGrant(id, "explore") : null;
+    } catch (eA) { res = { ok: false, reason: "error" }; }
+    if (res && res.ok) {
+      if (act === "equip") App.toast("✨ 穿上了新装扮！");
+      else if (act === "unequip") App.toast("已脱下这个槽位");
+      else if (act === "craft") App.toast("🧵 制作成功，已放进装扮衣柜！");
+      else if (act === "buy") App.toast("🛍️ 购买成功，已放进装扮衣柜！");
+      else if (act === "grant") App.toast("🎁 获得新装扮！");
+    } else {
+      var reason = res && res.reason;
+      if (reason === "missing") App.toast("材料不够：先在大世界采集纤维/木头，再回来制作吧～");
+      else if (reason === "poor" || reason === "not_enough_coins") App.toast("贝壳币不够：去营地集市卖点东西或完成订单吧～");
+      else if (reason === "owned" || reason === "already_owned") App.toast("已经拥有这件装扮啦～");
+      else if (reason === "not_craftable" || reason === "not_for_sale") App.toast("这件装扮需要探索/观察获得，或去集市看看～");
+      else if (reason === "need_market") App.toast("先去大世界营地集市逛一逛，就可以购买啦～");
+      else if (reason === "cooldown") App.toast("稍等一小下再试试～");
+      else App.toast("现在还不能操作，稍后再试");
+    }
+    refreshAdventurerLook();
+    renderAdvDressPanel();
+  }
+  function openAdvDress(slot) {
+    if (slot) advDressSlot = slot;
+    var ov = document.getElementById("advDressOverlay");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "advDressOverlay"; ov.className = "advd-overlay";
+      document.body.appendChild(ov);
+      ov.addEventListener("click", onAdvDressClick);
+    }
+    advDressOpenFlag = true;
+    renderAdvDressPanel();
+    return { ok: true, slot: advDressSlot };
+  }
+  function closeAdvDress() {
+    var ov = document.getElementById("advDressOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    advDressOpenFlag = false; return true;
+  }
+  function refreshAdventurerLook() {
+    try {
+      var look = advLookSafe(advEquippedRawForSvg(), advSkillRawForSvg());
+      function replaceArt(oldEl, html) {
+        if (!oldEl || !oldEl.parentNode) return;
+        var tmp = document.createElement("div"); tmp.innerHTML = html;
+        var fresh = tmp.firstChild || tmp.firstElementChild;
+        if (fresh) { try { oldEl.parentNode.replaceChild(fresh, oldEl); } catch (eR) { oldEl.parentNode.innerHTML = html; } }
+      }
+      var home = document.querySelector("#homeExplorer");
+      if (home) replaceArt(home, explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg(), { id: "homeExplorer", className: "explorer-art" }));
+      var prev = document.getElementById("advDressPreviewArt");
+      if (prev) replaceArt(prev, explorerSvg((advSnapshotForPanel() || {}).equipped || advEquippedRawForSvg(), advSkillRawForSvg(), { id: "advDressPreviewArt", className: "explorer-art advd-preview-art" }));
+      var cnt = document.getElementById("advDressCount");
+      if (cnt) { var info = advSnapshotForPanel(); if (info) { cnt.textContent = "已收集 " + (info.ownedCount || 0) + "/" + (info.total || 0); } }
+    } catch (e) {}
   }
   function seasonMetaOf(name) {
     var map = { "春": ["🌱", "spring"], "夏": ["☀️", "summer"], "秋": ["🍂", "autumn"], "冬": ["❄️", "winter"] };
@@ -712,7 +973,7 @@
       '<div class="view home-v175">' +
       '<div class="card explorer-hero">' +
         '<div class="explorer-top">' +
-          explorerSvg() +
+          explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg()) +
           '<div class="explorer-main">' +
             '<div class="hero-kicker">我的冒险家</div>' +
             '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
@@ -859,6 +1120,7 @@
         '<div class="partner-hero-actions">' +
           '<button class="btn ghost sm" id="btnProfile" style="margin-top:8px">' + uiIcon("book") + ' 恐龙档案 <small>可朗读</small></button>' +
           '<button class="btn ghost sm" id="btnPartnerWardrobe" style="margin-top:8px">' + uiIcon("shirt") + ' 装扮 <small>已穿 ' + eqCount + "/7 件</small></button>" +
+          '<button class="btn ghost sm" id="btnAdvDress" style="margin-top:8px">' + uiIcon("shirt") + ' 冒险家装扮 <small>已穿 ' + advEquippedCountNow() + "/6 件</small></button>" +
         "</div>" +
         renderTag() +
       "</div>" +
@@ -877,6 +1139,8 @@
     if (profBtn) profBtn.addEventListener("click", function () { SFX.click(); if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "partner" }); });
     var wb = view.querySelector("#btnPartnerWardrobe");
     if (wb) wb.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
+    var advBtn = view.querySelector("#btnAdvDress");
+    if (advBtn) advBtn.addEventListener("click", function () { SFX.click(); openAdvDress("hat"); });
     var pworld = view.querySelector("#btnPartnerWorld");
     if (pworld) pworld.addEventListener("click", function () { SFX.click(); App.openWorld(); });
     view.querySelectorAll("[data-partner-id]").forEach(function (b) {

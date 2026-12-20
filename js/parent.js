@@ -57,6 +57,7 @@
       progressCard() +
       ecoLifeCard() +
       marketParentCard() +
+      adventurerParentCard() +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">' + ic("chart", "📊") + ' 学习统计</div>' +
         '<div class="stat-grid">' + statCell("累计答题", S.totalAnswers() + " 题") +
@@ -508,6 +509,38 @@
   }
 
   /* v177：家长面板 · 真实经济统计（🐚 贝壳币；不排名、不夸大财商、不催消费） */
+  /* v182：冒险家装扮 / 技能形态 / 探索机关 真实统计（不排名、不评价、不比较孩子） */
+  function adventurerParentCard() {
+    var sum = null;
+    try { if (window.Sandbox && typeof window.Sandbox._advParentSummary === "function") sum = window.Sandbox._advParentSummary(); } catch (e0) {}
+    if (!sum || !sum.gear || !sum.skills) {
+      try { if (window.Sandbox && typeof window.Sandbox._advSnapshot === "function") { var sn = window.Sandbox._advSnapshot(); if (sn && sn.parent) sum = sn.parent; } } catch (e1) {}
+    }
+    if (!sum || !sum.gear || !sum.skills) return "";
+    var g = sum.gear, sk = sum.skills, gd = sum.gadgets || { solved: 0, total: 0, list: [] };
+    var gearIcons = (g.list || []).map(function (it) { return (it.icon || "🎁") + esc(it.name || it.id || ""); }).join("、");
+    var skillRows = (sk.list || []).map(function (x) {
+      return '<span class="pv182-chip' + (x.unlocked ? " on" : "") + '" data-adv-skill="' + esc(x.id || "") + '">' + (x.icon || "✨") + " " + esc(x.name || "") + (x.unlocked ? " · 用过 " + (Number(x.used) || 0) + " 次" : " · 未解锁") + (x.active ? " · 当前" : "") + '</span>';
+    }).join("");
+    var gadgetRows = (gd.list || []).map(function (x) {
+      return '<span class="pv182-chip' + (x.solved ? " on" : "") + '" data-adv-gadget="' + esc(x.id || "") + '">' + (x.solved ? "✅" : (x.icon || "🌀")) + " " + esc(x.name || "") + (x.solved ? " · 已解开" : " · 待探索") + '</span>';
+    }).join("");
+    return '<div class="card" id="parentAdventurerCard">' +
+      '<div class="section-title" style="margin-top:0">' + ic("sparkle", "✨") + ' 冒险家装扮与技能形态（真实统计）</div>' +
+      '<div class="sub" style="text-align:left;font-size:12px">只记录孩子真实穿过的装扮、用过的形态和解开的机关；不排名、不比较孩子，也不评价“玩得好不好”。装扮没有耐久、不损坏；形态没有能量条，也没有倒计时压力。</div>' +
+      '<div class="parent-v182-box" id="parentAdventurerV182">' +
+        '<div class="parent-v178-grid">' +
+          '<div class="parent-v178-cell" data-parent-adv="gear"><span>🧵 冒险家装扮</span><b>已收集 ' + (Number(g.owned) || 0) + "/" + (Number(g.total) || 0) + ' · 已穿 ' + (Number(g.equippedCount) || 0) + '/6</b></div>' +
+          '<div class="parent-v178-cell" data-parent-adv="skills"><span>✨ 技能形态</span><b>已解锁 ' + (Number(sk.unlockedCount) || 0) + "/" + (Number(sk.total) || 0) + ' · 当前 ' + esc(sk.activeName || sk.active || "风羽") + '</b></div>' +
+          '<div class="parent-v178-cell" data-parent-adv="gadgets"><span>🌀 探索机关</span><b>已解开 ' + (Number(gd.solved) || 0) + "/" + (Number(gd.total) || 0) + '</b></div>' +
+        '</div>' +
+        (skillRows ? '<div class="pv182-row"><span class="pv182-label">形态使用</span><div class="pv182-chips">' + skillRows + '</div></div>' : "") +
+        (gadgetRows ? '<div class="pv182-row"><span class="pv182-label">机关进度</span><div class="pv182-chips">' + gadgetRows + '</div></div>' : "") +
+        (gearIcons ? '<div class="sub" style="text-align:left;font-size:12px;margin-top:4px">已拥有装扮：' + esc(gearIcons) + (g.attrsText && g.attrsText !== "纯外观" ? " · 当前小帮助：" + esc(g.attrsText) : "") + '</div>' : "") +
+      '</div>' +
+    '</div>';
+  }
+
   function marketParentCard() {
     var st = S.state || {};
     var sum = null;

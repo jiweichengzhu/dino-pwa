@@ -2754,27 +2754,94 @@
   /* ===== v179：小探险家黏土模型（从 sandbox 迁移到 G3D，沙盒与预览页/伙伴页打样共用同一套代码）
    * 9 部件比例与骨架分组完全沿用 v160：hat/head/eyes/scarf/vest/backpack/arms/legs/boots。
    * 黏土配色：奶油帽 + 卡其背心 + 橙围巾 + 棕背包；眼睛与 2 个白点高光用 roughness 0.25 的光泽材质。 */
+  /* ===== v182：冒险家装扮/形态外观解析（3D 与首页 SVG 共用；id 关键词容错，后端未定义时按槽位默认初始装） ===== */
+  G3D.advLook = function (gear, skill) {
+    function raw(slot) {
+      if (!gear || typeof gear !== "object") return { absent: true };
+      if (!Object.prototype.hasOwnProperty.call(gear, slot)) return { absent: true };
+      var v = gear[slot];
+      var id = typeof v === "string" ? v : (v && typeof v === "object" ? String(v.id || v.itemId || "") : "");
+      return { id: id };
+    }
+    function pick(slot, def) { var r = raw(slot); if (r.absent) return def; return r.id ? String(r.id).toLowerCase() : ""; }
+    function has(id, keys) { for (var i = 0; i < keys.length; i++) if (id.indexOf(keys[i]) >= 0) return true; return false; }
+    var hatId = pick("hat", "hat_cream"), scarfId = pick("scarf", "scarf_orange"), vestId = pick("vest", "vest_khaki"),
+        packId = pick("backpack", "pack_brown"), shoesId = pick("shoes", "shoes_run"), capeId = pick("cape", "");
+    var look = { hat: "cream", scarf: "orange", vest: "khaki", backpack: "brown", shoes: "run", cape: "", skill: String(skill == null ? "" : skill).toLowerCase() };
+    if (!hatId || hatId === "none") look.hat = "none";
+    else if (has(hatId, ["sun", "遮阳"])) look.hat = "sun";
+    else if (has(hatId, ["snow", "雪", "防风", "护耳", "ear", "fur", "winter"])) look.hat = "snow";
+    else if (has(hatId, ["lamp", "矿灯", "night", "灯"])) look.hat = "lamp";
+    if (!scarfId || scarfId === "none") look.scarf = "none";
+    else if (has(scarfId, ["sky", "blue", "天青", "蓝", "cyan"])) look.scarf = "sky";
+    else if (has(scarfId, ["green", "湖绿", "潮汐", "草绿"])) look.scarf = "green";
+    if (!vestId || vestId === "none") look.vest = "none";
+    else if (has(vestId, ["overall", "背带", "工装", "denim"])) look.vest = "overall";
+    if (!packId || packId === "none") look.backpack = "none";
+    else if (has(packId, ["gather", "采集", "collect"])) look.backpack = "gather";
+    else if (has(packId, ["lamp", "夜灯", "night"])) look.backpack = "lamp";
+    if (!shoesId || shoesId === "none") look.shoes = "none";
+    else if (has(shoesId, ["grip", "防滑", "boot", "靴", "winter", "溯溪"])) look.shoes = "grip";
+    if (!capeId || capeId === "none") look.cape = "";
+    else if (has(capeId, ["star", "星", "night"])) look.cape = "star";
+    else if (has(capeId, ["winter", "冬", "fur", "毛"])) look.cape = "winter";
+    else look.cape = "light";
+    if (look.skill !== "wind" && look.skill !== "fire") look.skill = "";
+    look.colors = {
+      hat: look.hat === "sun" ? 0xf3dfa8 : look.hat === "snow" ? 0xd9e7ee : look.hat === "lamp" ? 0xe9d2a6 : 0xf0dfc0,
+      hat2: look.hat === "sun" ? 0xe6c77c : look.hat === "snow" ? 0xc4d8e2 : 0xe4cfa9,
+      hatBand: look.hat === "sun" ? 0xd9784e : look.hat === "snow" ? 0x7fa6b8 : 0x8a6a45,
+      scarf: look.scarf === "sky" ? 0x6fc1de : look.scarf === "green" ? 0x6fbf9a : 0xe8782f,
+      scarf2: look.scarf === "sky" ? 0x4ea6c8 : look.scarf === "green" ? 0x4f9f7c : 0xc95f22,
+      shirt: 0xf6ecd8,
+      vest: look.vest === "overall" ? 0x6b8aa8 : 0xc9a46e,
+      vest2: look.vest === "overall" ? 0x52708e : 0xa9854f,
+      pants: look.vest === "overall" ? 0x5a7694 : 0x566a4b,
+      pack: look.backpack === "gather" ? 0x7a8f4e : look.backpack === "lamp" ? 0x6a5b48 : 0x8a5a34,
+      pack2: look.backpack === "gather" ? 0x5d7038 : look.backpack === "lamp" ? 0x4e4335 : 0x6d4527,
+      shoe: look.shoes === "grip" ? 0x4a5a63 : 0x6d4a32,
+      sole: look.shoes === "grip" ? 0x2f3a40 : 0xe8dcc0,
+      cape: look.cape === "star" ? 0x3f5580 : look.cape === "winter" ? 0xb46a4a : 0x7fb7a6,
+      cape2: look.cape === "star" ? 0xf0d27a : look.cape === "winter" ? 0xf3e4cf : 0xead9b4,
+      skill: look.skill === "fire" ? 0xf08a45 : 0x69bfe0,
+      skill2: look.skill === "fire" ? 0xffd18a : 0xd8f4ff
+    };
+    return look;
+  };
   G3D.clayExplorer = function (opts) {
     opts = opts || {};
     if (!T) return null;
+    var look = G3D.advLook(opts.gear, opts.skill);
+    var C = look.colors;
     var root = new T.Group();
     var rig = new T.Group(); root.add(rig);
-    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, HAT = 0xf0dfc0, HAT2 = 0xe4cfa9, BAND = 0x8a6a45,
-        SHIRT = 0xf6ecd8, VEST = 0xc9a46e, VEST2 = 0xa9854f, SCARF = 0xe8782f, SCARF2 = 0xc95f22,
-        SHORTS = 0x566a4b, BOOT = 0x5c3f2a, SOLE = 0x3d2a1c, PACK = 0x8a5a34, PACK2 = 0x6d4527,
+    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, SHIRT = C.shirt,
         EYE = 0x1c1a1a, WHITE = 0xffffff, BLUSH = 0xf0a58f;
     var HIP = 0.42;
     var mVC = clayMat || vcMat;
     var NB = function () { return (G3D.batchLinear ? G3D.batchLinear() : G3D.batch()); };
     function partMesh(batch) { return new T.Mesh(batch.geometry(), mVC); }
     function makeLeg(side) {
-      var g = new T.Group();
-      var b = NB();
-      b.add(G3D.prim.sph(1, 8, 6), SHORTS, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
+      var g = new T.Group(); var b = NB();
+      b.add(G3D.prim.sph(1, 8, 6), C.pants, [0, -0.05, 0], null, [0.085, 0.10, 0.095]);
+      if (look.vest === "overall") b.add(G3D.prim.cyl(0.072, 0.082, 0.13, 8), C.pants, [0, -0.15, 0]);
       b.add(G3D.prim.cyl(0.045, 0.052, 0.19, 8), SKIN, [0, -0.21, 0]);
-      b.add(G3D.prim.cyl(0.056, 0.058, 0.055, 8), WHITE, [0, -0.31, 0]);
-      b.add(G3D.prim.sph(1, 8, 6), BOOT, [0, -0.365, 0.025], null, [0.07, 0.058, 0.112]);
-      b.add(G3D.prim.box(0.125, 0.035, 0.2), SOLE, [0, -0.402, 0.035]);
+      if (look.shoes === "grip") {
+        /* 防滑靴：靴筒更高、深色厚底、奶油袜口与绑带 */
+        b.add(G3D.prim.cyl(0.060, 0.070, 0.10, 9), C.shoe, [0, -0.285, 0]);
+        b.add(G3D.prim.cyl(0.066, 0.068, 0.032, 9), C.cape2, [0, -0.245, 0]);
+        b.add(G3D.prim.cyl(0.063, 0.064, 0.022, 9), C.cape2, [0, -0.325, 0]);
+        b.add(G3D.prim.sph(1, 8, 6), C.shoe, [0, -0.365, 0.025], null, [0.078, 0.058, 0.118]);
+        b.add(G3D.prim.box(0.14, 0.04, 0.215), C.sole, [0, -0.405, 0.035]);
+        b.add(G3D.prim.sph(1, 8, 5), C.shoe, [0, -0.36, 0.125], null, [0.066, 0.045, 0.036]);
+      } else if (look.shoes === "none") {
+        b.add(G3D.prim.sph(1, 8, 6), SKIN, [0, -0.365, 0.03], null, [0.066, 0.05, 0.11]);
+      } else {
+        /* 跑鞋：轻便鞋面 + 奶油厚底 + 橙色小点缀 */
+        b.add(G3D.prim.sph(1, 8, 6), C.shoe, [0, -0.362, 0.025], null, [0.072, 0.055, 0.118]);
+        b.add(G3D.prim.box(0.132, 0.03, 0.205), C.sole, [0, -0.4, 0.035]);
+        b.add(G3D.prim.sph(1, 7, 5), 0xe8782f, [0, -0.345, 0.12], null, [0.045, 0.028, 0.03]);
+      }
       g.add(partMesh(b));
       g.position.set(side * 0.096, HIP, 0);
       rig.add(g);
@@ -2785,35 +2852,99 @@
     body.position.set(0, HIP, 0);
     rig.add(body);
     var bb = NB();
-    bb.add(G3D.prim.sph(1, 10, 7), SHORTS, [0, 0.05, 0], null, [0.185, 0.10, 0.13]);
+    bb.add(G3D.prim.sph(1, 10, 7), C.pants, [0, 0.05, 0], null, [0.185, 0.10, 0.13]);
     bb.add(G3D.prim.sph(1, 10, 7), SHIRT, [0, 0.25, 0], null, [0.205, 0.22, 0.14]);
-    bb.add(G3D.prim.box(0.33, 0.28, 0.055), VEST, [0, 0.265, -0.125]);
-    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [0.115, 0.27, 0.105]);
-    bb.add(G3D.prim.box(0.115, 0.27, 0.06), VEST, [-0.115, 0.27, 0.105]);
-    bb.add(G3D.prim.box(0.36, 0.035, 0.075), VEST2, [0, 0.13, 0.06]);
-    bb.add(G3D.prim.box(0.07, 0.055, 0.03), 0xf0c965, [0, 0.13, 0.115]);
-    bb.add(G3D.prim.sph(1, 8, 6), PACK, [0, 0.28, -0.19], null, [0.135, 0.16, 0.075]);
-    bb.add(G3D.prim.sph(1, 8, 6), PACK2, [0, 0.37, -0.185], null, [0.11, 0.06, 0.06]);
-    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [0.105, 0.30, 0.108]);
-    bb.add(G3D.prim.box(0.035, 0.26, 0.03), PACK2, [-0.105, 0.30, 0.108]);
-    bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), SCARF, [0, 0.44, 0]);
-    bb.add(G3D.prim.sph(0.05, 7, 5), SCARF, [0.11, 0.43, -0.07]);
+    if (look.vest === "khaki") {
+      bb.add(G3D.prim.box(0.33, 0.28, 0.055), C.vest, [0, 0.265, -0.125]);
+      bb.add(G3D.prim.box(0.115, 0.27, 0.06), C.vest, [0.115, 0.27, 0.105]);
+      bb.add(G3D.prim.box(0.115, 0.27, 0.06), C.vest, [-0.115, 0.27, 0.105]);
+      bb.add(G3D.prim.box(0.125, 0.10, 0.035), C.vest2, [0.112, 0.235, 0.14]);
+      bb.add(G3D.prim.box(0.125, 0.10, 0.035), C.vest2, [-0.112, 0.235, 0.14]);
+      bb.add(G3D.prim.box(0.36, 0.035, 0.075), C.vest2, [0, 0.13, 0.06]);
+      bb.add(G3D.prim.box(0.07, 0.055, 0.03), 0xf0c965, [0, 0.13, 0.115]);
+    } else if (look.vest === "overall") {
+      /* 工装背带裤：背带 + 胸兜 + 背片 + 侧扣 */
+      bb.add(G3D.prim.box(0.32, 0.26, 0.05), C.vest, [0, 0.27, -0.125]);
+      bb.add(G3D.prim.box(0.22, 0.17, 0.045), C.vest, [0, 0.285, 0.128]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [0.092, 0.35, 0.13]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [-0.092, 0.35, 0.13]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [0.092, 0.35, -0.13]);
+      bb.add(G3D.prim.box(0.055, 0.25, 0.035), C.vest, [-0.092, 0.35, -0.13]);
+      bb.add(G3D.prim.box(0.135, 0.085, 0.03), C.vest2, [0, 0.265, 0.155]);
+      bb.add(G3D.prim.sph(0.022, 6, 4), 0xf0c965, [0.092, 0.39, 0.145]);
+      bb.add(G3D.prim.sph(0.022, 6, 4), 0xf0c965, [-0.092, 0.39, 0.145]);
+    }
+    if (look.backpack === "brown") {
+      bb.add(G3D.prim.sph(1, 8, 6), C.pack, [0, 0.28, -0.19], null, [0.135, 0.16, 0.075]);
+      bb.add(G3D.prim.sph(1, 8, 6), C.pack2, [0, 0.37, -0.185], null, [0.11, 0.06, 0.06]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), C.pack2, [0.105, 0.30, 0.108]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), C.pack2, [-0.105, 0.30, 0.108]);
+    } else if (look.backpack === "gather" || look.backpack === "lamp") {
+      /* 采集背包：更大包体 + 顶部卷垫 + 侧挂小袋/水壶（夜灯款加暖灯珠） */
+      bb.add(G3D.prim.sph(1, 9, 7), C.pack, [0, 0.28, -0.205], null, [0.156, 0.18, 0.088]);
+      bb.add(G3D.prim.sph(1, 8, 6), C.pack2, [0, 0.375, -0.20], null, [0.13, 0.065, 0.07]);
+      bb.add(G3D.prim.cyl(0.04, 0.04, 0.27, 8), 0xc9a46e, [0, 0.455, -0.20], [0, 0, Math.PI / 2]);
+      bb.add(G3D.prim.sph(1, 7, 5), C.pack2, [0.16, 0.21, -0.19], null, [0.055, 0.075, 0.05]);
+      bb.add(G3D.prim.sph(1, 7, 5), C.pack2, [-0.16, 0.21, -0.19], null, [0.055, 0.075, 0.05]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), 0x5d7038, [0.11, 0.30, 0.108]);
+      bb.add(G3D.prim.box(0.035, 0.26, 0.03), 0x5d7038, [-0.11, 0.30, 0.108]);
+      bb.add(G3D.prim.box(0.12, 0.11, 0.045), C.vest2, [0, 0.245, -0.285]);
+      if (look.backpack === "lamp") bb.add(G3D.prim.sph(0.035, 7, 5), 0xffe08a, [0, 0.33, -0.29]);
+      else bb.add(G3D.prim.sph(0.04, 7, 5), 0xe8782f, [0.04, 0.22, -0.28]);
+    }
+    if (look.scarf !== "none") {
+      bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), C.scarf, [0, 0.44, 0]);
+      bb.add(G3D.prim.sph(0.05, 7, 5), C.scarf, [0.11, 0.43, -0.07]);
+    }
     body.add(partMesh(bb));
+    /* 围巾垂片（随奔跑摆动） */
     var scarfTail1 = new T.Group(); scarfTail1.position.set(0.12, 0.43, -0.09);
-    var sb1 = NB();
-    sb1.add(G3D.prim.box(0.075, 0.25, 0.035), SCARF, [0, -0.125, -0.02]);
-    sb1.add(G3D.prim.box(0.06, 0.06, 0.03), SCARF2, [0, -0.25, -0.02]);
-    scarfTail1.add(partMesh(sb1)); body.add(scarfTail1);
     var scarfTail2 = new T.Group(); scarfTail2.position.set(0.04, 0.43, -0.10); scarfTail2.rotation.z = -0.25;
-    var sb2 = NB();
-    sb2.add(G3D.prim.box(0.065, 0.20, 0.03), SCARF2, [0, -0.10, -0.03]);
-    scarfTail2.add(partMesh(sb2)); body.add(scarfTail2);
+    if (look.scarf !== "none") {
+      var sb1 = NB();
+      sb1.add(G3D.prim.box(0.075, 0.25, 0.035), C.scarf, [0, -0.125, -0.02]);
+      sb1.add(G3D.prim.box(0.06, 0.06, 0.03), C.scarf2, [0, -0.25, -0.02]);
+      scarfTail1.add(partMesh(sb1));
+      var sb2 = NB();
+      sb2.add(G3D.prim.box(0.065, 0.20, 0.03), C.scarf2, [0, -0.10, -0.03]);
+      scarfTail2.add(partMesh(sb2));
+    }
+    body.add(scarfTail1); body.add(scarfTail2);
+    /* 披风（可选槽位；独立 1 个 mesh 挂在背后，轻微摆动） */
+    var cape = null;
+    if (look.cape) {
+      cape = new T.Group(); cape.position.set(0, 0.38, -0.17);
+      var cb = NB();
+      cb.add(G3D.prim.sph(1, 10, 7), C.cape, [0, -0.12, -0.03], null, [0.19, 0.21, 0.035]);
+      cb.add(G3D.prim.sph(1, 10, 7), C.cape, [0, -0.27, -0.055], null, [0.215, 0.15, 0.032]);
+      cb.add(G3D.prim.box(0.34, 0.035, 0.04), C.cape2, [0, -0.385, -0.07]);
+      if (look.cape === "winter") {
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0, 0.045, -0.015], null, [0.20, 0.055, 0.045]);
+        cb.add(G3D.prim.sph(1, 9, 6), C.cape2, [0.0, -0.39, -0.07], null, [0.19, 0.045, 0.035]);
+      } else if (look.cape === "star") {
+        cb.add(G3D.prim.sph(0.032, 6, 4), C.cape2, [0.09, -0.12, -0.074]);
+        cb.add(G3D.prim.sph(0.026, 6, 4), C.cape2, [-0.10, -0.23, -0.088]);
+        cb.add(G3D.prim.sph(0.03, 6, 4), C.cape2, [0.04, -0.31, -0.102]);
+      } else {
+        cb.add(G3D.prim.sph(0.028, 6, 4), C.cape2, [0.075, -0.16, -0.058]);
+      }
+      cb.add(G3D.prim.sph(0.05, 7, 5), C.cape2, [0, 0.01, -0.01]);
+      cape.add(partMesh(cb)); body.add(cape);
+    }
     function makeArm(side) {
       var g = new T.Group();
       var b = NB();
       b.add(G3D.prim.sph(1, 8, 6), SHIRT, [0, -0.03, 0], null, [0.075, 0.09, 0.08]);
       b.add(G3D.prim.cyl(0.042, 0.05, 0.2, 8), SKIN, [0, -0.19, 0]);
       b.add(G3D.prim.sph(0.055, 8, 6), SKIN2, [0, -0.31, 0.01]);
+      if (look.skill === "wind") {
+        /* 风羽护腕/小羽片（形态外观叠加在手臂上） */
+        b.add(G3D.prim.cyl(0.053, 0.058, 0.055, 8), C.skill, [0, -0.255, 0]);
+        b.add(G3D.prim.sph(1, 7, 5), C.skill2, [-side * 0.055, -0.245, -0.01], null, [0.022, 0.07, 0.035]);
+      } else if (look.skill === "fire") {
+        b.add(G3D.prim.cyl(0.053, 0.058, 0.055, 8), C.skill, [0, -0.255, 0]);
+        b.add(G3D.prim.sph(0.024, 6, 4), C.skill2, [0, -0.255, 0.055]);
+      }
       g.add(partMesh(b));
       g.position.set(side * 0.22, 0.37, 0);
       body.add(g);
@@ -2831,11 +2962,46 @@
     hb.add(G3D.prim.box(0.05, 0.012, 0.02), 0x9a5648, [0, -0.07, 0.172]);
     hb.add(G3D.prim.sph(0.19, 12, 8), HAIR, [0, 0.05, -0.035], null, [0.98, 0.88, 0.95]);
     hb.add(G3D.prim.sph(1, 14, 8), HAIR, [0, 0.118, 0.038], null, [0.172, 0.04, 0.108]);
-    hb.add(G3D.prim.cyl(0.285, 0.285, 0.032, 16), HAT2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
-    hb.add(G3D.prim.cyl(0.172, 0.19, 0.05, 14), BAND, [0, 0.188, 0]);
-    hb.add(G3D.prim.cyl(0.155, 0.185, 0.15, 14), HAT, [0, 0.275, 0]);
-    hb.add(G3D.prim.sph(1, 10, 6), HAT, [0, 0.352, 0], null, [0.15, 0.035, 0.15]);
-    hb.add(G3D.prim.sph(0.035, 6, 4), 0xf0c965, [0.135, 0.26, 0.105]);
+    if (look.hat === "cream") {
+      hb.add(G3D.prim.cyl(0.285, 0.285, 0.032, 16), C.hat2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
+      hb.add(G3D.prim.cyl(0.172, 0.19, 0.05, 14), C.hatBand, [0, 0.188, 0]);
+      hb.add(G3D.prim.cyl(0.155, 0.185, 0.15, 14), C.hat, [0, 0.275, 0]);
+      hb.add(G3D.prim.sph(1, 10, 6), C.hat, [0, 0.352, 0], null, [0.15, 0.035, 0.15]);
+      hb.add(G3D.prim.sph(0.035, 6, 4), 0xf0c965, [0.135, 0.26, 0.105]);
+    } else if (look.hat === "sun") {
+      /* 遮阳帽：宽平帽檐 + 浅圆帽顶 + 珊瑚帽带 */
+      hb.add(G3D.prim.cyl(0.305, 0.315, 0.026, 16), C.hat, [0, 0.15, 0.015], [0.06, 0, 0], [1, 1, 1.1]);
+      hb.add(G3D.prim.cyl(0.18, 0.205, 0.045, 14), C.hatBand, [0, 0.18, 0]);
+      hb.add(G3D.prim.cyl(0.16, 0.185, 0.115, 14), C.hat, [0, 0.25, 0]);
+      hb.add(G3D.prim.sph(1, 10, 6), C.hat, [0, 0.31, 0], null, [0.15, 0.035, 0.15]);
+      hb.add(G3D.prim.sph(0.04, 6, 4), C.hatBand, [0.165, 0.195, 0.05]);
+    } else if (look.hat === "snow") {
+      /* 防风雪帽：圆顶护耳毛帽 + 护耳片 + 毛球 */
+      hb.add(G3D.prim.sph(1, 12, 9), C.hat, [0, 0.19, -0.005], null, [0.205, 0.155, 0.195]);
+      hb.add(G3D.prim.cyl(0.205, 0.21, 0.055, 14), C.hatBand, [0, 0.125, 0], [0.08, 0, 0]);
+      hb.add(G3D.prim.sph(1, 8, 6), C.hat, [0.185, 0.055, -0.01], null, [0.055, 0.115, 0.085]);
+      hb.add(G3D.prim.sph(1, 8, 6), C.hat, [-0.185, 0.055, -0.01], null, [0.055, 0.115, 0.085]);
+      hb.add(G3D.prim.sph(0.058, 8, 6), 0xf7efe2, [0, 0.345, -0.01]);
+      hb.add(G3D.prim.sph(0.04, 6, 4), 0x7fa6b8, [0, 0.19, 0.165]);
+    } else if (look.hat === "lamp") {
+      /* 矿灯帽（v183 装备/暖灯形态兼容）：圆帽 + 帽前小灯 */
+      hb.add(G3D.prim.cyl(0.285, 0.285, 0.03, 16), C.hat2, [0, 0.155, 0.01], null, [1, 1, 1.06]);
+      hb.add(G3D.prim.cyl(0.158, 0.185, 0.14, 14), C.hat, [0, 0.27, 0]);
+      hb.add(G3D.prim.cyl(0.166, 0.186, 0.042, 14), C.hatBand, [0, 0.202, 0]);
+      hb.add(G3D.prim.sph(0.036, 7, 5), 0xfff0b0, [0, 0.255, 0.172]);
+    }
+    if (look.skill === "fire") {
+      /* 暖灯形态：帽灯/额灯 + 暖橙光带（叠加在帽子或头发上） */
+      if (look.hat === "none" || look.hat === "lamp") {
+        hb.add(G3D.prim.cyl(0.19, 0.195, 0.045, 14), C.skill, [0, 0.12, 0.005], [0.04, 0, 0]);
+        hb.add(G3D.prim.sph(0.042, 7, 5), 0xfff0b0, [0, 0.13, 0.18]);
+      } else if (look.hat === "snow") {
+        hb.add(G3D.prim.sph(0.04, 7, 5), 0xfff0b0, [0, 0.2, 0.172]);
+      } else {
+        hb.add(G3D.prim.sph(0.04, 7, 5), 0xfff0b0, [0, 0.2, 0.175]);
+        hb.add(G3D.prim.cyl(0.172, 0.19, 0.028, 14), C.skill, [0, 0.165, 0.02], [0.05, 0, 0]);
+      }
+    }
     head.add(partMesh(hb));
     /* 大眼 + 每只眼 2 个白点高光（独立 roughness 0.25 光泽材质，仅 +1 draw call） */
     var eyeParts = [];
@@ -2845,7 +3011,31 @@
       eyeParts.push({ g: G3D.prim.sph(0.0055, 5, 4), c: WHITE, p: [es * 0.07 - 0.001, 0.036, 0.188] });
     }
     head.add(new T.Mesh(merge(eyeParts, { linear: true }), clayGlossVC));
-    root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2 }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true };
+    /* 技能形态外观（独立 1 个 mesh 叠加在背部/肩部，不与装扮槽冲突） */
+    var skillMesh = null;
+    if (look.skill === "wind" || look.skill === "fire") {
+      var kb = NB();
+      if (look.skill === "wind") {
+        /* 风羽：天青羽披（3 层羽片在肩背展开）+ 背后风环 */
+        for (var wi = -2; wi <= 2; wi++) {
+          var aw = Math.abs(wi);
+          kb.add(G3D.prim.sph(1, 8, 5), (wi % 2 === 0 ? C.skill : C.skill2), [wi * 0.075, 0.35 - aw * 0.02, -0.145 - aw * 0.012], [-0.35 - aw * 0.08, 0, -wi * 0.32], [0.052, 0.16 - aw * 0.02, 0.030]);
+        }
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill, [0, 0.395, -0.12], null, [0.20, 0.065, 0.075]);
+        kb.add(G3D.prim.torus(0.245, 0.018, 5, 18), C.skill2, [0, 0.30, -0.19], [0.18, 0, 0]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill2, [0.235, 0.37, -0.09], [0, 0, -0.65], [0.088, 0.034, 0.06]);
+        kb.add(G3D.prim.sph(1, 8, 5), C.skill2, [-0.235, 0.37, -0.09], [0, 0, 0.65], [0.088, 0.034, 0.06]);
+      } else {
+        /* 暖灯：暖橙小披肩 + 肩头火苗羽 + 暖金领扣 */
+        kb.add(G3D.prim.sph(1, 10, 7), C.skill, [0, 0.35, -0.115], null, [0.225, 0.115, 0.105]);
+        kb.add(G3D.prim.sph(1, 9, 6), C.skill2, [0, 0.295, -0.165], null, [0.18, 0.075, 0.06]);
+        kb.add(G3D.prim.sph(1, 7, 5), C.skill2, [0.17, 0.40, -0.07], [0, 0, -0.5], [0.045, 0.10, 0.04]);
+        kb.add(G3D.prim.sph(1, 7, 5), C.skill2, [-0.17, 0.40, -0.07], [0, 0, 0.5], [0.045, 0.10, 0.04]);
+        kb.add(G3D.prim.sph(0.038, 7, 5), 0xfff0b0, [0, 0.455, 0.105]);
+      }
+      skillMesh = partMesh(kb); body.add(skillMesh);
+    }
+    root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2, cape: cape, skillMesh: skillMesh, look: look }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true, look: look };
     markNoCull(root);
     return root;
   };
