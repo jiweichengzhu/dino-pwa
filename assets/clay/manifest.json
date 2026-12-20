@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "dir": "assets/clay/",
+  "count": 6,
+  "files": [
+    "assets/clay/raptor_adult.webp",
+    "assets/clay/raptor_juvenile.webp",
+    "assets/clay/stego_adult.webp",
+    "assets/clay/stego_juvenile.webp",
+    "assets/clay/tricera_adult.webp",
+    "assets/clay/tricera_juvenile.webp"
+  ]
+}

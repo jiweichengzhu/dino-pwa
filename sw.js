@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v179";
+var CACHE = "dino-pinyin-v180";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -7,14 +7,14 @@ var ASSETS = [
   "./css/battlefx.css",
   "./css/island.css",
   "./css/cute.css",
-  /* v179：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
+  /* v180：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
      sprite-data-a/b/c(约7MB) 仍懒加载+运行时缓存，不进预缓存 */
   "./js/three.min.js",
   "./js/vendor/GLTFLoader.js",
   "./js/vendor/SkeletonUtils.js",
   "./js/bundle.js",
   "./js/sprite-keys.js",
-  /* v179：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
+  /* v180：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
   "./js/voice-manifest.js",
   "./sw.js",
   "./manifest.webmanifest",
@@ -23,13 +23,100 @@ var ASSETS = [
   "./icons/icon-512.svg"
 ];
 
+/* ===== v180：黏土伙伴精灵 assets/clay/*.webp（懒加载 + 安装时动态预缓存） =====
+ * 部署脚本会把实际放进 assets/clay/ 的 webp 列到 assets/clay/manifest.json（后续新增物种只需放文件，不改 sw.js）。
+ * SW 安装时读取该清单逐个预缓存；清单/单个文件缺失、损坏都不影响 install。
+ * 本地没有 manifest 时退回已知物种名单（缺失文件自动跳过）；只缓存文件名合规、WebP 头正确且 ≤128KB 的图片，
+ * 避免把 HTML/JS 或意外大文件塞进缓存。CACHE 版本名仍由 release 流程统一升级。 */
+var CLAY_MANIFEST_URL = "./assets/clay/manifest.json";
+var CLAY_DIR = "./assets/clay/";
+var CLAY_MAX_FILES = 64;
+var CLAY_MAX_BYTES = 128 * 1024;
+var CLAY_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.webp$/;
+var CLAY_FALLBACK = [
+  "tyranno_adult.webp", "tyranno_juvenile.webp",
+  "pteranodon_adult.webp", "pteranodon_juvenile.webp",
+  "tricera_adult.webp", "tricera_juvenile.webp",
+  "anky_adult.webp", "anky_juvenile.webp",
+  "stego_adult.webp", "stego_juvenile.webp",
+  "pterodactyl_adult.webp", "pterodactyl_juvenile.webp",
+  "baryonyx_adult.webp", "baryonyx_juvenile.webp",
+  "raptor_adult.webp", "raptor_juvenile.webp",
+  "dilopho_adult.webp", "dilopho_juvenile.webp",
+  "tuojiang_adult.webp", "tuojiang_juvenile.webp",
+  "pachy_adult.webp", "pachy_juvenile.webp",
+  "proto_adult.webp", "proto_juvenile.webp"
+];
+function clayFallbackUrls() {
+  var out = [];
+  for (var i = 0; i < CLAY_FALLBACK.length && out.length < CLAY_MAX_FILES; i++) {
+    if (CLAY_NAME_RE.test(CLAY_FALLBACK[i])) out.push(CLAY_DIR + CLAY_FALLBACK[i]);
+  }
+  return out;
+}
+function clayUrlsFromManifest(data) {
+  var arr = Array.isArray(data) ? data : (data && Array.isArray(data.files) ? data.files : []);
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < CLAY_MAX_FILES; i++) {
+    var name = String(arr[i] || "").replace(/^\.?\//, "");
+    if (name.indexOf("assets/clay/") === 0) name = name.slice("assets/clay/".length);
+    if (!CLAY_NAME_RE.test(name)) continue;
+    var url = CLAY_DIR + name;
+    if (out.indexOf(url) === -1) out.push(url);
+  }
+  return out;
+}
+function loadClayList() {
+  var fallback = function () { return clayFallbackUrls(); };
+  try {
+    return fetch(new Request(clayAbsUrl(CLAY_MANIFEST_URL), { cache: "no-store" })).then(function (res) {
+      if (!res || !res.ok) return fallback();
+      return res.json().then(function (data) {
+        return clayUrlsFromManifest(data);
+      }).catch(fallback);
+    }).catch(fallback);
+  } catch (e) {
+    return Promise.resolve(fallback());
+  }
+}
+function clayAbsUrl(url) {
+  try { return new URL(url, self.location.href).href; } catch (e) { return url; }
+}
+/* 逐个校验并缓存：只接受 200、≤128KB、RIFF....WEBP 头的真实 webp；失败仅跳过该文件 */
+function cacheClayFile(cache, url) {
+  var abs = clayAbsUrl(url);
+  return fetch(new Request(abs, { cache: "no-store" })).then(function (res) {
+    if (!res || !res.ok || res.status !== 200) return null;
+    var len = parseInt(res.headers.get("Content-Length") || "0", 10);
+    if (len && len > CLAY_MAX_BYTES) return null;
+    return res.arrayBuffer().then(function (buf) {
+      if (!buf || buf.byteLength < 12 || buf.byteLength > CLAY_MAX_BYTES) return null;
+      var b = new Uint8Array(buf, 0, 12);
+      var head = String.fromCharCode(b[0], b[1], b[2], b[3], b[8], b[9], b[10], b[11]);
+      if (head !== "RIFFWEBP") return null;
+      var headers = new Headers();
+      headers.set("Content-Type", "image/webp");
+      return cache.put(abs, new Response(buf, { status: 200, statusText: "OK", headers: headers })).then(function () {
+        return abs;
+      });
+    });
+  }).catch(function () { return null; });
+}
+
 self.addEventListener("install", function (ev) {
   ev.waitUntil(
     caches.open(CACHE).then(function (c) {
       /* 逐文件缓存：个别文件不存在不导致安装失败 */
       return Promise.all(ASSETS.map(function (a) {
         return c.add(a).catch(function () { return null; });
-      }));
+      })).then(function () {
+        /* v180：动态清单预缓存黏土精灵；清单或任一图片失败都不阻塞安装 */
+        return loadClayList().then(function (clayList) {
+          return Promise.all(clayList.slice(0, CLAY_MAX_FILES).map(function (u) {
+            return cacheClayFile(c, u);
+          }));
+        }).catch(function () { return null; });
+      });
     }).then(function () {
       return self.skipWaiting();
     })
@@ -38,7 +125,7 @@ self.addEventListener("install", function (ev) {
 
 self.addEventListener("activate", function (ev) {
   ev.waitUntil(
-    /* v179：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
+    /* v180：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
        旧的好缓存也被清掉，孩子就彻底打不开。保留旧缓存作离线兜底。 */
     caches.open(CACHE).then(function (c) { return c.match("./index.html"); }).then(function (hasShell) {
       return caches.keys().then(function (keys) {
@@ -50,7 +137,7 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* v179：跨所有缓存找资源（含旧版），网络失败时兜底 */
+/* v180：跨所有缓存找资源（含旧版），网络失败时兜底 */
 function matchAnyCache(req) {
   return caches.keys().then(function (ks) {
     return Promise.all(ks.map(function (k) {
@@ -67,7 +154,7 @@ self.addEventListener("fetch", function (ev) {
   ev.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
-      /* v179：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
+      /* v180：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
          改为请求完整文件（去掉 Range）拿到 200 再按完整性校验缓存。 */
       var fetchReq = req;
       try {
@@ -79,11 +166,13 @@ self.addEventListener("fetch", function (ev) {
         if (res && res.ok && res.status === 200) {
           var copy = res.clone();
           var len = parseInt(res.headers.get("Content-Length") || "0", 10);
-          /* v179：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
+          /* v180：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
              会永远serve残缺 JPEG（装扮页身体碎块事故）。字节数不符就不缓存。 */
           copy.arrayBuffer().then(function (buf) {
             if (!buf.byteLength) return;
             if (len && buf.byteLength !== len) return;
+            /* v180：黏土精灵超过上限不入运行时缓存（预缓存也走同样 128KB 上限） */
+            if (/\/assets\/clay\/[^/]+\.webp$/i.test(url.pathname) && buf.byteLength > CLAY_MAX_BYTES) return;
             var h = new Headers(res.headers);
             h.delete("Content-Encoding");
             h.delete("Content-Length");
@@ -94,7 +183,7 @@ self.addEventListener("fetch", function (ev) {
         }
         return res;
       }).catch(function () {
-        /* v179：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
+        /* v180：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
         return matchAnyCache(req).then(function (old) {
           if (old) return old;
           if (req.mode === "navigate") {

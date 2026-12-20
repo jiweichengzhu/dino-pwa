@@ -5601,3 +5601,22 @@ body.world-subgame .pf-view.pf-play #pfShip{bottom:calc(10px + env(safe-area-ins
 /* ================= v179d：顶部提示避让 ================= */
 .sb3d-viewport .sb3d-mounthint.sb-hint-suppressed,
 .sb3d-viewport .sb3d-tracker.sb-hint-suppressed{display:none!important}
+
+/* ================= v180：黏土静态资产（伙伴页 / 图鉴 / 同行 / 进化预览） + 375 坐骑提示胶囊 ================= */
+.rdino.clay-partner-mode .rdino-card{background:#FFF4E4!important;border-color:#EBD6B8!important;box-shadow:0 8px 22px rgba(120,80,30,.16)!important}
+.rdino.clay-partner-mode .rdino-flip{transform:none!important}
+.rdino.clay-partner-mode .rdino-img{object-fit:contain!important;height:100%!important;filter:none!important;z-index:2;background:transparent}
+.rdino.clay-partner-mode .rdino-fog,
+.rdino.clay-partner-mode .rdino-vignette,
+.rdino.clay-partner-mode .rdino-stagelight{display:none!important}
+.pr-ico.pr-ico-clay{background:#FFF4E4;border-color:#EBD6B8;overflow:hidden;padding:1px}
+.pr-ico-clay .pr-clay-ico{width:34px;height:34px;object-fit:contain;display:block}
+.growth-stage .gs-ico img.gs-clay-ico{width:26px;height:26px;object-fit:contain;display:block;margin:0 auto}
+.partner-v175 .growth-stage .gs-ico img.gs-clay-ico{width:26px;height:26px}
+.sb3d-mounthint .sb-mh-txt{min-width:0;flex:1 1 auto}
+@media (max-width:400px){
+  .sb3d-mounthint{width:calc(100% - 152px);max-width:calc(100% - 152px);box-sizing:border-box}
+  .sb3d-mounthint .sb-mh-txt{min-width:0;width:100%}
+}
+/* v180b：裁切归一后伙伴主卡再放大 10%（主体 86% → ~93%，不裁切） */
+.partner-v175 #homeDino .rdino.clay-partner-mode .rdino-img{width:108%!important;height:108%!important;left:-4%!important;top:-4%!important}
