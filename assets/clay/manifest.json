@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dir": "assets/clay/",
-  "count": 22,
+  "count": 24,
   "files": [
     "assets/clay/ankylo_adult.webp",
     "assets/clay/ankylo_juvenile.webp",
@@ -13,6 +13,7 @@
     "assets/clay/pachy_juvenile.webp",
     "assets/clay/proto_adult.webp",
     "assets/clay/proto_juvenile.webp",
+    "assets/clay/pteranodon_adult.webp",
     "assets/clay/pteranodon_juvenile.webp",
     "assets/clay/pterodactyl_adult.webp",
     "assets/clay/pterodactyl_juvenile.webp",
@@ -24,6 +25,7 @@
     "assets/clay/tricera_juvenile.webp",
     "assets/clay/tuojiang_adult.webp",
     "assets/clay/tuojiang_juvenile.webp",
+    "assets/clay/tyranno_adult.webp",
     "assets/clay/tyranno_juvenile.webp"
   ]
 }

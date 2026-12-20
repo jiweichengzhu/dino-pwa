@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v185";
+var CACHE = "dino-pinyin-v186";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -7,14 +7,14 @@ var ASSETS = [
   "./css/battlefx.css",
   "./css/island.css",
   "./css/cute.css",
-  /* v185：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
+  /* v186：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
      sprite-data-a/b/c(约7MB) 仍懒加载+运行时缓存，不进预缓存 */
   "./js/three.min.js",
   "./js/vendor/GLTFLoader.js",
   "./js/vendor/SkeletonUtils.js",
   "./js/bundle.js",
   "./js/sprite-keys.js",
-  /* v185：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
+  /* v186：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
   "./js/voice-manifest.js",
   "./sw.js",
   "./manifest.webmanifest",
@@ -23,7 +23,7 @@ var ASSETS = [
   "./icons/icon-512.svg"
 ];
 
-/* ===== v185：黏土伙伴精灵 assets/clay/*.webp（懒加载 + 安装时动态预缓存） =====
+/* ===== v186：黏土伙伴精灵 assets/clay/*.webp（懒加载 + 安装时动态预缓存） =====
  * 部署脚本会把实际放进 assets/clay/ 的 webp 列到 assets/clay/manifest.json（后续新增物种只需放文件，不改 sw.js）。
  * SW 安装时读取该清单逐个预缓存；清单/单个文件缺失、损坏都不影响 install。
  * 本地没有 manifest 时退回已知物种名单（缺失文件自动跳过）；只缓存文件名合规、WebP 头正确且 ≤128KB 的图片，
@@ -33,7 +33,7 @@ var CLAY_DIR = "./assets/clay/";
 var CLAY_MAX_FILES = 64;
 var CLAY_MAX_BYTES = 128 * 1024;
 var CLAY_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.webp$/;
-/* 兜底名单与 assets/clay/ 实际文件保持一致（v185：A 批 12 张 + B 批 5 物种×成年/幼年 10 张 = 22 张）。
+/* 兜底名单与 assets/clay/ 实际文件保持一致（v186：A 批 12 + B 批 10 + 成年霸王龙/无齿翼龙 2 = 24 张）。
  * 清单缺失时逐个校验缓存，尚未落盘的文件会被跳过不阻塞安装；后续新增物种由 manifest.json 正常路径发现。 */
 var CLAY_FALLBACK = [
   "tricera_adult.webp", "tricera_juvenile.webp",
@@ -42,12 +42,14 @@ var CLAY_FALLBACK = [
   "ankylo_adult.webp", "ankylo_juvenile.webp",
   "pterodactyl_adult.webp", "pterodactyl_juvenile.webp",
   "tyranno_juvenile.webp", "pteranodon_juvenile.webp",
-  /* v185 B 批：重爪龙/双脊龙/沱江龙/肿头龙/原角龙 */
+  /* v186 B 批：重爪龙/双脊龙/沱江龙/肿头龙/原角龙 */
   "baryonyx_adult.webp", "baryonyx_juvenile.webp",
   "dilopho_adult.webp", "dilopho_juvenile.webp",
   "tuojiang_adult.webp", "tuojiang_juvenile.webp",
   "pachy_adult.webp", "pachy_juvenile.webp",
-  "proto_adult.webp", "proto_juvenile.webp"
+  "proto_adult.webp", "proto_juvenile.webp",
+  /* v186 补：成年霸王龙 / 成年无齿翼龙（圆眼黏土精灵） */
+  "tyranno_adult.webp", "pteranodon_adult.webp"
 ];
 function clayFallbackUrls() {
   var out = [];
@@ -112,7 +114,7 @@ self.addEventListener("install", function (ev) {
       return Promise.all(ASSETS.map(function (a) {
         return c.add(a).catch(function () { return null; });
       })).then(function () {
-        /* v185：动态清单预缓存黏土精灵；清单或任一图片失败都不阻塞安装 */
+        /* v186：动态清单预缓存黏土精灵；清单或任一图片失败都不阻塞安装 */
         return loadClayList().then(function (clayList) {
           return Promise.all(clayList.slice(0, CLAY_MAX_FILES).map(function (u) {
             return cacheClayFile(c, u);
@@ -127,7 +129,7 @@ self.addEventListener("install", function (ev) {
 
 self.addEventListener("activate", function (ev) {
   ev.waitUntil(
-    /* v185：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
+    /* v186：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
        旧的好缓存也被清掉，孩子就彻底打不开。保留旧缓存作离线兜底。 */
     caches.open(CACHE).then(function (c) { return c.match("./index.html"); }).then(function (hasShell) {
       return caches.keys().then(function (keys) {
@@ -139,7 +141,7 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* v185：跨所有缓存找资源（含旧版），网络失败时兜底 */
+/* v186：跨所有缓存找资源（含旧版），网络失败时兜底 */
 function matchAnyCache(req) {
   return caches.keys().then(function (ks) {
     return Promise.all(ks.map(function (k) {
@@ -156,7 +158,7 @@ self.addEventListener("fetch", function (ev) {
   ev.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
-      /* v185：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
+      /* v186：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
          改为请求完整文件（去掉 Range）拿到 200 再按完整性校验缓存。 */
       var fetchReq = req;
       try {
@@ -168,12 +170,12 @@ self.addEventListener("fetch", function (ev) {
         if (res && res.ok && res.status === 200) {
           var copy = res.clone();
           var len = parseInt(res.headers.get("Content-Length") || "0", 10);
-          /* v185：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
+          /* v186：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
              会永远serve残缺 JPEG（装扮页身体碎块事故）。字节数不符就不缓存。 */
           copy.arrayBuffer().then(function (buf) {
             if (!buf.byteLength) return;
             if (len && buf.byteLength !== len) return;
-            /* v185：黏土精灵超过上限不入运行时缓存（预缓存也走同样 128KB 上限） */
+            /* v186：黏土精灵超过上限不入运行时缓存（预缓存也走同样 128KB 上限） */
             if (/\/assets\/clay\/[^/]+\.webp$/i.test(url.pathname) && buf.byteLength > CLAY_MAX_BYTES) return;
             var h = new Headers(res.headers);
             h.delete("Content-Encoding");
@@ -185,7 +187,7 @@ self.addEventListener("fetch", function (ev) {
         }
         return res;
       }).catch(function () {
-        /* v185：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
+        /* v186：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
         return matchAnyCache(req).then(function (old) {
           if (old) return old;
           if (req.mode === "navigate") {
