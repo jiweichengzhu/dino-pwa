@@ -44449,7 +44449,7 @@
   var craftConfirm = null, craftConfirmKeyBound = false;
   var mktCaravanQty = {}, mktPredAnnouncedKey = "";
   var playerObj = null, highlight = null, ghost = null;
-  var sbVcMatCache = null;
+  var sbVcMatCache = null, envClayMatCache = null;
   var lastHudLayout = null;
   var buildMode = false, buildPiece = null, pausedUI = false;
   var stick = { active: false, x: 0, y: 0, mag: 0 };
@@ -46788,6 +46788,55 @@
     sbVcMatCache = new T.MeshLambertMaterial({ vertexColors: true, color: new T.Color(0.56, 0.56, 0.56) });
     return sbVcMatCache;
   }
+  /* v187a：环境/建筑/摊位等共享黏土材质（vertexColors 哑光黏土；roughness .89 / metalness 0；底色 .68，
+     沿用沙盒暖主光/冷轮廓/半球，不开 shadow map/后处理；仅用于本次改造的营地/建筑/摊位/宝箱/矿脉等，不影响角色/地形/植被） */
+  function envClayMat() {
+    if (envClayMatCache) return envClayMatCache;
+    var T = window.THREE;
+    if (!T) return null;
+    envClayMatCache = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.89, metalness: 0, color: new T.Color(0.68, 0.68, 0.68) });
+    envClayMatCache.__envClay = true;
+    return envClayMatCache;
+  }
+  /* v187a：环境/建筑统一黏土色板（暖木/奶油石/珊瑚点缀/天青/草绿；低饱和、不过曝） + 合并 AO 接触阴影贴片 + 小工具 */
+  var ENV_C = {
+    wood: 0xC99A63, woodMid: 0xC08D57, woodDark: 0xA47446, woodDeep: 0x855A36,
+    cream: 0xF1E5CD, creamLight: 0xFFF2DB, creamShade: 0xE3D1B3,
+    coral: 0xFF8A4C, coralDeep: 0xE8783E, terracotta: 0xD98E62, terracottaDeep: 0xC2784F,
+    sky: 0x7FC8E8, skyDeep: 0x5FAFD0, roofBlue: 0x6FA7CF, roofBlueDeep: 0x5E90B6,
+    grass: 0x8FBF6A, grassDeep: 0x6FA556, leaf: 0x7FAE5C, leafDark: 0x5E8C4A,
+    soil: 0xC98B5C, soilDark: 0xA6724A, sand: 0xE1CFAC, sandDark: 0xCBB58F,
+    gold: 0xF2C35B, goldDeep: 0xD5A13F, red: 0xCB5244, redDeep: 0xA94136,
+    roofPurple: 0x9A7BC0, roofPurpleDeep: 0x7F63A6, roofTeal: 0x63AFA0, roofTealDeep: 0x4F9487,
+    stone: 0xD6CDBD, stoneDark: 0xB3A997, hay: 0xE3C36E,
+    lamp: 0xFFE7A6, flame: 0xFFB45A, flameCore: 0xFFF1C2, lens: 0x9BD7EF,
+    white: 0xFFF8EC, ao: 0x4F4A3D, aoDeep: 0x3D3930
+  };
+  function envAO(b, rx, rz, x, z, y) {
+    var G3D = window.G3D; if (!G3D || !b) return;
+    /* 合并 AO 接触阴影贴片：贴近草地/土色系的低对比深色椭圆（比纯黑阴影柔和，不显脏） */
+    var yy = y == null ? 0.010 : y;
+    var rrx = (rx || 1) * 0.86, rrz = (rz || 1) * 0.86;
+    b.add(G3D.prim.sph(1, 12, 4), 0x6C7E58, [x || 0, yy, z || 0], null, [rrx, 0.007, rrz]);
+    b.add(G3D.prim.sph(1, 10, 4), 0x60724D, [x || 0, yy + 0.004, z || 0], null, [rrx * 0.68, 0.007, rrz * 0.68]);
+  }
+  function envBall(G3D, b, r, c, x, y, z, s) {
+    b.add(G3D.prim.sph(r, 9, 6), c, [x || 0, y || 0, z || 0], null, s || [1, 1, 1]);
+  }
+  function envRibbon(G3D, b, x0, y0, z0, x1, y1, z1, r, c) {
+    var dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
+    b.add(G3D.prim.cyl(r, r, len, 6), c, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.atan2(dz, dy), 0, Math.atan2(-dx, Math.sqrt(dy * dy + dz * dz))], [1, 1, 1]);
+  }
+  function envClayMatInfoNow() {
+    var mat = envClayMatCache;
+    if (!mat) return null;
+    var c = mat.color || { r: 0.68, g: 0.68, b: 0.68 };
+    return {
+      type: mat.type, vertexColors: !!mat.vertexColors, roughness: mat.roughness, metalness: mat.metalness,
+      base: [Math.round(c.r * 1000) / 1000, Math.round(c.g * 1000) / 1000, Math.round(c.b * 1000) / 1000],
+      color: "#" + ("000000" + mat.color.getHex().toString(16)).slice(-6).toUpperCase()
+    };
+  }
   /* ---------- v160：人类小探险家 3D 模型 + 程序动画（v179 黏土材质/大眼高光由 G3D.clayExplorer 提供） ---------- */
   function advGearEquippedNow() {
     var st = advStoreState(false);
@@ -48341,21 +48390,58 @@
       b.add(G3D.prim.box(1.92, 0.12, 1.92), 0xb07845, [0, 0.07, 0]);
       b.add(G3D.prim.sph(0.12, 8, 6), 0xffe066, [0, 1.22, 0]);
     } else if (pieceId === "farm") {
-      b.add(G3D.prim.box(1.72, 0.14, 1.72), 0x8a5a3a, [0, 0.07, 0]);
-      for (var fx = -0.5; fx <= 0.5; fx += 0.5) for (var fz = -0.5; fz <= 0.5; fz += 0.5) b.add(G3D.prim.box(0.12, 0.04, 1.52), 0x6d4329, [fx, 0.15, fz]);
+      /* v187a：农田——暖木圆角框 + 土垄 + 矮栏（保留 1.72 占地，不挡角色） */
+      b.add(G3D.prim.box(1.56, 0.11, 1.56), ENV_C.soilDark, [0, 0.085, 0]);
+      b.add(G3D.prim.box(1.48, 0.07, 1.48), ENV_C.soil, [0, 0.13, 0]);
+      for (var fx = -0.5; fx <= 0.5; fx += 0.5) b.add(G3D.prim.sph(1, 10, 5), ENV_C.soilDark, [fx, 0.15, 0], null, [0.17, 0.065, 0.68]);
+      b.add(G3D.prim.cyl(0.078, 0.088, 1.72, 8), ENV_C.wood, [0, 0.13, 0.80], [0, 0, Math.PI / 2]);
+      b.add(G3D.prim.cyl(0.078, 0.088, 1.72, 8), ENV_C.woodDark, [0, 0.13, -0.80], [0, 0, Math.PI / 2]);
+      b.add(G3D.prim.cyl(0.078, 0.088, 1.72, 8), ENV_C.woodMid, [0.80, 0.13, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.cyl(0.078, 0.088, 1.72, 8), ENV_C.woodDark, [-0.80, 0.13, 0], [Math.PI / 2, 0, 0]);
+      for (var fcx = -1; fcx <= 1; fcx += 2) for (var fcz = -1; fcz <= 1; fcz += 2) envBall(G3D, b, 0.115, ENV_C.woodDeep, fcx * 0.80, 0.13, fcz * 0.80, [1, 0.8, 1]);
+      /* 三侧矮木栏（前侧留空方便查看作物） */
+      var fposts = [[-0.82, -0.82], [0.82, -0.82], [-0.82, 0.82], [0.82, 0.82]];
+      for (var fpi = 0; fpi < fposts.length; fpi++) b.add(G3D.prim.cyl(0.035, 0.045, 0.34, 5), ENV_C.woodDark, [fposts[fpi][0], 0.33, fposts[fpi][1]]);
+      b.add(G3D.prim.cyl(0.028, 0.03, 1.64, 5), ENV_C.woodMid, [0, 0.40, -0.82], [0, 0, Math.PI / 2]);
+      b.add(G3D.prim.cyl(0.028, 0.03, 1.64, 5), ENV_C.woodMid, [-0.82, 0.40, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.cyl(0.028, 0.03, 1.64, 5), ENV_C.woodMid, [0.82, 0.40, 0], [Math.PI / 2, 0, 0]);
     } else if (pieceId === "nest") {
-      b.add(G3D.prim.torus(0.76, 0.17, 6, 18), 0xc9a55a, [0, 0.2, 0], [Math.PI / 2, 0, 0]);
-      b.add(G3D.prim.sph(1, 12, 8), 0xe0c27e, [0, 0.12, 0], null, [0.62, 0.16, 0.62]);
-      b.add(G3D.prim.sph(1, 8, 5), 0xa9854a, [0.46, 0.28, 0.3], null, [0.2, 0.1, 0.16]);
-      b.add(G3D.prim.sph(1, 8, 5), 0xa9854a, [-0.42, 0.28, -0.25], null, [0.2, 0.1, 0.16]);
+      /* v187a：暖色草窝——三层圆草环 + 奶油窝垫 + 软草茎 + 3 颗小奶油蛋（保留原半径） */
+      b.add(G3D.prim.torus(0.76, 0.18, 6, 18), ENV_C.hay, [0, 0.16, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.torus(0.66, 0.12, 5, 16), ENV_C.woodMid, [0, 0.30, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.sph(1, 12, 7), ENV_C.creamShade, [0, 0.16, 0], null, [0.58, 0.15, 0.58]);
+      b.add(G3D.prim.sph(1, 10, 6), ENV_C.creamLight, [0, 0.23, 0], null, [0.43, 0.10, 0.43]);
+      for (var nsi = 0; nsi < 5; nsi++) {
+        var nsa = nsi * 1.26 + 0.3;
+        envBall(G3D, b, 0.085, (nsi % 2 ? ENV_C.hay : ENV_C.creamShade), Math.cos(nsa) * 0.68, 0.24, Math.sin(nsa) * 0.68, [1.25, 0.55, 1.0]);
+      }
+      b.add(G3D.prim.sph(0.14, 9, 7), ENV_C.creamLight, [-0.20, 0.30, 0.08], [0.12, 0, -0.18], [0.85, 1.05, 0.85]);
+      b.add(G3D.prim.sph(0.135, 9, 7), ENV_C.white, [0.18, 0.29, -0.06], [-0.1, 0, 0.15], [0.85, 1.05, 0.85]);
+      b.add(G3D.prim.sph(0.12, 8, 6), ENV_C.cream, [0.02, 0.29, 0.27], [0.2, 0, 0.05], [0.85, 1.02, 0.85]);
+      envBall(G3D, b, 0.028, ENV_C.gold, -0.22, 0.37, 0.12);
+      envBall(G3D, b, 0.024, ENV_C.coral, 0.16, 0.35, -0.02);
     } else if (pieceId === "workbench") {
-      /* v164：小工作台（木桌 + 工具 + 小矿石灯） */
-      b.add(G3D.prim.box(1.46, 0.14, 0.86), 0xb07845, [0, 0.76, 0]);
-      b.add(G3D.prim.box(1.54, 0.055, 0.94), 0x8d5d36, [0, 0.86, 0]);
-      for (var wx = -1; wx <= 1; wx += 2) for (var wz = -1; wz <= 1; wz += 2) b.add(G3D.prim.box(0.12, 0.72, 0.12), 0x7a5230, [wx * 0.62, 0.38, wz * 0.34]);
-      b.add(G3D.prim.box(0.42, 0.06, 0.13), 0x9aa7b2, [0.32, 0.95, 0.1]);
-      b.add(G3D.prim.cyl(0.035, 0.04, 0.38, 5), 0x6d4329, [-0.32, 0.96, 0.12], [0, 0, Math.PI / 2]);
-      b.add(G3D.prim.sph(0.12, 8, 6), 0x6fd7f2, [-0.28, 1.03, -0.12], null, [0.85, 1, 0.85]);
+      /* v187a：暖木圆角工作台（厚桌面圆边 + 粗木腿 + 下层搁板 + 小锯/木槌/木板/矿石灯） */
+      b.add(G3D.prim.box(1.42, 0.12, 0.80), ENV_C.woodDark, [0, 0.72, 0]);
+      b.add(G3D.prim.box(1.48, 0.08, 0.86), ENV_C.wood, [0, 0.80, 0]);
+      b.add(G3D.prim.cyl(0.044, 0.044, 1.46, 7), ENV_C.woodMid, [0, 0.80, 0.43], [0, 0, Math.PI / 2]);
+      b.add(G3D.prim.cyl(0.044, 0.044, 1.46, 7), ENV_C.woodMid, [0, 0.80, -0.43], [0, 0, Math.PI / 2]);
+      for (var wx = -1; wx <= 1; wx += 2) for (var wz = -1; wz <= 1; wz += 2) {
+        b.add(G3D.prim.cyl(0.065, 0.08, 0.68, 7), (wx * wz > 0 ? ENV_C.woodDark : ENV_C.woodMid), [wx * 0.60, 0.36, wz * 0.32]);
+        envBall(G3D, b, 0.085, ENV_C.woodDeep, wx * 0.60, 0.035, wz * 0.32, [1, 0.55, 1]);
+      }
+      b.add(G3D.prim.box(1.12, 0.06, 0.56), ENV_C.woodDark, [0, 0.22, 0]);
+      b.add(G3D.prim.box(0.36, 0.05, 0.16), ENV_C.stone, [0.34, 0.90, 0.10]);
+      b.add(G3D.prim.box(0.30, 0.06, 0.10), ENV_C.creamLight, [0.30, 0.91, 0.02]);
+      b.add(G3D.prim.cyl(0.034, 0.04, 0.34, 6), ENV_C.woodDeep, [0.10, 0.91, 0.03], [0, 0, Math.PI / 2]);
+      b.add(G3D.prim.cyl(0.035, 0.035, 0.38, 6), ENV_C.woodDark, [-0.34, 0.94, 0.06], [0, 0, 1.12]);
+      b.add(G3D.prim.box(0.16, 0.10, 0.13), ENV_C.stoneDark, [-0.50, 1.02, 0.06]);
+      b.add(G3D.prim.box(0.46, 0.07, 0.15), ENV_C.woodMid, [-0.25, 0.90, -0.23], [0, 0.22, 0]);
+      b.add(G3D.prim.box(0.38, 0.06, 0.14), ENV_C.wood, [-0.22, 0.96, -0.23], [0, -0.16, 0]);
+      b.add(G3D.prim.cyl(0.07, 0.08, 0.14, 7), ENV_C.stoneDark, [0.18, 0.91, -0.24]);
+      b.add(G3D.prim.sph(0.085, 8, 6), ENV_C.lens, [0.18, 1.03, -0.24], null, [0.9, 1.05, 0.9]);
+      b.add(G3D.prim.cyl(0.06, 0.07, 0.10, 6), ENV_C.creamShade, [-0.56, 0.88, 0.18]);
+      envBall(G3D, b, 0.06, ENV_C.gold, -0.56, 0.95, 0.18);
     } else if (pieceId === "trap_snare") {
       /* v164：绊索陷阱（绳圈 + 木桩，贴地不挡角色） */
       b.add(G3D.prim.torus(0.62, 0.062, 5, 14), 0xa9854a, [0, 0.11, 0], [Math.PI / 2, 0, 0]);
@@ -48379,7 +48465,7 @@
   function pieceMesh(pieceId) {
     var T = window.THREE, G3D = window.G3D;
     var g = new T.Group();
-    g.add(new T.Mesh(pieceGeometry(pieceId), sbVcMat()));
+    g.add(new T.Mesh(pieceGeometry(pieceId), envClayMat()));
     return g;
   }
   function updateFarmMesh(g) {
@@ -48393,18 +48479,19 @@
     while (pg.children.length) { var old = pg.children.pop(); if (old.geometry) { try { old.geometry.dispose(); } catch (e) {} } }
     if (st <= 0) return;
     var parts = [];
-    var cols = [0x3d8a45, 0x56a858, 0x7a4fb0];
+    /* v187a：作物改暖土色系（草绿茎/叶 + 奶油金/珊瑚小果），与农田暖木框协调 */
+    var cols = [ENV_C.grassDeep, ENV_C.grass, ENV_C.coral];
     for (var i = 0; i < 4; i++) {
       var ox = (i % 2 ? 0.42 : -0.42), oz = (i < 2 ? 0.42 : -0.42);
       var h = st === 1 ? 0.16 : (st === 2 ? 0.34 : 0.48);
       parts.push({ g: G3D.prim.cyl(0.035, 0.045, h, 5), c: cols[0], p: [ox, 0.16 + h / 2, oz] });
       parts.push({ g: G3D.prim.sph(1, 7, 5), c: cols[1], p: [ox, 0.16 + h + 0.03, oz], s: [0.16, 0.11, 0.16] });
       if (st >= 3) {
-        parts.push({ g: G3D.prim.sph(0.075, 6, 4), c: cols[2], p: [ox + 0.1, 0.16 + h - 0.02, oz + 0.08] });
-        parts.push({ g: G3D.prim.sph(0.07, 6, 4), c: cols[2], p: [ox - 0.11, 0.16 + h + 0.05, oz - 0.06] });
+        parts.push({ g: G3D.prim.sph(0.075, 6, 4), c: (i % 2 ? ENV_C.gold : ENV_C.coral), p: [ox + 0.1, 0.16 + h - 0.02, oz + 0.08] });
+        parts.push({ g: G3D.prim.sph(0.07, 6, 4), c: (i % 2 ? cols[2] : ENV_C.gold), p: [ox - 0.11, 0.16 + h + 0.05, oz - 0.06] });
       }
     }
-    var mesh = new T.Mesh(G3D.merge(parts), sbVcMat());
+    var mesh = new T.Mesh(G3D.merge(parts), envClayMat());
     pg.add(mesh);
   }
   function reconcile(map, list, keyFn, makeFn, updateFn) {
@@ -48448,14 +48535,31 @@
         b.add(G3D.prim.sph(0.105, 6, 4), 0x6a4bb3, [Math.cos(ang) * 0.55, 0.55 + (i % 2) * 0.22, Math.sin(ang) * 0.55]);
       }
     } else if (type === "ore") {
-      /* v164：矿脉（岩石 + 蓝青晶簇） */
-      G3D.addRock(b, 0, 0, 0, 0.88, seed, false);
-      G3D.addRock(b, 0.38, 0, 0.26, 0.42, seed + 5, false);
-      b.add(G3D.prim.cone(0.17, 0.66, 5), 0x6fd7f2, [-0.22, 0.42, 0.04], [0.16, 0, -0.14]);
-      b.add(G3D.prim.cone(0.15, 0.58, 5), 0x9be7ff, [0.18, 0.46, -0.08], [-0.12, 0, 0.18]);
-      b.add(G3D.prim.cone(0.12, 0.46, 5), 0x4aaad8, [0.02, 0.34, 0.28], [0.22, 0, 0.05]);
-      b.add(G3D.prim.cone(0.11, 0.42, 5), 0xb687ff, [-0.04, 0.58, -0.22], [-0.16, 0, 0.06]);
-      b.add(G3D.prim.sph(0.09, 6, 4), 0xd8f6ff, [-0.2, 0.56, 0.04]);
+      /* v187a：矿脉黏土化——暖灰圆润岩石堆 + 圆角蓝青晶簇（solid envClayMat）+ 晶体亮尖/金粒（Basic glow，单批 1 solid+1 glow，位置/冷却/采集不变） */
+      var og = new T.Group(), glowO = G3D.batch();
+      envAO(b, 1.0, 0.9, 0.05, 0.04, 0.012);
+      b.add(G3D.prim.sph(1, 9, 6), ENV_C.stoneDark, [0, 0.30, 0], null, [0.62, 0.42, 0.58]);
+      b.add(G3D.prim.sph(1, 8, 5), ENV_C.stone, [0.36, 0.22, 0.24], null, [0.36, 0.28, 0.34]);
+      b.add(G3D.prim.sph(1, 8, 5), ENV_C.creamShade, [-0.34, 0.20, 0.20], null, [0.32, 0.26, 0.30]);
+      b.add(G3D.prim.sph(1, 7, 5), ENV_C.stone, [-0.10, 0.16, -0.34], null, [0.28, 0.22, 0.26]);
+      b.add(G3D.prim.sph(1, 7, 5), ENV_C.stoneDark, [0.22, 0.10, 0.36], null, [0.20, 0.14, 0.18]);
+      /* 蓝青晶簇（高过岩顶、圆润锥体，颜色柔和不过曝） */
+      b.add(G3D.prim.cone(0.20, 0.86, 6), ENV_C.sky, [-0.24, 0.86, 0.04], [0.18, 0, -0.20]);
+      b.add(G3D.prim.cone(0.18, 0.76, 6), ENV_C.skyDeep, [0.22, 0.84, -0.08], [-0.14, 0, 0.22]);
+      b.add(G3D.prim.cone(0.15, 0.62, 6), ENV_C.lens, [0.02, 0.78, 0.31], [0.26, 0, 0.05]);
+      b.add(G3D.prim.cone(0.13, 0.56, 6), ENV_C.creamShade, [-0.05, 0.98, -0.24], [-0.20, 0, 0.08]);
+      b.add(G3D.prim.cone(0.11, 0.40, 6), ENV_C.skyDeep, [0.38, 0.58, 0.20], [0.15, 0, 0.42]);
+      b.add(G3D.prim.sph(0.085, 7, 5), ENV_C.gold, [0.36, 0.36, 0.30]);
+      /* 晶体亮尖 + 金色矿粒微光 */
+      glowO.add(G3D.prim.cone(0.105, 0.42, 6), 0xBFE6F2, [-0.31, 1.03, 0.06], [0.18, 0, -0.20]);
+      glowO.add(G3D.prim.cone(0.095, 0.38, 6), 0x9FD2E4, [0.28, 1.00, -0.12], [-0.14, 0, 0.22]);
+      glowO.add(G3D.prim.cone(0.075, 0.30, 6), 0xCFF0F8, [0.06, 0.94, 0.37], [0.26, 0, 0.05]);
+      glowO.add(G3D.prim.sph(0.062, 6, 4), 0xE6F6FA, [-0.09, 1.13, -0.27]);
+      glowO.add(G3D.prim.sph(0.050, 5, 4), 0xFFE9A8, [0.36, 0.37, 0.31]);
+      og.add(new T.Mesh(b.geometry(), envClayMat()));
+      if (glowO.parts && glowO.parts.length) og.add(makeGlowMesh(glowO));
+      og.userData.node = node; og.userData.type = type;
+      return og;
     } else {
       G3D.addBone(b, 0, 0.28, 0, 1.05);
       G3D.addRock(b, -0.35, 0, 0.25, 0.42, seed + 3, false);
@@ -48543,24 +48647,52 @@
     return new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xfff8e8, transparent: true, opacity: 0.46, depthWrite: false, side: T.DoubleSide }));
   }
   function makeCampMarker() {
-    var G3D = window.G3D, T = window.THREE, b = G3D.batch();
-    /* v157b：圆锥小帐篷 + 顶部交叉帐篷杆 + 小旗 + 营火，放在营地中心偏左下，不挡出生点与附近资源 */
-    b.add(G3D.prim.cone(1.05, 1.55, 8), 0xf2e2bd, [0, 0.78, 0], [0, 0.2, 0], [1, 1, 1]);
-    b.add(G3D.prim.cyl(1.07, 1.13, 0.12, 8), 0xc9a55a, [0, 0.06, 0], [0, 0.2, 0], [1, 1, 1]);
-    b.add(G3D.prim.cyl(0.035, 0.035, 2.6, 6), 0x8f6b45, [-0.35, 1.35, 0.06], [0, 0, 0.2], [1, 1, 1]);
-    b.add(G3D.prim.cyl(0.035, 0.035, 2.6, 6), 0x7a5230, [0.35, 1.35, -0.06], [0, 0, -0.2], [1, 1, 1]);
-    b.add(G3D.prim.cyl(0.028, 0.028, 0.9, 6), 0x8f6b45, [0, 2.35, 0], null, [1, 1, 1]);
-    b.add(G3D.prim.box(0.46, 0.28, 0.04), 0xf28a45, [0.24, 2.64, 0], null, [1, 1, 1]);
-    /* 营火放在帐篷左侧（离出生点约 3.5 格） */
+    var G3D = window.G3D, T = window.THREE, b = G3D.batch(), glow = G3D.batch();
+    /* v187a：营火+帐篷黏土化——奶油圆帐篷+暖木杆/珊瑚饰带/小旗、圆石圈+圆木+厚实火焰+暖光；保留原帐篷/营火位置 */
+    envAO(b, 1.16, 1.16, 0, 0.02, 0.010);
+    envAO(b, 0.62, 0.62, -1.5, 0.6, 0.010);
+    /* 帐篷 */
+    b.add(G3D.prim.cyl(1.06, 1.16, 0.13, 14), ENV_C.creamShade, [0, 0.065, 0]);
+    b.add(G3D.prim.cyl(1.02, 1.06, 0.09, 14), ENV_C.woodMid, [0, 0.13, 0]);
+    b.add(G3D.prim.cone(1.02, 1.5, 14), ENV_C.cream, [0, 0.86, 0]);
+    b.add(G3D.prim.torus(0.68, 0.034, 5, 18), ENV_C.creamShade, [0, 0.58, 0], [Math.PI / 2, 0, 0]);
+    b.add(G3D.prim.torus(0.48, 0.036, 5, 16), ENV_C.coral, [0, 0.90, 0], [Math.PI / 2, 0, 0]);
+    b.add(G3D.prim.sph(1, 10, 7), ENV_C.woodDeep, [0, 0.50, 0.68], [-0.34, 0, 0], [0.33, 0.43, 0.055]);
+    b.add(G3D.prim.sph(1, 9, 6), ENV_C.creamLight, [-0.35, 0.55, 0.76], [-0.3, 0, 0.18], [0.19, 0.31, 0.05]);
+    envBall(G3D, b, 0.075, ENV_C.coral, [-0.47, 0.63, 0.79]);
+    /* 交叉木杆 + 圆头 + 小旗 */
+    envRibbon(G3D, b, -0.46, 0.22, 0.10, -0.14, 2.70, 0.02, 0.036, ENV_C.wood);
+    envRibbon(G3D, b, 0.46, 0.22, 0.10, 0.14, 2.70, 0.02, 0.036, ENV_C.woodDark);
+    envBall(G3D, b, 0.065, ENV_C.gold, -0.14, 2.72, 0.02);
+    envBall(G3D, b, 0.065, ENV_C.gold, 0.14, 2.72, 0.02);
+    b.add(G3D.prim.cyl(0.026, 0.028, 0.88, 6), ENV_C.wood, [0, 2.35, 0]);
+    b.add(G3D.prim.box(0.46, 0.27, 0.045), ENV_C.coral, [0.24, 2.65, 0]);
+    b.add(G3D.prim.box(0.20, 0.27, 0.050), ENV_C.creamLight, [0.11, 2.65, 0.002]);
+    envBall(G3D, b, 0.05, ENV_C.gold, 0, 2.82, 0);
+    /* 小木凳/圆木坐垫（低矮不挡路） */
+    b.add(G3D.prim.cyl(0.14, 0.15, 0.72, 8), ENV_C.woodMid, [0.82, 0.16, 0.72], [Math.PI / 2, 0.45, 0]);
+    b.add(G3D.prim.cyl(0.14, 0.15, 0.72, 8), ENV_C.wood, [1.12, 0.16, 0.28], [Math.PI / 2, -0.55, 0]);
+    /* 营火：石圈+圆木+厚实火焰（位置 fx=-1.5,fz=0.6 不变） */
     var fx = -1.5, fz = 0.6;
-    b.add(G3D.prim.sph(0.15, 7, 5), 0x9aa3a8, [fx - 0.26, 0.07, fz + 0.05], null, [1, 0.7, 1]);
-    b.add(G3D.prim.sph(0.15, 7, 5), 0x8e979c, [fx + 0.25, 0.07, fz + 0.12], null, [1, 0.7, 1]);
-    b.add(G3D.prim.sph(0.14, 7, 5), 0x9aa3a8, [fx + 0.02, 0.07, fz - 0.24], null, [1, 0.7, 1]);
-    b.add(G3D.prim.cyl(0.07, 0.07, 0.66, 6), 0x7a5230, [fx, 0.15, fz], [Math.PI / 2, 0.5, 0], [1, 1, 1]);
-    b.add(G3D.prim.cyl(0.07, 0.07, 0.66, 6), 0x8d5d36, [fx, 0.17, fz], [Math.PI / 2, -0.7, 0], [1, 1, 1]);
-    b.add(G3D.prim.cone(0.2, 0.5, 6), 0xffad45, [fx, 0.42, fz], null, [1, 1, 1]);
-    b.add(G3D.prim.cone(0.11, 0.3, 6), 0xffe27a, [fx, 0.36, fz], null, [1, 1, 1]);
-    return new T.Mesh(b.geometry(), sbVcMat());
+    b.add(G3D.prim.sph(1, 10, 5), ENV_C.woodDeep, [fx, 0.045, fz], null, [0.46, 0.055, 0.46]);
+    for (var fi = 0; fi < 8; fi++) {
+      var fa = fi * Math.PI / 4 + 0.25, fr = 0.42;
+      envBall(G3D, b, 0.13, (fi % 3 === 0 ? ENV_C.creamShade : (fi % 2 ? ENV_C.stone : ENV_C.stoneDark)), fx + Math.cos(fa) * fr, 0.085, fz + Math.sin(fa) * fr, [1.1, 0.72, 1.0]);
+    }
+    envRibbon(G3D, b, fx - 0.28, 0.16, fz - 0.06, fx + 0.26, 0.17, fz + 0.12, 0.075, ENV_C.woodDark);
+    envRibbon(G3D, b, fx - 0.10, 0.18, fz + 0.26, fx + 0.16, 0.19, fz - 0.25, 0.07, ENV_C.woodMid);
+    envRibbon(G3D, b, fx - 0.25, 0.20, fz + 0.12, fx + 0.24, 0.21, fz - 0.04, 0.06, ENV_C.wood);
+    b.add(G3D.prim.cone(0.21, 0.44, 7), ENV_C.coralDeep, [fx, 0.38, fz]);
+    b.add(G3D.prim.cone(0.155, 0.42, 7), ENV_C.coral, [fx - 0.07, 0.40, fz + 0.03], [0.08, 0, 0.22]);
+    b.add(G3D.prim.cone(0.115, 0.34, 6), ENV_C.gold, [fx + 0.08, 0.40, fz - 0.02], [-0.06, 0, -0.20]);
+    b.add(G3D.prim.sph(0.10, 7, 5), ENV_C.flameCore, [fx, 0.39, fz], null, [0.82, 1.35, 0.82]);
+    glow.add(G3D.prim.sph(0.11, 6, 4), 0xFFE7A6, [fx, 0.45, fz]);
+    glow.add(G3D.prim.sph(0.055, 5, 4), 0xFFF3CC, [fx - 0.15, 0.56, fz + 0.16]);
+    glow.add(G3D.prim.sph(0.045, 5, 4), 0xFFD98A, [fx + 0.20, 0.50, fz - 0.05]);
+    var group = new T.Group();
+    group.add(new T.Mesh(b.geometry(), envClayMat()));
+    if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
+    return group;
   }
   /* ---------- v158：大世界地标与区域装饰（全部 G3D 原语合批） ---------- */
   function makeRng(seed) {
@@ -48570,7 +48702,7 @@
   function makeGlowMesh(batch) {
     var T = window.THREE;
     var mat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
-    mat.__owned = true;
+    mat.__owned = true; mat.__envGlow = true;
     return new T.Mesh(batch.geometry(), mat);
   }
   function addBeam(group, x, yBase, z, color, height, radius) {
@@ -48770,110 +48902,393 @@
     if (!G3D || !T || !b) return null;
     var group = new T.Group();
     var m = G3D.batch(), glow = G3D.batch();
-    var id = b.id;
+    var id = b.id, P = G3D.prim;
+    /* v187a：营地 5 建筑黏土化——共享 envClayMat + 暖木/奶油石/低饱和点缀，低面数圆润倒角/圆瓦/AO 贴片，glow 仍 Basic 单批；
+       建筑坐标/半径/入口/屋顶轮廓与交互不变 */
+    function bx(w, h, d, c, x, y, z, r, s) { m.add(P.box(w, h, d), c, [x || 0, y || 0, z || 0], r || null, s || null); }
+    function cy(rt, rb, h, seg, c, x, y, z, r, s) { m.add(P.cyl(rt, rb, h, seg || 8), c, [x || 0, y || 0, z || 0], r || null, s || null); }
+    function sp(r, ws, hs, c, x, y, z, s, rot) { m.add(P.sph(r, ws || 8, hs || 6), c, [x || 0, y || 0, z || 0], rot || null, s || null); }
+    function cn(r, h, seg, c, x, y, z, rot, s) { m.add(P.cone(r, h, seg || 8), c, [x || 0, y || 0, z || 0], rot || null, s || null); }
+    function tr(r, tube, rs, ts, c, x, y, z, rot) { m.add(P.torus(r, tube, rs || 5, ts || 14), c, [x || 0, y || 0, z || 0], rot || null, null); }
     if (id === "academy") {
-      m.add(G3D.prim.box(4.2, 2.6, 3.4), 0xf6e7c9, [0, 1.3, 0]);
-      m.add(G3D.prim.box(4.5, 0.35, 3.7), 0xd9b26f, [0, 2.72, 0]);
-      m.add(G3D.prim.cone(3.3, 1.8, 4), 0x4f8fcf, [0, 3.78, 0], [0, Math.PI / 4, 0]);
-      m.add(G3D.prim.box(1.15, 1.3, 1.15), 0xf6e7c9, [0, 4.75, -0.7]);
-      m.add(G3D.prim.cone(0.95, 0.95, 4), 0x4f8fcf, [0, 5.87, -0.7], [0, Math.PI / 4, 0]);
-      m.add(G3D.prim.cyl(0.07, 0.07, 0.8, 6), 0x8f6b45, [0, 6.7, -0.7]);
-      m.add(G3D.prim.box(0.55, 0.32, 0.05), 0xf2b544, [0.29, 7.0, -0.7]);
-      m.add(G3D.prim.box(0.96, 1.72, 0.14), 0x8a5a2b, [0, 0.86, 1.74]);
-      m.add(G3D.prim.box(1.1, 0.18, 0.6), 0xd9b26f, [0, 0.09, 2.0]);
-      m.add(G3D.prim.box(0.9, 0.5, 0.08), 0xfff6df, [0, 2.25, 1.76]);
-      glow.add(G3D.prim.box(0.72, 0.72, 0.08), 0xffe38a, [-1.25, 1.65, 1.72]);
-      glow.add(G3D.prim.box(0.72, 0.72, 0.08), 0xffe38a, [1.25, 1.65, 1.72]);
+      /* 学院：奶油墙 + 暖木梁柱/门廊 + 圆润天青瓦顶 + 高塔小旗 + 暖窗/灯笼 + 花箱 */
+      envAO(m, 2.75, 2.15, 0, 0.08);
+      bx(4.30, 0.30, 3.50, ENV_C.stone, 0, 0.15, 0);
+      bx(1.28, 0.14, 0.56, ENV_C.woodMid, 0, 0.07, 2.02);
+      bx(1.06, 0.13, 0.36, ENV_C.creamShade, 0, 0.19, 1.92);
+      bx(4.00, 2.30, 3.20, ENV_C.cream, 0, 1.42, 0);
+      for (var acx = -1; acx <= 1; acx += 2) for (var acz = -1; acz <= 1; acz += 2) {
+        cy(0.13, 0.15, 2.44, 7, ENV_C.woodDark, acx * 1.92, 1.42, acz * 1.52);
+        sp(0.095, 7, 5, ENV_C.woodDeep, acx * 1.92, 2.66, acz * 1.52, [1, 0.8, 1]);
+      }
+      bx(4.18, 0.20, 3.38, ENV_C.wood, 0, 2.63, 0);
+      bx(4.10, 0.16, 3.30, ENV_C.creamShade, 0, 0.34, 0);
+      bx(4.22, 0.06, 3.42, ENV_C.goldDeep, 0, 2.77, 0);
+      sp(1, 12, 7, ENV_C.roofBlueDeep, 0, 2.82, 0, [2.62, 0.20, 2.02]);
+      sp(1, 12, 7, ENV_C.roofBlue, 0, 3.02, 0, [2.34, 0.96, 1.82]);
+      sp(0.17, 8, 6, ENV_C.gold, 0, 4.00, 0, [1, 0.9, 1]);
+      /* 屋顶圆瓦层次：浅色瓦脊带 */
+      sp(1, 12, 4, ENV_C.roofBlueDeep, 0, 3.05, 0, [2.18, 0.26, 1.68]);
+      /* 高塔 */
+      bx(1.08, 1.18, 1.08, ENV_C.cream, 0, 4.55, -0.70);
+      bx(1.26, 0.16, 1.26, ENV_C.wood, 0, 3.97, -0.70);
+      bx(1.16, 0.10, 1.16, ENV_C.goldDeep, 0, 4.92, -0.70);
+      sp(1, 10, 6, ENV_C.roofBlue, 0, 5.22, -0.70, [0.86, 0.56, 0.86]);
+      tr(0.80, 0.055, 5, 16, ENV_C.creamLight, 0, 5.04, -0.70, [Math.PI / 2, 0, 0]);
+      sp(0.11, 8, 6, ENV_C.gold, 0, 5.84, -0.70, [1, 0.9, 1]);
+      cy(0.026, 0.030, 0.72, 6, ENV_C.wood, 0, 6.25, -0.70);
+      bx(0.44, 0.26, 0.045, ENV_C.coral, 0.22, 6.48, -0.70);
+      bx(0.17, 0.26, 0.050, ENV_C.creamLight, 0.10, 6.48, -0.698);
+      /* 门 + 拱顶 + 门廊 */
+      bx(0.94, 1.42, 0.14, ENV_C.wood, 0, 0.86, 1.62);
+      cy(0.47, 0.47, 0.15, 12, ENV_C.wood, 0, 1.56, 1.62, [Math.PI / 2, 0, 0]);
+      for (var adj = -1; adj <= 1; adj += 2) cy(0.075, 0.085, 1.66, 7, ENV_C.woodDark, adj * 0.54, 1.00, 1.68);
+      bx(1.52, 0.13, 0.64, ENV_C.wood, 0, 2.35, 1.86, [0.12, 0, 0]);
+      bx(1.34, 0.08, 0.56, ENV_C.creamShade, 0, 2.44, 1.86, [0.12, 0, 0]);
+      sp(0.055, 6, 4, ENV_C.gold, 0.13, 0.92, 1.71, [1, 1, 0.7]);
+      bx(1.10, 0.28, 0.08, ENV_C.creamLight, 0, 2.12, 1.82);
+      bx(0.30, 0.16, 0.05, ENV_C.goldDeep, 0, 2.12, 1.87);
+      sp(0.045, 6, 4, ENV_C.coral, 0, 2.12, 1.90, [1, 1, 0.55]);
+      /* 窗 + 十字窗棂 + 花箱 */
+      for (var awi = -1; awi <= 1; awi += 2) {
+        var awx = awi * 1.25;
+        bx(0.88, 0.90, 0.11, ENV_C.creamShade, awx, 1.68, 1.635);
+        bx(0.68, 0.70, 0.07, ENV_C.woodDark, awx, 1.68, 1.66);
+        bx(0.045, 0.70, 0.045, ENV_C.creamLight, awx, 1.68, 1.70);
+        bx(0.68, 0.045, 0.045, ENV_C.creamLight, awx, 1.68, 1.70);
+        bx(1.02, 0.10, 0.20, ENV_C.woodMid, awx, 1.20, 1.74);
+        bx(0.88, 0.15, 0.20, ENV_C.woodDark, awx, 1.10, 1.80);
+        for (var afl = -1; afl <= 1; afl++) sp(0.075, 7, 5, (afl === 0 ? ENV_C.coral : ENV_C.leaf), awx + afl * 0.24, 1.23, 1.82, [1, 0.9, 1]);
+        glow.add(P.box(0.68, 0.70, 0.05), 0xFFD180, [awx, 1.68, 1.705]);
+      }
+      /* 门廊灯笼 */
+      for (var ali = -1; ali <= 1; ali += 2) {
+        cy(0.024, 0.028, 0.20, 5, ENV_C.woodDark, ali * 1.0, 2.14, 1.82);
+        sp(0.10, 7, 5, ENV_C.lamp, ali * 1.0, 2.03, 1.86, [1, 1.1, 1]);
+        glow.add(P.sph(0.092, 6, 4), 0xFFE7A6, [ali * 1.0, 2.03, 1.88]);
+      }
     } else if (id === "training") {
-      m.add(G3D.prim.cyl(2.9, 3.1, 0.14, 14), 0xd9b778, [0, 0.07, 0]);
-      for (var pi = 0; pi < 11; pi++) {
-        var pa = pi * Math.PI * 2 / 11 + 0.2;
-        if (Math.abs(Math.atan2(Math.sin(pa - Math.PI / 2), Math.cos(pa - Math.PI / 2))) < 0.42) continue;
-        m.add(G3D.prim.cyl(0.11, 0.13, 1.15, 6), 0x9a6b42, [Math.cos(pa) * 2.85, 0.6, Math.sin(pa) * 2.85]);
-        m.add(G3D.prim.cone(0.16, 0.28, 5), 0x7a5230, [Math.cos(pa) * 2.85, 1.3, Math.sin(pa) * 2.85]);
+      /* 训练场：奶油沙地 + 暖木围栏/小亭 + 圆润草靶/木桩 + 珊瑚小旗 */
+      envAO(m, 3.22, 3.02, 0, 0);
+      cy(2.86, 2.96, 0.14, 20, ENV_C.sand, 0, 0.07, 0);
+      cy(2.78, 2.88, 0.06, 20, ENV_C.sandDark, 0, 0.145, 0);
+      tr(2.86, 0.062, 5, 24, ENV_C.woodMid, 0, 0.14, 0, [Math.PI / 2, 0, 0]);
+      tr(2.22, 0.032, 4, 20, ENV_C.creamShade, 0, 0.16, 0, [Math.PI / 2, 0, 0]);
+      var tPts = [];
+      for (var tpi = 0; tpi < 11; tpi++) {
+        var tpa = tpi * Math.PI * 2 / 11 + 0.2;
+        if (Math.abs(Math.atan2(Math.sin(tpa - Math.PI / 2), Math.cos(tpa - Math.PI / 2))) < 0.42) continue;
+        var tpx = Math.cos(tpa) * 2.72, tpz = Math.sin(tpa) * 2.72;
+        cy(0.085, 0.115, 0.92, 6, (tpi % 2 ? ENV_C.wood : ENV_C.woodMid), tpx, 0.57, tpz);
+        sp(0.14, 8, 5, (tpi % 3 === 0 ? ENV_C.creamShade : ENV_C.woodDark), tpx, 1.07, tpz, [1, 0.85, 1]);
+        if (tpi % 3 === 1) sp(0.065, 6, 4, ENV_C.gold, tpx, 1.20, tpz, [1, 0.8, 1]);
+        tPts.push([tpa, tpx, tpz]);
       }
-      for (var tx = -1; tx <= 1; tx += 2) {
-        m.add(G3D.prim.box(0.95, 2.3, 0.95), 0x9a6b42, [tx * 2.45, 1.2, -0.35]);
-        m.add(G3D.prim.cone(0.9, 0.85, 4), 0xc0503f, [tx * 2.45, 2.78, -0.35], [0, Math.PI / 4, 0]);
-        m.add(G3D.prim.cyl(0.045, 0.045, 0.9, 5), 0x7a5230, [tx * 2.45, 3.55, -0.35]);
-        m.add(G3D.prim.box(0.5, 0.28, 0.04), 0xf2a544, [tx * 2.45 + 0.26, 3.78, -0.35]);
-        glow.add(G3D.prim.box(0.32, 0.36, 0.08), 0xffe38a, [tx * 2.45, 1.45, 0.13]);
+      for (var tsi = 0; tsi < tPts.length; tsi++) {
+        var t0 = tPts[tsi], t1 = tPts[(tsi + 1) % tPts.length], tdiff = Math.abs(t1[0] - t0[0]);
+        if (tdiff > 0.75 && tdiff < Math.PI * 2 - 0.75) continue;
+        if (tsi === tPts.length - 1) continue;
+        envRibbon(G3D, m, t0[1], 0.82, t0[2], t1[1], 0.82, t1[2], 0.035, ENV_C.creamShade);
       }
-      /* 训练木桩 */
-      m.add(G3D.prim.cyl(0.14, 0.18, 1.5, 7), 0x8f6b45, [0, 0.75, 0.5]);
-      m.add(G3D.prim.sph(0.38, 8, 6), 0xe6d2a8, [0, 1.85, 0.5]);
-      m.add(G3D.prim.box(1.5, 0.16, 0.16), 0x8f6b45, [0, 1.55, 0.5]);
-      m.add(G3D.prim.sph(0.2, 6, 5), 0xd94b4b, [0, 2.24, 0.5], null, [1, 0.6, 1]);
-      /* 武器架与箭靶 */
-      m.add(G3D.prim.cyl(0.06, 0.06, 2.0, 6), 0x9aa3a8, [-1.35, 1.1, 0.75], [0.25, 0, 0]);
-      m.add(G3D.prim.cone(0.13, 0.4, 5), 0xcfd6da, [-1.35, 2.26, 1.0], [0.25, 0, 0]);
-      m.add(G3D.prim.cyl(0.06, 0.06, 2.0, 6), 0x9aa3a8, [-1.6, 1.1, 0.72], [-0.25, 0, 0.1]);
-      m.add(G3D.prim.cone(0.13, 0.4, 5), 0xcfd6da, [-1.6, 2.26, 0.47], [-0.25, 0, 0.1]);
-      m.add(G3D.prim.cyl(0.09, 0.1, 1.3, 6), 0x8f6b45, [1.55, 0.65, 0.35]);
-      m.add(G3D.prim.sph(0.55, 9, 6), 0xd94b4b, [1.55, 1.65, 0.38], null, [1, 1, 0.3]);
-      m.add(G3D.prim.sph(0.34, 8, 5), 0xfff4dc, [1.55, 1.65, 0.45], null, [1, 1, 0.25]);
-      m.add(G3D.prim.sph(0.16, 7, 5), 0xd94b4b, [1.55, 1.65, 0.52], null, [1, 1, 0.25]);
+      /* 两座小训练亭 */
+      for (var tsi2 = -1; tsi2 <= 1; tsi2 += 2) {
+        var thx = tsi2 * 2.45, thz = -0.35;
+        bx(1.04, 0.14, 1.04, ENV_C.stone, thx, 0.07, thz);
+        bx(0.84, 1.56, 0.84, ENV_C.cream, thx, 0.90, thz);
+        for (var tci = -1; tci <= 1; tci += 2) {
+          cy(0.055, 0.065, 1.62, 6, ENV_C.woodDark, thx + tci * 0.41, 0.92, thz + 0.41);
+          cy(0.055, 0.065, 1.62, 6, ENV_C.woodDark, thx + tci * 0.41, 0.92, thz - 0.41);
+        }
+        bx(0.94, 0.12, 0.94, ENV_C.wood, thx, 1.69, thz);
+        sp(1, 10, 6, ENV_C.terracotta, thx, 1.93, thz, [0.76, 0.48, 0.76]);
+        tr(0.68, 0.05, 5, 14, ENV_C.creamLight, thx, 1.82, thz, [Math.PI / 2, 0, 0]);
+        sp(0.085, 7, 5, ENV_C.gold, thx, 2.40, thz);
+        cy(0.022, 0.026, 0.46, 5, ENV_C.wood, thx, 2.64, thz);
+        bx(0.34, 0.20, 0.04, (tsi2 < 0 ? ENV_C.coral : ENV_C.sky), thx + (tsi2 < 0 ? 0.17 : -0.17), 2.78, thz);
+        bx(0.14, 0.20, 0.045, ENV_C.creamLight, thx + (tsi2 < 0 ? 0.07 : -0.07), 2.78, thz + 0.002);
+        bx(0.38, 0.42, 0.06, ENV_C.creamShade, thx, 1.36, thz + 0.43);
+        bx(0.28, 0.32, 0.05, ENV_C.woodDark, thx, 1.36, thz + 0.45);
+        glow.add(P.box(0.28, 0.32, 0.05), 0xFFD180, [thx, 1.36, thz + 0.49]);
+        bx(0.04, 0.32, 0.04, ENV_C.creamLight, thx, 1.36, thz + 0.51);
+        bx(0.28, 0.04, 0.04, ENV_C.creamLight, thx, 1.36, thz + 0.51);
+      }
+      /* 训练木桩（草编圆身 + 木横臂 + 珊瑚腰带 + 圆靶） */
+      cy(0.15, 0.19, 0.42, 8, ENV_C.woodDeep, 0, 0.21, 0.50);
+      cy(0.13, 0.15, 0.78, 7, ENV_C.woodDark, 0, 0.76, 0.50);
+      sp(1, 10, 7, ENV_C.hay, 0, 1.36, 0.50, [0.38, 0.45, 0.31]);
+      sp(0.26, 10, 7, ENV_C.creamLight, 0, 1.90, 0.50, [1, 1.04, 0.94]);
+      tr(0.37, 0.045, 5, 16, ENV_C.coral, 0, 1.48, 0.50, [Math.PI / 2, 0, 0]);
+      bx(1.36, 0.12, 0.13, ENV_C.wood, 0, 1.56, 0.50);
+      for (var tae = -1; tae <= 1; tae += 2) sp(0.105, 7, 5, ENV_C.creamShade, tae * 0.72, 1.56, 0.52, [1, 0.9, 0.9]);
+      sp(1, 10, 7, ENV_C.creamShade, 0, 1.29, 0.82, [0.19, 0.21, 0.05]);
+      sp(0.085, 7, 5, ENV_C.coral, 0, 1.29, 0.86, [1, 1, 0.5]);
+      sp(0.06, 6, 4, ENV_C.gold, 0, 1.29, 0.875, [1, 1, 0.5]);
+      /* 武器架 + 圆盾 */
+      envRibbon(G3D, m, -1.92, 0.14, 0.88, -1.36, 1.88, 0.66, 0.055, ENV_C.woodDark);
+      envRibbon(G3D, m, -1.32, 0.14, 0.88, -1.90, 1.88, 0.66, 0.055, ENV_C.wood);
+      envRibbon(G3D, m, -1.86, 1.42, 0.70, -1.38, 1.42, 0.70, 0.05, ENV_C.woodMid);
+      envRibbon(G3D, m, -1.74, 0.22, 0.82, -1.60, 2.18, 0.72, 0.038, ENV_C.wood);
+      envRibbon(G3D, m, -1.52, 0.22, 0.82, -1.74, 2.18, 0.72, 0.038, ENV_C.woodMid);
+      cn(0.11, 0.34, 6, ENV_C.creamShade, -1.60, 2.34, 0.72, [0.08, 0, 0.22]);
+      cn(0.11, 0.34, 6, ENV_C.gold, -1.74, 2.34, 0.72, [0.08, 0, -0.20]);
+      cy(0.33, 0.33, 0.10, 12, ENV_C.creamLight, -1.40, 1.18, 0.46, [Math.PI / 2, 0, 0.2]);
+      tr(0.30, 0.045, 5, 14, ENV_C.coral, -1.40, 1.18, 0.515, [0, 0, 0.2]);
+      sp(0.11, 7, 5, ENV_C.gold, -1.40, 1.18, 0.52, [1, 1, 0.5], [0, 0, 0.2]);
+      /* 箭靶（三脚木架 + 圆靶金心） */
+      for (var tli = -1; tli <= 1; tli++) {
+        var tla = tli * 2.094 + 0.5;
+        envRibbon(G3D, m, 1.55 + Math.cos(tla) * 0.42, 0.14, 0.35 + Math.sin(tla) * 0.42, 1.55, 1.34, 0.35, 0.045, ENV_C.woodDark);
+      }
+      cy(0.05, 0.06, 1.12, 6, ENV_C.wood, 1.55, 1.06, 0.35);
+      cy(0.54, 0.54, 0.10, 14, ENV_C.creamLight, 1.55, 1.62, 0.32, [Math.PI / 2, 0, 0]);
+      tr(0.43, 0.055, 5, 16, ENV_C.coral, 1.55, 1.62, 0.39);
+      tr(0.29, 0.045, 5, 14, ENV_C.creamShade, 1.55, 1.62, 0.392);
+      sp(1, 9, 6, ENV_C.gold, 1.55, 1.62, 0.38, [0.14, 0.14, 0.06]);
+      envRibbon(G3D, m, 1.55, 1.62, 0.42, 1.72, 1.62, 0.46, 0.022, ENV_C.woodDark);
+      envRibbon(G3D, m, 1.72, 1.62, 0.46, 1.86, 1.62, 0.50, 0.030, ENV_C.coral);
+      envRibbon(G3D, m, 1.86, 1.62, 0.50, 1.94, 1.62, 0.52, 0.030, ENV_C.creamLight);
     } else if (id === "hatchery") {
-      m.add(G3D.prim.cyl(2.15, 2.35, 1.5, 12), 0xf7ead0, [0, 0.75, 0]);
-      m.add(G3D.prim.cone(2.45, 1.5, 12), 0xe8a25a, [0, 2.25, 0]);
-      m.add(G3D.prim.cyl(0.7, 0.75, 0.12, 10), 0xd9b26f, [0, 3.02, 0]);
-      m.add(G3D.prim.cyl(0.08, 0.08, 0.55, 6), 0x8f6b45, [0, 3.35, 0]);
-      glow.add(G3D.prim.sph(0.19, 7, 5), 0xffd86a, [0, 3.7, 0]);
-      m.add(G3D.prim.box(0.95, 1.45, 0.16), 0x8a5a2b, [0, 0.75, 2.26]);
-      glow.add(G3D.prim.box(0.5, 0.6, 0.08), 0xffe38a, [-1.28, 1.1, 2.08]);
-      glow.add(G3D.prim.box(0.5, 0.6, 0.08), 0xffe38a, [1.28, 1.1, 2.08]);
-      /* 大鸟巢和蛋 */
-      m.add(G3D.prim.torus(1.15, 0.3, 6, 16), 0xc9a55a, [1.35, 0.25, 2.45], [Math.PI / 2, 0, 0]);
-      m.add(G3D.prim.sph(1, 10, 7), 0xe0c27e, [1.35, 0.22, 2.45], null, [1.0, 0.18, 1.0]);
-      m.add(G3D.prim.sph(0.42, 9, 7), 0xfffaf0, [1.0, 0.64, 2.35], null, [0.85, 1.15, 0.85]);
-      m.add(G3D.prim.sph(0.38, 9, 7), 0xfff4dc, [1.5, 0.63, 2.3], null, [0.85, 1.15, 0.85]);
-      m.add(G3D.prim.sph(0.36, 9, 7), 0xfffaf0, [1.3, 0.6, 2.78], null, [0.85, 1.15, 0.85]);
-      m.add(G3D.prim.sph(0.08, 5, 4), 0xd9b26f, [1.06, 0.72, 2.7]);
-      m.add(G3D.prim.sph(0.07, 5, 4), 0xd9b26f, [1.56, 0.7, 2.64]);
+      /* 孵化园：奶油圆孵化屋 + 暖陶圆顶瓦/奶油瓦带 + 拱门圆窗 + 大草窝彩蛋 + 顶灯 */
+      envAO(m, 2.78, 2.66, 0.15, 0.55);
+      cy(2.34, 2.46, 0.24, 16, ENV_C.stone, 0, 0.12, 0);
+      cy(2.12, 2.30, 1.38, 16, ENV_C.cream, 0, 0.82, 0);
+      cy(2.32, 2.34, 0.16, 16, ENV_C.wood, 0, 1.48, 0);
+      cy(2.42, 2.42, 0.14, 16, ENV_C.creamLight, 0, 1.62, 0);
+      sp(1, 14, 9, ENV_C.terracotta, 0, 1.94, 0, [2.27, 1.14, 2.27]);
+      tr(2.10, 0.05, 5, 22, ENV_C.creamShade, 0, 2.08, 0, [Math.PI / 2, 0, 0]);
+      tr(1.62, 0.045, 5, 20, ENV_C.terracottaDeep, 0, 2.53, 0, [Math.PI / 2, 0, 0]);
+      cy(0.46, 0.54, 0.18, 10, ENV_C.creamShade, 0, 3.08, 0);
+      sp(0.14, 8, 6, ENV_C.gold, 0, 3.25, 0);
+      cy(0.04, 0.045, 0.46, 6, ENV_C.wood, 0, 3.48, 0);
+      sp(0.17, 8, 6, ENV_C.lamp, 0, 3.75, 0, [1, 1.1, 1]);
+      cy(0.20, 0.26, 0.10, 8, ENV_C.woodDark, 0, 3.88, 0, [0, 0, 0]);
+      glow.add(P.sph(0.155, 8, 6), 0xFFE7A6, [0, 3.75, 0]);
+      /* 门 */
+      bx(0.96, 1.40, 0.16, ENV_C.wood, 0, 0.80, 2.16);
+      cy(0.48, 0.48, 0.17, 12, ENV_C.wood, 0, 1.50, 2.16, [Math.PI / 2, 0, 0]);
+      for (var hdi = -1; hdi <= 1; hdi += 2) cy(0.075, 0.085, 1.62, 7, ENV_C.creamShade, hdi * 0.55, 0.94, 2.22);
+      bx(1.32, 0.14, 0.58, ENV_C.creamShade, 0, 0.07, 2.52);
+      bx(1.08, 0.12, 0.40, ENV_C.cream, 0, 0.20, 2.42);
+      sp(0.055, 6, 4, ENV_C.gold, 0.13, 0.86, 2.26, [1, 1, 0.7]);
+      /* 圆窗（奶油框 + 暖光） */
+      for (var hwi = -1; hwi <= 1; hwi += 2) {
+        var hwx = hwi * 1.20, hwz = 1.94;
+        tr(0.30, 0.055, 5, 14, ENV_C.creamLight, hwx, 1.22, hwz, [0, hwi * 0.56, 0]);
+        bx(0.04, 0.46, 0.05, ENV_C.woodDark, hwx, 1.22, hwz + 0.045, [0, hwi * 0.56, 0]);
+        bx(0.46, 0.04, 0.05, ENV_C.woodDark, hwx, 1.22, hwz + 0.045, [0, hwi * 0.56, 0]);
+        glow.add(P.sph(0.24, 8, 6), 0xFFD180, [hwx, 1.22, hwz - 0.03], [0, hwi * 0.56, 0], [1, 1, 0.38]);
+      }
+      /* 大鸟巢 + 三颗蛋（位置保持 1.35,2.45 一带） */
+      cy(1.25, 1.36, 0.16, 14, ENV_C.creamShade, 1.35, 0.08, 2.45);
+      tr(1.04, 0.27, 6, 18, ENV_C.hay, 1.35, 0.28, 2.45, [Math.PI / 2, 0, 0]);
+      tr(0.82, 0.15, 5, 16, ENV_C.woodMid, 1.35, 0.40, 2.45, [Math.PI / 2, 0, 0]);
+      sp(1, 12, 7, ENV_C.creamShade, 1.35, 0.25, 2.45, [0.78, 0.17, 0.78]);
+      sp(1, 10, 7, ENV_C.creamLight, 1.02, 0.64, 2.35, [0.35, 0.47, 0.35]);
+      sp(1, 10, 7, ENV_C.white, 1.52, 0.63, 2.31, [0.34, 0.46, 0.34]);
+      sp(1, 10, 7, ENV_C.cream, 1.32, 0.60, 2.78, [0.32, 0.44, 0.32]);
+      sp(0.085, 6, 4, ENV_C.gold, 1.02, 0.82, 2.48, [1, 0.9, 0.45]);
+      sp(0.075, 6, 4, ENV_C.coral, 1.54, 0.79, 2.46, [1, 0.9, 0.45]);
+      sp(0.07, 6, 4, ENV_C.gold, 1.32, 0.80, 2.94, [1, 0.9, 0.45]);
+      for (var hst = 0; hst < 4; hst++) {
+        var hsa = hst * 1.57 + 0.4;
+        sp(0.09, 7, 5, (hst % 2 ? ENV_C.hay : ENV_C.creamShade), 1.35 + Math.cos(hsa) * 0.98, 0.34, 2.45 + Math.sin(hsa) * 0.98, [1.3, 0.55, 1.0]);
+      }
+      /* 门旁小盆栽 */
+      cy(0.18, 0.22, 0.28, 8, ENV_C.terracotta, -1.62, 0.14, 2.02);
+      sp(0.24, 8, 6, ENV_C.leaf, -1.62, 0.38, 2.02, [1, 0.8, 1]);
+      sp(0.08, 6, 4, ENV_C.coral, -1.62, 0.48, 2.06);
     } else if (id === "theater") {
-      m.add(G3D.prim.box(4.6, 0.5, 3.2), 0xb07845, [0, 0.25, 0]);
-      m.add(G3D.prim.box(4.6, 2.8, 0.3), 0x7a5aa6, [0, 1.9, -1.35]);
-      m.add(G3D.prim.box(0.4, 3.5, 0.4), 0xf3e3c0, [-2.2, 1.95, 1.25]);
-      m.add(G3D.prim.box(0.4, 3.5, 0.4), 0xf3e3c0, [2.2, 1.95, 1.25]);
-      m.add(G3D.prim.box(5.0, 0.45, 0.5), 0xe0ae55, [0, 3.85, 1.25]);
-      m.add(G3D.prim.box(4.8, 0.35, 0.4), 0xf3e3c0, [0, 4.25, 1.25]);
-      m.add(G3D.prim.box(0.62, 2.45, 0.18), 0xd94b4b, [-1.78, 1.95, 1.32]);
-      m.add(G3D.prim.box(0.62, 2.45, 0.18), 0xd94b4b, [1.78, 1.95, 1.32]);
-      m.add(G3D.prim.box(3.0, 0.5, 0.2), 0xc23f3f, [0, 3.2, 1.34]);
-      m.add(G3D.prim.sph(0.42, 9, 7), 0xffe08a, [-0.45, 4.32, 1.3], null, [1, 1, 0.3]);
-      m.add(G3D.prim.sph(0.42, 9, 7), 0x8fd3ff, [0.45, 4.32, 1.3], null, [1, 1, 0.3]);
-      for (var li = -1; li <= 1; li++) {
-        glow.add(G3D.prim.sph(0.13, 6, 4), 0xffe38a, [li * 1.45, 0.65, 1.45]);
-        glow.add(G3D.prim.sph(0.11, 6, 4), 0xfff2b8, [li * 1.6, 2.2, -1.16]);
+      /* v187b：故事剧场幕布重做——深靛蓝夜空幕布 + 大金色月牙/清晰星星 + 放大双面具 + 整片圆润紫侧幕/紫垂幔（不遮入口）；舞台/坐标/尺寸/交互不变 */
+      var TP = { indigo: 0x241B4A, night: 0x2C2058, purple: 0x58408F, purpleHi: 0x7258AE, purpleDeep: 0x3F2C70, gold: 0xE8A01C, goldHi: 0xFFBE2E, goldLo: 0xC07C14, cream: 0xFFF3DE, moon: 0xFFD24A, coral: 0xF04A20, dark: 0x26160A };
+      envAO(m, 2.82, 2.08, 0, 0.15);
+      bx(4.50, 0.16, 3.00, ENV_C.stone, 0, 0.08, 0);
+      bx(4.40, 0.34, 2.88, ENV_C.wood, 0, 0.33, 0);
+      cy(0.18, 0.18, 4.38, 8, ENV_C.woodMid, 0, 0.33, 1.44, [0, 0, Math.PI / 2]);
+      bx(1.72, 0.12, 0.44, ENV_C.creamShade, 0, 0.06, 1.98);
+      bx(1.46, 0.12, 0.34, ENV_C.woodMid, 0, 0.18, 1.78);
+      /* 后幕：深靛蓝底 + 左右紫幕折 + 顶部后檐（不再是平紫板） */
+      bx(4.28, 2.56, 0.28, TP.indigo, 0, 1.86, -1.32);
+      bx(4.40, 0.16, 0.36, TP.purpleDeep, 0, 3.18, -1.30);
+      bx(4.46, 0.055, 0.40, TP.goldLo, 0, 3.275, -1.30);
+      for (var tci2 = -1; tci2 <= 1; tci2 += 2) {
+        var tccx = tci2 * 1.64;
+        sp(1, 11, 7, TP.purple, tccx, 1.86, -1.12, [0.53, 1.20, 0.12]);
+        sp(1, 9, 6, TP.purpleHi, tccx - tci2 * 0.27, 1.88, -1.075, [0.17, 1.13, 0.085]);
+        sp(1, 9, 6, TP.purpleDeep, tccx + tci2 * 0.29, 1.87, -1.085, [0.16, 1.12, 0.085]);
       }
-    } else if (id === "plaza") {
-      m.add(G3D.prim.cyl(2.65, 2.9, 2.1, 12), 0xfbf0dc, [0, 1.05, 0]);
-      m.add(G3D.prim.cone(3.15, 2.5, 12), 0xe06a4f, [0, 3.35, 0]);
-      m.add(G3D.prim.cyl(2.73, 2.8, 0.22, 12), 0xe0ae55, [0, 2.18, 0]);
-      m.add(G3D.prim.box(1.25, 1.85, 0.16), 0x7a5230, [0, 0.95, 2.72]);
-      m.add(G3D.prim.box(1.45, 0.25, 0.3), 0xe0ae55, [0, 1.95, 2.7]);
-      m.add(G3D.prim.cyl(0.06, 0.06, 1.0, 6), 0x8f6b45, [0, 5.05, 0]);
-      glow.add(G3D.prim.cone(0.35, 0.6, 5), 0xffd86a, [0, 5.65, 0]);
-      var flagCols = [0x4f8fcf, 0xf2a544, 0x5fbf7a];
-      for (var fi = 0; fi < 3; fi++) {
-        var fx = (fi - 1) * 2.05;
-        m.add(G3D.prim.cyl(0.05, 0.05, 1.6, 5), 0x8f6b45, [fx, 2.9, 1.7]);
-        m.add(G3D.prim.box(0.62, 0.36, 0.04), flagCols[fi], [fx + 0.32, 3.45, 1.7]);
+      /* 中央夜空幕（深靛蓝）+ 金边框 */
+      bx(2.26, 1.88, 0.10, TP.night, 0, 1.94, -1.14);
+      bx(2.34, 0.070, 0.13, TP.goldLo, 0, 2.91, -1.10);
+      bx(2.34, 0.070, 0.13, TP.goldLo, 0, 0.99, -1.10);
+      bx(0.070, 1.94, 0.13, TP.goldLo, -1.15, 1.94, -1.10);
+      bx(0.070, 1.94, 0.13, TP.goldLo, 1.15, 1.94, -1.10);
+      /* 顶部紫幕楣帘（圆润小垂弧） */
+      for (var tswg = -1; tswg <= 1; tswg++) {
+        sp(1, 10, 5, (tswg === 0 ? TP.purple : TP.purpleDeep), tswg * 0.72, 2.86, -1.03, [0.44, 0.18, 0.09]);
+        sp(0.045, 5, 4, TP.goldHi, tswg * 0.72, 2.72, -0.99);
       }
-      /* 两个小游戏摊：棋盘和套圈 */
-      m.add(G3D.prim.box(0.95, 0.95, 0.95), 0xc9710f, [-2.05, 0.48, 1.35]);
-      m.add(G3D.prim.box(1.0, 0.14, 1.0), 0xfff4dc, [-2.05, 1.02, 1.35]);
-      m.add(G3D.prim.box(0.95, 0.95, 0.95), 0x4f8fcf, [2.05, 0.48, 1.35]);
-      m.add(G3D.prim.box(1.0, 0.14, 1.0), 0xfff4dc, [2.05, 1.02, 1.35]);
-      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0xd94b4b, [-1.85, 1.11, 1.15]);
-      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0x4f8fcf, [-2.25, 1.11, 1.55]);
-      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0xffd86a, [1.85, 1.11, 1.15]);
-      glow.add(G3D.prim.box(0.26, 0.06, 0.26), 0x5fbf7a, [2.25, 1.11, 1.55]);
+      /* 大金月牙 + 清晰星星（深色夜空上高对比） */
+      cy(0.45, 0.45, 0.070, 16, TP.moon, 0.50, 2.04, -1.065, [Math.PI / 2, 0, 0]);
+      cy(0.38, 0.38, 0.075, 16, TP.night, 0.65, 2.14, -1.028, [Math.PI / 2, 0, 0]);
+      sp(0.075, 6, 4, TP.goldHi, 0.28, 1.84, -1.00, [1, 1, 0.4]);
+      var starPts = [[-0.98, 2.74, 0.15, 1], [-0.10, 2.62, 0.16, 0], [-0.32, 2.42, 0.13, 1], [0.10, 2.08, 0.14, 0], [-0.86, 1.98, 0.14, 1], [-0.24, 1.80, 0.13, 0], [0.22, 2.28, 0.13, 1], [0.94, 1.72, 0.13, 0], [0.98, 1.50, 0.11, 1]];
+      for (var tst = 0; tst < starPts.length; tst++) {
+        var spt = starPts[tst];
+        m.add(P.oct(spt[2]), (spt[3] ? TP.goldHi : TP.cream), [spt[0], spt[1], -1.02], [0, 0, Math.PI / 4], [1, 1.25, 0.30]);
+        if (tst % 3 === 0) envBall(G3D, m, 0.035, TP.moon, spt[0] + 0.07, spt[1] - 0.07, -1.0);
+      }
+      /* 侧幕：整片圆润紫幕布 + 奶油/浅紫褶 + 金束带 + 珊瑚小穗（在立柱内侧，不挡入口） */
+      for (var tci3 = -1; tci3 <= 1; tci3 += 2) {
+        var scx = tci3 * 1.80;
+        sp(1, 11, 7, TP.purple, scx, 1.98, 1.28, [0.39, 1.58, 0.14]);
+        sp(1, 9, 6, TP.purpleHi, scx - tci3 * 0.16, 1.98, 1.35, [0.13, 1.44, 0.09]);
+        sp(1, 9, 6, TP.purpleDeep, scx + tci3 * 0.20, 1.94, 1.25, [0.11, 1.40, 0.08]);
+        sp(1, 9, 5, TP.gold, scx - tci3 * 0.02, 1.74, 1.43, [0.30, 0.085, 0.10]);
+        envBall(G3D, m, 0.070, TP.goldHi, scx - tci3 * 0.02, 1.74, 1.47, [1, 0.95, 0.6]);
+        envBall(G3D, m, 0.070, TP.coral, scx - tci3 * 0.02, 1.57, 1.44, [0.85, 1.45, 0.85]);
+        envBall(G3D, m, 0.045, TP.goldHi, scx - tci3 * 0.02, 1.47, 1.44, [1, 0.9, 0.9]);
+      }
+      /* 奶油立柱 + 顶梁 + 奶油额枋 + 金边 */
+      for (var tco = -1; tco <= 1; tco += 2) {
+        cy(0.18, 0.23, 3.30, 10, ENV_C.creamLight, tco * 2.12, 2.02, 1.22);
+        sp(0.24, 8, 6, ENV_C.creamShade, tco * 2.12, 0.44, 1.22, [1, 0.55, 1]);
+        cy(0.25, 0.25, 0.12, 10, TP.goldLo, tco * 2.12, 3.62, 1.22);
+        sp(0.13, 7, 5, TP.goldHi, tco * 2.12, 3.97, 1.22, [1, 0.8, 1]);
+      }
+      bx(4.95, 0.36, 0.44, ENV_C.wood, 0, 3.88, 1.22);
+      bx(4.66, 0.26, 0.36, ENV_C.creamLight, 0, 4.20, 1.22);
+      bx(4.70, 0.055, 0.40, TP.goldLo, 0, 4.35, 1.22);
+      /* 双面具（放大、提亮：金/天青圆底 + 奶油脸 + 深色圆眼/高光 + 珊瑚笑口） */
+      for (var tmk = -1; tmk <= 1; tmk += 2) {
+        var mkx = tmk * 0.58, mky = 4.22, mkz = 1.47;
+        sp(1, 10, 7, (tmk < 0 ? TP.goldHi : ENV_C.sky), mkx, mky, mkz, [0.45, 0.45, 0.11]);
+        sp(1, 10, 7, TP.goldLo, mkx, mky, mkz - 0.01, [0.49, 0.49, 0.07]);
+        sp(1, 10, 7, TP.cream, mkx, mky, mkz + 0.065, [0.34, 0.35, 0.075]);
+        sp(0.058, 6, 4, TP.dark, mkx - 0.115, mky + 0.085, mkz + 0.115);
+        sp(0.058, 6, 4, TP.dark, mkx + 0.115, mky + 0.085, mkz + 0.115);
+        sp(0.022, 5, 4, TP.cream, mkx - 0.100, mky + 0.100, mkz + 0.145);
+        sp(0.022, 5, 4, TP.cream, mkx + 0.130, mky + 0.100, mkz + 0.145);
+        sp(1, 8, 4, TP.coral, mkx, mky - 0.115, mkz + 0.115, [0.14, 0.060, 0.045]);
+      }
+      /* 紫垂幔（替换香肠状暖陶球）+ 金杆 + 金珠/小珊瑚穗 */
+      bx(3.76, 0.065, 0.13, TP.goldLo, 0, 3.56, 1.39);
+      for (var tva = -2; tva <= 2; tva++) {
+        sp(1, 9, 5, (tva % 2 === 0 ? TP.purple : TP.purpleDeep), tva * 0.70, 3.40, 1.39, [0.46, 0.26, 0.12]);
+        sp(1, 8, 4, TP.purpleHi, tva * 0.70 - 0.12, 3.44, 1.45, [0.20, 0.17, 0.08]);
+        envBall(G3D, m, 0.060, TP.goldHi, tva * 0.70, 3.22, 1.43, [0.85, 1.15, 0.85]);
+      }
+      envBall(G3D, m, 0.065, TP.coral, 0, 3.13, 1.44, [0.80, 1.35, 0.80]);
+      /* 脚灯 + 壁灯（1 glow 批） */
+      for (var tfi2 = -1; tfi2 <= 1; tfi2++) {
+        cy(0.10, 0.13, 0.09, 8, TP.goldLo, tfi2 * 1.45, 0.57, 1.48);
+        sp(0.095, 7, 5, ENV_C.lamp, tfi2 * 1.45, 0.68, 1.48, [1, 1.25, 1]);
+        glow.add(P.sph(0.085, 6, 4), 0xFFE7A6, [tfi2 * 1.45, 0.70, 1.49]);
+      }
+      for (var twl = -1; twl <= 1; twl += 2) {
+        sp(0.08, 7, 5, TP.goldHi, twl * 1.52, 2.28, -1.08);
+        glow.add(P.sph(0.085, 6, 4), 0xFFE7A6, [twl * 1.52, 2.34, -1.05]);
+      }
+      glow.add(P.sph(0.055, 5, 4), 0xFFF0B8, [-0.08, 2.64, -0.99]);
+      glow.add(P.sph(0.050, 5, 4), 0xFFF0B8, [0.85, 2.10, -0.99]);
+      glow.add(P.sph(0.050, 5, 4), 0xFFF0B8, [0.22, 2.16, -0.99]);
+    } else if (id === "plaza") {    } else if (id === "plaza") {
+      /* 玩法广场：奶油圆亭 + 天青绿圆瓦 + 金饰 + 暖木门 + 双小摊 + 三面小旗 + 灯笼 */
+      envAO(m, 3.22, 3.0, 0, 0.34);
+      cy(2.56, 2.84, 0.40, 16, ENV_C.stone, 0, 0.20, 0);
+      cy(2.42, 2.52, 0.16, 16, ENV_C.wood, 0, 0.44, 0);
+      bx(1.52, 0.14, 0.62, ENV_C.creamShade, 0, 0.07, 2.72);
+      bx(1.28, 0.12, 0.42, ENV_C.woodMid, 0, 0.19, 2.62);
+      cy(2.20, 2.40, 1.46, 16, ENV_C.cream, 0, 1.20, 0);
+      cy(2.44, 2.48, 0.16, 16, ENV_C.wood, 0, 1.98, 0);
+      cy(2.50, 2.50, 0.065, 16, ENV_C.goldDeep, 0, 2.095, 0);
+      for (var pv = 0; pv < 6; pv++) {
+        var pva = pv * Math.PI / 3 + 0.2;
+        var pvx = Math.cos(pva) * 2.30, pvz = Math.sin(pva) * 2.30;
+        bx(0.10, 1.36, 0.10, ENV_C.woodMid, pvx, 1.22, pvz, [0, -pva, 0]);
+      }
+      /* 圆瓦屋顶（青绿圆顶 + 奶油檐口 + 金箍 + 金顶星灯） */
+      cy(2.95, 3.02, 0.16, 16, ENV_C.creamLight, 0, 2.18, 0);
+      cy(2.97, 2.97, 0.06, 16, ENV_C.goldDeep, 0, 2.295, 0);
+      sp(1, 14, 8, ENV_C.roofTeal, 0, 2.96, 0, [2.70, 1.42, 2.70]);
+      sp(1, 12, 5, ENV_C.roofTealDeep, 0, 2.98, 0, [2.58, 0.22, 2.58]);
+      tr(2.26, 0.055, 5, 24, ENV_C.creamShade, 0, 3.52, 0, [Math.PI / 2, 0, 0]);
+      cy(0.34, 0.44, 0.18, 10, ENV_C.creamShade, 0, 4.38, 0);
+      sp(0.15, 8, 6, ENV_C.gold, 0, 4.55, 0, [1, 0.9, 1]);
+      cy(0.035, 0.040, 0.74, 6, ENV_C.wood, 0, 4.92, 0);
+      sp(1, 8, 6, ENV_C.gold, 0, 5.23, 0, [0.20, 0.20, 0.11]);
+      sp(0.06, 6, 4, ENV_C.gold, 0, 5.43, 0);
+      glow.add(P.sph(0.16, 7, 5), 0xFFE7A6, [0, 5.08, 0]);
+      /* 大门（圆拱木门 + 奶油门框 + 金徽章） */
+      bx(1.15, 1.38, 0.16, ENV_C.wood, 0, 0.88, 2.34);
+      cy(0.575, 0.575, 0.17, 14, ENV_C.wood, 0, 1.57, 2.34, [Math.PI / 2, 0, 0]);
+      for (var pdj = -1; pdj <= 1; pdj += 2) {
+        cy(0.075, 0.085, 1.72, 7, ENV_C.woodDark, pdj * 0.66, 1.02, 2.40);
+        bx(0.74, 0.12, 0.08, ENV_C.woodDark, pdj * 0.42, 0.96, 2.44, [0, 0, 0]);
+      }
+      bx(0.46, 0.46, 0.09, ENV_C.goldDeep, 0, 1.60, 2.44, [0, 0, Math.PI / 4]);
+      sp(0.13, 7, 5, ENV_C.gold, 0, 1.60, 2.50, [1, 1, 0.55]);
+      sp(0.055, 6, 4, ENV_C.coral, 0, 1.60, 2.55, [1, 1, 0.6]);
+      sp(0.06, 6, 4, ENV_C.gold, 0.18, 0.90, 2.44, [1, 1, 0.7]);
+      /* 门旁灯笼 */
+      for (var pli = -1; pli <= 1; pli += 2) {
+        envRibbon(G3D, m, pli * 1.32, 1.88, 2.15, pli * 1.52, 1.88, 2.30, 0.03, ENV_C.woodDark);
+        cy(0.024, 0.028, 0.16, 5, ENV_C.woodDark, pli * 1.52, 1.80, 2.30);
+        sp(0.105, 7, 5, ENV_C.lamp, pli * 1.52, 1.68, 2.30, [1, 1.12, 1]);
+        glow.add(P.sph(0.095, 6, 4), 0xFFE7A6, [pli * 1.52, 1.68, 2.32]);
+      }
+      /* 三面小旗（天青/金/草绿，低饱和） */
+      var pflags = [-1, 0, 1], pcols = [ENV_C.sky, ENV_C.gold, ENV_C.grass];
+      for (var pfi = 0; pfi < 3; pfi++) {
+        var pfx = pflags[pfi] * 2.08;
+        cy(0.035, 0.042, 1.50, 6, ENV_C.wood, pfx, 2.88, 1.66);
+        sp(0.07, 6, 4, ENV_C.gold, pfx, 3.66, 1.66);
+        bx(0.56, 0.32, 0.045, pcols[pfi], pfx + (pfi === 1 ? 0.28 : -0.28), 3.42, 1.66);
+        bx(0.14, 0.32, 0.050, ENV_C.creamLight, pfx + (pfi === 1 ? 0.38 : -0.38), 3.42, 1.663);
+      }
+      /* 两个小游戏摊（棋盘 & 套圈）：圆角木摊 + 奶油台面 + 布棚 + 小灯/彩色棋子 */
+      for (var pgi = -1; pgi <= 1; pgi += 2) {
+        var pgx = pgi * 2.05, pgz = 1.35;
+        bx(0.88, 0.66, 0.76, (pgi < 0 ? ENV_C.wood : ENV_C.woodDark), pgx, 0.33, pgz);
+        bx(0.94, 0.12, 0.82, ENV_C.woodMid, pgx, 0.72, pgz);
+        bx(1.02, 0.10, 0.88, ENV_C.creamLight, pgx, 0.83, pgz);
+        bx(0.72, 0.12, 0.06, ENV_C.creamShade, pgx, 0.45, pgz + 0.39);
+        for (var pgl = -1; pgl <= 1; pgl += 2) cy(0.035, 0.045, 1.22, 5, ENV_C.woodDark, pgx + pgl * 0.45, 1.42, pgz - 0.36);
+        bx(1.06, 0.09, 0.94, ENV_C.creamLight, pgx, 2.07, pgz - 0.36, [0.12, 0, 0]);
+        bx(1.06, 0.09, 0.94, ENV_C.creamLight, pgx, 2.07, pgz + 0.30, [-0.16, 0, 0]);
+        bx(1.08, 0.055, 0.08, ENV_C.coral, pgx, 2.13, pgz - 0.03);
+        if (pgi < 0) {
+          /* 棋盘 */
+          bx(0.66, 0.06, 0.58, ENV_C.creamShade, pgx, 0.91, pgz);
+          for (var pcx = -1; pcx <= 1; pcx++) for (var pcz = -1; pcz <= 1; pcz++) {
+            bx(0.14, 0.03, 0.14, ((pcx + pcz) % 2 === 0 ? ENV_C.woodDark : ENV_C.creamLight), pgx + pcx * 0.18, 0.95, pgz + pcz * 0.16);
+          }
+          sp(0.075, 7, 5, ENV_C.gold, pgx - 0.18, 1.01, pgz - 0.16);
+          sp(0.075, 7, 5, ENV_C.sky, pgx + 0.18, 1.01, pgz + 0.16);
+          sp(0.07, 7, 5, ENV_C.coral, pgx + 0.0, 1.01, pgz + 0.0);
+        } else {
+          /* 套圈盘 + 小柱/小彩球 */
+          cy(0.31, 0.34, 0.08, 10, ENV_C.creamShade, pgx, 0.90, pgz);
+          tr(0.25, 0.045, 5, 14, ENV_C.hay, pgx - 0.16, 0.97, pgz + 0.05, [Math.PI / 2, 0, 0]);
+          tr(0.20, 0.04, 5, 14, ENV_C.coral, pgx + 0.15, 0.97, pgz - 0.04, [Math.PI / 2, 0, 0.15]);
+          cy(0.05, 0.065, 0.34, 6, ENV_C.woodDark, pgx - 0.12, 1.03, pgz - 0.14);
+          sp(0.075, 7, 5, ENV_C.sky, pgx - 0.12, 1.24, pgz - 0.14);
+          cy(0.05, 0.065, 0.34, 6, ENV_C.woodDark, pgx + 0.14, 1.03, pgz + 0.10);
+          sp(0.075, 7, 5, ENV_C.gold, pgx + 0.14, 1.24, pgz + 0.10);
+          sp(0.07, 7, 5, ENV_C.grass, pgx + 0.0, 1.00, pgz + 0.18);
+        }
+        /* 小摊暖灯珠 */
+        sp(0.075, 6, 4, ENV_C.lamp, pgx - 0.44, 1.92, pgz + 0.20, [1, 1.1, 1]);
+        glow.add(P.sph(0.07, 6, 4), 0xFFE7A6, [pgx - 0.44, 1.92, pgz + 0.21]);
+      }
     } else {
-      m.add(G3D.prim.box(3.2, 2.2, 2.8), 0xf3e3c0, [0, 1.1, 0]);
-      m.add(G3D.prim.cone(2.4, 1.4, 4), 0xc9710f, [0, 2.9, 0], [0, Math.PI / 4, 0]);
+      /* 兜底小屋（未识别建筑 id）：奶油墙 + 暖陶圆顶 + 木门 */
+      envAO(m, 2.0, 1.85, 0, 0);
+      bx(3.1, 2.0, 2.7, ENV_C.cream, 0, 1.1, 0);
+      sp(1, 12, 7, ENV_C.terracotta, 0, 2.45, 0, [1.85, 0.8, 1.6]);
+      bx(0.9, 1.5, 0.12, ENV_C.wood, 0, 0.8, 1.36);
+      sp(0.055, 6, 4, ENV_C.gold, 0.15, 0.88, 1.43, [1, 1, 0.7]);
     }
-    group.add(new T.Mesh(m.geometry(), sbVcMat()));
+    group.add(new T.Mesh(m.geometry(), envClayMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     return group;
   }
@@ -49275,30 +49690,133 @@
   function makeLookoutMesh(lk) {
     if (!window.THREE || !window.G3D) return null;
     var G3D = window.G3D, T = window.THREE, b = G3D.batch(), glow = G3D.batch();
-    b.add(G3D.prim.cyl(0.9, 1.25, 0.55, 8), 0x8c969c, [0, 0.28, 0]);
-    b.add(G3D.prim.cyl(0.62, 0.8, 0.5, 8), 0xa6b0b5, [0, 0.8, 0]);
-    for (var i = 0; i < 4; i++) {
-      var a = i * Math.PI / 2 + 0.4;
-      b.add(G3D.prim.cyl(0.09, 0.12, 2.0, 6), 0x7a5a3a, [Math.cos(a) * 0.55, 1.9, Math.sin(a) * 0.55]);
+    /* v187a：瞭望塔黏土化——圆石基座 + 暖木支架/斜撑 + 圆木平台/围栏 + 木梯 + 圆顶小旗 +  brass 望远镜 + 暖灯（位置/朝向逻辑不变） */
+    envAO(b, 1.42, 1.42, 0, 0.08, 0.012);
+    b.add(G3D.prim.cyl(0.96, 1.22, 0.48, 12), ENV_C.stone, [0, 0.24, 0]);
+    b.add(G3D.prim.torus(1.04, 0.075, 5, 16), ENV_C.stoneDark, [0, 0.48, 0], [Math.PI / 2, 0, 0]);
+    b.add(G3D.prim.cyl(0.68, 0.84, 0.46, 10), ENV_C.creamShade, [0, 0.72, 0]);
+    b.add(G3D.prim.torus(0.72, 0.052, 5, 14), ENV_C.cream, [0, 0.95, 0], [Math.PI / 2, 0, 0]);
+    /* 4 根暖木立柱 + 圆垫脚 + 交叉斜撑 + 横档 */
+    var lx = 0.52, lz = 0.48;
+    for (var li = -1; li <= 1; li += 2) for (var lj = -1; lj <= 1; lj += 2) {
+      b.add(G3D.prim.cyl(0.10, 0.13, 2.02, 7), (li * lj > 0 ? ENV_C.woodDark : ENV_C.wood), [li * lx, 1.94, lj * lz]);
+      envBall(G3D, b, 0.125, ENV_C.woodDeep, li * lx, 1.03, lj * lz, [1, 0.6, 1]);
     }
-    b.add(G3D.prim.box(1.5, 0.16, 1.5), 0x9a7a4a, [0, 2.95, 0]);
-    b.add(G3D.prim.cyl(0.12, 0.16, 0.7, 6), 0x6d4f30, [0, 3.35, 0]);
-    b.add(G3D.prim.cyl(0.16, 0.24, 1.15, 8), 0x3f78a8, [0.15, 3.95, 0], [0.25, 0, -0.45]);
-    b.add(G3D.prim.cyl(0.21, 0.21, 0.12, 8), 0xffe08a, [0.52, 4.05, 0], [0.25, 0, -0.45]);
-    glow.add(G3D.prim.sph(0.16, 6, 4), 0xfff2a8, [0, 3.75, 0]);
-    glow.add(G3D.prim.sph(0.1, 5, 4), 0xbfefff, [0.45, 4.25, 0.1]);
+    for (var bs = -1; bs <= 1; bs += 2) {
+      envRibbon(G3D, b, bs * lx, 1.22, -lz, bs * lx, 2.34, lz, 0.045, ENV_C.woodMid);
+      envRibbon(G3D, b, bs * lx, 2.34, -lz, bs * lx, 1.22, lz, 0.045, ENV_C.woodDark);
+      b.add(G3D.prim.box(1.10, 0.09, 0.10), ENV_C.wood, [0, 1.45, bs * lz]);
+      b.add(G3D.prim.box(1.10, 0.09, 0.10), ENV_C.woodMid, [0, 2.32, bs * lz]);
+      b.add(G3D.prim.box(0.10, 0.09, 1.02), ENV_C.wood, [bs * lx, 1.88, 0]);
+    }
+    /* 圆木平台 + 裙边 */
+    b.add(G3D.prim.cyl(0.90, 0.94, 0.14, 14), ENV_C.woodDark, [0, 2.90, 0]);
+    b.add(G3D.prim.cyl(0.86, 0.89, 0.16, 14), ENV_C.wood, [0, 2.99, 0]);
+    b.add(G3D.prim.torus(0.88, 0.055, 5, 18), ENV_C.woodMid, [0, 3.06, 0], [Math.PI / 2, 0, 0]);
+    /* 围栏：6 根圆柱 + 5 段横栏（正前方 +Z 留空给木梯） */
+    var railA = [0, 60, 120, 180, 240, 300], railPts = [];
+    for (var ri = 0; ri < railA.length; ri++) {
+      var ra = railA[ri] * Math.PI / 180;
+      var rx0 = Math.cos(ra) * 0.76, rz0 = Math.sin(ra) * 0.76;
+      railPts.push([rx0, rz0]);
+      b.add(G3D.prim.cyl(0.045, 0.055, 0.56, 6), ENV_C.wood, [rx0, 3.30, rz0]);
+      envBall(G3D, b, 0.06, (ri % 2 ? ENV_C.gold : ENV_C.cream), rx0, 3.60, rz0, [1, 0.85, 1]);
+    }
+    for (var rj = 0; rj < railPts.length; rj++) {
+      if (rj === 1) continue; /* 60°→120° 为正前入口，留给木梯 */
+      var p0 = railPts[rj], p1 = railPts[(rj + 1) % railPts.length];
+      envRibbon(G3D, b, p0[0], 3.42, p0[1], p1[0], 3.42, p1[1], 0.042, ENV_C.woodMid);
+      envRibbon(G3D, b, p0[0], 3.24, p0[1], p1[0], 3.24, p1[1], 0.030, ENV_C.creamShade);
+    }
+    /* 正前木梯（+Z，贴近平台外沿不挡底部） */
+    for (var ls = -1; ls <= 1; ls += 2) {
+      envRibbon(G3D, b, ls * 0.25, 0.16, 1.10, ls * 0.23, 3.02, 0.82, 0.045, ENV_C.woodDark);
+    }
+    for (var lr = 0; lr < 7; lr++) {
+      var lt = (lr + 0.5) / 7;
+      var ly = 0.26 + lt * 2.64, lz = 1.06 - lt * 0.23;
+      b.add(G3D.prim.cyl(0.030, 0.030, 0.50, 6), ENV_C.woodMid, [0, ly, lz], [0, 0, Math.PI / 2]);
+    }
+    /* 屋顶：圆柱檐口 + 圆润锥顶 + 奶油檐边 + 金顶 + 小旗 */
+    b.add(G3D.prim.cyl(0.85, 0.88, 0.13, 14), ENV_C.roofBlueDeep, [0, 3.72, 0]);
+    b.add(G3D.prim.torus(0.85, 0.055, 5, 16), ENV_C.creamLight, [0, 3.72, 0], [Math.PI / 2, 0, 0]);
+    b.add(G3D.prim.cone(0.82, 0.60, 12), ENV_C.roofBlue, [0, 4.08, 0]);
+    b.add(G3D.prim.cyl(0.36, 0.42, 0.20, 10), ENV_C.roofBlueDeep, [0, 4.44, 0]);
+    envBall(G3D, b, 0.12, ENV_C.gold, 0, 4.62, 0, [1, 0.9, 1]);
+    b.add(G3D.prim.cyl(0.028, 0.030, 0.62, 6), ENV_C.wood, [0, 4.96, 0]);
+    b.add(G3D.prim.box(0.44, 0.26, 0.045), ENV_C.coral, [0.23, 5.12, 0]);
+    b.add(G3D.prim.box(0.18, 0.26, 0.050), ENV_C.creamLight, [0.10, 5.12, 0.002]);
+    envBall(G3D, b, 0.045, ENV_C.gold, 0, 5.28, 0);
+    /* 望远镜（黄铜筒 + 镜片，架在平台上朝前上方） */
+    b.add(G3D.prim.cyl(0.055, 0.065, 0.55, 6), ENV_C.woodDark, [0.40, 3.42, 0.10], [0.32, 0, 0.32]);
+    b.add(G3D.prim.cyl(0.105, 0.125, 1.05, 9), ENV_C.goldDeep, [0.02, 3.70, 0.48], [1.18, 0, 0]);
+    b.add(G3D.prim.cyl(0.135, 0.135, 0.13, 10), ENV_C.gold, [0.02, 3.64, 0.97], [1.18, 0, 0]);
+    envBall(G3D, b, 0.125, ENV_C.skyDeep, 0.02, 3.62, 1.00, [0.85, 0.85, 0.20]);
+    /* 暖灯（屋檐下两盏小灯 + 镜片微光） */
+    envBall(G3D, b, 0.10, ENV_C.lamp, -0.50, 3.58, 0.62, [1, 1.1, 1]);
+    envBall(G3D, b, 0.10, ENV_C.lamp, 0.52, 3.58, 0.60, [1, 1.1, 1]);
+    b.add(G3D.prim.cyl(0.02, 0.02, 0.16, 5), ENV_C.woodDark, [-0.50, 3.71, 0.62]);
+    b.add(G3D.prim.cyl(0.02, 0.02, 0.16, 5), ENV_C.woodDark, [0.52, 3.71, 0.60]);
+    glow.add(G3D.prim.sph(0.10, 6, 5), 0xFFE7A6, [-0.50, 3.56, 0.62]);
+    glow.add(G3D.prim.sph(0.10, 6, 5), 0xFFE7A6, [0.52, 3.56, 0.60]);
+    glow.add(G3D.prim.sph(0.07, 5, 4), 0xBFE9F5, [0.02, 3.62, 1.02]);
     var g = new T.Group();
-    g.add(new T.Mesh(b.geometry(), sbVcMat()));
-    if (glow.parts && glow.parts.length && typeof makeGlowMesh === "function") {
-      var gm = makeGlowMesh(glow); if (gm) g.add(gm);
-    }
+    g.add(new T.Mesh(b.geometry(), envClayMat()));
+    if (glow.parts && glow.parts.length && typeof makeGlowMesh === "function") { var gm = makeGlowMesh(glow); if (gm) g.add(gm); }
     return g;
   }
   function makeChestMesh(ch) {
-    if (!window.G3D) return null;
-    var m = window.G3D.chest();
-    if (m && m.scale) m.scale.setScalar(1.05);
-    return m;
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE, b = G3D.batch(), glow = G3D.batch(), P = G3D.prim;
+    /* v187b：小刺红线——深栗棕木箱 + 明显亮金包角/金箍/金锁扣锁孔 + 宽珊瑚带/蝴蝶结 + 弧形宝箱盖；
+       一眼是宝箱；仍 1 solid+1 glow、scale 1.05、位置/显隐/揭示/打开奖励/批次数量不变 */
+    var CW = { body: 0x4E2A0C, bodyDark: 0x3A1E08, bodyDeep: 0x2D1706, lid: 0x5C3410, lidDark: 0x47260A, gold: 0xE8A01C, goldHi: 0xFFBE2E, goldPale: 0xFFD45A, goldLo: 0xC07C14, coral: 0xF03C18, coralDeep: 0xC93212, lockDark: 0x220F05 };
+    /* 箱体 + 深色底座 */
+    b.add(P.box(0.86, 0.42, 0.58), CW.body, [0, 0.26, 0]);
+    b.add(P.box(0.92, 0.09, 0.64), CW.bodyDeep, [0, 0.055, 0]);
+    for (var csp = -1; csp <= 1; csp += 2) b.add(P.box(0.05, 0.38, 0.595), CW.bodyDark, [csp * 0.20, 0.27, 0]);
+    /* 正面/侧面宽金箍（可见厚度）+ 四角金包角 + 金铆钉 */
+    for (var cgx = -1; cgx <= 1; cgx += 2) {
+      b.add(P.box(0.11, 0.42, 0.63), CW.gold, [cgx * 0.31, 0.27, 0]);
+      b.add(P.box(0.070, 0.45, 0.075), CW.goldHi, [cgx * 0.43, 0.27, 0.285]);
+      b.add(P.box(0.070, 0.45, 0.075), CW.goldHi, [cgx * 0.43, 0.27, -0.285]);
+      envBall(G3D, b, 0.050, CW.goldHi, cgx * 0.43, 0.47, 0.30, [1, 1, 0.75]);
+      envBall(G3D, b, 0.045, CW.goldPale, cgx * 0.43, 0.08, 0.30, [1, 1, 0.75]);
+    }
+    b.add(P.box(0.92, 0.065, 0.64), CW.gold, [0, 0.475, 0]);
+    b.add(P.box(0.90, 0.045, 0.045), CW.goldHi, [0, 0.095, 0.305]);
+    /* 弧形箱盖（圆柱弧顶）+ 金色端箍 + 两道金环箍 */
+    b.add(P.cyl(0.295, 0.295, 0.86, 14), CW.lid, [0, 0.47, 0], [0, 0, Math.PI / 2]);
+    for (var cend = -1; cend <= 1; cend += 2) {
+      b.add(P.cyl(0.305, 0.305, 0.065, 14), CW.gold, [cend * 0.43, 0.47, 0], [0, 0, Math.PI / 2]);
+      b.add(P.torus(0.30, 0.040, 6, 18), CW.goldHi, [cend * 0.29, 0.47, 0], [0, Math.PI / 2, 0]);
+    }
+    /* 正面金锁牌 + 锁扣 + 锁孔（明显可见） */
+    b.add(P.box(0.30, 0.32, 0.11), CW.goldHi, [0, 0.385, 0.325]);
+    b.add(P.box(0.22, 0.23, 0.05), CW.goldPale, [0, 0.39, 0.378]);
+    b.add(P.cyl(0.056, 0.056, 0.050, 10), CW.lockDark, [0, 0.43, 0.405], [Math.PI / 2, 0, 0]);
+    b.add(P.box(0.060, 0.125, 0.045), CW.lockDark, [0, 0.335, 0.405]);
+    b.add(P.box(0.22, 0.16, 0.10), CW.gold, [0, 0.525, 0.325]);
+    b.add(P.sph(0.068, 7, 5), CW.goldHi, [0, 0.53, 0.382], null, [1, 1, 0.65]);
+    /* 宽珊瑚带：绕箱盖正中的宽环 + 正面垂带 + 箱盖大蝴蝶结 */
+    b.add(P.torus(0.305, 0.068, 6, 18), CW.coral, [0, 0.47, 0], [0, Math.PI / 2, 0]);
+    b.add(P.box(0.19, 0.42, 0.050), CW.coral, [0, 0.265, 0.312]);
+    b.add(P.box(0.19, 0.075, 0.56), CW.coral, [0, 0.485, 0.01]);
+    envBall(G3D, b, 0.175, CW.coral, [-0.185, 0.845, 0.12], [1.18, 0.72, 0.82]);
+    envBall(G3D, b, 0.175, CW.coral, [0.185, 0.845, 0.12], [1.18, 0.72, 0.82]);
+    envBall(G3D, b, 0.095, CW.coralDeep, [0, 0.835, 0.17], [1, 0.95, 0.85]);
+    b.add(P.sph(0.055, 7, 5), CW.goldHi, [0, 0.885, 0.175], null, [1, 1, 0.65]);
+    b.add(P.box(0.085, 0.24, 0.045), CW.coral, [-0.095, 0.675, 0.285], [0.10, 0, 0.20]);
+    b.add(P.box(0.085, 0.24, 0.045), CW.coral, [0.095, 0.675, 0.285], [0.10, 0, -0.20]);
+    /* 箱缝暖光 + 锁孔亮点（1 glow 批，低亮不过曝） */
+    glow.add(P.box(0.74, 0.045, 0.04), 0xFFE08A, [0, 0.472, 0.308]);
+    glow.add(P.sph(0.050, 5, 4), 0xFFF0B8, [0, 0.395, 0.405]);
+    glow.add(P.sph(0.045, 5, 4), 0xFFE08A, [-0.155, 0.855, 0.08]);
+    var g = new T.Group();
+    g.add(new T.Mesh(b.geometry(), envClayMat()));
+    if (glow.parts && glow.parts.length) g.add(makeGlowMesh(glow));
+    g.scale.setScalar(1.05);
+    return g;
   }
   function syncExploreMeshes() {
     if (!view3d || !view3d.view || !window.G3D || !window.THREE || !state) return;
@@ -50716,7 +51234,7 @@
       if (!cm || !cm.userData || !cm.userData.chest) return;
       var chd = cm.userData.chest, cph = cm.userData.phase || 0;
       cm.position.y = groundY(chd.x, chd.z) + 0.16 + Math.sin(t * 2.2 + cph) * 0.07;
-      if (cm.rotation) cm.rotation.y += dt * 0.45;
+      if (cm.rotation) { if (cm.userData && cm.userData.holdYaw != null) cm.rotation.y = cm.userData.holdYaw; else cm.rotation.y += dt * 0.45; }
     });
     Object.keys(lookoutMeshes).forEach(function (k) {
       var lm2 = lookoutMeshes[k];
@@ -53523,25 +54041,83 @@
   function makeMarketStall() {
     if (!window.THREE || !window.G3D) return null;
     var G3D = window.G3D, T = window.THREE;
-    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
-    m.add(G3D.prim.box(3.5, 0.18, 2.5), 0xC99A63, [0, 0.09, 0]);
-    m.add(G3D.prim.box(2.8, 0.85, 0.55), 0xD9A85C, [0, 0.62, 0.78]);
-    m.add(G3D.prim.box(2.95, 0.1, 0.72), 0xEBC180, [0, 1.08, 0.78]);
-    [-1.38, 1.38].forEach(function (x) { [-0.98, 0.98].forEach(function (z) { m.add(G3D.prim.cyl(0.09, 0.11, 2.6, 6), 0x8A5A2B, [x, 1.38, z]); }); });
-    m.add(G3D.prim.box(2.1, 0.13, 2.6), 0xFF8A4C, [-0.82, 3.08, 0], [0, 0, -0.34]);
-    m.add(G3D.prim.box(2.1, 0.13, 2.6), 0xFF8A4C, [0.82, 3.08, 0], [0, 0, 0.34]);
-    m.add(G3D.prim.box(0.17, 0.16, 2.68), 0xE8743A, [0, 3.44, 0]);
-    m.add(G3D.prim.box(3.15, 0.24, 0.1), 0xFFD9BF, [0, 2.76, 1.18]);
-    m.add(G3D.prim.box(0.58, 0.58, 0.58), 0xB87A3C, [-1.02, 0.82, 0.24]);
-    m.add(G3D.prim.box(0.5, 0.5, 0.5), 0xA66A32, [-1.02, 1.34, 0.24]);
-    m.add(G3D.prim.box(0.58, 0.58, 0.58), 0xB87A3C, [1.02, 0.82, 0.24]);
-    m.add(G3D.prim.sph(0.13, 6, 4), 0xE8544C, [-0.58, 1.24, 0.72]);
-    m.add(G3D.prim.sph(0.13, 6, 4), 0xFFC94D, [-0.26, 1.24, 0.8]);
-    m.add(G3D.prim.sph(0.13, 6, 4), 0x6FBF73, [0.12, 1.24, 0.74]);
-    m.add(G3D.prim.cyl(0.05, 0.05, 1.6, 5), 0x8A5A2B, [0.96, 1.55, 0.68]);
-    glow.add(G3D.prim.box(0.95, 0.36, 0.08), 0xFFF0C8, [0.96, 2.12, 0.68]);
-    glow.add(G3D.prim.sph(0.13, 6, 4), 0xFFB86B, [0.96, 2.12, 0.75]);
-    group.add(new T.Mesh(m.geometry(), sbVcMat()));
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch(), P = G3D.prim;
+    /* v187a：集市摊位黏土化——奶油/珊瑚条纹厚布篷 + 圆木台/货箱/彩果/暖灯；scale .86 与坐标/等级组不变 */
+    function bx(w, h, d, c, x, y, z, r, s) { m.add(P.box(w, h, d), c, [x || 0, y || 0, z || 0], r || null, s || null); }
+    function cy(rt, rb, h, seg, c, x, y, z, r, s) { m.add(P.cyl(rt, rb, h, seg || 8), c, [x || 0, y || 0, z || 0], r || null, s || null); }
+    function sp(r, ws, hs, c, x, y, z, s, rot) { m.add(P.sph(r, ws || 8, hs || 6), c, [x || 0, y || 0, z || 0], rot || null, s || null); }
+    function tr(r, tube, rs, ts, c, x, y, z, rot) { m.add(P.torus(r, tube, rs || 5, ts || 14), c, [x || 0, y || 0, z || 0], rot || null, null); }
+    envAO(m, 2.02, 1.58, 0, 0.06);
+    bx(3.34, 0.14, 2.34, ENV_C.stone, 0, 0.07, 0);
+    bx(3.40, 0.12, 2.40, ENV_C.woodMid, 0, 0.19, 0);
+    bx(3.16, 0.08, 2.16, ENV_C.wood, 0, 0.26, 0);
+    /* 四根圆木柱 */
+    var sp9 = [[-1.38, -0.98], [1.38, -0.98], [-1.38, 0.98], [1.38, 0.98]];
+    for (var sti = 0; sti < sp9.length; sti++) {
+      cy(0.095, 0.115, 2.62, 7, (sti % 2 ? ENV_C.wood : ENV_C.woodDark), sp9[sti][0], 1.55, sp9[sti][1]);
+      sp(0.115, 7, 5, ENV_C.woodDeep, sp9[sti][0], 0.27, sp9[sti][1], [1, 0.5, 1]);
+      sp(0.10, 7, 5, ENV_C.cream, sp9[sti][0], 2.86, sp9[sti][1], [1, 0.65, 1]);
+    }
+    /* 圆木柜台 + 前挡板 + 侧板 */
+    bx(2.52, 0.74, 0.46, ENV_C.wood, 0, 0.62, 0.76);
+    bx(2.66, 0.14, 0.66, ENV_C.creamLight, 0, 1.05, 0.74);
+    cy(0.07, 0.07, 2.66, 7, ENV_C.woodMid, 0, 1.12, 1.08, [0, 0, Math.PI / 2]);
+    for (var cpi = 0; cpi < 3; cpi++) bx(0.06, 0.68, 0.48, ENV_C.woodMid, -0.80 + cpi * 0.80, 0.62, 0.78);
+    bx(0.42, 0.48, 0.40, ENV_C.woodDark, 0.42, 0.58, 0.32);
+    bx(0.36, 0.42, 0.36, ENV_C.woodMid, -0.42, 0.55, 0.32);
+    /* 左侧圆角货箱叠 + 右侧货箱 */
+    bx(0.60, 0.54, 0.56, ENV_C.woodMid, -1.04, 0.80, 0.22);
+    bx(0.64, 0.08, 0.60, ENV_C.woodDark, -1.04, 0.54, 0.22);
+    sp(0.075, 7, 5, ENV_C.goldDeep, -1.30, 1.05, 0.48, [1, 0.9, 1]);
+    sp(0.075, 7, 5, ENV_C.goldDeep, -0.78, 1.05, 0.48, [1, 0.9, 1]);
+    bx(0.50, 0.46, 0.48, ENV_C.wood, -1.04, 1.35, 0.22, [0, 0.18, 0]);
+    bx(0.54, 0.08, 0.52, ENV_C.creamShade, -1.04, 1.12, 0.22, [0, 0.18, 0]);
+    bx(0.56, 0.50, 0.54, ENV_C.woodDark, 1.02, 0.82, 0.22);
+    bx(0.60, 0.08, 0.58, ENV_C.woodMid, 1.02, 0.56, 0.22);
+    for (var cf = 0; cf < 3; cf++) sp(0.13, 7, 5, [ENV_C.coral, ENV_C.gold, ENV_C.grass][cf], 0.84 + cf * 0.26, 1.14, 0.86, [1, 0.95, 1]);
+    /* 台面商品：果碗、面包、罐子、小布包 */
+    cy(0.30, 0.22, 0.18, 10, ENV_C.creamShade, -0.56, 1.18, 0.78);
+    for (var cfi = 0; cfi < 5; cfi++) {
+      var cfa = cfi * 1.256 + 0.2;
+      sp(0.115, 7, 5, [ENV_C.coral, ENV_C.gold, ENV_C.grass, ENV_C.coralDeep, ENV_C.gold][cfi], -0.56 + Math.cos(cfa) * 0.17, 1.31 + (cfi % 2) * 0.025, 0.78 + Math.sin(cfa) * 0.15);
+    }
+    sp(0.18, 8, 6, ENV_C.cream, 0.06, 1.20, 0.80, [1.3, 0.72, 0.9]);
+    sp(0.16, 8, 6, ENV_C.woodMid, 0.36, 1.19, 0.76, [1.25, 0.68, 0.88]);
+    bx(0.22, 0.05, 0.18, ENV_C.creamLight, 0.21, 1.30, 0.78, [0, 0.3, 0.25]);
+    cy(0.075, 0.095, 0.30, 7, ENV_C.creamShade, -0.20, 1.27, 0.56);
+    cy(0.055, 0.07, 0.24, 6, ENV_C.skyDeep, 0.56, 1.25, 0.52);
+    sp(0.07, 6, 4, ENV_C.gold, -0.20, 1.44, 0.56, [1, 0.5, 1]);
+    bx(0.36, 0.17, 0.28, ENV_C.terracotta, 0.88, 1.17, 0.92, [0, -0.25, 0]);
+    tr(0.09, 0.026, 4, 10, ENV_C.creamLight, 0.88, 1.25, 0.94, [Math.PI / 2, 0, 0]);
+    /* 小木牌 + 暖灯 */
+    cy(0.045, 0.052, 1.52, 6, ENV_C.woodDark, 0.96, 1.60, 0.66);
+    bx(0.86, 0.44, 0.10, ENV_C.wood, 0.96, 2.05, 0.66);
+    bx(0.74, 0.32, 0.06, ENV_C.creamLight, 0.96, 2.05, 0.72);
+    sp(0.075, 6, 4, ENV_C.coral, 0.80, 2.05, 0.76, [1, 1, 0.55]);
+    sp(0.055, 6, 4, ENV_C.gold, 1.10, 2.05, 0.76, [1, 1, 0.55]);
+    /* 条纹厚布篷：每侧 5 条布条（奶油/珊瑚/奶油/暖陶/奶油），沿 FZ 分段并同坡倾斜 */
+    var awnCols = [ENV_C.creamLight, ENV_C.coral, ENV_C.creamLight, ENV_C.terracotta, ENV_C.creamLight];
+    for (var awnSide = -1; awnSide <= 1; awnSide += 2) {
+      for (var awnI = 0; awnI < 5; awnI++) {
+        var awnZ = -1.04 + awnI * 0.52;
+        bx(2.12, 0.13, 0.535, awnCols[awnI], awnSide * 0.82, 3.06, awnZ, [0, 0, awnSide * 0.34]);
+      }
+      /* 布篷斜边圆润包边 */
+      cy(0.075, 0.075, 2.60, 7, ENV_C.terracottaDeep, awnSide * 1.70, 2.74, 0, [Math.PI / 2, 0, 0]);
+    }
+    cy(0.10, 0.10, 2.66, 8, ENV_C.wood, 0, 3.44, 0, [Math.PI / 2, 0, 0]);
+    sp(0.12, 7, 5, ENV_C.gold, 0, 3.44, 1.34, [1, 0.85, 1]);
+    sp(0.12, 7, 5, ENV_C.gold, 0, 3.44, -1.34, [1, 0.85, 1]);
+    /* 前沿扇贝垂幔 + 木杆 */
+    cy(0.035, 0.035, 3.16, 6, ENV_C.woodMid, 0, 2.79, 1.19, [0, 0, Math.PI / 2]);
+    for (var svi = 0; svi < 6; svi++) {
+      sp(1, 8, 5, (svi % 2 === 0 ? ENV_C.creamLight : ENV_C.coral), -1.25 + svi * 0.50, 2.66, 1.21, [0.28, 0.22, 0.075]);
+    }
+    /* 暖光：招牌灯 + 灯珠 */
+    glow.add(P.box(0.30, 0.16, 0.05), 0xFFE7A6, [0.96, 2.05, 0.77]);
+    glow.add(P.sph(0.12, 6, 4), 0xFFE7A6, [0.96, 2.38, 0.74]);
+    glow.add(P.sph(0.065, 5, 4), 0xFFF3CC, [0.96, 2.38, 0.83]);
+    group.add(new T.Mesh(m.geometry(), envClayMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     marketStallLevelGroups = {};
     try {
@@ -53551,7 +54127,7 @@
       });
       applyStallLevelVisual();
     } catch (eLvG) {}
-    /* v179c：摊位整体略缩小（0.86），屋顶更低，进一步避免抢镜/挡视线 */
+    /* v179c：摊位整体略缩小（0.86），屋顶更低，进一步避免抢镜/挡视线（保留） */
     group.scale.setScalar(0.86);
     return group;
   }
@@ -53598,58 +54174,132 @@
   function makeGiveBox() {
     if (!window.THREE || !window.G3D) return null;
     var G3D = window.G3D, T = window.THREE;
-    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
-    m.add(G3D.prim.box(0.5, 0.12, 0.5), 0xC99A63, [0, 0.06, 0]);
-    m.add(G3D.prim.cyl(0.08, 0.1, 0.82, 6), 0x8A5A2B, [0, 0.46, 0]);
-    m.add(G3D.prim.box(0.82, 0.58, 0.52), 0xE8785A, [0, 1.14, 0]);
-    m.add(G3D.prim.cyl(0.28, 0.28, 0.82, 8), 0xD8604A, [0, 1.44, 0], [0, 0, Math.PI / 2]);
-    m.add(G3D.prim.box(0.92, 0.1, 0.6), 0xFFD9BF, [0, 1.75, 0]);
-    m.add(G3D.prim.box(0.46, 0.07, 0.06), 0x4A3323, [0, 1.34, 0.29]);
-    m.add(G3D.prim.cyl(0.03, 0.03, 0.5, 5), 0xFFF0D8, [0.48, 1.65, 0.12]);
-    glow.add(G3D.prim.box(0.2, 0.2, 0.05), 0xFF7A6B, [0.48, 1.92, 0.12]);
-    glow.add(G3D.prim.box(0.16, 0.16, 0.05), 0xFFE6D8, [0, 1.52, 0.31], [0, 0, Math.PI / 4]);
-    glow.add(G3D.prim.sph(0.075, 5, 4), 0xFFF1E4, [-0.09, 1.6, 0.31]);
-    glow.add(G3D.prim.sph(0.075, 5, 4), 0xFFF1E4, [0.09, 1.6, 0.31]);
-    group.add(new T.Mesh(m.geometry(), sbVcMat()));
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch(), P = G3D.prim;
+    /* v187a：给予箱黏土化——奶油石/暖木底 + 红圆邮筒（金箍 + 圆帽） + 奶油信封（珊瑚爱心封口） + 暖光；位置不变 */
+    envAO(m, 0.86, 0.72, 0, 0.04, 0.012);
+    m.add(P.cyl(0.46, 0.52, 0.14, 12), ENV_C.stone, [0, 0.07, 0], null, null);
+    m.add(P.cyl(0.36, 0.40, 0.12, 12), ENV_C.woodMid, [0, 0.20, 0], null, null);
+    m.add(P.cyl(0.11, 0.14, 0.66, 8), ENV_C.woodDark, [0, 0.52, 0], null, null);
+    /* 红圆邮筒 */
+    m.add(P.cyl(0.37, 0.39, 0.58, 12), ENV_C.red, [0, 1.10, 0], null, null);
+    m.add(P.cyl(0.41, 0.43, 0.09, 12), ENV_C.redDeep, [0, 0.80, 0], null, null);
+    m.add(P.cyl(0.385, 0.385, 0.055, 12), ENV_C.gold, [0, 1.33, 0], null, null);
+    m.add(P.sph(1, 12, 7), ENV_C.redDeep, [0, 1.42, 0], null, [0.40, 0.20, 0.35]);
+    m.add(P.cyl(0.28, 0.32, 0.08, 12), ENV_C.creamShade, [0, 1.59, 0], null, null);
+    m.add(P.sph(0.065, 7, 5), ENV_C.gold, [0, 1.68, 0], null, [1, 0.9, 1]);
+    /* 投信口 + 奶油信（插在前袋里，珊瑚爱心封口） */
+    m.add(P.box(0.46, 0.16, 0.055), ENV_C.creamLight, [0, 1.19, 0.375]);
+    m.add(P.box(0.34, 0.050, 0.025), ENV_C.woodDeep, [0, 1.19, 0.407]);
+    m.add(P.box(0.60, 0.28, 0.065), ENV_C.creamShade, [0, 0.93, 0.375], [0.06, 0, 0]);
+    m.add(P.box(0.46, 0.34, 0.055), ENV_C.creamLight, [0.03, 1.06, 0.415], [0.06, 0.05, -0.12]);
+    m.add(P.box(0.35, 0.04, 0.06), ENV_C.creamShade, [0.015, 1.15, 0.43], [0.06, 0.05, 0.22]);
+    m.add(P.box(0.35, 0.04, 0.06), ENV_C.creamShade, [0.015, 0.985, 0.43], [0.06, 0.05, 0.22]);
+    m.add(P.sph(0.062, 7, 5), ENV_C.coral, [-0.02, 1.07, 0.455], null, [1, 0.95, 0.55]);
+    m.add(P.sph(0.062, 7, 5), ENV_C.coral, [0.078, 1.07, 0.455], null, [1, 0.95, 0.55]);
+    m.add(P.cone(0.062, 0.10, 5), ENV_C.coral, [0.03, 1.012, 0.455], [0, 0, Math.PI], [1, 1, 0.55]);
+    /* 邮筒顶探出的奶油信（第二个可见信封，珊瑚爱心） */
+    m.add(P.box(0.38, 0.25, 0.045), ENV_C.creamLight, [0.0, 1.75, 0.06], [-0.10, 0.0, 0.14]);
+    m.add(P.sph(0.045, 6, 4), ENV_C.coral, [0.02, 1.76, 0.092], null, [1, 0.9, 0.55]);
+    m.add(P.sph(0.045, 6, 4), ENV_C.coral, [0.03, 1.76, 0.090], null, [1, 0.9, 0.55]);
+    m.add(P.cone(0.045, 0.07, 5), ENV_C.coral, [0.052, 1.715, 0.090], [0, 0, Math.PI], [1, 1, 0.55]);
+    /* 侧边小旗（珊瑚/金） */
+    m.add(P.cyl(0.022, 0.024, 0.58, 6), ENV_C.woodDark, [-0.39, 1.45, 0], null, null);
+    m.add(P.sph(0.045, 6, 4), ENV_C.gold, [-0.39, 1.75, 0]);
+    m.add(P.box(0.33, 0.20, 0.04), ENV_C.coral, [-0.555, 1.63, 0]);
+    m.add(P.box(0.11, 0.20, 0.045), ENV_C.creamLight, [-0.455, 1.63, 0.002]);
+    /* 基座小花/草点缀 */
+    for (var gbi = -1; gbi <= 1; gbi += 2) {
+      m.add(P.sph(0.10, 7, 5), ENV_C.leaf, [gbi * 0.48, 0.12, 0.26], null, [1, 0.7, 0.9]);
+      m.add(P.sph(0.06, 6, 4), ENV_C.gold, [gbi * 0.48, 0.20, 0.28]);
+    }
+    glow.add(P.sph(0.055, 6, 4), 0xFFE7C8, [0.025, 1.07, 0.465]);
+    glow.add(P.sph(0.040, 5, 4), 0xFFE7A6, [0, 1.20, 0.42]);
+    glow.add(P.sph(0.050, 5, 4), 0xFFF3CC, [0, 1.60, 0.20]);
+    group.add(new T.Mesh(m.geometry(), envClayMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     return group;
   }
   function makeCaravanCart() {
     if (!window.THREE || !window.G3D) return null;
     var G3D = window.G3D, T = window.THREE;
-    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
-    m.add(G3D.prim.box(1.5, 0.5, 0.92), 0xB87A3C, [0, 0.72, 0]);
-    m.add(G3D.prim.box(1.58, 0.12, 1.0), 0xE0B46A, [0, 1.0, 0]);
-    [-0.56, 0.56].forEach(function (x) { [-0.52, 0.52].forEach(function (z) { m.add(G3D.prim.cyl(0.24, 0.24, 0.12, 8), 0x6B4A2C, [x, 0.42, z], [Math.PI / 2, 0, 0]); }); });
-    m.add(G3D.prim.box(1.45, 0.75, 0.82), 0xF2E2C4, [0, 1.45, 0]);
-    m.add(G3D.prim.box(1.55, 0.12, 0.92), 0x4F8FCF, [0, 1.86, 0]);
-    m.add(G3D.prim.cyl(0.05, 0.05, 1.5, 5), 0x8A5A2B, [-0.78, 0.78, 0]);
-    m.add(G3D.prim.box(0.5, 0.42, 0.5), 0xA66A32, [0.4, 1.25, -0.62]);
-    m.add(G3D.prim.box(0.4, 0.32, 0.4), 0xC98C48, [-0.38, 1.18, -0.62]);
-    m.add(G3D.prim.cyl(0.03, 0.03, 1.0, 5), 0x8A5A2B, [-0.78, 1.6, 0]);
-    glow.add(G3D.prim.box(0.42, 0.3, 0.05), 0xFFE38A, [-0.78, 2.12, 0]);
-    group.add(new T.Mesh(m.geometry(), sbVcMat()));
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch(), P = G3D.prim;
+    /* v187a：商队小马车黏土化——圆木轮/圆角货箱/奶油桶形布棚（天青条纹）/木桶货箱/暖灯；位置/朝向不变 */
+    envAO(m, 1.16, 0.86, 0, 0.04, 0.012);
+    /* 4 只圆木轮（保留原轮位） */
+    for (var wx = -1; wx <= 1; wx += 2) for (var wz = -1; wz <= 1; wz += 2) {
+      var wxx = wx * 0.56, wzz = wz * 0.52;
+      m.add(P.cyl(0.27, 0.27, 0.13, 10), ENV_C.woodDeep, [wxx, 0.45, wzz], [Math.PI / 2, 0, 0], null);
+      m.add(P.torus(0.26, 0.052, 5, 16), ENV_C.wood, [wxx, 0.45, wzz + (wz > 0 ? 0.01 : -0.01)], [0, 0, 0], null);
+      m.add(P.cyl(0.085, 0.085, 0.15, 8), ENV_C.goldDeep, [wxx, 0.45, wzz], [Math.PI / 2, 0, 0], null);
+    }
+    /* 车厢 + 底架 + 边梁 */
+    m.add(P.box(1.32, 0.10, 0.84), ENV_C.woodDark, [0, 0.55, 0]);
+    m.add(P.box(1.42, 0.50, 0.88), ENV_C.wood, [0, 0.78, 0]);
+    m.add(P.box(1.50, 0.12, 0.94), ENV_C.woodMid, [0, 1.04, 0]);
+    m.add(P.cyl(0.045, 0.045, 1.46, 6), ENV_C.woodDark, [0, 1.09, 0.46], [0, 0, Math.PI / 2], null);
+    m.add(P.cyl(0.045, 0.045, 1.46, 6), ENV_C.woodDark, [0, 1.09, -0.46], [0, 0, Math.PI / 2], null);
+    /* 奶油桶形布棚（沿 X 的圆筒）+ 天青条纹 + 金边端盖 */
+    m.add(P.cyl(0.47, 0.47, 1.18, 12), ENV_C.creamLight, [-0.10, 1.50, 0], [0, 0, Math.PI / 2], null);
+    m.add(P.cyl(0.485, 0.485, 0.15, 12), ENV_C.sky, [-0.44, 1.50, 0], [0, 0, Math.PI / 2], null);
+    m.add(P.cyl(0.485, 0.485, 0.15, 12), ENV_C.sky, [-0.10, 1.50, 0], [0, 0, Math.PI / 2], null);
+    m.add(P.cyl(0.485, 0.485, 0.15, 12), ENV_C.sky, [0.24, 1.50, 0], [0, 0, Math.PI / 2], null);
+    m.add(P.cyl(0.30, 0.30, 0.05, 10), ENV_C.goldDeep, [-0.70, 1.50, 0], [0, 0, Math.PI / 2], null);
+    m.add(P.sph(0.085, 7, 5), ENV_C.gold, [-0.735, 1.50, 0], null, [0.6, 1, 1]);
+    /* 车尾圆角货箱两只 + 布包 */
+    m.add(P.box(0.42, 0.40, 0.42), ENV_C.woodMid, [0.46, 1.22, -0.64], [0, 0.12, 0]);
+    m.add(P.box(0.46, 0.075, 0.46), ENV_C.woodDark, [0.46, 1.44, -0.64], [0, 0.12, 0]);
+    m.add(P.sph(0.055, 6, 4), ENV_C.gold, [0.46, 1.28, -0.86]);
+    m.add(P.box(0.36, 0.34, 0.36), ENV_C.creamShade, [-0.42, 1.19, -0.62], [0, -0.15, 0]);
+    m.add(P.sph(1, 8, 6), ENV_C.terracotta, [-0.42, 1.39, -0.62], null, [0.19, 0.13, 0.17]);
+    m.add(P.cyl(0.13, 0.14, 0.30, 8), ENV_C.woodMid, [0.12, 1.16, 0.44], [0.15, 0, 0.1], null);
+    m.add(P.torus(0.135, 0.025, 4, 12), ENV_C.goldDeep, [0.12, 1.27, 0.44], [Math.PI / 2 + 0.15, 0, 0.1], null);
+    /* 车尾暖灯柱 + 小旗 */
+    m.add(P.cyl(0.04, 0.05, 1.10, 6), ENV_C.woodDark, [-0.80, 1.56, 0.32], null, null);
+    envRibbon(G3D, m, -0.80, 2.08, 0.32, -0.58, 2.08, 0.26, 0.03, ENV_C.woodDark);
+    m.add(P.cyl(0.05, 0.06, 0.10, 6), ENV_C.woodDeep, [-0.58, 2.02, 0.26], null, null);
+    m.add(P.sph(0.12, 8, 6), ENV_C.lamp, [-0.58, 1.88, 0.26], null, [1, 1.15, 1]);
+    m.add(P.box(0.26, 0.16, 0.04), ENV_C.coral, [-0.93, 1.95, 0.32]);
+    m.add(P.box(0.09, 0.16, 0.045), ENV_C.creamLight, [-0.845, 1.95, 0.322]);
+    m.add(P.cyl(0.10, 0.12, 0.09, 8), ENV_C.woodMid, [-0.22, 0.56, 0.64], null, null);
+    m.add(P.sph(0.10, 7, 5), ENV_C.leaf, [-0.22, 0.66, 0.64], null, [1, 0.75, 0.95]);
+    glow.add(P.sph(0.105, 6, 4), 0xFFE7A6, [-0.58, 1.87, 0.27]);
+    glow.add(P.sph(0.055, 5, 4), 0xFFF3CC, [-0.58, 1.86, 0.35]);
+    group.add(new T.Mesh(m.geometry(), envClayMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     return group;
   }
   function makeStallLevelGroup(level) {
     if (!window.THREE || !window.G3D) return null;
     var G3D = window.G3D, T = window.THREE;
-    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch();
+    var group = new T.Group(), m = G3D.batch(), glow = G3D.batch(), P = G3D.prim;
     if (level === 2) {
-      m.add(G3D.prim.box(2.95, 0.04, 0.04), 0x8A5A2B, [0, 2.66, 1.24]);
-      var cols = [0xF25C54, 0xFFC857, 0x4F8FCF, 0x6FBF73, 0xB37CDB, 0xF28B4B];
-      for (var i = 0; i < 6; i++) { var x = -1.2 + i * 0.48; m.add(G3D.prim.box(0.2, 0.2, 0.04), cols[i], [x, 2.52, 1.27], [0, 0, Math.PI / 4]); }
-      for (var j = 0; j < 5; j++) { glow.add(G3D.prim.sph(0.07, 5, 4), 0xFFE38A, [-1.1 + j * 0.55, 2.36, 1.3]); }
+      /* Lv2：暖木横杆 + 6 面低饱和小彩旗（珊瑚/金/天青/草绿/紫/暖陶）+ 5 颗暖灯珠（仍 1 solid+1 glow） */
+      m.add(P.cyl(0.035, 0.035, 2.92, 6), ENV_C.woodDark, [0, 2.68, 1.24], [0, 0, Math.PI / 2], null);
+      var cols = [ENV_C.coral, ENV_C.gold, ENV_C.sky, ENV_C.grass, ENV_C.roofPurple, ENV_C.terracotta];
+      for (var i = 0; i < 6; i++) {
+        var x = -1.2 + i * 0.48;
+        m.add(P.oct(0.16), cols[i], [x, 2.52, 1.27], [0, 0, Math.PI / 4], [1, 1.15, 0.30]);
+        m.add(P.sph(0.04, 6, 4), ENV_C.gold, [x, 2.70, 1.27]);
+      }
+      for (var j = 0; j < 5; j++) glow.add(P.sph(0.07, 6, 4), 0xFFE7A6, [-1.1 + j * 0.55, 2.36, 1.30]);
     } else if (level === 3) {
-      m.add(G3D.prim.box(0.5, 0.13, 2.7), 0xFF8A4C, [-1.5, 2.95, 0], [0, 0, -0.34]);
-      m.add(G3D.prim.box(0.5, 0.13, 2.7), 0xFF8A4C, [1.5, 2.95, 0], [0, 0, 0.34]);
-      m.add(G3D.prim.box(1.55, 0.56, 0.09), 0xFFF0C8, [0, 2.34, 1.3]);
-      glow.add(G3D.prim.sph(0.14, 6, 4), 0xFFB86B, [0, 2.34, 1.38]);
-      glow.add(G3D.prim.sph(0.11, 6, 4), 0xFFE38A, [-0.55, 2.34, 1.36]);
-      glow.add(G3D.prim.sph(0.11, 6, 4), 0xFFE38A, [0.55, 2.34, 1.36]);
+      /* Lv3：珊瑚/暖陶屋檐饰边 + 暖木金框招牌 + 暖灯（保留原位置，1 solid+1 glow） */
+      m.add(P.box(0.50, 0.13, 2.70), ENV_C.coral, [-1.5, 2.95, 0], [0, 0, -0.34], null);
+      m.add(P.box(0.50, 0.13, 2.70), ENV_C.coral, [1.5, 2.95, 0], [0, 0, 0.34], null);
+      m.add(P.cyl(0.07, 0.07, 2.60, 7), ENV_C.terracottaDeep, -1.70, 2.74, 0, [Math.PI / 2, 0, 0], null);
+      m.add(P.cyl(0.07, 0.07, 2.60, 7), ENV_C.terracottaDeep, 1.70, 2.74, 0, [Math.PI / 2, 0, 0], null);
+      m.add(P.box(1.62, 0.64, 0.10), ENV_C.wood, [0, 2.34, 1.30]);
+      m.add(P.box(1.42, 0.44, 0.07), ENV_C.creamLight, [0, 2.34, 1.36]);
+      m.add(P.box(1.46, 0.055, 0.08), ENV_C.goldDeep, [0, 2.58, 1.385]);
+      m.add(P.box(1.46, 0.055, 0.08), ENV_C.goldDeep, [0, 2.10, 1.385]);
+      m.add(P.oct(0.15), ENV_C.gold, [-0.38, 2.34, 1.42], [0, 0, 0], [1, 1, 0.35]);
+      m.add(P.sph(0.085, 6, 4), ENV_C.coral, [0.0, 2.34, 1.42], null, [1, 1, 0.5]);
+      m.add(P.sph(0.085, 6, 4), ENV_C.gold, [0.38, 2.34, 1.42], null, [1, 1, 0.5]);
+      glow.add(P.sph(0.14, 6, 4), 0xFFE7A6, [0, 2.34, 1.42]);
+      glow.add(P.sph(0.10, 5, 4), 0xFFD98A, [-0.55, 2.34, 1.40]);
+      glow.add(P.sph(0.10, 5, 4), 0xFFD98A, [0.55, 2.34, 1.40]);
     } else return null;
-    group.add(new T.Mesh(m.geometry(), sbVcMat()));
+    group.add(new T.Mesh(m.geometry(), envClayMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     return group;
   }
@@ -57515,6 +58165,82 @@
     };
   }
 
+  /* v187a：环境黏土化信息（材质参数/对象数/批次/drawCalls/triangles）供 QA/设计评审；以及仅用于截图/联调的镜头聚焦助手 */
+  function envClayInfoNow() {
+    var v = view3d && view3d.view, renderer = v && v.renderer, rinfo = null;
+    try { rinfo = renderer && renderer.info && renderer.info.render ? { drawCalls: renderer.info.render.calls || 0, triangles: renderer.info.render.triangles || 0, points: renderer.info.render.points || 0, lines: renderer.info.render.lines || 0 } : null; } catch (e0) { rinfo = null; }
+    var mat = envClayMatCache, solidMeshes = 0, glowMeshes = 0, otherMeshes = 0, envTris = 0, glowTris = 0;
+    try {
+      if (v && v.scene && v.scene.traverse) {
+        v.scene.traverse(function (o) {
+          if (!o || !o.isMesh) return;
+          var g = o.geometry; var cnt = 0;
+          try { cnt = g ? (g.index ? g.index.count : (g.attributes && g.attributes.position ? g.attributes.position.count : 0)) : 0; } catch (eg) { cnt = 0; }
+          if (mat && o.material === mat) { solidMeshes++; envTris += cnt / 3; }
+          else if (o.material && o.material.__envGlow) { glowMeshes++; glowTris += cnt / 3; }
+          else otherMeshes++;
+        });
+      }
+    } catch (e1) {}
+    var counts = { buildings: 0, lookouts: 0, chests: 0, nodes: 0, oreNodes: 0 };
+    try { counts.buildings = worldBuildingsList().length; } catch (e2) {}
+    try { counts.lookouts = lookoutsList().length; } catch (e3) {}
+    try { counts.chests = Object.keys(chestMeshes || {}).length; } catch (e4) {}
+    try { counts.nodes = nodesList().length; counts.oreNodes = nodesList().filter(function (n) { return (n.type || n.kind) === "ore"; }).length; } catch (e5) {}
+    var lights = null;
+    try {
+      var L = view3d && view3d.lights;
+      if (L) lights = { key: L.key ? { color: clayHex(L.key.color.getHex()), intensity: L.key.intensity } : null, rim: L.rim ? { color: clayHex(L.rim.color.getHex()), intensity: L.rim.intensity } : null, hemi: L.hemi ? L.hemi.intensity : null, exposure: renderer && renderer.toneMappingExposure, shadowMap: !!(renderer && renderer.shadowMap && renderer.shadowMap.enabled) };
+    } catch (e6) {}
+    var anchors = {};
+    function anchorOf(name, obj) {
+      if (!obj || !obj.position) return;
+      anchors[name] = { x: Math.round(obj.position.x * 100) / 100, y: Math.round(obj.position.y * 100) / 100, z: Math.round(obj.position.z * 100) / 100, rot: Math.round((obj.rotation ? obj.rotation.y : 0) * 1000) / 1000 };
+    }
+    try { anchorOf("camp", campMarker); } catch (eA1) {}
+    try { anchorOf("market", marketStallGroup); } catch (eA2) {}
+    try { anchorOf("giveBox", giveBoxGroup); } catch (eA3) {}
+    try { anchorOf("caravan", caravanCartGroup); } catch (eA4) {}
+    return {
+      ok: !!(view3d && v), version: "v187a", scope: "environment",
+      material: envClayMatInfoNow(),
+      palette: { warmWood: "#C99A63", woodDark: "#A47446", creamStone: "#F1E5CD", coral: "#FF8A4C", skyBlue: "#7FC8E8", grassGreen: "#8FBF6A", soil: "#C98B5C", gold: "#F2C35B", cream: "#FFF1D6", red: "#CB5244", roofBlue: "#6FA7CF", roofPurple: "#9A7BC0", roofTeal: "#63AFA0", stone: "#D6CDBD", hay: "#E3C36E", leaf: "#7FAE5C" },
+      objects: counts, anchors: anchors,
+      meshes: { envSolid: solidMeshes, envGlow: glowMeshes, other: otherMeshes },
+      batches: { solid: solidMeshes, glow: glowMeshes, envBatchesTotal: solidMeshes + glowMeshes },
+      envTriangles: Math.round(envTris), glowTriangles: Math.round(glowTris),
+      render: rinfo, lights: lights
+    };
+  }
+  function envFocusNow(opts) {
+    if (!view3d || !view3d.rig || !state) return { ok: false };
+    opts = opts || {};
+    var rig = view3d.rig;
+    var x = opts.x != null ? Number(opts.x) : (Number(state.px) || 0);
+    var z = opts.z != null ? Number(opts.z) : (Number(state.pz) || 0);
+    if (opts.yaw != null) rig.yaw = Number(opts.yaw);
+    if (opts.pitch != null) rig.pitch = Number(opts.pitch);
+    if (opts.dist != null) rig.dist = Number(opts.dist);
+    var gy = 0; try { gy = groundY(x, z); } catch (ef) {}
+    /* opts.move=true 仅用于 QA/设计截图取景：把玩家临时移到目标点，让主循环镜头稳定跟随（不改坐标/交互规则） */
+    if (opts.move) {
+      state.px = x; state.pz = z;
+      if (playerObj) playerObj.position.set(x, gy, z);
+      if (avatarShadow) avatarShadow.position.set(x, gy + 0.02, z);
+      try { updateHud(); } catch (eh) {}
+    }
+    /* QA/设计截图专用：可隐藏玩家/切换摊位等级/临时点亮宝箱提示（不影响玩法规则与存档字段口径） */
+    if (opts.hidePlayer && playerObj) playerObj.visible = false;
+    if (opts.showPlayer && playerObj) playerObj.visible = true;
+    if (opts.stallLv != null) { try { state.market.stallLv = Math.max(1, Math.min(3, Number(opts.stallLv) || 1)); applyStallLevelVisual(); } catch (es) {} }
+    if (opts.revealChests && opts.revealChests.length) { try { state.seen.lookoutHints = (state.seen.lookoutHints || []).concat(opts.revealChests); syncExploreMeshes(); } catch (ec) {} }
+    if (opts.chestYaw != null) { try { Object.keys(chestMeshes || {}).forEach(function (ck) { var cmm = chestMeshes[ck]; if (cmm && cmm.rotation) { cmm.userData.holdYaw = Number(opts.chestYaw); cmm.rotation.y = Number(opts.chestYaw); } }); } catch (ecy) {} }
+    if (opts.releaseChestYaw) { try { Object.keys(chestMeshes || {}).forEach(function (ck) { var cmm2 = chestMeshes[ck]; if (cmm2 && cmm2.userData) cmm2.userData.holdYaw = null; }); } catch (ecy2) {} }
+    rig.setTarget(x, gy + (opts.ty != null ? Number(opts.ty) : 1.1), z);
+    if (rig.snap) rig.snap(); else if (rig.update) rig.update(0.016);
+    try { render3D(0.016); } catch (er) {}
+    return { ok: true, target: [Math.round(x * 100) / 100, Math.round(gy * 100) / 100, Math.round(z * 100) / 100], yaw: rig.yaw, pitch: rig.pitch, dist: rig.dist };
+  }
   /* v179：黏土打样信息（材质/灯光/原型状态/渲染统计），供 QA/设计评审与 _clayInfo() 钩子读取 */
   function clayHex(v) {
     try { return v == null ? null : ("#" + ("000000" + Number(v).toString(16)).slice(-6).toUpperCase()); } catch (e) { return null; }
@@ -58529,6 +59255,20 @@
     _stepEvents: function () { stepWorldEvents(); },
     _worldBuildings: function () { return worldBuildingsList(); },
     _clayInfo: function () { return clayInfoNow(); },
+    _envClayInfo: function () { return envClayInfoNow(); },
+    _envFocus: function (opts) { return envFocusNow(opts); },
+    _envPreviewPiece: function (pieceId, x, z, rot) {
+      if (!view3d || !view3d.view || !window.THREE || !window.G3D) return { ok: false };
+      try { if (window.__envPreviewObj) { disposeObj(window.__envPreviewObj); window.__envPreviewObj = null; } } catch (eP0) {}
+      var bx = Number(x) || 0, bz = Number(z) || 0, br = Number(rot) || 0;
+      var g = makeBuildingMesh({ id: "__envPreview", pieceId: String(pieceId || ""), x: bx, z: bz, rot: br });
+      if (!g) return { ok: false };
+      g.position.set(bx, groundY(bx, bz), bz); g.rotation.y = br;
+      if (pieceId === "farm") { try { updateFarmMesh(g); } catch (ePf) {} }
+      view3d.view.scene.add(g); window.__envPreviewObj = g;
+      return { ok: true, pieceId: pieceId, x: bx, z: bz };
+    },
+    _envPreviewClear: function () { try { if (window.__envPreviewObj) { disposeObj(window.__envPreviewObj); window.__envPreviewObj = null; } } catch (ePc) {} return { ok: true }; },
     _hudOverlapInfo: function () { try { layoutTopHints(); } catch (eH0) {} return hudOverlapInfoNow(); },
     _hudLayout: function () { try { return layoutTopHints(); } catch (eH1) { return null; } },
     _hudPop: function (text) { msg(String(text == null ? "🌍 进入 云顶 · 发现会记进探索手册" : text)); try { layoutTopHints(); } catch (eH2) {} return hudOverlapInfoNow(); },
