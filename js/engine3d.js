@@ -386,6 +386,72 @@
     m.position.set(pos[0], pos[1], pos[2]);
     return m;
   };
+  /* v189：低模渐变天穹（昼天青→奶油 / 暮紫橙 / 夜深靛 / 雨雪雾灰青；只在时段/天气/季节切换时换顶点色，不逐帧重建） */
+  G3D.skyDome = function (opts) {
+    opts = opts || {};
+    var R = opts.radius || 420, ws = opts.widthSegments || 12, hs = opts.heightSegments || 8;
+    var geo = new T.SphereGeometry(R, ws, hs);
+    var pos = geo.attributes.position;
+    var cnt = pos.count;
+    var ts = new Float32Array(cnt);
+    var col = new Float32Array(cnt * 3);
+    for (var i = 0; i < cnt; i++) ts[i] = pos.getY(i) / R;
+    geo.setAttribute("color", new T.BufferAttribute(col, 3));
+    var mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false, depthTest: false });
+    mat.__owned = true;
+    var mesh = new T.Mesh(geo, mat);
+    mesh.renderOrder = -100;
+    mesh.frustumCulled = false;
+    mesh.userData.skyRadius = R;
+    mesh.userData.skyT = ts;
+    mesh.userData.setGradient = function (zen, mid, hor, low) {
+      var a = geo.attributes.color.array, n = ts.length;
+      var zr = zen.r, zg = zen.g, zb = zen.b, mr = mid.r, mg = mid.g, mb = mid.b, hr = hor.r, hg = hor.g, hb = hor.b;
+      var lo = low || hor;
+      var lr = lo.r, lg = lo.g, lb = lo.b;
+      for (var k = 0; k < n; k++) {
+        var t = ts[k], r, g, b;
+        if (t >= 0) {
+          if (t < 0.34) { var u = t / 0.34; u = u * u * (3 - 2 * u); r = hr + (mr - hr) * u; g = hg + (mg - hg) * u; b = hb + (mb - hb) * u; }
+          else { var v = Math.min(1, (t - 0.34) / 0.66); v = v * v * (3 - 2 * v); r = mr + (zr - mr) * v; g = mg + (zg - mg) * v; b = mb + (zb - mb) * v; }
+        } else {
+          var w = Math.min(1, -t * 2.2); r = hr + (lr - hr) * w; g = hg + (lg - hg) * w; b = hb + (lb - hb) * w;
+        }
+        a[k * 3] = r; a[k * 3 + 1] = g; a[k * 3 + 2] = b;
+      }
+      geo.attributes.color.needsUpdate = true;
+      return mesh;
+    };
+    return mesh;
+  };
+  /* v189：夜间星点（1 批 Points；v189b 约 70 颗、更贴近低空可见带；只夜间显示，受深度遮挡不盖住地形/建筑） */
+  G3D.stars = function (opts) {
+    opts = opts || {};
+    var n = opts.n || 40, R = opts.radius || 400;
+    var pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    var cols = [[1.0, 0.90, 0.72], [0.80, 0.88, 1.0], [1.0, 1.0, 1.0], [1.0, 0.82, 0.68]];
+    for (var i = 0; i < n; i++) {
+      var a = rand01(i * 3.7 + 1.1) * Math.PI * 2;
+      var y = 0.10 + rand01(i * 5.1 + 2.2) * 0.82;
+      var rr = Math.sqrt(Math.max(0, 1 - y * y));
+      pos[i * 3] = Math.cos(a) * rr * R; pos[i * 3 + 1] = y * R; pos[i * 3 + 2] = Math.sin(a) * rr * R;
+      var c = cols[i % cols.length];
+      var br = 0.72 + rand01(i * 9.3 + 0.7) * 0.28;
+      col[i * 3] = c[0] * br; col[i * 3 + 1] = c[1] * br; col[i * 3 + 2] = c[2] * br;
+    }
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new T.BufferAttribute(col, 3));
+    geo.__owned = true;
+    var mat = new T.PointsMaterial({ size: opts.size || 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, fog: false });
+    mat.__owned = true;
+    var pts = new T.Points(geo, mat);
+    pts.renderOrder = -90;
+    pts.frustumCulled = false;
+    pts.visible = false;
+    pts.userData.starCount = n;
+    return pts;
+  };
 
   /* ---------- 恐龙色板 ---------- */
   var PAL = {
@@ -4568,44 +4634,70 @@
 
   /* ---------- 植被/岩石等静态小件（加进 Batch） ---------- */
   function treeTint(seed, base) { return 0.9 + rand01(seed) * 0.22; }
-  G3D.addTree = function (batch, kind, x, y, z, sc, seed) {
+  /* v189：植被/岩石接入九区+四季色：末尾可选 pal 传数值色（sandbox 换算好线性色）；不传则保持默认色，不增加数量/贴图 */
+  G3D.addTree = function (batch, kind, x, y, z, sc, seed, pal) {
+    pal = pal || {};
     var tint = treeTint(seed || 1, 1);
     var rot = rand01((seed || 1) * 1.7) * Math.PI * 2;
     if (kind === "pine") {
-      batch.add(prim.cyl(0.14, 0.2, 1.1, 6), 0x7a5433, [x, y + 0.55 * sc, z], null, [sc, sc, sc], tint);
-      batch.add(prim.cone(0.95, 1.2, 7), 0x2f8a54, [x, y + 1.45 * sc, z], [0, rot, 0], [sc, sc, sc], tint);
-      batch.add(prim.cone(0.75, 1.0, 7), 0x3a9a5f, [x, y + 2.15 * sc, z], [0, rot, 0], [sc, sc, sc], tint);
-      batch.add(prim.cone(0.52, 0.85, 7), 0x45a86a, [x, y + 2.8 * sc, z], [0, rot, 0], [sc, sc, sc], tint);
+      /* v189：松改矮圆叠层（3 层扁圆树冠，5×3 低面球，圆润黏土感；三角略增） */
+      var pt = pal.trunk != null ? pal.trunk : 0x6b4a2a;
+      var p1 = pal.pine1 != null ? pal.pine1 : 0x3f8f5a;
+      var p2 = pal.pine2 != null ? pal.pine2 : 0x4a9f66;
+      var p3 = pal.pine3 != null ? pal.pine3 : 0x58ab70;
+      batch.add(prim.cyl(0.13, 0.19, 0.95, 6), pt, [x, y + 0.475 * sc, z], null, [sc, sc, sc], tint);
+      batch.add(prim.sph(0.86, 5, 3), p1, [x, y + 0.98 * sc, z], [0, rot, 0], [sc, 0.64 * sc, sc], tint);
+      batch.add(prim.sph(0.66, 5, 3), p2, [x, y + 1.48 * sc, z], [0, rot + 0.5, 0], [sc, 0.62 * sc, sc], tint);
+      batch.add(prim.sph(0.47, 5, 3), p3, [x, y + 1.92 * sc, z], [0, rot + 1.0, 0], [sc, 0.62 * sc, sc], tint);
+      /* v189b：冬季雪帽改为顶层顶点色（p3 雪白），不新增三角 */
     } else if (kind === "palm") {
-      batch.add(prim.cyl(0.13, 0.2, 2.2, 6), 0xa9855a, [x, y + 1.05 * sc, z], [0.1, 0, 0.06], [sc, sc, sc], tint);
+      batch.add(prim.cyl(0.13, 0.2, 2.2, 6), pal.trunk != null ? pal.trunk : 0xa9855a, [x, y + 1.05 * sc, z], [0.1, 0, 0.06], [sc, sc, sc], tint);
+      var plf = pal.palm != null ? pal.palm : 0x3fa35a;
       for (var k = 0; k < 5; k++) {
         var a = k * Math.PI * 2 / 5 + rot;
-        batch.add(prim.sph(0.2, 5, 3), 0x3fa35a, [x + Math.cos(a) * 0.72 * sc, y + 2.12 * sc, z + Math.sin(a) * 0.72 * sc], [0.25, -a, 0], [2.1 * sc, 0.16 * sc, 0.55 * sc], tint);
+        batch.add(prim.sph(0.2, 5, 3), plf, [x + Math.cos(a) * 0.72 * sc, y + 2.12 * sc, z + Math.sin(a) * 0.72 * sc], [0.25, -a, 0], [2.1 * sc, 0.16 * sc, 0.55 * sc], tint);
       }
-      batch.add(prim.sph(0.16, 5, 4), 0x6b4a2a, [x, y + 2.0 * sc, z]);
+      batch.add(prim.sph(0.16, 5, 4), pal.nut != null ? pal.nut : 0x6b4a2a, [x, y + 2.0 * sc, z]);
     } else {
-      batch.add(prim.cyl(0.16, 0.24, 1.4, 6), 0x85562f, [x, y + 0.7 * sc, z], null, [sc, sc, sc], tint);
-      batch.add(prim.sph(0.95, 7, 5), 0x4fa35a, [x, y + 1.95 * sc, z], [0, rot, 0], [sc, 0.9 * sc, sc], tint);
-      batch.add(prim.sph(0.68, 7, 5), 0x5bb565, [x + 0.52 * sc, y + 1.58 * sc, z + 0.2 * sc], [0, rot, 0], [sc, sc, sc], tint);
-      batch.add(prim.sph(0.62, 7, 5), 0x3f8f4d, [x - 0.46 * sc, y + 1.62 * sc, z - 0.24 * sc], [0, rot, 0], [sc, sc, sc], tint);
+      var bt = pal.trunk != null ? pal.trunk : 0x7a5a34;
+      var b1 = pal.b1 != null ? pal.b1 : 0x4fa35a;
+      var b2 = pal.b2 != null ? pal.b2 : 0x5bb565;
+      var b3 = pal.b3 != null ? pal.b3 : 0x3f8f4d;
+      /* v189b：春季部分阔叶树把已有右侧树冠改为花簇色（pal.blossom），不加三角、不改数量 */
+      var b2c = (pal.blossom != null && ((seed || 1) % 3) === 0) ? pal.blossom : b2;
+      batch.add(prim.cyl(0.16, 0.24, 1.4, 6), bt, [x, y + 0.7 * sc, z], null, [sc, sc, sc], tint);
+      batch.add(prim.sph(0.95, 7, 5), b1, [x, y + 1.95 * sc, z], [0, rot, 0], [sc, 0.9 * sc, sc], tint);
+      batch.add(prim.sph(0.68, 7, 5), b2c, [x + 0.52 * sc, y + 1.58 * sc, z + 0.2 * sc], [0, rot, 0], [sc, sc, sc], tint);
+      batch.add(prim.sph(0.62, 7, 5), b3, [x - 0.46 * sc, y + 1.62 * sc, z - 0.24 * sc], [0, rot, 0], [sc, sc, sc], tint);
+      /* v189b：冬季雪帽直接用 b1/b2/b3 顶点色，不再加雪球几何 */
     }
   };
-  G3D.addBush = function (batch, x, y, z, sc, seed, flower) {
+  G3D.addBush = function (batch, x, y, z, sc, seed, flower, pal) {
+    pal = pal || {};
     var tint = 0.9 + rand01(seed || 1) * 0.2;
     if (flower) {
-      batch.add(prim.cyl(0.03, 0.04, 0.4, 4), 0x4a8a3e, [x, y + 0.2 * sc, z], null, [sc, sc, sc]);
-      batch.add(prim.sph(0.14, 5, 4), flower === 2 ? 0xffd166 : 0xf58fb3, [x, y + 0.44 * sc, z], null, [sc, sc, sc]);
-      batch.add(prim.sph(0.07, 4, 3), 0xfff1a8, [x, y + 0.5 * sc, z]);
+      batch.add(prim.cyl(0.03, 0.04, 0.4, 4), pal.stem != null ? pal.stem : 0x4a8a3e, [x, y + 0.2 * sc, z], null, [sc, sc, sc]);
+      var fc = flower === 2 ? (pal.flower2 != null ? pal.flower2 : 0xffd166) : (pal.flower1 != null ? pal.flower1 : 0xf58fb3);
+      /* v189b：花头略放大（同几何/同三角，仅缩放），春季花簇更明显 */
+      batch.add(prim.sph(0.17, 5, 4), fc, [x, y + 0.46 * sc, z], null, [sc, sc, sc]);
+      batch.add(prim.sph(0.085, 4, 3), 0xfff1a8, [x, y + 0.52 * sc, z]);
     } else {
-      batch.add(prim.sph(0.42, 6, 4), 0x3f9552, [x, y + 0.3 * sc, z], null, [sc, 0.72 * sc, sc], tint);
-      batch.add(prim.sph(0.32, 6, 4), 0x4aa65c, [x + 0.26 * sc, y + 0.36 * sc, z + 0.12 * sc], null, [sc, 0.75 * sc, sc], tint);
+      var l1 = pal.leaf1 != null ? pal.leaf1 : 0x3f9552;
+      var l2 = pal.leaf2 != null ? pal.leaf2 : 0x4aa65c;
+      batch.add(prim.sph(0.42, 6, 4), l1, [x, y + 0.3 * sc, z], null, [sc, 0.72 * sc, sc], tint);
+      batch.add(prim.sph(0.32, 6, 4), l2, [x + 0.26 * sc, y + 0.36 * sc, z + 0.12 * sc], null, [sc, 0.75 * sc, sc], tint);
+      /* v189b：冬季雪点用 leaf2 顶点色，不加几何 */
     }
   };
-  G3D.addRock = function (batch, x, y, z, sc, seed, big) {
+  G3D.addRock = function (batch, x, y, z, sc, seed, big, pal) {
+    pal = pal || {};
     var s = (big ? 1.15 : 0.7) * sc;
     var rot = rand01((seed || 1) * 2.3) * Math.PI * 2;
-    batch.add(prim.ico(0.55, 0), 0x8f979c, [x, y + 0.34 * s, z], [rot * 0.15, rot, rot * 0.1], [s * 1.15, s * 0.78, s], 0.9 + rand01(seed || 1) * 0.2);
-    if (big) batch.add(prim.ico(0.35, 0), 0x7d858b, [x + 0.5 * s, y + 0.2 * s, z - 0.2 * s], [0.2, rot * 1.4, 0], [s, s * 0.7, s]);
+    var c1 = pal.c1 != null ? pal.c1 : 0x8f979c;
+    var c2 = pal.c2 != null ? pal.c2 : 0x7d858b;
+    /* v189：平滑圆润岩石（5×3 低面球与旧 ico 同为 20 三角，不增面数；不再硬棱块面） */
+    batch.add(prim.sph(0.55, 5, 3), c1, [x, y + 0.33 * s, z], [rot * 0.15, rot, rot * 0.1], [s * 1.15, s * 0.70, s], 0.9 + rand01(seed || 1) * 0.2);
+    if (big) batch.add(prim.sph(0.35, 5, 3), c2, [x + 0.5 * s, y + 0.19 * s, z - 0.2 * s], [0.2, rot * 1.4, 0], [s, s * 0.66, s]);
   };
   G3D.addBone = function (batch, x, y, z, sc) {
     batch.add(prim.cyl(0.05, 0.05, 0.9, 5), 0xefe4c8, [x, y + 0.12, z], [0, 0, Math.PI / 2], [sc, sc, sc]);
@@ -4617,10 +4709,13 @@
     var rot = rand01((seed || 1) * 1.3) * Math.PI;
     batch.add(prim.cyl(0.22, 0.22, 1.5, 7), 0x8a5a36, [x, y + 0.24 * sc, z], [0, rot, Math.PI / 2], [sc, sc, sc], 0.92 + rand01(seed || 1) * 0.16);
   };
-  G3D.addGrass = function (batch, x, y, z, sc, seed) {
+  G3D.addGrass = function (batch, x, y, z, sc, seed, pal) {
+    pal = pal || {};
     var tint = 0.85 + rand01(seed || 1) * 0.3;
+    var g1 = pal.g1 != null ? pal.g1 : 0x7fbb57;
+    var g2 = pal.g2 != null ? pal.g2 : 0xa9c95f;
     for (var i = 0; i < 3; i++) {
-      batch.add(prim.cone(0.1, 0.62, 3), i === 1 ? 0xa9c95f : 0x7fbb57, [x + (i - 1) * 0.14 * sc, y + 0.3 * sc, z + (i === 1 ? 0.1 : 0) * sc], [i === 0 ? 0.2 : (i === 2 ? -0.2 : 0), 0, 0], [sc, sc, sc], tint);
+      batch.add(prim.cone(0.1, 0.62, 3), i === 1 ? g2 : g1, [x + (i - 1) * 0.14 * sc, y + 0.3 * sc, z + (i === 1 ? 0.1 : 0) * sc], [i === 0 ? 0.2 : (i === 2 ? -0.2 : 0), 0, 0], [sc, sc, sc], tint);
     }
   };
 

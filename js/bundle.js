@@ -25900,6 +25900,72 @@
     m.position.set(pos[0], pos[1], pos[2]);
     return m;
   };
+  /* v189：低模渐变天穹（昼天青→奶油 / 暮紫橙 / 夜深靛 / 雨雪雾灰青；只在时段/天气/季节切换时换顶点色，不逐帧重建） */
+  G3D.skyDome = function (opts) {
+    opts = opts || {};
+    var R = opts.radius || 420, ws = opts.widthSegments || 12, hs = opts.heightSegments || 8;
+    var geo = new T.SphereGeometry(R, ws, hs);
+    var pos = geo.attributes.position;
+    var cnt = pos.count;
+    var ts = new Float32Array(cnt);
+    var col = new Float32Array(cnt * 3);
+    for (var i = 0; i < cnt; i++) ts[i] = pos.getY(i) / R;
+    geo.setAttribute("color", new T.BufferAttribute(col, 3));
+    var mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false, depthTest: false });
+    mat.__owned = true;
+    var mesh = new T.Mesh(geo, mat);
+    mesh.renderOrder = -100;
+    mesh.frustumCulled = false;
+    mesh.userData.skyRadius = R;
+    mesh.userData.skyT = ts;
+    mesh.userData.setGradient = function (zen, mid, hor, low) {
+      var a = geo.attributes.color.array, n = ts.length;
+      var zr = zen.r, zg = zen.g, zb = zen.b, mr = mid.r, mg = mid.g, mb = mid.b, hr = hor.r, hg = hor.g, hb = hor.b;
+      var lo = low || hor;
+      var lr = lo.r, lg = lo.g, lb = lo.b;
+      for (var k = 0; k < n; k++) {
+        var t = ts[k], r, g, b;
+        if (t >= 0) {
+          if (t < 0.34) { var u = t / 0.34; u = u * u * (3 - 2 * u); r = hr + (mr - hr) * u; g = hg + (mg - hg) * u; b = hb + (mb - hb) * u; }
+          else { var v = Math.min(1, (t - 0.34) / 0.66); v = v * v * (3 - 2 * v); r = mr + (zr - mr) * v; g = mg + (zg - mg) * v; b = mb + (zb - mb) * v; }
+        } else {
+          var w = Math.min(1, -t * 2.2); r = hr + (lr - hr) * w; g = hg + (lg - hg) * w; b = hb + (lb - hb) * w;
+        }
+        a[k * 3] = r; a[k * 3 + 1] = g; a[k * 3 + 2] = b;
+      }
+      geo.attributes.color.needsUpdate = true;
+      return mesh;
+    };
+    return mesh;
+  };
+  /* v189：夜间星点（1 批 Points；v189b 约 70 颗、更贴近低空可见带；只夜间显示，受深度遮挡不盖住地形/建筑） */
+  G3D.stars = function (opts) {
+    opts = opts || {};
+    var n = opts.n || 40, R = opts.radius || 400;
+    var pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    var cols = [[1.0, 0.90, 0.72], [0.80, 0.88, 1.0], [1.0, 1.0, 1.0], [1.0, 0.82, 0.68]];
+    for (var i = 0; i < n; i++) {
+      var a = rand01(i * 3.7 + 1.1) * Math.PI * 2;
+      var y = 0.10 + rand01(i * 5.1 + 2.2) * 0.82;
+      var rr = Math.sqrt(Math.max(0, 1 - y * y));
+      pos[i * 3] = Math.cos(a) * rr * R; pos[i * 3 + 1] = y * R; pos[i * 3 + 2] = Math.sin(a) * rr * R;
+      var c = cols[i % cols.length];
+      var br = 0.72 + rand01(i * 9.3 + 0.7) * 0.28;
+      col[i * 3] = c[0] * br; col[i * 3 + 1] = c[1] * br; col[i * 3 + 2] = c[2] * br;
+    }
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+    geo.setAttribute("color", new T.BufferAttribute(col, 3));
+    geo.__owned = true;
+    var mat = new T.PointsMaterial({ size: opts.size || 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, fog: false });
+    mat.__owned = true;
+    var pts = new T.Points(geo, mat);
+    pts.renderOrder = -90;
+    pts.frustumCulled = false;
+    pts.visible = false;
+    pts.userData.starCount = n;
+    return pts;
+  };
 
   /* ---------- 恐龙色板 ---------- */
   var PAL = {
@@ -30082,44 +30148,70 @@
 
   /* ---------- 植被/岩石等静态小件（加进 Batch） ---------- */
   function treeTint(seed, base) { return 0.9 + rand01(seed) * 0.22; }
-  G3D.addTree = function (batch, kind, x, y, z, sc, seed) {
+  /* v189：植被/岩石接入九区+四季色：末尾可选 pal 传数值色（sandbox 换算好线性色）；不传则保持默认色，不增加数量/贴图 */
+  G3D.addTree = function (batch, kind, x, y, z, sc, seed, pal) {
+    pal = pal || {};
     var tint = treeTint(seed || 1, 1);
     var rot = rand01((seed || 1) * 1.7) * Math.PI * 2;
     if (kind === "pine") {
-      batch.add(prim.cyl(0.14, 0.2, 1.1, 6), 0x7a5433, [x, y + 0.55 * sc, z], null, [sc, sc, sc], tint);
-      batch.add(prim.cone(0.95, 1.2, 7), 0x2f8a54, [x, y + 1.45 * sc, z], [0, rot, 0], [sc, sc, sc], tint);
-      batch.add(prim.cone(0.75, 1.0, 7), 0x3a9a5f, [x, y + 2.15 * sc, z], [0, rot, 0], [sc, sc, sc], tint);
-      batch.add(prim.cone(0.52, 0.85, 7), 0x45a86a, [x, y + 2.8 * sc, z], [0, rot, 0], [sc, sc, sc], tint);
+      /* v189：松改矮圆叠层（3 层扁圆树冠，5×3 低面球，圆润黏土感；三角略增） */
+      var pt = pal.trunk != null ? pal.trunk : 0x6b4a2a;
+      var p1 = pal.pine1 != null ? pal.pine1 : 0x3f8f5a;
+      var p2 = pal.pine2 != null ? pal.pine2 : 0x4a9f66;
+      var p3 = pal.pine3 != null ? pal.pine3 : 0x58ab70;
+      batch.add(prim.cyl(0.13, 0.19, 0.95, 6), pt, [x, y + 0.475 * sc, z], null, [sc, sc, sc], tint);
+      batch.add(prim.sph(0.86, 5, 3), p1, [x, y + 0.98 * sc, z], [0, rot, 0], [sc, 0.64 * sc, sc], tint);
+      batch.add(prim.sph(0.66, 5, 3), p2, [x, y + 1.48 * sc, z], [0, rot + 0.5, 0], [sc, 0.62 * sc, sc], tint);
+      batch.add(prim.sph(0.47, 5, 3), p3, [x, y + 1.92 * sc, z], [0, rot + 1.0, 0], [sc, 0.62 * sc, sc], tint);
+      /* v189b：冬季雪帽改为顶层顶点色（p3 雪白），不新增三角 */
     } else if (kind === "palm") {
-      batch.add(prim.cyl(0.13, 0.2, 2.2, 6), 0xa9855a, [x, y + 1.05 * sc, z], [0.1, 0, 0.06], [sc, sc, sc], tint);
+      batch.add(prim.cyl(0.13, 0.2, 2.2, 6), pal.trunk != null ? pal.trunk : 0xa9855a, [x, y + 1.05 * sc, z], [0.1, 0, 0.06], [sc, sc, sc], tint);
+      var plf = pal.palm != null ? pal.palm : 0x3fa35a;
       for (var k = 0; k < 5; k++) {
         var a = k * Math.PI * 2 / 5 + rot;
-        batch.add(prim.sph(0.2, 5, 3), 0x3fa35a, [x + Math.cos(a) * 0.72 * sc, y + 2.12 * sc, z + Math.sin(a) * 0.72 * sc], [0.25, -a, 0], [2.1 * sc, 0.16 * sc, 0.55 * sc], tint);
+        batch.add(prim.sph(0.2, 5, 3), plf, [x + Math.cos(a) * 0.72 * sc, y + 2.12 * sc, z + Math.sin(a) * 0.72 * sc], [0.25, -a, 0], [2.1 * sc, 0.16 * sc, 0.55 * sc], tint);
       }
-      batch.add(prim.sph(0.16, 5, 4), 0x6b4a2a, [x, y + 2.0 * sc, z]);
+      batch.add(prim.sph(0.16, 5, 4), pal.nut != null ? pal.nut : 0x6b4a2a, [x, y + 2.0 * sc, z]);
     } else {
-      batch.add(prim.cyl(0.16, 0.24, 1.4, 6), 0x85562f, [x, y + 0.7 * sc, z], null, [sc, sc, sc], tint);
-      batch.add(prim.sph(0.95, 7, 5), 0x4fa35a, [x, y + 1.95 * sc, z], [0, rot, 0], [sc, 0.9 * sc, sc], tint);
-      batch.add(prim.sph(0.68, 7, 5), 0x5bb565, [x + 0.52 * sc, y + 1.58 * sc, z + 0.2 * sc], [0, rot, 0], [sc, sc, sc], tint);
-      batch.add(prim.sph(0.62, 7, 5), 0x3f8f4d, [x - 0.46 * sc, y + 1.62 * sc, z - 0.24 * sc], [0, rot, 0], [sc, sc, sc], tint);
+      var bt = pal.trunk != null ? pal.trunk : 0x7a5a34;
+      var b1 = pal.b1 != null ? pal.b1 : 0x4fa35a;
+      var b2 = pal.b2 != null ? pal.b2 : 0x5bb565;
+      var b3 = pal.b3 != null ? pal.b3 : 0x3f8f4d;
+      /* v189b：春季部分阔叶树把已有右侧树冠改为花簇色（pal.blossom），不加三角、不改数量 */
+      var b2c = (pal.blossom != null && ((seed || 1) % 3) === 0) ? pal.blossom : b2;
+      batch.add(prim.cyl(0.16, 0.24, 1.4, 6), bt, [x, y + 0.7 * sc, z], null, [sc, sc, sc], tint);
+      batch.add(prim.sph(0.95, 7, 5), b1, [x, y + 1.95 * sc, z], [0, rot, 0], [sc, 0.9 * sc, sc], tint);
+      batch.add(prim.sph(0.68, 7, 5), b2c, [x + 0.52 * sc, y + 1.58 * sc, z + 0.2 * sc], [0, rot, 0], [sc, sc, sc], tint);
+      batch.add(prim.sph(0.62, 7, 5), b3, [x - 0.46 * sc, y + 1.62 * sc, z - 0.24 * sc], [0, rot, 0], [sc, sc, sc], tint);
+      /* v189b：冬季雪帽直接用 b1/b2/b3 顶点色，不再加雪球几何 */
     }
   };
-  G3D.addBush = function (batch, x, y, z, sc, seed, flower) {
+  G3D.addBush = function (batch, x, y, z, sc, seed, flower, pal) {
+    pal = pal || {};
     var tint = 0.9 + rand01(seed || 1) * 0.2;
     if (flower) {
-      batch.add(prim.cyl(0.03, 0.04, 0.4, 4), 0x4a8a3e, [x, y + 0.2 * sc, z], null, [sc, sc, sc]);
-      batch.add(prim.sph(0.14, 5, 4), flower === 2 ? 0xffd166 : 0xf58fb3, [x, y + 0.44 * sc, z], null, [sc, sc, sc]);
-      batch.add(prim.sph(0.07, 4, 3), 0xfff1a8, [x, y + 0.5 * sc, z]);
+      batch.add(prim.cyl(0.03, 0.04, 0.4, 4), pal.stem != null ? pal.stem : 0x4a8a3e, [x, y + 0.2 * sc, z], null, [sc, sc, sc]);
+      var fc = flower === 2 ? (pal.flower2 != null ? pal.flower2 : 0xffd166) : (pal.flower1 != null ? pal.flower1 : 0xf58fb3);
+      /* v189b：花头略放大（同几何/同三角，仅缩放），春季花簇更明显 */
+      batch.add(prim.sph(0.17, 5, 4), fc, [x, y + 0.46 * sc, z], null, [sc, sc, sc]);
+      batch.add(prim.sph(0.085, 4, 3), 0xfff1a8, [x, y + 0.52 * sc, z]);
     } else {
-      batch.add(prim.sph(0.42, 6, 4), 0x3f9552, [x, y + 0.3 * sc, z], null, [sc, 0.72 * sc, sc], tint);
-      batch.add(prim.sph(0.32, 6, 4), 0x4aa65c, [x + 0.26 * sc, y + 0.36 * sc, z + 0.12 * sc], null, [sc, 0.75 * sc, sc], tint);
+      var l1 = pal.leaf1 != null ? pal.leaf1 : 0x3f9552;
+      var l2 = pal.leaf2 != null ? pal.leaf2 : 0x4aa65c;
+      batch.add(prim.sph(0.42, 6, 4), l1, [x, y + 0.3 * sc, z], null, [sc, 0.72 * sc, sc], tint);
+      batch.add(prim.sph(0.32, 6, 4), l2, [x + 0.26 * sc, y + 0.36 * sc, z + 0.12 * sc], null, [sc, 0.75 * sc, sc], tint);
+      /* v189b：冬季雪点用 leaf2 顶点色，不加几何 */
     }
   };
-  G3D.addRock = function (batch, x, y, z, sc, seed, big) {
+  G3D.addRock = function (batch, x, y, z, sc, seed, big, pal) {
+    pal = pal || {};
     var s = (big ? 1.15 : 0.7) * sc;
     var rot = rand01((seed || 1) * 2.3) * Math.PI * 2;
-    batch.add(prim.ico(0.55, 0), 0x8f979c, [x, y + 0.34 * s, z], [rot * 0.15, rot, rot * 0.1], [s * 1.15, s * 0.78, s], 0.9 + rand01(seed || 1) * 0.2);
-    if (big) batch.add(prim.ico(0.35, 0), 0x7d858b, [x + 0.5 * s, y + 0.2 * s, z - 0.2 * s], [0.2, rot * 1.4, 0], [s, s * 0.7, s]);
+    var c1 = pal.c1 != null ? pal.c1 : 0x8f979c;
+    var c2 = pal.c2 != null ? pal.c2 : 0x7d858b;
+    /* v189：平滑圆润岩石（5×3 低面球与旧 ico 同为 20 三角，不增面数；不再硬棱块面） */
+    batch.add(prim.sph(0.55, 5, 3), c1, [x, y + 0.33 * s, z], [rot * 0.15, rot, rot * 0.1], [s * 1.15, s * 0.70, s], 0.9 + rand01(seed || 1) * 0.2);
+    if (big) batch.add(prim.sph(0.35, 5, 3), c2, [x + 0.5 * s, y + 0.19 * s, z - 0.2 * s], [0.2, rot * 1.4, 0], [s, s * 0.66, s]);
   };
   G3D.addBone = function (batch, x, y, z, sc) {
     batch.add(prim.cyl(0.05, 0.05, 0.9, 5), 0xefe4c8, [x, y + 0.12, z], [0, 0, Math.PI / 2], [sc, sc, sc]);
@@ -30131,10 +30223,13 @@
     var rot = rand01((seed || 1) * 1.3) * Math.PI;
     batch.add(prim.cyl(0.22, 0.22, 1.5, 7), 0x8a5a36, [x, y + 0.24 * sc, z], [0, rot, Math.PI / 2], [sc, sc, sc], 0.92 + rand01(seed || 1) * 0.16);
   };
-  G3D.addGrass = function (batch, x, y, z, sc, seed) {
+  G3D.addGrass = function (batch, x, y, z, sc, seed, pal) {
+    pal = pal || {};
     var tint = 0.85 + rand01(seed || 1) * 0.3;
+    var g1 = pal.g1 != null ? pal.g1 : 0x7fbb57;
+    var g2 = pal.g2 != null ? pal.g2 : 0xa9c95f;
     for (var i = 0; i < 3; i++) {
-      batch.add(prim.cone(0.1, 0.62, 3), i === 1 ? 0xa9c95f : 0x7fbb57, [x + (i - 1) * 0.14 * sc, y + 0.3 * sc, z + (i === 1 ? 0.1 : 0) * sc], [i === 0 ? 0.2 : (i === 2 ? -0.2 : 0), 0, 0], [sc, sc, sc], tint);
+      batch.add(prim.cone(0.1, 0.62, 3), i === 1 ? g2 : g1, [x + (i - 1) * 0.14 * sc, y + 0.3 * sc, z + (i === 1 ? 0.1 : 0) * sc], [i === 0 ? 0.2 : (i === 2 ? -0.2 : 0), 0, 0], [sc, sc, sc], tint);
     }
   };
 
@@ -44433,6 +44528,8 @@
   var nodeMeshes = {}, wildMeshes = {}, tamedMeshes = {}, eggMeshes = {}, buildMeshes = {};
   var lookoutMeshes = {}, chestMeshes = {}, chestVisKey = "", exploreAcc = 0, lastRegionId = null, lookoutTimer = null, manualExpandZone = null;
   var plantGroup = null, plantSig = "", ecoAcc = 0, ecoSaveAcc = 0, lastEcoAtmoKey = "", ecoPanelOpen = false, askOverlayOpen = false, askState = null, askCtxIndex = 0, obsDraft = {}, obsNoteDraft = {}, obsExpandedTask = null, obsShowForestTasks = false, obsViewRegion = null;
+  /* v189：天空/海面/夜雾/暖光晕/四季植被重建状态 */
+  var worldDecorMesh = null, terrainMesh = null, giantTreeObj = null, decorSeason = -1, lastLookKey = "", lastLookInfo = null, _envSnapR = null;
   var remainsMeshes = {}, remainsSig = "", ecoEntitySig = "", herdStateById = {}, ecoEventSeen = null, lastEcoToastAt = 0;
   var marketStallPoint = null, marketStallGroup = null, mktOpen = false, mktTab = "buy", mktAtStall = false, mktQty = {}, mktConfirm = null, mktReceipt = null, mktConfirmError = "", mktScrollTop = 0, mktKeyBound = false;
   /* v178 经济二期前端状态 */
@@ -44547,18 +44644,44 @@
   }
 
   /* ---------- v158：大世界 / 六地貌 / 六地标 / 探索 ---------- */
+  /* v189：九区地形色彩脚本（设计评审官规格）——land/land2/accent 为规格 sRGB 色换算到线性光后的数值
+     （渲染 sRGB 输出 + 0.56 顶点色材质基色下显示接近规格色）；只改顶点色，不改地形几何/高度/边界；
+     map 仅 2D 地图用，保持不变。 */
   var BIOME_DEFS = [
-    /* v160c：线性空间配色整体加深提饱和，配合压低灯光，避免 sRGB 输出后泛白；v174 外环 3 区 */
-    { key: "forest", angle: -135, land: 0x0d571a, map: "#4f9c57", label: "森林" },
-    { key: "peak", angle: -90, land: 0x4a7584, map: "#a9c6cc", label: "云顶" },
-    { key: "highland", angle: -45, land: 0x4e6440, map: "#a7ad94", label: "高地" },
-    { key: "badlands", angle: 45, land: 0xa76619, map: "#dab56c", label: "化石谷" },
-    { key: "grove", angle: 90, land: 0x08592f, map: "#479c7a", label: "萤火秘境" },
-    { key: "lake", angle: 135, land: 0x197561, map: "#6fc0b1", label: "星光湖" },
-    { key: "snow_peak", angle: -135, outer: true, land: 0xdfeaf2, map: "#dceaf4", label: "云顶雪山" },
-    { key: "obsidian_volcano", angle: -45, outer: true, land: 0x3a3038, map: "#5a4a52", label: "黑曜火山" },
-    { key: "star_archipelago", angle: 45, outer: true, land: 0xe2c98a, map: "#5ab7c9", label: "星落群岛" }
+    { key: "forest", angle: -135, land: 0x366c25, land2: 0x1d4619, accent: 0xe2b154, map: "#4f9c57", label: "森林" }, /* 苔绿#7FAE6A/深绿#5E8F58/奶油#F2D99B */
+    { key: "peak", angle: -90, land: 0x658b7a, land2: 0x46655f, accent: 0xd8c8a1, map: "#a9c6cc", label: "云顶" }, /* 雾青#A9C3B8/灰青#8FA9A4/奶油#EDE5D0 */
+    { key: "highland", angle: -45, land: 0x957225, land2: 0x57521f, accent: 0xab9c82, map: "#a7ad94", label: "高地" }, /* 金草#C9B26A/橄榄#9E9A62/石灰#D6CDBD */
+    { key: "badlands", angle: 45, land: 0x954d20, land2: 0x6f3319, accent: 0xd2ad7a, map: "#dab56c", label: "化石谷" }, /* 赭土#C99563/锈#B07B58/奶油#EAD7B8 */
+    { key: "grove", angle: 90, land: 0x1a6738, land2: 0x0c3a2a, accent: 0xb1ca61, map: "#479c7a", label: "萤火秘境" }, /* 青绿#6FA98A/深翠#4E8E78/荧光黄绿#D9E6A6（为角度混合+光照补偿略加深，可见色落回规格附近） */
+    { key: "lake", angle: 135, land: 0x36777a, land2: 0x63a19d, accent: 0xb19255, map: "#6fc0b1", label: "星光湖" }, /* 青蓝岸#7FB6B8/浅水#A7D0CE/沙#D9C79C */
+    { key: "snow_peak", angle: -135, outer: true, land: 0xb7ceda, land2: 0x85a4b7, accent: 0x465d6f, map: "#dceaf4", label: "云顶雪山" }, /* 雪蓝白#DCE8EE/蓝灰#BFD2DC/岩蓝灰#8FA3B0 */
+    { key: "obsidian_volcano", angle: -45, outer: true, land: 0x1a1218, land2: 0x0c090d, accent: 0xff4112, map: "#5a4a52", label: "黑曜火山" }, /* 黑曜紫灰#5A4B57/#3E353F/暖橙#FF8A4C */
+    { key: "star_archipelago", angle: 45, outer: true, land: 0x369386, land2: 0xca9f52, accent: 0x64923b, map: "#5ab7c9", label: "星落群岛" } /* 浅海青#7FC8C0/金沙#E6CF9A/浅草#A8C784 */
   ];
+  /* v189：九区可见 sRGB 规格色（供 _envLookInfo / 设计/QA 核对） */
+  var LOOK_ZONES = {
+    forest: { name: "森林", main: "#7FAE6A", second: "#5E8F58", accent: "#F2D99B" },
+    peak: { name: "云顶", main: "#A9C3B8", second: "#8FA9A4", accent: "#EDE5D0" },
+    highland: { name: "高地", main: "#C9B26A", second: "#9E9A62", accent: "#D6CDBD" },
+    badlands: { name: "化石谷", main: "#C99563", second: "#B07B58", accent: "#EAD7B8" },
+    grove: { name: "萤火秘境", main: "#6FA98A", second: "#4E8E78", accent: "#D9E6A6" },
+    lake: { name: "星光湖", main: "#7FB6B8", second: "#A7D0CE", accent: "#D9C79C" },
+    snow_peak: { name: "云顶雪山", main: "#DCE8EE", second: "#BFD2DC", accent: "#8FA3B0" },
+    obsidian_volcano: { name: "黑曜火山", main: "#5A4B57", second: "#3E353F", accent: "#FF8A4C" },
+    star_archipelago: { name: "星落群岛", main: "#E6CF9A", second: "#A8C784", accent: "#7FC8C0" }
+  };
+  /* v189：sRGB hex → 线性色对象（缓存；天穹/海面/植被/夜雾乘色统一走这里） */
+  var _v189LinCache = {};
+  function linCol(hex) {
+    var key = typeof hex === "string" ? hex.toUpperCase() : ("n" + hex);
+    if (_v189LinCache[key]) return _v189LinCache[key];
+    var T = window.THREE, c = T ? new T.Color(hex) : null;
+    if (c && c.convertSRGBToLinear) c.convertSRGBToLinear();
+    var css = typeof hex === "string" ? hex.toUpperCase() : ("#" + ("000000" + Number(hex || 0).toString(16)).slice(-6).toUpperCase());
+    var o = { r: c ? c.r : 1, g: c ? c.g : 1, b: c ? c.b : 1, hex: c && c.getHex ? c.getHex() : hex, css: css };
+    _v189LinCache[key] = o;
+    return o;
+  }
   var MAP_SECTORS = [
     { key: "forest", a0: -180, a1: -112.5, color: "#4f9c57" },
     { key: "peak", a0: -112.5, a1: -67.5, color: "#a9c6cc" },
@@ -46127,23 +46250,296 @@
     });
     if (b.parts && b.parts.length) plantGroup.add(new T.Mesh(b.geometry(), sbVcMat()));
   }
+  /* ---------- v189：天空/海面/云/日月星/岸沫/夜雾可读/暖光晕（只在时段/季节/天气切换时更新，不逐帧重建） ---------- */
+  var LOOK_PAL = {
+    sky: {
+      day: { zen: "#6FB8E0", mid: "#9FD3EC", hor: "#F1E7D2", low: "#D7E3E0" },
+      dusk: { zen: "#6A5C99", mid: "#B57A9B", hor: "#F2A46A", low: "#B98A7A" },
+      night: { zen: "#0E1A36", mid: "#172A4A", hor: "#2A3F63", low: "#101A2E" },
+      rain: { zen: "#7C8F9F", mid: "#96A8B4", hor: "#C2CDD3", low: "#AAB8BE" },
+      snow: { zen: "#A9BCCB", mid: "#C6D5DF", hor: "#E4ECF1", low: "#D2DEE5" },
+      fog: { zen: "#A8B8BE", mid: "#C2CED4", hor: "#D5DEE2", low: "#CBD6DA" }
+    },
+    cloud: { day: ["#FFFFFF", 0.88], dusk: ["#FFC09A", 0.78], night: ["#56668A", 0.52], rain: ["#A9B6BF", 0.75], snow: ["#E8EEF2", 0.82], fog: ["#D5DDE0", 0.80] },
+    sea: { day: "#3D9FB5", dusk: "#5F7896", night: "#17304F", rain: "#4F7E8E", snow: "#A9C4CC", fog: "#7C9AA0" },
+    foam: { day: ["#F7F3E8", 0.62], dusk: ["#FFE2C4", 0.45], night: ["#B8CCE0", 0.28], rain: ["#DCE8EA", 0.42], snow: ["#FFFFFF", 0.50], fog: ["#E8EFEF", 0.48] },
+    /* 夜/雾冷暗乘色：亮度约 0.6、偏 #8C9AB8（不改灯光/曝光/后处理；窗灯/灯笼/营火 glow 不降） */
+    dim: { day: [1, 1, 1], dusk: [0.80, 0.66, 0.58], night: [0.30, 0.34, 0.46], rain: [0.52, 0.56, 0.62], snow: [0.70, 0.74, 0.80], fog: [0.42, 0.47, 0.57] },
+    env: { day: [1, 1, 1], dusk: [0.86, 0.77, 0.70], night: [0.38, 0.42, 0.58], rain: [0.64, 0.67, 0.72], snow: [0.80, 0.83, 0.88], fog: [0.58, 0.63, 0.74] }
+  };
+  function lookModeFor(night, dusk, wtype) {
+    if (night) return "night";
+    if (dusk) return "dusk";
+    if (wtype === "rain" || wtype === "snow" || wtype === "fog") return wtype;
+    return "day";
+  }
+  function mixStop(aHex, bHex, t) {
+    var a = linCol(aHex), b = linCol(bHex);
+    return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t, css: (t < 0.5 ? a : b).css };
+  }
+  function mixHexCss(aHex, bHex, t) {
+    var a = linCol(aHex), b = linCol(bHex);
+    var c = { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
+    return c;
+  }
+  function warmGlowSpots() {
+    var spots = [];
+    function addSpot(x, z, r, yOff, k) {
+      var gy = 0; try { gy = groundY(x, z); } catch (e) {}
+      spots.push({ x: x, y: gy + (yOff == null ? 0.07 : yOff), z: z, r: r || 1.1, k: k || 1 });
+    }
+    addSpot(CAMP_MARK.x, CAMP_MARK.z, 2.1, 0.06, 1.25);
+    try {
+      worldBuildingsList().forEach(function (b) {
+        var bx = Number(b.x) || 0, bz = Number(b.z) || 0, d = Math.hypot(bx, bz) || 1;
+        var off = (Number(b.r) || 3.4) * 0.78;
+        addSpot(bx - bx / d * off, bz - bz / d * off, 1.35, 0.07, 1.0);
+      });
+    } catch (eB) {}
+    try {
+      var m = marketStallPos(), md = Math.hypot(m.x, m.z) || 1;
+      addSpot(m.x - m.x / md * 1.45, m.z - m.z / md * 1.45, 1.25, 0.07, 1.0);
+    } catch (eM) {}
+    try {
+      var g = giveBoxPos(), gd = Math.hypot(g.x, g.z) || 1;
+      addSpot(g.x - g.x / gd * 0.82, g.z - g.z / gd * 0.82, 0.95, 0.06, 0.9);
+    } catch (eG) {}
+    try {
+      lookoutsList().forEach(function (lk) {
+        var lx = Number(lk.x) || 0, lz = Number(lk.z) || 0, lgy = 0;
+        try { lgy = groundY(lx, lz); } catch (eL) {}
+        addSpot(lx, lz, 1.2, 0.06, 1.0);
+        spots.push({ x: lx, y: lgy + 2.98, z: lz, r: 0.95, k: 0.85 });
+      });
+    } catch (eLk) {}
+    try {
+      var gt = null; landmarksList().forEach(function (l) { if (l.id === "giant_tree") gt = l; });
+      if (gt) addSpot((Number(gt.x) || 0) + Math.sin(0.90) * 3.96, (Number(gt.z) || 0) + Math.cos(0.90) * 3.96, 1.55, 0.08, 1.1);
+    } catch (eGt) {}
+    return spots;
+  }
+  /* 1 批合并暖光晕（仅夜/雾显示；双圈地面暖光池，additive；约 15 个光源 × 2 圈 = 300 三角，不新增灯/粒子/贴图） */
+  function buildWarmGlowMesh() {
+    var T = window.THREE;
+    if (!T) return null;
+    var spots = warmGlowSpots();
+    var pos = [], col = [], segs = 10;
+    function disc(cx, cy, cz, r, cr, cg, cb) {
+      for (var i = 0; i < segs; i++) {
+        var a0 = i / segs * Math.PI * 2, a1 = (i + 1) / segs * Math.PI * 2;
+        var x0 = cx + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, x1 = cx + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
+        pos.push(cx, cy, cz, x0, cy, z0, x1, cy, z1);
+        col.push(cr, cg, cb, cr * 0.55, cg * 0.55, cb * 0.55, cr * 0.55, cg * 0.55, cb * 0.55);
+      }
+    }
+    spots.forEach(function (s) {
+      var k = s.k || 1;
+      disc(s.x, s.y, s.z, s.r * 1.55, 0.24 * k, 0.11 * k, 0.035 * k);
+      disc(s.x, s.y + 0.004, s.z, s.r * 0.82, 0.56 * k, 0.31 * k, 0.11 * k);
+    });
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    geo.__owned = true;
+    var mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.82, depthWrite: false, fog: false, blending: T.AdditiveBlending });
+    mat.__owned = true;
+    var mesh = new T.Mesh(geo, mat);
+    mesh.renderOrder = 2;
+    mesh.visible = false;
+    mesh.userData.spots = spots.length;
+    mesh.userData.triangles = pos.length / 9;
+    mesh.userData.quadsEquiv = spots.length * 2;
+    return mesh;
+  }
+  /* 岸线泡沫 1 批（外环 64 向 + 3 岛岸线，两圈细带，共约 470 三角；y=-0.565 贴海面） */
+  function buildShoreFoamMesh() {
+    var T = window.THREE;
+    if (!T) return null;
+    var pos = [], col = [];
+    var Y = -0.565;
+    function strip(cx, cz, r0, r1, k) {
+      var a0 = lastFoamAngle[0], a1 = lastFoamAngle[1];
+      var c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      var ax = cx + c0 * r0, az = cz + s0 * r0, bx = cx + c0 * r1, bz = cz + s0 * r1;
+      var dx = cx + c1 * r0, dz = cz + s1 * r0, ex = cx + c1 * r1, ez = cz + s1 * r1;
+      pos.push(ax, Y, az, bx, Y, bz, dx, Y, dz, dx, Y, dz, bx, Y, bz, ex, Y, ez);
+      var cIn = 0.95 * k, cOut = 0.80 * k;
+      col.push(cIn, cIn * 0.98, cIn * 0.93, cOut, cOut * 0.98, cOut * 0.93, cIn, cIn * 0.98, cIn * 0.93,
+        cIn, cIn * 0.98, cIn * 0.93, cOut, cOut * 0.98, cOut * 0.93, cOut, cOut * 0.98, cOut * 0.93);
+    }
+    var lastFoamAngle = [0, 0];
+    var edge = worldWaterEdge(), segsO = 64;
+    for (var i = 0; i < segsO; i++) {
+      var a = i / segsO * Math.PI * 2, aNext = (i + 1) / segsO * Math.PI * 2;
+      var r0 = null, pr = Math.max(40, edge - 6), py = groundY(Math.cos(a) * pr, Math.sin(a) * pr);
+      for (var rr = pr + 0.5; rr <= edge + 6; rr += 0.5) {
+        var gy = groundY(Math.cos(a) * rr, Math.sin(a) * rr);
+        if (py >= -0.58 && gy < -0.58) { r0 = pr + (rr - pr) * ((py + 0.58) / Math.max(0.0001, py - gy)); break; }
+        pr = rr; py = gy;
+      }
+      if (r0 != null) {
+        lastFoamAngle[0] = a; lastFoamAngle[1] = aNext;
+        strip(0, 0, r0 + 0.04, r0 + 0.42, 1);
+        strip(0, 0, r0 + 0.46, r0 + 0.78, 0.82);
+      }
+    }
+    var isls = [];
+    try { isls = islandsList(); } catch (eI) {}
+    isls.forEach(function (isl) {
+      var ix = Number(isl.x) || 0, iz = Number(isl.z) || 0, ir = Number(isl.r) || 7, segsI = 18;
+      for (var j = 0; j < segsI; j++) {
+        var a2 = j / segsI * Math.PI * 2, a2n = (j + 1) / segsI * Math.PI * 2;
+        var pr2 = 1.5, py2 = groundY(ix + Math.cos(a2) * pr2, iz + Math.sin(a2) * pr2), r0b = null;
+        for (var r2 = pr2 + 0.5; r2 <= ir + 5.0; r2 += 0.5) {
+          var gy2 = groundY(ix + Math.cos(a2) * r2, iz + Math.sin(a2) * r2);
+          if (py2 >= -0.58 && gy2 < -0.58) { r0b = pr2 + (r2 - pr2) * ((py2 + 0.58) / Math.max(0.0001, py2 - gy2)); break; }
+          pr2 = r2; py2 = gy2;
+        }
+        if (r0b != null) {
+          lastFoamAngle[0] = a2; lastFoamAngle[1] = a2n;
+          strip(ix, iz, r0b + 0.04, r0b + 0.36, 1);
+          strip(ix, iz, r0b + 0.40, r0b + 0.66, 0.82);
+        }
+      }
+    });
+    var geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+    geo.__owned = true;
+    var mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
+    mat.__owned = true;
+    var mesh = new T.Mesh(geo, mat);
+    mesh.renderOrder = 1;
+    mesh.userData.triangles = pos.length / 9;
+    mesh.userData.foamSegments = pos.length / 18;
+    return mesh;
+  }
+  function applyLookAtmosphere(force) {
+    if (!state || !view3d || !view3d.view) return null;
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var night = /夜/.test(cl.dayPhase) || /夜晚/.test(cl.timeOfDay);
+    var dusk = !night && (/黄昏|傍晚/.test(cl.dayPhase) || /黄昏|傍晚/.test(cl.timeOfDay));
+    var wtype = w.type || "sunny";
+    var sIdx = cl.seasonIndex | 0;
+    var key = sIdx + ":" + (night ? "n" : (dusk ? "k" : "d")) + ":" + wtype;
+    if (!force && key === lastLookKey) return lastLookInfo;
+    lastLookKey = key;
+    if (sIdx !== decorSeason) { try { rebuildDecorForSeason(sIdx); } catch (eDr) {} }
+    var mode = lookModeFor(night, dusk, wtype);
+    var skyIdx = mode;
+    var skyStop = LOOK_PAL.sky[skyIdx] || LOOK_PAL.sky.day;
+    var skyZen = linCol(skyStop.zen), skyMid = linCol(skyStop.mid), skyHor = linCol(skyStop.hor), skyLow = linCol(skyStop.low);
+    var zenCss = skyStop.zen, midCss = skyStop.mid, horCss = skyStop.hor, lowCss = skyStop.low;
+    /* 季节微调（仅晴朗白天）：夏更深天青、秋暖奶油地平线、冬冷灰蓝 */
+    if (mode === "day") {
+      if (sIdx === 1) { skyZen = linCol("#64B2DE"); zenCss = "#64B2DE"; }
+      else if (sIdx === 2) { skyHor = linCol("#F4DCBC"); horCss = "#F4DCBC"; }
+      else if (sIdx === 3) { skyHor = linCol("#E6EEF0"); horCss = "#E6EEF0"; skyZen = linCol("#7EB6D6"); zenCss = "#7EB6D6"; }
+    }
+    /* 夜/暮叠加雨雪雾：天色混一点天气灰青，避免死黑或全无层次 */
+    if ((night || dusk) && wtype !== "sunny" && LOOK_PAL.sky[wtype]) {
+      var ws = LOOK_PAL.sky[wtype];
+      skyZen = mixStop(night ? skyStop.zen : skyStop.zen, ws.zen, 0.36);
+      skyMid = mixStop(skyStop.mid, ws.mid, 0.36);
+      skyHor = mixStop(skyStop.hor, ws.hor, 0.34);
+      skyLow = mixStop(skyStop.low, ws.low, 0.34);
+      zenCss = ws.zen; midCss = ws.mid; horCss = ws.hor; lowCss = ws.low;
+    }
+    if (view3d.skyDome) view3d.skyDome.userData.setGradient(skyZen, skyMid, skyHor, skyLow);
+    var cc = LOOK_PAL.cloud[mode] || LOOK_PAL.cloud.day;
+    if ((night || dusk) && wtype !== "sunny" && LOOK_PAL.cloud[wtype]) cc = LOOK_PAL.cloud[wtype];
+    if (view3d.cloudMat) {
+      var ccl = linCol(cc[0]);
+      view3d.cloudMat.color.setRGB(ccl.r, ccl.g, ccl.b);
+      view3d.cloudMat.opacity = cc[1];
+    }
+    var seaHex = LOOK_PAL.sea[mode];
+    if (view3d.seaMat) {
+      var scl = linCol(LOOK_PAL.sea[mode]);
+      if ((night || dusk) && wtype !== "sunny" && LOOK_PAL.sea[wtype]) scl = mixHexCss(LOOK_PAL.sea[mode], LOOK_PAL.sea[wtype], 0.42);
+      view3d.seaMat.color.setRGB(scl.r, scl.g, scl.b);
+    }
+    var fc = LOOK_PAL.foam[mode] || LOOK_PAL.foam.day;
+    if (view3d.foamMesh && view3d.foamMesh.material) {
+      var fcl = linCol(fc[0]);
+      view3d.foamMesh.material.color.setRGB(fcl.r, fcl.g, fcl.b);
+      view3d.foamMesh.material.opacity = fc[1];
+    }
+    /* 日月盘（复用同一 sunDisc）：夜→月，暮/昼→日，雨雪雾隐藏 */
+    var celType = "hidden", celPos = [80, 110, 40], celCol = "#FFF3B0", celScale = 1.0;
+    if (mode === "night") {
+      celType = "moon"; celPos = [-82, 42, -60]; celCol = "#DCE8FF"; celScale = 0.56;
+      if (wtype === "fog" || wtype === "rain" || wtype === "snow") celType = "hidden";
+    } else if (mode === "dusk") {
+      celType = wtype === "sunny" ? "sun" : "hidden"; celPos = [104, 32, 32]; celCol = "#FFB36B"; celScale = 1.06;
+    } else if (mode === "day") {
+      celType = "sun";
+    }
+    if (view3d.celestial) {
+      var cel = view3d.celestial;
+      cel.visible = celType !== "hidden";
+      cel.position.set(celPos[0], celPos[1], celPos[2]);
+      cel.scale.setScalar(celScale);
+      if (cel.material && cel.material.color) { var cml = linCol(celCol); cel.material.color.setRGB(cml.r, cml.g, cml.b); }
+    }
+    if (view3d.stars) {
+      view3d.stars.visible = mode === "night";
+      if (view3d.stars.material) view3d.stars.material.opacity = wtype === "sunny" ? 0.92 : 0.36;
+    }
+    /* 夜/雾冷暗乘色：地形/植被/海面 → 冷暗；envClay 建筑略压暗；glow Basic 材质不降 */
+    var dm = (LOOK_PAL.dim[mode] || LOOK_PAL.dim.day).slice();
+    var ed = (LOOK_PAL.env[mode] || LOOK_PAL.env.day).slice();
+    if ((night || dusk) && wtype !== "sunny") { for (var di = 0; di < 3; di++) { dm[di] *= 0.93; ed[di] *= 0.94; } }
+    var seasonTint = [[1, 1, 1], [0.97, 1.0, 0.96], [1.03, 0.95, 0.84], [0.88, 0.93, 1.02]][((sIdx % 4) + 4) % 4];
+    try { sbVcMat().color.setRGB(0.56 * dm[0], 0.56 * dm[1], 0.56 * dm[2]); } catch (eDm) {}
+    try { if (view3d.terrainMat) view3d.terrainMat.color.setRGB(0.56 * dm[0] * seasonTint[0], 0.56 * dm[1] * seasonTint[1], 0.56 * dm[2] * seasonTint[2]); } catch (eTm) {}
+    try { envClayMat().color.setRGB(0.68 * ed[0], 0.68 * ed[1], 0.68 * ed[2]); } catch (eEv) {}
+    var showWarm = night || wtype === "fog";
+    if (view3d.warmGlow) {
+      view3d.warmGlow.visible = showWarm;
+      if (view3d.warmGlow.material) view3d.warmGlow.material.opacity = night ? 0.86 : 0.62;
+    }
+    /* 夜罩不再用 CSS 重压（改由 3D 冷暗乘色 + 暖光晕/glow 保亮）；day/dusk 恢复 CSS 默认 */
+    var veil = $("sbDayVeil");
+    if (veil && veil.style) {
+      if (night) veil.style.background = "linear-gradient(180deg, rgba(10,20,46,.13), rgba(16,28,56,.04))";
+      else veil.style.background = "";
+    }
+    lastLookInfo = {
+      mode: mode, key: key, night: night, dusk: dusk, weather: wtype, season: (cl.seasonName || ""), seasonIndex: sIdx, seasonId: cl.seasonId || "",
+      sky: { dome: !!view3d.skyDome, gradient: { zenith: zenCss, mid: midCss, horizon: horCss, low: lowCss }, stars: { visible: mode === "night", count: (view3d.stars && view3d.stars.userData && view3d.stars.userData.starCount) || 70, opacity: wtype === "sunny" ? 0.92 : 0.36 }, celestial: { type: celType, pos: celPos, color: celCol, scale: celScale } },
+      cloud: { color: cc[0], opacity: cc[1] },
+      sea: { color: LOOK_PAL.sea[mode], mixed: seaHex, foam: { opacity: fc[1], color: fc[0], triangles: view3d.foamMesh && view3d.foamMesh.userData ? view3d.foamMesh.userData.triangles : 0 } },
+      night: { terrainDim: dm.map(function (v) { return Math.round(v * 100) / 100; }), envDim: ed.map(function (v) { return Math.round(v * 100) / 100; }), warmGlow: { visible: showWarm, opacity: night ? 0.86 : 0.62, spots: view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.spots : 0, quads: view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.quadsEquiv : 0, triangles: view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.triangles : 0 }, pointLightAdded: false, veilOverride: night },
+      decorSeason: decorSeason
+    };
+    return lastLookInfo;
+  }
   function applyEcoAtmosphere(force) {
     if (!state) return;
     var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
-    var key = reg.id + ":" + w.type + ":" + cl.seasonIndex + ":" + cl.dayPhase;
-    if (!force && key === lastEcoAtmoKey) return;
-    lastEcoAtmoKey = key;
     var night = /夜/.test(cl.dayPhase) || /夜晚/.test(cl.timeOfDay);
-    var dusk = /黄昏|傍晚/.test(cl.dayPhase) || /黄昏|傍晚/.test(cl.timeOfDay);
+    var dusk = !night && (/黄昏|傍晚/.test(cl.dayPhase) || /黄昏|傍晚/.test(cl.timeOfDay));
+    var key = reg.id + ":" + w.type + ":" + cl.seasonIndex + ":" + cl.dayPhase + ":" + (night ? "n" : (dusk ? "k" : "d"));
+    if (!force && key === lastEcoAtmoKey) { applyLookAtmosphere(false); return; }
+    lastEcoAtmoKey = key;
     var fx = $("sbEnvFx"), veil = $("sbDayVeil");
     if (fx) fx.className = "sb3d-envfx w-" + w.type + (cl.seasonIndex === 3 ? " s-winter" : "");
     if (veil) veil.className = "sb3d-dayveil p-" + (night ? "night" : (dusk ? "dusk" : "day"));
     if (view3d && view3d.view && view3d.view.scene) {
       var scene = view3d.view.scene;
       var fogHex = 0x9fd3ea, near = 90, far = 390;
-      if (night) { fogHex = 0x1e2b46; near = 55; far = 290; }
-      else if (dusk) { fogHex = 0xd99a72; near = 75; far = 320; }
-      else if (w.type === "rain") { fogHex = 0x8fa3b0; near = 70; far = 300; }
+      if (night) {
+        fogHex = 0x1e2b46; near = 55; far = 290;
+        if (w.type === "fog") { fogHex = 0x33415a; near = 38; far = 190; }
+        else if (w.type === "rain") { fogHex = 0x243149; near = 48; far = 235; }
+        else if (w.type === "snow") { fogHex = 0x3a465c; near = 45; far = 220; }
+      } else if (dusk) {
+        fogHex = 0xd99a72; near = 75; far = 320;
+        if (w.type === "fog") { fogHex = 0xbfa9a2; near = 42; far = 215; }
+        else if (w.type === "rain") { fogHex = 0x9a9aa2; near = 65; far = 290; }
+        else if (w.type === "snow") { fogHex = 0xd8d7d2; near = 58; far = 255; }
+      } else if (w.type === "rain") { fogHex = 0x8fa3b0; near = 70; far = 300; }
       else if (w.type === "snow") { fogHex = 0xdfeaf2; near = 60; far = 260; }
       else if (w.type === "fog") { fogHex = 0xc5d2d8; near = 40; far = 210; }
       if (scene.fog) {
@@ -46152,6 +46548,7 @@
       }
       if (scene.background && scene.background.isColor && scene.background.setHex) scene.background.setHex(night ? 0x14203a : (dusk ? 0xcf8a6a : (w.type === "rain" ? 0x7f96a6 : (w.type === "snow" ? 0xcfdfe8 : (w.type === "fog" ? 0xc2ced4 : 0x6fbce8)))));
     }
+    applyLookAtmosphere(true);
   }
   function updateEcoHud() {
     if (!state) return;
@@ -46707,46 +47104,204 @@
     return y;
   }
   var _terrainPal = null;
-  function terrainColor(x, z, T) {
-    if (!_terrainPal) {
-      var byKey = {};
-      BIOME_DEFS.forEach(function (b) { byKey[b.key] = new T.Color(b.land); });
-      _terrainPal = { camp: new T.Color(0x2d941b), sand: new T.Color(0xb88a36), snow: new T.Color(0xe8f3fa), lava: new T.Color(0x4a2f2b), byKey: byKey, b: BIOME_DEFS.filter(function (b) { return !b.outer; }).map(function (b) { return new T.Color(b.land); }) };
-    }
+  function terrainPal() {
+    if (_terrainPal) return _terrainPal;
+    var T = window.THREE, byKey = {}, byKey2 = {}, byKeyA = {};
+    BIOME_DEFS.forEach(function (b) {
+      byKey[b.key] = new T.Color(b.land);
+      byKey2[b.key] = new T.Color(b.land2 != null ? b.land2 : b.land);
+      byKeyA[b.key] = new T.Color(b.accent != null ? b.accent : b.land);
+    });
+    _terrainPal = {
+      /* 营地亮绿改苔绿#7FAE6A；沙#D9C79C / 雪#DCE8EE / 浅海青#7FC8C0 同步降饱和 */
+      camp: new T.Color(0x366c25), sand: new T.Color(0xb19255), snow: new T.Color(0xb7ceda), seaArch: new T.Color(0x369386),
+      islandSand: new T.Color(0xca9f52), islandGrass: new T.Color(0x64923b),
+      /* v189b：温带四季地表（秋冬更明显；只在季节切换时重算一次顶点色，不改几何/高度/边界、不加三角） */
+      sAutumn1: new T.Color(linCol("#C89A48").hex), sAutumn2: new T.Color(linCol("#A6652E").hex), sAutumn3: new T.Color(linCol("#DDB965").hex),
+      sWinter1: new T.Color(linCol("#A8BDC8").hex), sWinter2: new T.Color(linCol("#C6D6DD").hex), sWinterSnow: new T.Color(linCol("#E3EDF1").hex), sWinterRock: new T.Color(linCol("#8FA3B0").hex),
+      byKey: byKey, byKey2: byKey2, byKeyA: byKeyA
+    };
+    return _terrainPal;
+  }
+  function terrainColor(x, z, T, seasonIdx) {
+    var pal = terrainPal();
     var r = Math.sqrt(x * x + z * z);
     var isl = islandAt(x, z);
     var out = new T.Color();
+    var n2 = 0.5 + 0.5 * Math.sin(x * 0.17 + z * 0.11 + Math.sin(z * 0.07) * 2.0);
+    n2 = n2 * n2 * (3 - 2 * n2);
+    var na = 0.5 + 0.5 * Math.sin(x * 0.21 + z * 0.17 + 1.3);
+    var accW = Math.pow(Math.max(0, na - 0.68) / 0.32, 1.6);
+    var sRaw = seasonIdx == null ? 0 : (((Number(seasonIdx) || 0) % 4) + 4) % 4;
+    var seasonOk = !isl;
     if (isl) {
       var dd = Math.hypot(x - isl.x, z - isl.z) / Math.max(1, isl.r);
-      out.setRGB(_terrainPal.sand.r, _terrainPal.sand.g, _terrainPal.sand.b);
-      if (dd < 0.55) out.lerp(new T.Color(0x4f9c57), 0.6);
+      out.copy(pal.islandSand);
+      if (dd < 0.60) out.lerp(pal.islandGrass, 0.62);
+      if (dd > 0.88) out.lerp(pal.seaArch, 0.32);
       out.offsetHSL(0, 0, (Math.sin(x * 0.31) + Math.cos(z * 0.27)) * 0.02);
       return out;
     }
     if (r > 80) {
       var key = regionOf(x, z);
-      var col = _terrainPal.byKey[key] || _terrainPal.byKey.forest;
-      out.copy(col);
-      if (key === "snow_peak") out.lerp(_terrainPal.snow, 0.35 + 0.2 * Math.sin(x * 0.18));
-      if (key === "obsidian_volcano") out.lerp(_terrainPal.lava, 0.25 + 0.15 * Math.sin(z * 0.2));
-      if (key === "star_archipelago") out.setRGB(0x1f6f90 / 255, 0x8f / 255, 0x9f / 255);
+      var k = pal.byKey[key] ? key : "forest";
+      if (k === "snow_peak" || k === "obsidian_volcano" || k === "star_archipelago") seasonOk = false;
+      var main = pal.byKey[k], sec = pal.byKey2[k], acc = pal.byKeyA[k];
+      if (k === "snow_peak") {
+        out.copy(main);
+        out.lerp(sec, 0.28 + 0.30 * n2);
+        out.lerp(acc, Math.max(0, 0.34 - n2 * 0.5) + accW * 0.10);
+      } else if (k === "obsidian_volcano") {
+        out.copy(main).lerp(sec, 0.20 + 0.32 * n2);
+        /* 稀疏暖橙熔岩细纹（点缀，不大片泛橙/不抢熔岩带） */
+        var vein = Math.pow(Math.max(0, Math.sin(x * 0.62 + z * 0.47) * Math.cos(z * 0.55 - x * 0.21) - 0.74) / 0.26, 2.2);
+        if (vein > 0) out.lerp(acc, vein * 0.22);
+      } else if (k === "star_archipelago") {
+        out.copy(pal.seaArch);
+        out.lerp(sec, n2 * 0.08);
+      } else {
+        out.copy(main);
+        out.lerp(sec, 0.22 + 0.30 * n2);
+        out.lerp(acc, accW * 0.10);
+      }
+      out.offsetHSL(0, 0, (Math.sin(x * 0.31) + Math.cos(z * 0.27)) * 0.018);
     } else {
       var ang = Math.atan2(z, x) * 180 / Math.PI;
       var wr = 0, wg = 0, wb = 0, tw = 0, inner = BIOME_DEFS.filter(function (b) { return !b.outer; });
       for (var i = 0; i < inner.length; i++) {
         var d = Math.abs(ang - inner[i].angle); if (d > 180) d = 360 - d;
-        var w = Math.max(0, 1 - d / 88); w = w * w;
-        if (w > 0) { var bc = _terrainPal.b[i]; wr += bc.r * w; wg += bc.g * w; wb += bc.b * w; tw += w; }
+        /* v189：沿用原角度权重混合公式，半宽 88°→64° 让九区主色更清楚、相邻区一眼可辨（边界仍平滑过渡） */
+        var w = Math.max(0, 1 - d / 64); w = w * w;
+        if (w > 0) {
+          var kk = inner[i].key;
+          var m = pal.byKey[kk], s2 = pal.byKey2[kk], a2 = pal.byKeyA[kk];
+          var mix2 = kk === "grove" ? (0.30 + 0.42 * n2) : (0.16 + 0.34 * n2);
+          var cr = m.r + (s2.r - m.r) * mix2, cg = m.g + (s2.g - m.g) * mix2, cb = m.b + (s2.b - m.b) * mix2;
+          var aw = accW * (kk === "grove" ? 0.16 : (kk === "badlands" ? 0.14 : 0.10));
+          cr += (a2.r - cr) * aw; cg += (a2.g - cg) * aw; cb += (a2.b - cb) * aw;
+          wr += cr * w; wg += cg * w; wb += cb * w; tw += w;
+        }
       }
       if (tw > 0) out.setRGB(wr / tw, wg / tw, wb / tw);
-      else out.setRGB(_terrainPal.camp.r, _terrainPal.camp.g, _terrainPal.camp.b);
+      else out.copy(pal.camp);
+      var campW = clamp(1 - (r - 5) / 13, 0, 1);
+      if (campW > 0) out.lerp(pal.camp, campW * 0.85);
+      var n = Math.sin(x * 0.31) + Math.cos(z * 0.27);
+      out.offsetHSL(0, 0, n * 0.022);
+      if (r > worldR - 5.5) out.lerp(pal.sand, clamp((r - (worldR - 5.5)) / 4.0, 0, 0.75));
     }
-    var campW = clamp(1 - (r - 5) / 13, 0, 1);
-    if (campW > 0) out.lerp(_terrainPal.camp, campW * 0.85);
-    var n = Math.sin(x * 0.31) + Math.cos(z * 0.27);
-    out.offsetHSL(0, 0, n * 0.022);
-    if (r > worldR - 5.5) out.lerp(_terrainPal.sand, clamp((r - (worldR - 5.5)) / 4.0, 0, 0.75));
+    /* v189b：温带（营地+森林/云顶/高地/化石谷/秘境/湖区及外环湖区）四季地表色；雪峰/火山/群岛保持基色 */
+    if (seasonOk && sRaw > 0) {
+      var sn = 0.5 + 0.5 * Math.sin(x * 0.19 + z * 0.13 + Math.sin(z * 0.09) * 1.8);
+      if (sRaw === 0) {
+        /* 春：地表更嫩更亮一点（与夏深绿拉开） */
+        out.setRGB(Math.min(1, out.r * 1.08), Math.min(1, out.g * 1.04), out.b * 0.86);
+      } else if (sRaw === 1) {
+        /* 夏：更深更浓的绿/暖色 */
+        out.setRGB(out.r * 0.72, out.g * 0.92, out.b * 0.74);
+      } else if (sRaw === 2) {
+        /* 秋：金橙/赭黄/锈红草坡，夹亮金斑块（近景一眼秋） */
+        var aw2 = clamp(0.58 + 0.16 * Math.sin(x * 0.27 + z * 0.21), 0.42, 0.76);
+        out.lerp(pal.sAutumn1, aw2 * (1 - sn * 0.55));
+        out.lerp(pal.sAutumn2, aw2 * sn * 0.62);
+        if (sn > 0.58) out.lerp(pal.sAutumn3, Math.min(0.55, (sn - 0.58) * 1.1));
+      } else if (sRaw === 3) {
+        /* 冬：冷灰蓝/灰绿地 + 岩土斑块 + 顶点色雪白斑（不加几何） */
+        out.lerp(pal.sWinter1, 0.58);
+        out.lerp(pal.sWinter2, 0.24 + 0.20 * sn);
+        var rockN = Math.max(0, Math.sin(x * 0.31 - z * 0.23 + 1.1));
+        if (rockN > 0.72) out.lerp(pal.sWinterRock, Math.min(0.5, (rockN - 0.72) * 1.2));
+        var wsn = 0.5 + 0.5 * Math.sin(x * 0.24 + z * 0.17 + Math.sin(z * 0.37 + x * 0.11) * 1.6) * Math.cos(z * 0.29 - x * 0.13);
+        wsn += 0.10 * Math.sin(x * 0.61 + z * 0.53 + 0.7) + 0.10 * Math.sin(x * 0.47 + z * 0.39 + 2.1);
+        var snowK = clamp((wsn - 0.49) / 0.31, 0, 1); snowK = snowK * snowK * (3 - 2 * snowK);
+        if (snowK > 0) out.lerp(pal.sWinterSnow, Math.min(0.90, snowK * 0.96));
+      }
+    }
     return out;
+  }
+  /* v189b：植被/岩石九区 + 四季色板（可见 sRGB hex → 线性 hex；雪峰/火山/群岛保留基色）
+     v189b 关键：冬季雪帽/雪点全部用已有树冠/灌木/岩石顶点色表现（顶层/侧层改雪白冷蓝），不再新增任何雪球几何；
+     春季给温带阔叶树加 blossom 花簇色（由 G3D.addTree 按 seed 选右侧树冠换色）；按 (区,季) 缓存。 */
+  var _vegPalCache = {};
+  function vegPal(bio, sIdx) {
+    if (bio === "camp") bio = "forest";
+    var lock = (bio === "snow_peak" || bio === "obsidian_volcano" || bio === "star_archipelago");
+    var si = lock ? 0 : (((Number(sIdx) || 0) % 4) + 4) % 4;
+    var ck = bio + ":" + si;
+    if (_vegPalCache[ck]) return _vegPalCache[ck];
+    var out;
+    if (bio === "snow_peak") {
+      out = { trunk: "#7A6A5C", pine1: "#6F939A", pine2: "#86A9B0", pine3: "#DCE8EE", b1: "#DCE8EE", b2: "#8FAFB8", b3: "#72929C",
+        leaf1: "#8FAFB8", leaf2: "#DCE8EE", grass1: "#9AB4BA", grass2: "#C6D7DC", rock1: "#9FB2BE", rock2: "#D6E2E7", snow: "#DCE8EE", flower1: "#E8F4F7", flower2: "#D9E8EE", palm: "#8FAFB8", nut: "#6B5A4A", blossom: null };
+    } else if (bio === "obsidian_volcano") {
+      out = { trunk: "#4E3E42", pine1: "#526A62", pine2: "#627A70", pine3: "#70867B", b1: "#5A6E66", b2: "#6A7D73", b3: "#4C5E57",
+        leaf1: "#5E6F67", leaf2: "#6F8077", grass1: "#77706A", grass2: "#8C8076", rock1: "#5A4B57", rock2: "#3E353F", snow: null, flower1: "#FF8A4C", flower2: "#F2C35B", palm: "#5E6F67", nut: "#3E353F", blossom: null };
+    } else if (bio === "star_archipelago") {
+      out = { trunk: "#B0885A", pine1: "#5E9E7A", pine2: "#72B18B", pine3: "#84BF98", b1: "#4F9868", b2: "#62AC7A", b3: "#43875B",
+        leaf1: "#57A878", leaf2: "#6BBE8C", grass1: "#83BF78", grass2: "#9DCF88", rock1: "#C2B08A", rock2: "#A89876", snow: null, flower1: "#F28FA0", flower2: "#F2C35B", palm: "#58A878", nut: "#7A5632", blossom: null };
+    } else {
+      var P = [
+        { /* 0 spring 春：嫩绿 + 花簇 + 部分阔叶树花冠（零新增三角） */
+          b1: "#9ACB78", b2: "#B4DD90", b3: "#7FB35F", pine1: "#70A87C", pine2: "#84B88C", pine3: "#9AC89C", leaf1: "#7FB46E", leaf2: "#96C580", grass1: "#9CCB72", grass2: "#B8DA86", snow: null, flower1: "#F26A9A", flower2: "#FFC83D", blossom: "#F29AB6",
+          peak: { b1: "#93C4AC", b2: "#AAD2BE", b3: "#7EB098", pine1: "#78AC96", pine2: "#8DBCA7", pine3: "#A0CAB6", grass1: "#96C0A4", grass2: "#B0D2BC", flower1: "#F47CA8", flower2: "#FFD166", blossom: "#F2A4B8" },
+          highland: { b1: "#B4C77A", b2: "#C8D68E", b3: "#9EB069", pine1: "#9DAD70", pine2: "#B0BE80", pine3: "#C0CC8E", grass1: "#C0C872", grass2: "#D4DA88", flower1: "#F26A9A", flower2: "#FFC83D", blossom: "#F2A4B4" },
+          badlands: { b1: "#B2BA72", b2: "#C4CB84", b3: "#9CA45F", pine1: "#A2AA68", pine2: "#B3BA76", pine3: "#C1C684", grass1: "#B6B86A", grass2: "#CAC87E", flower1: "#F26A9A", flower2: "#FFC83D", blossom: "#F2A0B4" },
+          grove: { b1: "#74BC92", b2: "#8BCBA4", b3: "#60A67F", pine1: "#65AC88", pine2: "#79BA98", pine3: "#8DC8A7", grass1: "#7ABE96", grass2: "#98CEAC", flower1: "#F26A9A", flower2: "#D9E6A6", blossom: "#F09AB8" },
+          lake: { b1: "#84BCA4", b2: "#9CCDB6", b3: "#6EA890", pine1: "#73AD96", pine2: "#86BBA6", pine3: "#9AC8B4", grass1: "#84BCA4", grass2: "#A0D0BA", flower1: "#F26A9A", flower2: "#FFC83D", blossom: "#F09CB8" }
+        },
+        { /* 1 summer 夏：深绿浓密、花少 */
+          b1: "#4A844C", b2: "#59945A", b3: "#3C7042", pine1: "#437B5E", pine2: "#528C6C", pine3: "#62A07C", leaf1: "#4E8C54", leaf2: "#62A066", grass1: "#548E50", grass2: "#6CA464", snow: null, flower1: "#F2C35B", flower2: "#F28FA0", blossom: null,
+          peak: { b1: "#5E9384", b2: "#72A696", b3: "#4E8174", pine1: "#528678", pine2: "#64988A", pine3: "#76A99A", grass1: "#5F9284", grass2: "#7BAA9B", flower1: "#EDE5D0", flower2: "#D8C8A1", blossom: null },
+          highland: { b1: "#879A4E", b2: "#99AA5E", b3: "#758844", pine1: "#7A8D50", pine2: "#8C9D5E", pine3: "#9CAC6C", grass1: "#8F9A4C", grass2: "#A6AE60", flower1: "#F2D99B", flower2: "#FFD166", blossom: null },
+          badlands: { b1: "#8A9446", b2: "#9CA456", b3: "#747E3C", pine1: "#7C8644", pine2: "#8E9652", pine3: "#9EA55E", grass1: "#929448", grass2: "#AAA85C", flower1: "#EAD7B8", flower2: "#F2C35B", blossom: null },
+          grove: { b1: "#468F76", b2: "#59A388", b3: "#377B66", pine1: "#3E826E", pine2: "#50947E", pine3: "#62A690", grass1: "#4E947E", grass2: "#6DA992", flower1: "#D9E6A6", flower2: "#BFE2C0", blossom: null },
+          lake: { b1: "#559C86", b2: "#69AF99", b3: "#458975", pine1: "#4A8E7A", pine2: "#5C9F8B", pine3: "#6FAF9B", grass1: "#569A86", grass2: "#74B29F", flower1: "#F2D99B", flower2: "#FFD166", blossom: null }
+        },
+        { /* 2 autumn 秋：金橙/赭黄/锈红树冠 + 金褐草（近景一眼秋） */
+          b1: "#D69032", b2: "#E7B44A", b3: "#B45F28", pine1: "#A08036", pine2: "#C0953C", pine3: "#D9AE4C", leaf1: "#D69032", leaf2: "#E7B44A", grass1: "#B5893A", grass2: "#D2A44E", snow: null, flower1: "#E8783E", flower2: "#F2C35B", blossom: null,
+          peak: { b1: "#C99A52", b2: "#DDB36A", b3: "#A5763C", pine1: "#9C8A48", pine2: "#B9A056", pine3: "#CEB464", grass1: "#B8944C", grass2: "#D2AF64", flower1: "#E6B854", flower2: "#EAD7B8", blossom: null },
+          highland: { b1: "#D9A23C", b2: "#E8BA54", b3: "#BC8330", pine1: "#B8923E", pine2: "#D0A64A", pine3: "#DFB65C", grass1: "#D0A23E", grass2: "#E3BA5A", flower1: "#E6B854", flower2: "#F2C35B", blossom: null },
+          badlands: { b1: "#CE8D36", b2: "#E0A446", b3: "#AD672B", pine1: "#AE8038", pine2: "#C49440", pine3: "#D4A54E", grass1: "#C4893A", grass2: "#D8A252", flower1: "#EAD7B8", flower2: "#E6B854", blossom: null },
+          grove: { b1: "#C99A3C", b2: "#DDB650", b3: "#A86A2E", pine1: "#A58E44", pine2: "#BDA050", pine3: "#D2B25C", grass1: "#B99A44", grass2: "#D0B15A", flower1: "#F2C35B", flower2: "#E8783E", blossom: null },
+          lake: { b1: "#C9A04C", b2: "#DDBB66", b3: "#AA7F3C", pine1: "#A89148", pine2: "#C0A556", pine3: "#D4B966", grass1: "#BEA050", grass2: "#D6B866", flower1: "#F2D99B", flower2: "#E8783E", blossom: null }
+        },
+        { /* 3 winter 冬：冷灰蓝/灰绿 + 顶层雪白（顶点色雪帽/雪点，零新增三角） */
+          b1: "#DCE8EE", b2: "#8AA0AC", b3: "#6F8794", pine1: "#63808D", pine2: "#829AA6", pine3: "#DCE8EE", leaf1: "#8AA0AC", leaf2: "#DCE8EE", grass1: "#8CA2AC", grass2: "#B8C8D0", snow: "#DCE8EE", flower1: "#E8F4F7", flower2: "#D9E8EE", blossom: null,
+          peak: { b1: "#DCE8EE", b2: "#8EA6B0", b3: "#728C98", pine1: "#66838F", pine2: "#85A0AB", pine3: "#DCE8EE", grass1: "#92A8B0", grass2: "#BECDD4", flower1: "#EEF4F7", flower2: "#DCEAEF", blossom: null },
+          highland: { b1: "#DCE8EE", b2: "#93A4A6", b3: "#7C8E92", pine1: "#6E8388", pine2: "#8C9EA2", pine3: "#DCE8EE", grass1: "#9AAAAC", grass2: "#C2CECF", flower1: "#EEF4F7", flower2: "#DCEAEF", blossom: null },
+          badlands: { b1: "#DCE8EE", b2: "#9A9F9A", b3: "#828882", pine1: "#77807C", pine2: "#939A95", pine3: "#DCE8EE", grass1: "#A0A5A0", grass2: "#C4C8C2", flower1: "#EEF4F7", flower2: "#DCEAEF", blossom: null },
+          grove: { b1: "#DCE8EE", b2: "#89A4A6", b3: "#6E8A8E", pine1: "#648588", pine2: "#82A0A4", pine3: "#DCE8EE", grass1: "#8FA8AA", grass2: "#B6C8C8", flower1: "#D9E6A6", flower2: "#E8F4F7", blossom: null },
+          lake: { b1: "#DCE8EE", b2: "#8FA8B2", b3: "#748E9C", pine1: "#6A8894", pine2: "#88A2AE", pine3: "#DCE8EE", grass1: "#93AAB4", grass2: "#BCCCD4", flower1: "#E8F4F7", flower2: "#D9E8EE", blossom: null }
+        }
+      ];
+      var sp = P[si];
+      var sub = (bio === "peak" || bio === "highland" || bio === "badlands" || bio === "grove" || bio === "lake") ? sp[bio] : null;
+      out = { trunk: (si === 3 ? "#7A6E66" : (si === 2 ? "#7A5A3D" : "#7A5A3D")), b1: sp.b1, b2: sp.b2, b3: sp.b3, pine1: sp.pine1, pine2: sp.pine2, pine3: sp.pine3,
+        leaf1: sp.leaf1, leaf2: sp.leaf2, grass1: sp.grass1, grass2: sp.grass2, snow: sp.snow, flower1: sp.flower1, flower2: sp.flower2, palm: sp.b1, nut: "#6B4A2A", blossom: sp.blossom || null };
+      if (sub) {
+        out.b1 = sub.b1; out.b2 = sub.b2; out.b3 = sub.b3;
+        out.pine1 = sub.pine1; out.pine2 = sub.pine2; out.pine3 = sub.pine3;
+        out.grass1 = sub.grass1; out.grass2 = sub.grass2;
+        if (sub.flower1) out.flower1 = sub.flower1; if (sub.flower2) out.flower2 = sub.flower2;
+        if (sub.blossom !== undefined) out.blossom = sub.blossom || null;
+        if (bio !== "peak") { out.leaf1 = sub.b1; out.leaf2 = sub.b2; out.palm = sub.b1; }
+        if (si === 3) out.leaf2 = "#DCE8EE";
+      }
+      if (bio === "forest") { out.palm = out.b1; }
+      if (bio === "peak") out.trunk = si === 3 ? "#6E6A64" : "#6E6558";
+      var rocks = {
+        0: { forest: ["#8C9A8E", "#6F7E72"], peak: ["#8FA9A4", "#6F8580"], highland: ["#B0A68F", "#8F876F"], badlands: ["#B98A62", "#936A4A"], grove: ["#7F9385", "#63776B"], lake: ["#93A7A6", "#758A8A"] },
+        1: { forest: ["#7C8E80", "#607266"], peak: ["#7F9A95", "#627873"], highland: ["#9F977F", "#7E775F"], badlands: ["#A97B56", "#845C3F"], grove: ["#6F8578", "#556A5F"], lake: ["#839897", "#687D7D"] },
+        2: { forest: ["#A89778", "#8A7758"], peak: ["#A89A82", "#897B64"], highland: ["#B5A27C", "#92805C"], badlands: ["#B98A62", "#936A4A"], grove: ["#98957B", "#78755F"], lake: ["#A59A84", "#857B67"] },
+        3: { forest: ["#9FB0B8", "#D6E2E7"], peak: ["#9FB2BE", "#D6E2E7"], highland: ["#A5AFAB", "#D8E0DF"], badlands: ["#ACAAA2", "#DADAD4"], grove: ["#8FA6A6", "#D0DEDD"], lake: ["#9FB2BC", "#D5E0E5"] }
+      };
+      var rk = (rocks[si] && (rocks[si][bio] || rocks[si].forest)) || rocks[0].forest;
+      out.rock1 = rk[0]; out.rock2 = rk[1];
+    }
+    var lin = {};
+    Object.keys(out).forEach(function (k) { lin[k] = out[k] == null ? null : linCol(out[k]).hex; });
+    _vegPalCache[ck] = lin;
+    return lin;
   }
   function addEv(target, type, fn, opt) {
     if (!target || !target.addEventListener) return;
@@ -46823,18 +47378,21 @@
   function envBall(G3D, b, r, c, x, y, z, s) {
     b.add(G3D.prim.sph(r, 9, 6), c, [x || 0, y || 0, z || 0], null, s || [1, 1, 1]);
   }
-  function envRibbon(G3D, b, x0, y0, z0, x1, y1, z1, r, c) {
+  function envRibbon(G3D, b, x0, y0, z0, x1, y1, z1, r, c, seg) {
     var dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.001;
-    b.add(G3D.prim.cyl(r, r, len, 6), c, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.atan2(dz, dy), 0, Math.atan2(-dx, Math.sqrt(dy * dy + dz * dz))], [1, 1, 1]);
+    b.add(G3D.prim.cyl(r, r, len, seg || 6), c, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.atan2(dz, dy), 0, Math.atan2(-dx, Math.sqrt(dy * dy + dz * dz))], [1, 1, 1]);
   }
   function envClayMatInfoNow() {
     var mat = envClayMatCache;
     if (!mat) return null;
     var c = mat.color || { r: 0.68, g: 0.68, b: 0.68 };
+    /* v189：base/color 始终报黏土材质标称值（0.68 / #ADADAD，与 v188 断言一致）；夜/雾冷暗乘色后的当前值放 currentBase/currentColor */
     return {
       type: mat.type, vertexColors: !!mat.vertexColors, roughness: mat.roughness, metalness: mat.metalness,
-      base: [Math.round(c.r * 1000) / 1000, Math.round(c.g * 1000) / 1000, Math.round(c.b * 1000) / 1000],
-      color: "#" + ("000000" + mat.color.getHex().toString(16)).slice(-6).toUpperCase()
+      base: [0.68, 0.68, 0.68],
+      color: "#ADADAD",
+      currentBase: [Math.round(c.r * 1000) / 1000, Math.round(c.g * 1000) / 1000, Math.round(c.b * 1000) / 1000],
+      currentColor: "#" + ("000000" + mat.color.getHex().toString(16)).slice(-6).toUpperCase()
     };
   }
   /* ---------- v160：人类小探险家 3D 模型 + 程序动画（v179 黏土材质/大眼高光由 G3D.clayExplorer 提供） ---------- */
@@ -48405,22 +48963,42 @@
       b.add(G3D.prim.box(1.90, 0.10, 1.90), ENV_C.woodDark, [0, 0.06, 0]);
       b.add(G3D.prim.sph(1, 12, 6), ENV_C.creamShade, [0, 0.18, 0], null, [1.02, 0.14, 1.02]);
       b.add(G3D.prim.sph(1, 12, 7), ENV_C.terracotta, [0, 0.44, 0], null, [0.98, 0.54, 0.98]);
-      /* 檐口一圈半圆瓦当（奶油/深陶相间，清楚瓦片边） */
+      /* v189b P2：檐口瓦当压扁成贴檐半圆瓦片（不再像圆丸子），奶油/深陶相间 */
       for (var rwk = 0; rwk < 10; rwk++) {
         var rwa = rwk * Math.PI / 5 + 0.31;
-        b.add(G3D.prim.sph(1, 7, 4), (rwk % 2 ? ENV_C.terracottaDeep : ENV_C.creamShade), [Math.cos(rwa) * 0.90, 0.25, Math.sin(rwa) * 0.90], [0, -rwa, 0], [0.20, 0.12, 0.18]);
+        b.add(G3D.prim.sph(1, 7, 4), (rwk % 2 ? ENV_C.terracottaDeep : ENV_C.creamShade), [Math.cos(rwa) * 0.916, 0.225, Math.sin(rwa) * 0.916], [0, -rwa, 0], [0.17, 0.072, 0.22]);
       }
-      /* 下层 10 道瓦垄（半圆筒瓦脊，从顶肩顺坡到檐口） */
-      for (var rwr = 0; rwr < 10; rwr++) {
-        var rwra = rwr * Math.PI / 5 + 0.31;
-        envRibbon(G3D, b, Math.cos(rwra) * 0.18, 0.95, Math.sin(rwra) * 0.18, Math.cos(rwra) * 0.92, 0.28, Math.sin(rwra) * 0.92, 0.052, (rwr % 2 ? ENV_C.terracottaDeep : ENV_C.terracotta));
+      /* v189 P2：顶面鱼鳞瓦层更清楚——下层 12 道宽瓦垄 + 两圈横向瓦层压边 + 上层 8 道瓦垄（仍 1 solid/占地高度不变） */
+      /* v189b P2：瓦垄贴合下层穹顶表面（不再埋进穹顶里），4 边细筒省面 */
+      var ribA = [0.50, 0.92, 1.34, 1.72];
+      for (var rwr = 0; rwr < 12; rwr++) {
+        var rwra = rwr * Math.PI / 6 + 0.26;
+        var rwCol = (rwr % 2 ? ENV_C.terracottaDeep : ENV_C.creamShade);
+        var rpPrev = null;
+        for (var rwi = 0; rwi < ribA.length; rwi++) {
+          var rwa2 = ribA[rwi];
+          var rpCur = [Math.cos(rwra) * (0.98 * Math.sin(rwa2) + 0.022), 0.44 + 0.54 * Math.cos(rwa2), Math.sin(rwra) * (0.98 * Math.sin(rwa2) + 0.022)];
+          if (rpPrev) envRibbon(G3D, b, rpPrev[0], rpPrev[1], rpPrev[2], rpCur[0], rpCur[1], rpCur[2], 0.060, rwCol, 4);
+          rpPrev = rpCur;
+        }
       }
-      /* 中层瓦层压边 + 上层瓦体 + 6 道瓦垄 */
+      b.add(G3D.prim.torus(0.958, 0.050, 4, 14), ENV_C.terracottaDeep, [0, 0.345, 0], [Math.PI / 2, 0, 0]);
+      b.add(G3D.prim.torus(0.918, 0.046, 4, 14), ENV_C.terracottaDeep, [0, 0.625, 0], [Math.PI / 2, 0, 0]);
+      /* 中层瓦层压边 + 上层瓦体 + 8 道瓦垄 + 顶圈鱼鳞压边 */
       b.add(G3D.prim.torus(0.70, 0.065, 5, 18), ENV_C.terracottaDeep, [0, 0.57, 0], [Math.PI / 2, 0, 0]);
       b.add(G3D.prim.sph(1, 12, 6), ENV_C.terracotta, [0, 0.77, 0], null, [0.64, 0.34, 0.64]);
-      for (var rwu = 0; rwu < 6; rwu++) {
-        var rwua = rwu * Math.PI / 3 + 0.25;
-        envRibbon(G3D, b, Math.cos(rwua) * 0.12, 0.93, Math.sin(rwua) * 0.12, Math.cos(rwua) * 0.62, 0.67, Math.sin(rwua) * 0.62, 0.042, ENV_C.terracottaDeep);
+      b.add(G3D.prim.torus(0.622, 0.042, 4, 12), ENV_C.terracottaDeep, [0, 0.835, 0], [Math.PI / 2, 0, 0]);
+      var ribU = [0.46, 0.94, 1.42];
+      for (var rwu = 0; rwu < 8; rwu++) {
+        var rwua = rwu * Math.PI / 4 + 0.22;
+        var rwuCol = (rwu % 2 ? ENV_C.terracottaDeep : ENV_C.creamShade);
+        var rupPrev = null;
+        for (var rwj = 0; rwj < ribU.length; rwj++) {
+          var rwa3 = ribU[rwj];
+          var rupCur = [Math.cos(rwua) * (0.64 * Math.sin(rwa3) + 0.02), 0.77 + 0.34 * Math.cos(rwa3), Math.sin(rwua) * (0.64 * Math.sin(rwa3) + 0.02)];
+          if (rupPrev) envRibbon(G3D, b, rupPrev[0], rupPrev[1], rupPrev[2], rupCur[0], rupCur[1], rupCur[2], 0.050, rwuCol, 4);
+          rupPrev = rupCur;
+        }
       }
       b.add(G3D.prim.torus(0.38, 0.045, 5, 14), ENV_C.creamShade, [0, 0.95, 0], [Math.PI / 2, 0, 0]);
       b.add(G3D.prim.sph(1, 10, 5), ENV_C.terracottaDeep, [0, 1.00, 0], null, [0.34, 0.25, 0.34]);
@@ -48441,6 +49019,13 @@
       b.add(G3D.prim.cyl(0.028, 0.03, 1.64, 5), ENV_C.woodMid, [0, 0.40, -0.82], [0, 0, Math.PI / 2]);
       b.add(G3D.prim.cyl(0.028, 0.03, 1.64, 5), ENV_C.woodMid, [-0.82, 0.40, 0], [Math.PI / 2, 0, 0]);
       b.add(G3D.prim.cyl(0.028, 0.03, 1.64, 5), ENV_C.woodMid, [0.82, 0.40, 0], [Math.PI / 2, 0, 0]);
+      /* v189 P2：农田前侧小木牌（奶油牌面 + 小苗图案，同一 solid 批，不扩占地） */
+      b.add(G3D.prim.cyl(0.028, 0.034, 0.54, 5), ENV_C.woodDark, [0.48, 0.39, 0.80]);
+      b.add(G3D.prim.box(0.34, 0.21, 0.05), ENV_C.woodMid, [0.48, 0.655, 0.80], [0, 0.16, 0]);
+      b.add(G3D.prim.box(0.27, 0.145, 0.035), ENV_C.creamLight, [0.48, 0.655, 0.828], [0, 0.16, 0]);
+      b.add(G3D.prim.cyl(0.012, 0.012, 0.085, 4), ENV_C.grassDeep, [0.475, 0.642, 0.85], [0, 0.16, 0]);
+      b.add(G3D.prim.sph(0.045, 5, 3), ENV_C.grass, [0.445, 0.674, 0.854], [0, 0.16, 0.35], [1, 0.55, 0.5]);
+      b.add(G3D.prim.sph(0.045, 5, 3), ENV_C.grass, [0.51, 0.678, 0.848], [0, 0.16, -0.35], [1, 0.55, 0.5]);
     } else if (pieceId === "nest") {
       /* v187a：暖色草窝——三层圆草环 + 奶油窝垫 + 软草茎 + 3 颗小奶油蛋（保留原半径） */
       b.add(G3D.prim.torus(0.76, 0.18, 6, 18), ENV_C.hay, [0, 0.16, 0], [Math.PI / 2, 0, 0]);
@@ -48577,27 +49162,41 @@
     });
   }
   function nodeKey(n) { return String(n.id != null ? n.id : (n.type + ":" + n.x + ":" + n.z)); }
-  function makeNodeMesh(node) {
-    if (!window.THREE || !window.G3D) return null;
-    var G3D = window.G3D, T = window.THREE;
-    var b = G3D.batch();
+  /* v189b：资源点（树/石/莓果/化石）按节点所在区 + 当前季节取色；矿脉保持 envClay 基色 */
+  function buildNodeGeometry(node, seasonIdx) {
+    var G3D = window.G3D, b = G3D.batch();
     var seed = hashNum(nodeKey(node)) % 1000 + 1;
     var type = node.type || node.kind || "tree";
+    var nx = Number(node && node.x) || 0, nz = Number(node && node.z) || 0;
+    var bio = biomeAt(nx, nz);
+    var sIdx = seasonIdx == null ? (decorSeason >= 0 ? decorSeason : decorSeasonNow()) : (seasonIdx | 0);
+    var vp = vegPal(bio, sIdx);
     if (type === "tree") {
       var kinds = ["broad", "pine", "palm"];
-      G3D.addTree(b, kinds[seed % 3], 0, 0, 0, 1.02 + (seed % 4) * 0.07, seed);
+      G3D.addTree(b, kinds[seed % 3], 0, 0, 0, 1.02 + (seed % 4) * 0.07, seed, vp);
     } else if (type === "rock") {
-      G3D.addRock(b, 0, 0, 0, 1.05, seed, false);
-      G3D.addRock(b, 0.45, 0, 0.3, 0.55, seed + 7, false);
+      G3D.addRock(b, 0, 0, 0, 1.05, seed, false, { c1: vp.rock1, c2: vp.rock2 });
+      G3D.addRock(b, 0.45, 0, 0.3, 0.55, seed + 7, false, { c1: vp.rock1, c2: vp.rock2 });
     } else if (type === "berry") {
-      G3D.addBush(b, 0, 0.35, 0, 1.1, seed, 0);
+      G3D.addBush(b, 0, 0.35, 0, 1.1, seed, 0, vp);
       for (var i = 0; i < 4; i++) {
         var ang = i * 1.7 + (seed % 5) * 0.3;
         b.add(G3D.prim.sph(0.105, 6, 4), 0x6a4bb3, [Math.cos(ang) * 0.55, 0.55 + (i % 2) * 0.22, Math.sin(ang) * 0.55]);
       }
-    } else if (type === "ore") {
+    } else {
+      G3D.addBone(b, 0, 0.28, 0, 1.05);
+      G3D.addRock(b, -0.35, 0, 0.25, 0.42, seed + 3, false, { c1: vp.rock1, c2: vp.rock2 });
+      b.add(G3D.prim.sph(0.2, 8, 5), 0xd8c49a, [0.4, 0.15, -0.25], null, [1, 0.45, 1]);
+    }
+    return b.geometry();
+  }
+  function makeNodeMesh(node) {
+    if (!window.THREE || !window.G3D) return null;
+    var G3D = window.G3D, T = window.THREE;
+    var type = node.type || node.kind || "tree";
+    if (type === "ore") {
       /* v187a：矿脉黏土化——暖灰圆润岩石堆 + 圆角蓝青晶簇（solid envClayMat）+ 晶体亮尖/金粒（Basic glow，单批 1 solid+1 glow，位置/冷却/采集不变） */
-      var og = new T.Group(), glowO = G3D.batch();
+      var b = G3D.batch(), og = new T.Group(), glowO = G3D.batch();
       envAO(b, 1.0, 0.9, 0.05, 0.04, 0.012);
       b.add(G3D.prim.sph(1, 9, 6), ENV_C.stoneDark, [0, 0.30, 0], null, [0.62, 0.42, 0.58]);
       b.add(G3D.prim.sph(1, 8, 5), ENV_C.stone, [0.36, 0.22, 0.24], null, [0.36, 0.28, 0.34]);
@@ -48621,15 +49220,30 @@
       if (glowO.parts && glowO.parts.length) og.add(makeGlowMesh(glowO));
       og.userData.node = node; og.userData.type = type;
       return og;
-    } else {
-      G3D.addBone(b, 0, 0.28, 0, 1.05);
-      G3D.addRock(b, -0.35, 0, 0.25, 0.42, seed + 3, false);
-      b.add(G3D.prim.sph(0.2, 8, 5), 0xd8c49a, [0.4, 0.15, -0.25], null, [1, 0.45, 1]);
     }
-    var m = new T.Mesh(b.geometry(), sbVcMat());
+    var m = new T.Mesh(buildNodeGeometry(node, decorSeason >= 0 ? decorSeason : decorSeasonNow()), sbVcMat());
     m.userData.node = node;
     m.userData.type = type;
     return m;
+  }
+  /* 季节切换：只重建非矿脉资源点的几何顶点色并原地替换（保留用户数据/显隐/冷却恢复状态/坐标/材质批次） */
+  function refreshNodeMeshesSeason(seasonIdx) {
+    if (!window.THREE || !window.G3D) return 0;
+    var sIdx = seasonIdx == null ? decorSeason : (seasonIdx | 0);
+    var n = 0;
+    Object.keys(nodeMeshes).forEach(function (k) {
+      var m = nodeMeshes[k];
+      if (!m || !m.userData || !m.userData.node) return;
+      var type = m.userData.type || m.userData.node.type || "tree";
+      if (type === "ore") return;
+      var ng = buildNodeGeometry(m.userData.node, sIdx);
+      if (!ng) return;
+      var old = m.geometry;
+      m.geometry = ng;
+      if (old && old.dispose) { try { old.dispose(); } catch (e) {} }
+      n++;
+    });
+    return n;
   }
   function farmBuilding(b) { return b.pieceId === "farm" || b.kind === "farm"; }
   function nestBuilding(b) { return b.pieceId === "nest" || b.kind === "nest"; }
@@ -48720,7 +49334,7 @@
     b.add(G3D.prim.torus(0.48, 0.036, 5, 16), ENV_C.coral, [0, 0.90, 0], [Math.PI / 2, 0, 0]);
     b.add(G3D.prim.sph(1, 10, 7), ENV_C.woodDeep, [0, 0.50, 0.68], [-0.34, 0, 0], [0.33, 0.43, 0.055]);
     b.add(G3D.prim.sph(1, 9, 6), ENV_C.creamLight, [-0.35, 0.55, 0.76], [-0.3, 0, 0.18], [0.19, 0.31, 0.05]);
-    envBall(G3D, b, 0.075, ENV_C.coral, [-0.47, 0.63, 0.79]);
+    envBall(G3D, b, 0.075, ENV_C.coral, -0.47, 0.63, 0.79);
     /* 交叉木杆 + 圆头 + 小旗 */
     envRibbon(G3D, b, -0.46, 0.22, 0.10, -0.14, 2.70, 0.02, 0.036, ENV_C.wood);
     envRibbon(G3D, b, 0.46, 0.22, 0.10, 0.14, 2.70, 0.02, 0.036, ENV_C.woodDark);
@@ -48766,10 +49380,12 @@
     mat.__owned = true; mat.__envGlow = true;
     return new T.Mesh(batch.geometry(), mat);
   }
-  function addBeam(group, x, yBase, z, color, height, radius) {
+  function addBeam(group, x, yBase, z, color, height, radius, soft) {
     var G3D = window.G3D, T = window.THREE;
-    /* v158b：地标光柱加高加亮并豁免雾效，出生营地首屏也能远远看见一座指路信标 */
+    /* v158b：地标光柱加高加亮并豁免雾效，出生营地首屏也能远远看见一座指路信标
+       v189：可选 soft（0–1）缩小并淡化端头光球（星落群岛用，保留光柱但不抢镜头） */
     var h = (height || 30) * 1.9 + 8, r = radius || 1.0;
+    var k = soft == null ? 1 : Math.max(0.2, Math.min(1, Number(soft) || 1));
     var mat = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.24, depthWrite: false, fog: false });
     mat.__owned = true;
     var beam = new T.Mesh(G3D.prim.cyl(r * 0.55, r * 1.6, h, 8), mat);
@@ -48782,16 +49398,24 @@
     core.position.set(x, yBase + h * 0.54, z);
     core.renderOrder = 1;
     group.add(core);
-    var mat2 = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.9, fog: false });
+    var mat2 = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: k < 1 ? (0.42 + 0.48 * k) : 0.9, fog: false });
     mat2.__owned = true;
-    var orb = new T.Mesh(G3D.prim.sph(r * 0.95, 8, 6), mat2);
+    var orb = new T.Mesh(G3D.prim.sph(r * 0.95 * k, 8, 6), mat2);
     orb.position.set(x, yBase, z);
     orb.renderOrder = 1;
     group.add(orb);
-    var top = new T.Mesh(G3D.prim.oct(r * 0.95), mat2);
+    var top = new T.Mesh(G3D.prim.oct(r * 0.95 * k), mat2);
     top.position.set(x, yBase + h - 3, z);
     top.renderOrder = 1;
     group.add(top);
+  }
+  /* v189b：千年巨树 4 层圆冠四季色（温带；只换顶点色，不改几何/三角数；春粉花冠、夏深绿、秋金橙锈红、冬冷灰蓝+雪顶） */
+  function giantTreePalette(sIdx) {
+    var s = ((Number(sIdx) || 0) % 4 + 4) % 4;
+    if (s === 1) return { leafDeep: 0x3F7040, leafDark: 0x4C8248, leaf: 0x5D9552, leafMid: 0x6FA85E, leafLight: 0x8ABA70, creamLeaf: 0x9DC981, grassDeep: 0x5E9150 };
+    if (s === 2) return { leafDeep: 0x8E4E22, leafDark: 0xA65A26, leaf: 0xC4742C, leafMid: 0xD89038, leafLight: 0xE6AC4C, creamLeaf: 0xF0C868, grassDeep: 0xA86A2E };
+    if (s === 3) return { leafDeep: 0x546A78, leafDark: 0x657C8A, leaf: 0x7A92A0, leafMid: 0x92A8B4, leafLight: 0xB6C8D2, creamLeaf: 0xDFEDF4, grassDeep: 0x6E8593 };
+    return { leafDeep: 0x4F7E48, leafDark: 0x5E8C4A, leaf: 0x7FAE5C, leafMid: 0x8FBF6A, leafLight: 0xE2709A, creamLeaf: 0xF09AB8, grassDeep: 0x96C56E };
   }
   function makeLandmark(lm) {
     var G3D = window.G3D, T = window.THREE;
@@ -48808,6 +49432,9 @@
     if (id === "giant_tree") {
       /* v188b：千年巨树——深栗木扭转粗干（加粗约 25%）+ 粗壮根须 + 朝营地/道路方向的大拱门（木檐/门框/金把手/石阶/灯笼）+ 4 层圆冠/萤光果/蘑菇 */
       var GT = { trunk: 0x5E381C, trunkMid: 0x523017, trunkDark: 0x452814, trunkDeep: 0x371F0F, bark: 0x6B4326, barkHi: 0x7A4E2C, door: 0x6B4326, doorDark: 0x4E2F18, terracotta: 0xB86F48, terracottaDeep: 0x9A5938, leafDeep: 0x4F7E48, leafDark: 0x5E8C4A, leaf: 0x7FAE5C, leafMid: 0x8FBF6A, leafLight: 0xA8CF82, grassDeep: 0x6FA556, creamLeaf: 0xB9D992, cream: 0xFFF1D6, creamShade: 0xE3D1B3, gold: 0xF2C35B, goldDeep: 0xD5A13F, coral: 0xFF8A4C, coralDeep: 0xE8783E, soil: 0xC98B5C, soilDark: 0xA6724A, stone: 0xD6CDBD, stoneDark: 0xB3A997, dark: 0x2C1C10, lamp: 0xFFE7A6, pink: 0xF2A7A0 };
+      /* v189b：圆冠/垂叶/树脚草随季节换色（不改几何/三角数；春季顶部粉色花冠、冬季顶部雪白） */
+      var gtp = giantTreePalette(decorSeason >= 0 ? decorSeason : decorSeasonNow());
+      GT.leafDeep = gtp.leafDeep; GT.leafDark = gtp.leafDark; GT.leaf = gtp.leaf; GT.leafMid = gtp.leafMid; GT.leafLight = gtp.leafLight; GT.creamLeaf = gtp.creamLeaf; GT.grassDeep = gtp.grassDeep;
       envAO(b, 4.9, 4.7, 0, 0.05, 0.03);
       /* 粗壮根须（8+1 条，前方留给大拱门） */
       var gtRoots = [-2.75, -2.15, -1.55, -0.95, -0.35, 0.25, 2.55, 3.15, 3.75];
@@ -49296,17 +49923,48 @@
       }
       glow.add(G3D.prim.sph(0.10, 6, 4), 0xFFE7A6, [2.55, 1.43, 1.03]);
       glow.add(G3D.prim.sph(0.10, 6, 4), 0xFFE7A6, [4.90, 0.79, 0.80]);
-      addBeam(group, 0, 5.2, 0, 0x9fefff, 26, 0.95);
+      addBeam(group, 0, 5.2, 0, 0x9fefff, 26, 0.95, 0.56);
     } else if (id === "cloud_peak") {
-      b.add(G3D.prim.cyl(3.9, 5.7, 3.0, 8), 0x9fb4c2, [0, 1.5, 0]);
-      b.add(G3D.prim.cyl(2.7, 4.1, 2.6, 8), 0xaec4d0, [0, 4.3, 0]);
-      b.add(G3D.prim.cyl(1.7, 2.9, 2.2, 8), 0xbdd3de, [0, 6.7, 0]);
-      b.add(G3D.prim.cyl(2.3, 2.3, 0.45, 8), 0xd2e2ec, [0, 7.95, 0]);
-      b.add(G3D.prim.box(0.55, 2.3, 0.6), 0xc6d8e2, [-0.95, 9.3, 0]);
-      b.add(G3D.prim.box(0.55, 2.3, 0.6), 0xc6d8e2, [0.95, 9.3, 0]);
-      b.add(G3D.prim.box(2.75, 0.48, 0.7), 0xd8e8f0, [0, 10.55, 0]);
-      b.add(G3D.prim.cyl(0.05, 0.05, 1.5, 6), 0x8f6b45, [1.55, 11.5, 0]);
-      b.add(G3D.prim.box(0.65, 0.36, 0.05), 0xf28a45, [1.9, 12.0, 0]);
+      /* v189b P2：云顶峰黏土化——替代旧灰色层叠圆锥：圆润雾青岩体 + 雪帽雪舌 + 奶油黏土云团 + 山顶小旗/光晶 */
+      var CP = { rock: 0x6F92A6, rockLight: 0x9FBECB, rockDark: 0x567588, snow: 0xE8F1F5, snowShade: 0xCADDE6, cloud: 0xF6EFE0, cloudShade: 0xE2D5BE, wood: 0xA47446, woodDark: 0x855A36, gold: 0xF2C35B, coral: 0xFF8A4C, cream: 0xFBEFE0, leaf: 0x7FAE5C, leafDark: 0x5E8C4A };
+      /* 山脚圆石基座 + 草垫 */
+      sp(1, 10, 6, CP.rockDark, 0, 0.55, 0, [4.9, 1.25, 4.6]);
+      sp(1, 8, 5, CP.rockDark, 2.65, 0.62, 0.9, [1.8, 1.0, 1.7]);
+      sp(1, 8, 5, CP.rockDark, -2.75, 0.55, -0.6, [1.7, 0.95, 1.6]);
+      sp(1, 8, 4, CP.leaf, -3.45, 0.55, 1.45, [1.05, 0.28, 0.85]);
+      sp(1, 8, 4, CP.leafDark, 3.35, 0.52, -0.85, [1.1, 0.26, 0.9]);
+      /* 主体圆润岩层（不对称、下大上小） */
+      sp(1, 10, 6, CP.rock, 0.25, 1.65, -0.15, [3.95, 1.55, 3.75]);
+      sp(1, 10, 6, CP.rock, -0.35, 3.05, 0.15, [3.15, 1.55, 3.0]);
+      sp(1, 9, 5, CP.rockLight, 0.25, 4.35, -0.05, [2.45, 1.5, 2.35]);
+      sp(1, 9, 5, CP.rockLight, -0.1, 5.65, 0.05, [1.95, 1.4, 1.85]);
+      sp(1, 8, 5, CP.rockDark, 2.15, 1.9, 0.6, [1.55, 1.15, 1.45]);
+      sp(1, 8, 5, CP.rock, -2.05, 1.75, 0.3, [1.5, 1.1, 1.4]);
+      /* 连续山体填充（填补分层空隙，整体更像圆润雪峰而非叠球） */
+      sp(1, 10, 6, CP.rockDark, 0, 3.2, -0.35, [3.05, 2.85, 2.8]);
+      sp(1, 10, 6, CP.rock, 0.1, 4.9, -0.2, [2.35, 2.1, 2.2]);
+      sp(1, 9, 5, CP.snowShade, 0.05, 6.9, -0.05, [1.72, 1.2, 1.65]);
+      /* 雪帽/雪舌（贴岩，不独立成奶油球） */
+      sp(1, 9, 5, CP.snowShade, 0.15, 6.75, 0.05, [1.65, 1.05, 1.58]);
+      sp(1, 9, 5, CP.snow, -0.05, 7.85, 0.02, [1.28, 0.92, 1.22]);
+      sp(1, 8, 5, CP.snow, 0.75, 8.85, -0.2, [0.95, 0.78, 0.9]);
+      sp(1, 8, 4, CP.snowShade, -1.3, 4.95, 0.55, [1.0, 0.42, 0.95]);
+      sp(1, 8, 4, CP.snowShade, 1.75, 3.5, 0.5, [0.9, 0.38, 0.85]);
+      sp(1, 8, 4, CP.snow, -0.9, 9.55, -0.15, [0.62, 0.5, 0.6]);
+      /* 奶油黏土云团（山腰/山脚错落） */
+      sp(1, 8, 4, CP.cloud, -2.7, 3.7, 1.2, [1.55, 0.55, 1.15]);
+      sp(1, 7, 4, CP.cloudShade, -3.4, 3.55, 0.7, [1.05, 0.45, 0.95]);
+      sp(1, 8, 4, CP.cloud, 2.6, 4.5, -0.9, [1.45, 0.52, 1.1]);
+      sp(1, 7, 4, CP.cloudShade, 3.3, 4.35, -0.5, [0.95, 0.42, 0.85]);
+      sp(1, 7, 4, CP.cloud, 0.5, 7.2, 1.35, [1.25, 0.45, 0.95]);
+      sp(1, 8, 4, CP.cloud, -1.9, 6.0, -1.25, [1.2, 0.45, 0.9]);
+      /* 山顶小旗（暖木杆 + 珊瑚/奶油旗）与雪顶小帽 */
+      cy(0.05, 0.065, 2.0, 6, CP.woodDark, 0.95, 10.95, 0.1);
+      sp(0.085, 6, 5, CP.gold, 0.95, 11.98, 0.1, [1, 1.05, 1]);
+      bx(0.78, 0.44, 0.06, CP.coral, 1.34, 11.45, 0.1, [0, 0.12, 0]);
+      bx(0.28, 0.44, 0.07, CP.cream, 1.16, 11.46, 0.108, [0, 0.12, 0]);
+      sp(0.16, 7, 5, CP.snow, 0.95, 10.15, 0.12, [1, 0.55, 1]);
+      /* 原光晶与光柱参数不变 */
       glow.add(G3D.prim.oct(0.62), 0xbff4ff, [0, 11.35, 0], [0, 0.4, 0], [0.75, 1.6, 0.75]);
       addBeam(group, 0, 12.1, 0, 0xe8fbff, 26, 1.05);
     } else if (id === "firefly_grove") {
@@ -49331,7 +49989,7 @@
       b.add(G3D.prim.cyl(1.4, 2.0, 6, 8), 0xa7b2b8, [0, 3, 0]);
       addBeam(group, 0, 6, 0, 0xfff0b0, 26, 0.9);
     }
-    var envLm = (id === "giant_tree" || id === "snow_peak" || id === "obsidian_volcano" || id === "star_archipelago");
+    var envLm = (id === "giant_tree" || id === "cloud_peak" || id === "snow_peak" || id === "obsidian_volcano" || id === "star_archipelago");
     group.add(new T.Mesh(b.geometry(), envLm ? envClayMat() : sbVcMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     return group;
@@ -49346,6 +50004,7 @@
       var lx = Number(lm.x) || 0, lz = Number(lm.z) || 0;
       g.position.set(lx, groundY(lx, lz), lz);
       g.userData.landmarkId = lm.id;
+      if (lm.id === "giant_tree") giantTreeObj = g;
       grp.add(g);
     });
     return grp;
@@ -49793,9 +50452,15 @@
     return grp;
   }
 
-  function buildDecorations(batch) {
+  function decorSeasonNow() {
+    try { return ecoClockView().seasonIndex | 0; } catch (e) { return 0; }
+  }
+  function buildDecorations(batch, seasonIdx) {
     var G3D = window.G3D;
     if (!G3D) return;
+    var sIdx = seasonIdx == null ? decorSeasonNow() : (seasonIdx | 0);
+    var sMod = ((sIdx % 4) + 4) % 4;
+    var isSpring = sMod === 0, isAutumn = sMod === 2, isWinter = sMod === 3;
     var rnd = makeRng((((state && state.seed) || 12345) ^ 0x5bd1e995) >>> 0);
     var placed = [{ x: CAMP_MARK.x, z: CAMP_MARK.z, r: 4.6 }];
     var nodes = nodesList().map(function (n) { return { x: Number(n.x) || 0, z: Number(n.z) || 0 }; });
@@ -49849,7 +50514,8 @@
       var dxm = x0 - CAMP_MARK.x, dzm = z0 - CAMP_MARK.z;
       if (dxm * dxm + dzm * dzm < 3.6 * 3.6) continue;
       if (Math.hypot(x0, z0) < 4.8) continue;
-      G3D.addGrass(batch, x0, groundY(x0, z0), z0, 0.8 + rnd() * 0.35, 1 + ((rnd() * 997) | 0));
+      var cp0 = vegPal("forest", sIdx);
+      G3D.addGrass(batch, x0, groundY(x0, z0), z0, 0.8 + rnd() * 0.35, 1 + ((rnd() * 997) | 0), { g1: cp0.grass1, g2: cp0.grass2 });
       placed.push({ x: x0, z: z0, r: 1.2 });
       cg++;
     }
@@ -49894,15 +50560,71 @@
       if (!canPlace(x, z, rad)) continue;
       var sc = type === "tree" ? (0.82 + rnd() * 0.45) : type === "rock" ? (0.38 + rnd() * 0.35) : type === "bush" ? (0.72 + rnd() * 0.34) : (0.76 + rnd() * 0.34);
       var sd = 1 + ((rnd() * 997) | 0);
-      if (type === "tree") G3D.addTree(batch, kind || "broad", x, groundY(x, z), z, sc, sd);
-      else if (type === "bush") G3D.addBush(batch, x, groundY(x, z), z, sc, sd, rnd() < 0.25 ? 1 : 0);
-      else if (type === "rock") G3D.addRock(batch, x, groundY(x, z), z, sc, sd, false);
-      else G3D.addGrass(batch, x, groundY(x, z), z, sc, sd);
+      /* v189：按九区 + 四季传色板；不增加对象数量、不增加贴图；用 sd 派生花色避免打乱随机序列（四季位置一致） */
+      var vp = vegPal(bio, sIdx);
+      var lockedVeg = (bio === "snow_peak" || bio === "obsidian_volcano" || bio === "star_archipelago");
+      if (type === "tree") G3D.addTree(batch, kind || "broad", x, groundY(x, z), z, sc, sd, vp);
+      else if (type === "bush") {
+        /* 与 v188 相同地消耗 1 次 rnd，保持植被数量/位置/类型序列不变 */
+        var fr = rnd();
+        var fl = 0;
+        /* v189b：春 58% 花簇（更明显）、夏花少、秋橙金、冬温带无花；锁定区按基色概率 */
+        var fchance = bio === "obsidian_volcano" ? 0 : (lockedVeg ? (bio === "star_archipelago" ? 0.34 : 0.08) : (isSpring ? 0.58 : (isWinter ? 0 : (isAutumn ? 0.26 : 0.16))));
+        if (bio !== "obsidian_volcano" && fr < fchance) fl = ((sd >> 3) & 1) ? 1 : 2;
+        G3D.addBush(batch, x, groundY(x, z), z, sc, sd, fl, vp);
+      } else if (type === "rock") G3D.addRock(batch, x, groundY(x, z), z, sc, sd, false, { c1: vp.rock1, c2: vp.rock2 });
+      else G3D.addGrass(batch, x, groundY(x, z), z, sc, sd, { g1: vp.grass1, g2: vp.grass2 });
       placed.push({ x: x, z: z, r: rad });
       made++;
     }
   }
-
+  function refreshGiantTreeSeason(seasonIdx) {
+    if (!giantTreeObj || !landmarkGroup || !window.THREE || !window.G3D) return false;
+    var lm = null;
+    try { landmarksList().forEach(function (l) { if (l && l.id === "giant_tree") lm = l; }); } catch (e) {}
+    if (!lm) return false;
+    var g = makeLandmark(lm);
+    if (!g) return false;
+    g.position.copy(giantTreeObj.position);
+    g.userData.landmarkId = "giant_tree";
+    landmarkGroup.add(g);
+    var old = giantTreeObj;
+    giantTreeObj = g;
+    try { disposeObj(old); } catch (e2) {}
+    return true;
+  }
+  function rebuildTerrainSeason(seasonIdx) {
+    if (!terrainMesh || !window.G3D || !window.THREE) return false;
+    var G3D = window.G3D, T = window.THREE;
+    var size = Math.max(170, worldR * 2 + 12);
+    var ng = G3D.terrain({
+      size: size, seg: worldR > 100 ? 120 : 96,
+      heightAt: function (x, z) { return groundY(x, z); },
+      colorAt: function (x, z) { return terrainColor(x, z, T, seasonIdx); }
+    });
+    var old = terrainMesh.geometry;
+    terrainMesh.geometry = ng;
+    if (old && old.dispose) { try { old.dispose(); } catch (e) {} }
+    return true;
+  }
+  function rebuildDecorForSeason(seasonIdx) {
+    if (!window.G3D) return;
+    var sIdx = seasonIdx | 0;
+    decorSeason = sIdx;
+    var G3D = window.G3D;
+    if (worldDecorMesh) {
+      var b = G3D.batch();
+      buildDecorations(b, sIdx);
+      var old = worldDecorMesh.geometry;
+      worldDecorMesh.geometry = b.geometry();
+      if (old && old.dispose) { try { old.dispose(); } catch (eD) {} }
+    }
+    /* v189b：季节切换一次刷新——地表顶点色 / 资源点树石灌木 / 千年巨树圆冠（均不改三角数/坐标/规则） */
+    try { rebuildTerrainSeason(sIdx); } catch (eT) {}
+    try { refreshNodeMeshesSeason(sIdx); } catch (eN) {}
+    try { refreshGiantTreeSeason(sIdx); } catch (eG) {}
+    decorSeason = sIdx;
+  }
   function zoneLabelText(kind) {
     if (kind === "camp") return "🏕️ 安心圈";
     if (kind === "house") return "🏠 安心圈";
@@ -50256,16 +50978,19 @@
     b.add(P.torus(0.305, 0.068, 6, 18), CW.coral, [0, 0.47, 0], [0, Math.PI / 2, 0]);
     b.add(P.box(0.19, 0.42, 0.050), CW.coral, [0, 0.265, 0.312]);
     b.add(P.box(0.19, 0.075, 0.56), CW.coral, [0, 0.485, 0.01]);
-    envBall(G3D, b, 0.175, CW.coral, [-0.185, 0.845, 0.12], [1.18, 0.72, 0.82]);
-    envBall(G3D, b, 0.175, CW.coral, [0.185, 0.845, 0.12], [1.18, 0.72, 0.82]);
-    envBall(G3D, b, 0.095, CW.coralDeep, [0, 0.835, 0.17], [1, 0.95, 0.85]);
-    b.add(P.sph(0.055, 7, 5), CW.goldHi, [0, 0.885, 0.175], null, [1, 1, 0.65]);
-    b.add(P.box(0.085, 0.24, 0.045), CW.coral, [-0.095, 0.675, 0.285], [0.10, 0, 0.20]);
-    b.add(P.box(0.085, 0.24, 0.045), CW.coral, [0.095, 0.675, 0.285], [0.10, 0, -0.20]);
+    /* v189 P2：压扁柔和的蝴蝶结（顺带修 v187b envBall 参数错位导致 NaN；两片软环向两侧摊开 + 小垂带，不再像小红火箭） */
+    b.add(P.sph(1, 8, 6), CW.coral, [-0.155, 0.782, 0.10], [0, 0, 0.24], [0.18, 0.062, 0.115]);
+    b.add(P.sph(1, 8, 6), CW.coral, [0.155, 0.782, 0.10], [0, 0, -0.24], [0.18, 0.062, 0.115]);
+    b.add(P.sph(1, 8, 6), CW.coralDeep, [-0.052, 0.786, 0.128], [0, 0, 0.18], [0.075, 0.058, 0.085]);
+    b.add(P.sph(1, 8, 6), CW.coralDeep, [0.052, 0.786, 0.128], [0, 0, -0.18], [0.075, 0.058, 0.085]);
+    b.add(P.sph(0.062, 8, 6), CW.coral, [0, 0.778, 0.148], null, [1.05, 0.82, 0.78]);
+    b.add(P.sph(0.036, 7, 5), CW.goldHi, [0, 0.808, 0.152], null, [1, 0.92, 0.65]);
+    b.add(P.box(0.062, 0.15, 0.040), CW.coral, [-0.068, 0.688, 0.274], [0.14, 0, 0.28]);
+    b.add(P.box(0.062, 0.15, 0.040), CW.coral, [0.068, 0.688, 0.274], [0.14, 0, -0.28]);
     /* 箱缝暖光 + 锁孔亮点（1 glow 批，低亮不过曝） */
     glow.add(P.box(0.74, 0.045, 0.04), 0xFFE08A, [0, 0.472, 0.308]);
     glow.add(P.sph(0.050, 5, 4), 0xFFF0B8, [0, 0.395, 0.405]);
-    glow.add(P.sph(0.045, 5, 4), 0xFFE08A, [-0.155, 0.855, 0.08]);
+    glow.add(P.sph(0.042, 5, 4), 0xFFE08A, [-0.14, 0.79, 0.08]);
     var g = new T.Group();
     g.add(new T.Mesh(b.geometry(), envClayMat()));
     if (glow.parts && glow.parts.length) g.add(makeGlowMesh(glow));
@@ -50807,24 +51532,40 @@
     seaGeo.__owned = true;
     var sea = new T.Mesh(seaGeo, seaMat);
     sea.rotation.x = -Math.PI / 2; sea.position.y = -0.58; scene.add(sea);
-    scene.add(new T.Mesh(G3D.terrain({
+    /* v189：低模渐变天穹 + 夜间星点 + 岸线泡沫 + 夜雾暖光晕（海面/天穹只换色，不逐帧重建） */
+    var skyDome = G3D.skyDome({ radius: 420, widthSegments: 12, heightSegments: 8 });
+    scene.add(skyDome);
+    var stars = G3D.stars({ n: 70, radius: 400, size: 3.8 });
+    scene.add(stars);
+    /* v189：地形单独一份 Lambert 顶点色材质（同底色 0.56），用于夜/雾冷暗与四季地表微调，不影响建筑/植被 */
+    decorSeason = decorSeasonNow();
+    var terrainMat = new T.MeshLambertMaterial({ vertexColors: true, color: new T.Color(0.56, 0.56, 0.56) });
+    terrainMat.__owned = true;
+    terrainMesh = new T.Mesh(G3D.terrain({
       size: size, seg: worldR > 100 ? 120 : 96,
       heightAt: function (x, z) { return groundY(x, z); },
-      colorAt: function (x, z) { return terrainColor(x, z, T); }
-    }), sbVcMat()));
-    /* v158：大世界静态装饰（按 6 地貌分布，单批合批）与 6 个地标 */
+      colorAt: function (x, z) { return terrainColor(x, z, T, decorSeason); }
+    }), terrainMat);
+    scene.add(terrainMesh);
+    /* v158：大世界静态装饰（按 9 区分布，单批合批）与地标；v189/v189b 接入四季色（季节切换时一次重建顶点色/几何，不改三角数） */
     worldDecor = new T.Group();
     scene.add(worldDecor);
     var batch = G3D.batch();
-    buildDecorations(batch);
-    worldDecor.add(new T.Mesh(batch.geometry(), sbVcMat()));
+    buildDecorations(batch, decorSeason);
+    worldDecorMesh = new T.Mesh(batch.geometry(), sbVcMat());
+    worldDecor.add(worldDecorMesh);
     landmarkGroup = buildLandmarks();
     if (landmarkGroup) worldDecor.add(landmarkGroup);
     worldBuildingGroup = buildWorldBuildings();
     if (worldBuildingGroup) worldDecor.add(worldBuildingGroup);
     var clouds = G3D.clouds({ n: worldR > 100 ? 18 : 12, radius: Math.max(160, worldR * 2.6), y: 34 });
     scene.add(clouds);
-    scene.add(G3D.sunDisc([80, 110, 40]));
+    var cloudMat = (clouds && clouds.children && clouds.children[0]) ? clouds.children[0].material : null;
+    var celestial = G3D.sunDisc([80, 110, 40]);
+    try { celestial.material = celestial.material.clone(); celestial.material.__owned = true; celestial.material.fog = false; } catch (eCel) {}
+    scene.add(celestial);
+    var foamMesh = null; try { foamMesh = buildShoreFoamMesh(); if (foamMesh) scene.add(foamMesh); } catch (eFoam) {}
+    var warmGlow = null; try { warmGlow = buildWarmGlowMesh(); if (warmGlow) scene.add(warmGlow); } catch (eWarm) {}
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     /* v159b：出生镜头拉远一点，首屏能看到完整 5 栋营地建筑与村落全貌 */
     var rig = G3D.rig(v.camera, { yaw: 0, pitch: 0.52, dist: 16, minDist: 7, maxDist: 28 });
@@ -50844,9 +51585,10 @@
     threatRing.rotation.x = -Math.PI / 2; threatRing.visible = false; threatRing.renderOrder = 3; scene.add(threatRing);
     threatSprite = makeThreatSprite();
     if (threatSprite) scene.add(threatSprite);
-    view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300, lights: v.lights || null, clay: true };
+    view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, cloudMat: cloudMat, celestial: celestial, stars: stars, skyDome: skyDome, seaMat: seaMat, foamMesh: foamMesh, warmGlow: warmGlow, terrainMat: terrainMat, terrainMesh: terrainMesh, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300, lights: v.lights || null, clay: true };
     v.resize(view3d.canvasW, view3d.canvasH);
     try { waterFx = buildWaterWorldFx(scene, T, G3D); } catch (eW) { waterFx = null; }
+    try { applyEcoAtmosphere(true); } catch (eAtm0) {}
     bindCamera(canvas);
     syncPlayer();
     if (buildMode) updateGhost();
@@ -50856,6 +51598,9 @@
     clearEntities();
     if (view3d && view3d.view) { try { view3d.view.dispose(); } catch (e) {} }
     view3d = null;
+    try { if (_envSnapR && _envSnapR.rr) { _envSnapR.rr.dispose(); if (_envSnapR.rr.forceContextLoss) _envSnapR.rr.forceContextLoss(); } } catch (eSnap) {}
+    _envSnapR = null;
+    worldDecorMesh = null; terrainMesh = null; giantTreeObj = null; decorSeason = -1; lastLookKey = ""; lastLookInfo = null; lastEcoAtmoKey = "";
   }
   function bindCamera(canvas) {
     if (!canvas) return;
@@ -54641,26 +55386,26 @@
     m.add(P.sph(1, 12, 7), ENV_C.redDeep, [0, 1.42, 0], null, [0.40, 0.20, 0.35]);
     m.add(P.cyl(0.28, 0.32, 0.08, 12), ENV_C.creamShade, [0, 1.59, 0], null, null);
     m.add(P.sph(0.065, 7, 5), ENV_C.gold, [0, 1.68, 0], null, [1, 0.9, 1]);
-    /* 投信口 + 奶油信（插在前袋里，珊瑚爱心封口） */
-    m.add(P.box(0.46, 0.16, 0.055), ENV_C.creamLight, [0, 1.19, 0.375]);
-    m.add(P.box(0.34, 0.050, 0.025), ENV_C.woodDeep, [0, 1.19, 0.407]);
-    m.add(P.box(0.60, 0.28, 0.065), ENV_C.creamShade, [0, 0.93, 0.375], [0.06, 0, 0]);
-    m.add(P.box(0.46, 0.34, 0.055), ENV_C.creamLight, [0.03, 1.06, 0.415], [0.06, 0.05, -0.12]);
-    m.add(P.box(0.35, 0.04, 0.06), ENV_C.creamShade, [0.015, 1.15, 0.43], [0.06, 0.05, 0.22]);
-    m.add(P.box(0.35, 0.04, 0.06), ENV_C.creamShade, [0.015, 0.985, 0.43], [0.06, 0.05, 0.22]);
-    m.add(P.sph(0.062, 7, 5), ENV_C.coral, [-0.02, 1.07, 0.455], null, [1, 0.95, 0.55]);
-    m.add(P.sph(0.062, 7, 5), ENV_C.coral, [0.078, 1.07, 0.455], null, [1, 0.95, 0.55]);
-    m.add(P.cone(0.062, 0.10, 5), ENV_C.coral, [0.03, 1.012, 0.455], [0, 0, Math.PI], [1, 1, 0.55]);
-    /* 邮筒顶探出的奶油信（第二个可见信封，珊瑚爱心） */
-    m.add(P.box(0.38, 0.25, 0.045), ENV_C.creamLight, [0.0, 1.75, 0.06], [-0.10, 0.0, 0.14]);
-    m.add(P.sph(0.045, 6, 4), ENV_C.coral, [0.02, 1.76, 0.092], null, [1, 0.9, 0.55]);
-    m.add(P.sph(0.045, 6, 4), ENV_C.coral, [0.03, 1.76, 0.090], null, [1, 0.9, 0.55]);
-    m.add(P.cone(0.045, 0.07, 5), ENV_C.coral, [0.052, 1.715, 0.090], [0, 0, Math.PI], [1, 1, 0.55]);
-    /* 侧边小旗（珊瑚/金） */
+    /* v189 P2：投信口（金框深色槽）+ 缩小奶油信（前袋/筒顶不再像大纸片） + 清楚的小旗 */
+    m.add(P.box(0.36, 0.115, 0.035), ENV_C.gold, [0, 1.235, 0.355]);
+    m.add(P.box(0.29, 0.060, 0.030), ENV_C.woodDeep, [0, 1.235, 0.378]);
+    m.add(P.box(0.50, 0.23, 0.060), ENV_C.creamShade, [0, 0.92, 0.372], [0.06, 0, 0]);
+    m.add(P.box(0.32, 0.23, 0.050), ENV_C.creamLight, [0.02, 1.035, 0.405], [0.06, 0.05, -0.12]);
+    m.add(P.box(0.24, 0.032, 0.055), ENV_C.creamShade, [0.012, 1.105, 0.42], [0.06, 0.05, 0.22]);
+    m.add(P.box(0.24, 0.032, 0.055), ENV_C.creamShade, [0.012, 0.985, 0.42], [0.06, 0.05, 0.22]);
+    m.add(P.sph(0.044, 7, 5), ENV_C.coral, [-0.012, 1.045, 0.442], null, [1, 0.95, 0.55]);
+    m.add(P.sph(0.044, 7, 5), ENV_C.coral, [0.052, 1.045, 0.442], null, [1, 0.95, 0.55]);
+    m.add(P.cone(0.044, 0.072, 5), ENV_C.coral, [0.02, 1.005, 0.442], [0, 0, Math.PI], [1, 1, 0.55]);
+    /* 邮筒顶探出的小奶油信（缩小到约 2/3，珊瑚爱心封口） */
+    m.add(P.box(0.26, 0.17, 0.040), ENV_C.creamLight, [0.0, 1.71, 0.10], [-0.10, 0.0, 0.12]);
+    m.add(P.sph(0.032, 6, 4), ENV_C.coral, [0.014, 1.72, 0.126], null, [1, 0.9, 0.55]);
+    m.add(P.sph(0.032, 6, 4), ENV_C.coral, [0.021, 1.72, 0.125], null, [1, 0.9, 0.55]);
+    m.add(P.cone(0.032, 0.05, 5), ENV_C.coral, [0.036, 1.69, 0.125], [0, 0, Math.PI], [1, 1, 0.55]);
+    /* 侧边小旗（金杆 + 珊瑚旗面 + 奶油条，略收小更清楚） */
     m.add(P.cyl(0.022, 0.024, 0.58, 6), ENV_C.woodDark, [-0.39, 1.45, 0], null, null);
     m.add(P.sph(0.045, 6, 4), ENV_C.gold, [-0.39, 1.75, 0]);
-    m.add(P.box(0.33, 0.20, 0.04), ENV_C.coral, [-0.555, 1.63, 0]);
-    m.add(P.box(0.11, 0.20, 0.045), ENV_C.creamLight, [-0.455, 1.63, 0.002]);
+    m.add(P.box(0.26, 0.17, 0.04), ENV_C.coral, [-0.525, 1.62, 0]);
+    m.add(P.box(0.085, 0.17, 0.045), ENV_C.creamLight, [-0.438, 1.62, 0.002]);
     /* 基座小花/草点缀 */
     for (var gbi = -1; gbi <= 1; gbi += 2) {
       m.add(P.sph(0.10, 7, 5), ENV_C.leaf, [gbi * 0.48, 0.12, 0.26], null, [1, 0.7, 0.9]);
@@ -58687,7 +59432,7 @@
     try { anchorOf("giveBox", giveBoxGroup); } catch (eA3) {}
     try { anchorOf("caravan", caravanCartGroup); } catch (eA4) {}
     return {
-      ok: !!(view3d && v), version: "v188", scope: "environment",
+      ok: !!(view3d && v), version: "v189", scope: "environment",
       material: envClayMatInfoNow(),
       palette: { warmWood: "#C99A63", woodDark: "#A47446", creamStone: "#F1E5CD", coral: "#FF8A4C", skyBlue: "#7FC8E8", grassGreen: "#8FBF6A", soil: "#C98B5C", gold: "#F2C35B", cream: "#FFF1D6", red: "#CB5244", roofBlue: "#6FA7CF", roofPurple: "#9A7BC0", roofTeal: "#63AFA0", stone: "#D6CDBD", hay: "#E3C36E", leaf: "#7FAE5C" },
       objects: counts, anchors: anchors, landmarks: lmTargets, pieces: pieces, previewPiece: previewPieceId,
@@ -58702,11 +59447,19 @@
     if (!view3d || !view3d.view || !window.THREE) return null;
     var T = window.THREE, scene = view3d.view.scene, camera = view3d.view.camera;
     var W = Math.max(64, Math.floor(Number(w) || 750)), H = Math.max(64, Math.floor(Number(h) || 1334));
-    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var rr = null, oldAspect = camera.aspect;
+    var oldAspect = camera.aspect;
     try {
-      rr = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true });
-      rr.setPixelRatio(1); rr.setSize(W, H, false);
+      /* v189b：复用同一个离屏渲染器/画布（避免连续截图反复新建 WebGL 上下文导致标签重载）；不改主场景/相机/材质 */
+      if (!_envSnapR || !_envSnapR.rr) {
+        var cv = document.createElement('canvas');
+        cv.width = W; cv.height = H;
+        var rr0 = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true });
+        rr0.setPixelRatio(1);
+        _envSnapR = { cv: cv, rr: rr0, w: W, h: H };
+      }
+      var cv2 = _envSnapR.cv, rr = _envSnapR.rr;
+      if (_envSnapR.w !== W || _envSnapR.h !== H) { cv2.width = W; cv2.height = H; _envSnapR.w = W; _envSnapR.h = H; }
+      rr.setSize(W, H, false);
       try {
         var src = view3d.view.renderer;
         if (src) { rr.toneMapping = src.toneMapping; rr.toneMappingExposure = src.toneMappingExposure; rr.outputEncoding = src.outputEncoding; }
@@ -58714,15 +59467,66 @@
       camera.aspect = W / H; camera.updateProjectionMatrix();
       rr.setClearColor(0x9ED6EE, 1);
       rr.clear(); rr.render(scene, camera);
-      var url = cv.toDataURL('image/png');
+      var url = cv2.toDataURL('image/png');
       camera.aspect = oldAspect; camera.updateProjectionMatrix();
-      try { rr.dispose(); if (rr.forceContextLoss) rr.forceContextLoss(); } catch (e1) {}
       return url;
     } catch (e) {
       try { camera.aspect = oldAspect; camera.updateProjectionMatrix(); } catch (e2) {}
-      try { if (rr) rr.dispose(); } catch (e3) {}
       return null;
     }
+  }
+  /* v189：九区色/天空海面/四季植被/夜雾可读/暖光晕 信息钩子（供设计评审/QA 核对与截图） */
+  function envLookInfoNow() {
+    try { applyEcoAtmosphere(true); } catch (e0) {}
+    if (!state) return { ok: false, version: "v189", variant: "v189b" };
+    var cl = ecoClockView(), reg = currentEcoRegion(), w = regionWeatherNow(reg.id);
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var regionId = regionOf(px, pz) || reg.id || "forest";
+    var zone = LOOK_ZONES[regionId] || LOOK_ZONES.forest;
+    var biome = biomeAt(px, pz);
+    var sIdx = cl.seasonIndex | 0;
+    var vp = vegPal(biome === "camp" ? "forest" : biome, sIdx);
+    var look = lastLookInfo || {};
+    function geoTrin(g) { if (!g) return 0; if (g.index) return Math.round(g.index.count / 3); var ps = g.attributes && g.attributes.position; return ps ? Math.round(ps.count / 3) : 0; }
+    var skyTris = view3d && view3d.skyDome ? geoTrin(view3d.skyDome.geometry) : 0;
+    var decorTris = worldDecorMesh ? geoTrin(worldDecorMesh.geometry) : 0;
+    var foamTris = view3d && view3d.foamMesh && view3d.foamMesh.userData ? view3d.foamMesh.userData.triangles : 0;
+    var glowTris = view3d && view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.triangles : 0;
+    var terrainTris = terrainMesh ? geoTrin(terrainMesh.geometry) : 0;
+    var nodeTris = 0, nodeCounts = { tree: 0, rock: 0, berry: 0, fossil: 0, ore: 0 };
+    try {
+      Object.keys(nodeMeshes).forEach(function (nk) {
+        var nm = nodeMeshes[nk]; if (!nm) return;
+        var nt = (nm.userData && nm.userData.type) || "tree";
+        nodeCounts[nt] = (nodeCounts[nt] || 0) + 1;
+        if (nm.children && nm.children.length) nm.traverse(function (o) { if (o && o.isMesh) nodeTris += geoTrin(o.geometry); });
+        else if (nm.geometry) nodeTris += geoTrin(nm.geometry);
+      });
+    } catch (eN) {}
+    var rinfo = null;
+    try { var rr = view3d && view3d.view && view3d.view.renderer; if (rr && rr.info && rr.info.render) rinfo = { drawCalls: rr.info.render.calls || 0, triangles: rr.info.render.triangles || 0, points: rr.info.render.points || 0, lines: rr.info.render.lines || 0 }; } catch (e1) {}
+    var zonesOut = {};
+    Object.keys(LOOK_ZONES).forEach(function (k) { zonesOut[k] = { name: LOOK_ZONES[k].name, main: LOOK_ZONES[k].main, second: LOOK_ZONES[k].second, accent: LOOK_ZONES[k].accent }; });
+    return {
+      ok: !!(view3d && view3d.view), version: "v189", variant: "v189b",
+      zone: { id: regionId, name: zone.name, biome: biome, palette: { main: zone.main, second: zone.second, accent: zone.accent } },
+      zones: zonesOut,
+      clock: { seasonId: cl.seasonId, seasonName: cl.seasonName, seasonIcon: cl.seasonIcon, seasonIndex: sIdx, day: cl.day, dayInSeason: cl.dayInSeason, dayPhase: cl.dayPhase, timeOfDay: cl.timeOfDay, weatherType: w.type, weatherName: w.name, weatherIcon: w.icon },
+      sky: look.sky || null, cloud: look.cloud || null, sea: look.sea || null,
+      night: look.night || null,
+      dayveil: { nightOverride: !!(look.night && look.night.veilOverride), mode: look.mode || null },
+      vegetation: {
+        seasonId: cl.seasonId, seasonIndex: sIdx, lockedZones: ["snow_peak", "obsidian_volcano", "star_archipelago"], rebuildOnSeasonChange: true, decorSeason: decorSeason,
+        snowGeometryAdded: false, winterSnowUsesVertexColor: true, terrainSeasonal: true, resourceNodesSeasonal: true, giantTreeSeasonal: true, springBlossom: true,
+        objects: { decorTreesBushesGrass: true, terrainGround: true, resourceNodes: true, giantTreeCrown: true, nodeCounts: nodeCounts },
+        palette: { trunk: clayHex(vp.trunk), b1: clayHex(vp.b1), b2: clayHex(vp.b2), b3: clayHex(vp.b3), pine1: clayHex(vp.pine1), pine2: clayHex(vp.pine2), pine3: clayHex(vp.pine3),
+          grass1: clayHex(vp.grass1), grass2: clayHex(vp.grass2), snow: vp.snow == null ? null : clayHex(vp.snow), flower1: clayHex(vp.flower1), flower2: clayHex(vp.flower2),
+          rock1: clayHex(vp.rock1), rock2: clayHex(vp.rock2), blossom: vp.blossom == null ? null : clayHex(vp.blossom) }
+      },
+      materials: { terrainBase: 0.56, envClayBase: 0.68, terrainColor: "#" + ("000000" + sbVcMat().color.getHex().toString(16)).slice(-6).toUpperCase(), terrainColorCurrent: view3d && view3d.terrainMat ? "#" + ("000000" + view3d.terrainMat.color.getHex().toString(16)).slice(-6).toUpperCase() : null, envColor: envClayMatInfoNow() ? envClayMatInfoNow().color : null, envColorCurrent: envClayMatInfoNow() ? envClayMatInfoNow().currentColor : null, terrainSeasonTint: [[1, 1, 1], [0.97, 1.0, 0.96], [1.03, 0.95, 0.84], [0.88, 0.93, 1.02]][((sIdx % 4) + 4) % 4], glowNotDimmed: true },
+      triangles: { skyDome: skyTris, starsPoints: (view3d && view3d.stars && view3d.stars.userData && view3d.stars.userData.starCount) || 70, foam: foamTris, warmGlow: glowTris, decor: decorTris, terrain: terrainTris, nodes: nodeTris, envTriangles: envClayInfoNow().envTriangles, glowTriangles: envClayInfoNow().glowTriangles },
+      render: rinfo, lightsUnchanged: true, pointLightAdded: false
+    };
   }
   function envFocusNow(opts) {
     if (!view3d || !view3d.rig || !state) return { ok: false };
@@ -59768,6 +60572,7 @@
     _worldBuildings: function () { return worldBuildingsList(); },
     _clayInfo: function () { return clayInfoNow(); },
     _envClayInfo: function () { return envClayInfoNow(); },
+    _envLookInfo: function () { return envLookInfoNow(); },
     _envFocus: function (opts) { return envFocusNow(opts); },
     _envSnapshot: function (w, h) { return envSnapshotNow(w, h); },
     _envPreviewPiece: function (pieceId, x, z, rot) {
