@@ -25559,7 +25559,13 @@
       raptor: { plan: "rapt", name: "迅猛龙", body: 0xb56a45, belly: 0xefe0be, accent: 0xe6b36a, horn: 0xf2e4c8 },
       /* v183a：A 批黏土资产（甲龙暖灰绿/赭+奶油腹；翼手龙暖紫灰+珊瑚翼膜，和无齿翼龙区分） */
       anky: { plan: "anky", name: "甲龙", body: 0x8f9a78, belly: 0xefe2c8, accent: 0xb08a5a, horn: 0xf5ecd4 },
-      pterodactyl: { plan: "pter", name: "翼手龙", body: 0x9a8392, belly: 0xeed8c9, accent: 0xe98462, horn: 0xf2c6a0 }
+      pterodactyl: { plan: "pter", name: "翼手龙", body: 0x9a8392, belly: 0xeed8c9, accent: 0xe98462, horn: 0xf2c6a0 },
+      /* v184：B 批黏土资产（重爪龙暖蓝绿+赭/奶油腹；双脊龙暖橙+黄绿双冠颈伞；沱江龙暖橄榄+赭；肿头龙暖棕+奶油腹；原角龙暖赭+陶土颈盾） */
+      baryonyx: { plan: "spin", name: "重爪龙", body: 0x5f9c93, belly: 0xf2e4c4, accent: 0xd89355, horn: 0xf7edd4 },
+      dilopho: { plan: "ther", name: "双脊龙", body: 0xcf9450, belly: 0xf4e6c4, accent: 0x93a65b, horn: 0xf3d29a },
+      tuojiang: { plan: "steg", name: "沱江龙", body: 0x99925a, belly: 0xf1e3c0, accent: 0xd07c4f, horn: 0xf6ecd2 },
+      pachy: { plan: "cera", name: "肿头龙", body: 0xa67a59, belly: 0xf0e0bc, accent: 0xc88f5e, horn: 0xf7e9cc },
+      proto: { plan: "cera", name: "原角龙", body: 0xb98f5c, belly: 0xf2e4c4, accent: 0xd27f55, horn: 0xf8eed6 }
     }
   };
   var clayMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: CLAY.roughness, metalness: CLAY.metalness });
@@ -25960,6 +25966,16 @@
     return { body: mute(pal.body, 0.88), belly: mute(pal.belly, 0.84), accent: mute(pal.accent, 0.88), horn: pal.horn, clayProto: null };
   }
   G3D.clayPaletteFor = clayPaletteFor;
+  /* v184：B 批黏土物种 id 识别（兼容 seed 后缀：baryonyx:12 / pachy3 / 世界野龙种子等；避免前缀误命中其它单词） */
+  function clayBSpecies(seed) {
+    var sid = String(seed == null ? "" : seed);
+    var names = ["baryonyx", "dilopho", "tuojiang", "pachy", "proto"];
+    for (var i = 0; i < names.length; i++) {
+      var nm = names[i];
+      if (sid === nm || (sid.indexOf(nm) === 0 && !/[a-z]/i.test(sid.charAt(nm.length)))) return nm;
+    }
+    return sid.split(":")[0];
+  }
   function addSeg(parts, ax, ay, az, bx, by, bz, rA, rB, color, seg) {
     var dx = bx - ax, dy = by - ay, dz = bz - az;
     var len = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -27357,7 +27373,15 @@
     var coralC = mixHex(accC, 0xe8785a, 0.60);
     var creamC = mixHex(hornC, 0xfff4e4, 0.30);
     var seed = opts.seed, pat = speciesPattern(opts, sp);
-    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    /* v184：B 批 5 种黏土幼崽（真改体，头大眼大圆肚短肢短尾、淡彩由 stagePalette 处理） */
+    var jSid = clayBSpecies(seed);
+    var clayBaryJ = clay && jSid === "baryonyx";
+    var clayDiloJ = clay && jSid === "dilopho";
+    var clayTuoJ = clay && jSid === "tuojiang";
+    var clayPachyJ = clay && jSid === "pachy";
+    var clayProtoJ = clay && jSid === "proto";
+    var clayNewJ = clayBaryJ || clayDiloJ || clayTuoJ || clayPachyJ || clayProtoJ;
+    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter" || clayPachyJ);
     var isSaur = plan === "saur";
     var speciesScale = clamp(P.s || 1, 0.78, 1.18) * 0.97;
     var root = new T.Group(), inner = new T.Group();
@@ -27388,11 +27412,11 @@
       bp.push({ g: prim.sph(1, 14, 10), c: bodyC, p: [0, 0.75, 0], s: [0.64, 0.56, 0.70] });
       bp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, 0.88, 0.26], s: [0.48, 0.44, 0.46] });
       bp.push({ g: prim.sph(1, 12, 9), c: bellyC, p: [0, 0.67, 0.31], s: [0.50, 0.44, 0.48] });
-      addBodyPattern(bp, pat, seed, [0, 0.82, 0.02], [0.55, 0.5, 0.6], [accC, darkC], 4);
+      if (!clayNewJ) addBodyPattern(bp, pat, seed, [0, 0.82, 0.02], [0.55, 0.5, 0.6], [accC, darkC], 4);
     }
     var jTier = speciesTier(opts, sp);
     var jRank = (hashStr(String(seed == null ? "x" : seed)) % 3) + (jTier >= 3 ? 1 : 0);
-    if (!clayRaptJ && !clayTyrJ && !clayPterJ) for (var jx = 0; jx <= jRank; jx++) bp.push({ g: prim.cone(0.035, 0.085, 4), c: accC, p: [(jx % 2 ? 1 : -1) * 0.22, 1.27 + 0.01 * jx, 0.2 - jx * 0.13], s: [0.5, 1, 1] });
+    if (!clayRaptJ && !clayTyrJ && !clayPterJ && !clayNewJ) for (var jx = 0; jx <= jRank; jx++) bp.push({ g: prim.cone(0.035, 0.085, 4), c: accC, p: [(jx % 2 ? 1 : -1) * 0.22, 1.27 + 0.01 * jx, 0.2 - jx * 0.13], s: [0.5, 1, 1] });
 
     /* 腿：短粗，脚掌圆 */
     var legs = [], legGeo, legPos;
@@ -27408,6 +27432,17 @@
           { g: prim.sph(0.05, 7, 5), c: clawC, p: [-0.11, -0.365, 0.32], s: [1, 0.62, 1.1] }
         ], jMergeOpts);
         legPos = [[0.26, 0.47, 0.04], [-0.26, 0.47, 0.04]];
+      } else if (clayBaryJ || clayDiloJ || clayPachyJ) {
+        /* v184：重爪龙/双脊龙/肿头龙幼崽短粗圆腿 + 圆钝奶油趾甲（不尖） */
+        legGeo = merge([
+          { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.08, 0.02], s: [0.21, 0.22, 0.22] },
+          { g: prim.cyl(0.135, 0.155, 0.26, 9), c: bodyC, p: [0, -0.25, 0.02] },
+          { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.39, 0.10], s: [0.20, 0.105, 0.28] },
+          { g: prim.sph(0.050, 7, 5), c: hornC, p: [0, -0.405, 0.325], s: [0.95, 0.65, 1.12] },
+          { g: prim.sph(0.048, 7, 5), c: hornC, p: [0.10, -0.405, 0.285], s: [0.95, 0.65, 1.08] },
+          { g: prim.sph(0.048, 7, 5), c: hornC, p: [-0.10, -0.405, 0.285], s: [0.95, 0.65, 1.08] }
+        ], jMergeOpts);
+        legPos = [[0.28, 0.48, -0.04], [-0.28, 0.48, -0.04]];
       } else {
         legGeo = merge([
           { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.08, 0.02], s: [0.2, 0.22, 0.22] },
@@ -27426,7 +27461,17 @@
         { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.34, 0.06], s: [0.18, 0.1, 0.25] },
         { g: prim.cone(0.045, 0.1, 4), c: clawC, p: [0, -0.36, 0.29], r: [Math.PI / 2, 0, 0] }
       ];
-      if (clay) {
+      if (clayTuoJ || clayProtoJ) {
+        /* v184：沱江龙/原角龙幼崽圆脚掌 + 圆钝奶油趾甲（不尖） */
+        gLegParts = [
+          { g: prim.sph(1, 10, 8), c: bodyC, p: [0, -0.06, 0], s: [0.2, 0.2, 0.2] },
+          { g: prim.cyl(0.14, 0.16, 0.24, 9), c: bodyC, p: [0, -0.22, 0] },
+          { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.34, 0.07], s: [0.19, 0.10, 0.27] },
+          { g: prim.sph(0.050, 7, 5), c: hornC, p: [0, -0.355, 0.305], s: [0.95, 0.62, 1.12] },
+          { g: prim.sph(0.048, 7, 5), c: hornC, p: [0.095, -0.355, 0.268], s: [0.95, 0.62, 1.08] },
+          { g: prim.sph(0.048, 7, 5), c: hornC, p: [-0.095, -0.355, 0.268], s: [0.95, 0.62, 1.08] }
+        ];
+      } else if (clay) {
         if (plan === "cera") {
           /* 三角龙幼崽：奶油色三趾圆甲 */
           gLegParts.push({ g: prim.sph(0.055, 7, 5), c: hornC, p: [0, -0.345, 0.25], s: [1, 0.6, 1.2] });
@@ -27452,6 +27497,9 @@
     /* 短尾 + 幼体版小特征（v180c：黏土迅猛龙幼崽改长尾，约躯干 1.45–1.55 倍、渐细收尖、去球尾） */
     var clayRaptTail = clayRaptJ;
     var tailLen = (isSaur ? 0.82 : (plan === "anky" ? (clay ? 0.74 : 0.55) : (plan === "pter" ? (clay ? 0.50 : 0.42) : (clayTyrJ ? 1.05 : (clayRaptTail ? 2.98 : 0.6))))) * clamp(P.tail || 1, 0.7, 1.45);
+    /* v184：B 批幼崽短尾略加长，3/4 视角能看见尾巴与尾刺（仍是短尾，不抢圆肚） */
+    if (clayBaryJ || clayDiloJ || clayPachyJ || clayProtoJ) tailLen = 0.96;
+    else if (clayTuoJ) tailLen = 1.04;
     var tp = [];
     if (clayTyrJ) {
       /* v183a：霸王龙幼崽短粗尾巴（渐细，尾端微微上翘） */
@@ -27482,7 +27530,16 @@
       tp.push({ g: prim.sph(0.1, 8, 6), c: accC, p: [0, -0.07, -tailLen] });
     }
     if (plan === "steg") {
-      for (var ti = 0; ti < 3; ti++) tp.push({ g: prim.cone(0.1 - ti * 0.015, 0.19 - ti * 0.03, 4), c: accC, p: [0, 0.13, -tailLen * (0.3 + ti * 0.23)], s: [0.45, 1, 1] });
+      if (clayTuoJ) {
+        /* v184：沱江龙幼崽尾端两对圆润小尾刺（小、圆、不尖） */
+        for (var tuj = 0; tuj < 2; tuj++) {
+          for (var tujs = -1; tujs <= 1; tujs += 2) {
+            tp.push({ g: prim.cone(0.050 - tuj * 0.008, 0.17 - tuj * 0.02, 5), c: mixHex(accC, hornC, 0.16), p: [tujs * (0.10 - tuj * 0.02), 0.09, -tailLen * (0.68 + tuj * 0.17)], r: [-0.68, 0, tujs * -0.82] });
+          }
+        }
+      } else {
+        for (var ti = 0; ti < 3; ti++) tp.push({ g: prim.cone(0.1 - ti * 0.015, 0.19 - ti * 0.03, 4), c: accC, p: [0, 0.13, -tailLen * (0.3 + ti * 0.23)], s: [0.45, 1, 1] });
+      }
     } else if (plan === "anky" && F.club) {
       if (clay) {
         /* v183a：甲龙幼崽小圆尾锤（圆钝、无尖刺，奶油小圆钉） */
@@ -27497,7 +27554,7 @@
         if (clay) tp.push({ g: prim.cone(0.062, 0.22, 4), c: (tf % 2 ? mixHex(accC, 0xffffff, 0.35) : accC), p: [(tf % 2 ? 1 : -1) * 0.045, 0.11 + (tf === 0 ? 0.03 : 0), -tailLen * (0.22 + tf * 0.19)], r: [-0.52, 0, (tf % 2 ? 1 : -1) * 0.22] });
         else tp.push({ g: prim.cone(0.05, 0.18, 4), c: accC, p: [0, 0.11, -tailLen * (0.26 + tf * 0.23)], r: [-0.45, 0, 0] });
       }
-    } else if (isSaur || plan === "spin" || ((plan === "ther") && F.spikes)) {
+    } else if ((isSaur || plan === "spin" || ((plan === "ther") && F.spikes)) && !clayNewJ) {
       for (var tp2 = 0; tp2 < 3; tp2++) tp.push({ g: prim.cone(0.05, 0.12, 4), c: accC, p: [0, 0.12, -tailLen * (0.26 + tp2 * 0.23)] });
     }
     var tailGroup = new T.Group();
@@ -27507,6 +27564,17 @@
 
     /* 幼体身体专属件：小背板/小帆/背甲/绒毛/长颈 */
     if (plan === "steg") {
+      if (clayTuoJ) {
+        /* v184：沱江龙幼崽 5 片圆润小背板（横跨背部、沿背脊交错，根部埋入，不浮空；赭/暖橙两色交替） */
+        var tuoJH = [0.20, 0.28, 0.32, 0.29, 0.21];
+        var tuoJZ = [0.02, -0.14, -0.30, -0.46, -0.60];
+        var tuoJW = [0.23, 0.28, 0.31, 0.29, 0.23];
+        for (var tuji = 0; tuji < 5; tuji++) {
+          var tjz = tuoJZ[tuji], tjh = tuoJH[tuji], tjw = tuoJW[tuji], tjx = (tuji % 2 ? 0.08 : -0.08);
+          var tjcol = (tuji % 2 ? mixHex(accC, hornC, 0.22) : accC);
+          bp.push({ g: prim.sph(1, 12, 8), c: tjcol, p: [tjx, 1.24, tjz], s: [tjw, tjh, 0.105], r: [0, 0, (tuji % 2 ? -0.14 : 0.14)] });
+        }
+      } else {
       var pn = Math.max(3, Math.min(6, F.plates || 4));
       var claySteg = !!opts.clay;
       for (var pi = 0; pi < pn; pi++) {
@@ -27525,10 +27593,19 @@
         }
         else bp.push({ g: F.plateStyle === 1 ? prim.oct(0.14, 0) : prim.cone(0.12, 0.2 + 0.05 * (pi % 2), 4), c: accC, p: [0, 1.2 + 0.03 * (pi % 2), 0.32 - pf * 0.9], s: [0.42, 1, 1] });
       }
+      }
     } else if (plan === "spin") {
+      if (clayBaryJ) {
+        /* v184：重爪龙幼崽低矮圆润小背脊（无大帆、无尖刺） */
+        for (var brj = 0; brj < 4; brj++) {
+          var brjz = 0.24 - brj * 0.19;
+          bp.push({ g: prim.sph(1, 9, 6), c: (brj % 2 ? accC : mixHex(accC, bodyC, 0.35)), p: [0, 1.245 - Math.abs(brjz - 0.03) * 0.05, brjz], s: [0.065, 0.075, 0.13] });
+        }
+      } else {
       var sailH = 0.26 * clamp(P.sail || 1, 0.5, 1.2);
       bp.push({ g: prim.sph(1, 10, 7), c: accC, p: [0, 1.16 + sailH * 0.5, -0.04], s: [0.08, sailH, 0.46] });
       for (var si = 0; si < 3; si++) bp.push({ g: prim.cone(0.04, 0.11, 4), c: darkC, p: [0, 1.2 + sailH * 0.6, 0.18 - si * 0.18] });
+      }
     } else if (plan === "anky") {
       if (clay) {
         /* v183a：甲龙幼崽圆钝背甲骨板（4 排中央板 + 两侧小圆板，无尖刺）+ 两侧圆甲钉 */
@@ -27564,15 +27641,17 @@
         for (var ri = 0; ri < rn; ri++) bp.push({ g: prim.cone(0.055, F.feather ? 0.2 : 0.13, 4), c: accC, p: [0, 1.25, 0.24 - ri * 0.19], r: [-0.45, 0, 0] });
       }
     } else if (plan === "cera") {
-      bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.2, 0.16], s: [0.14, 0.08, 0.14] });
-      bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.2, -0.08], s: [0.13, 0.08, 0.13] });
+      if (!clayPachyJ && !clayProtoJ) {
+        bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.2, 0.16], s: [0.14, 0.08, 0.14] });
+        bp.push({ g: prim.sph(1, 9, 6), c: accC, p: [0, 1.2, -0.08], s: [0.13, 0.08, 0.13] });
+      }
     } else if (isSaur) {
       var nk = clamp(P.neckLen || 1, 0.75, 1.55);
       addSeg(bp, 0, 0.95, 0.26, 0, 1.02 + 0.16 * nk, 0.42, 0.24, 0.17, bodyC, 9);
       bp.push({ g: prim.sph(0.07, 7, 5), c: accC, p: [0, 1.22 + 0.1 * nk, 0.48] });
     }
     /* 幼体绒毛：有 feather 特征或按 seed 1/4 的物种，头顶/脸颊/背上长软毛球 */
-    var fluffy = (clay && (plan === "steg" || plan === "cera" || clayPterJ || clayTyrJ)) ? false : (!!F.feather || (F.crest ? hash01(seed, "fluff") > 0.35 : hash01(seed, "fluff") > 0.72));
+    var fluffy = (clay && (plan === "steg" || plan === "cera" || clayPterJ || clayTyrJ || clayNewJ)) ? false : (!!F.feather || (F.crest ? hash01(seed, "fluff") > 0.35 : hash01(seed, "fluff") > 0.72));
     if (fluffy && !clayRaptJ) {
       for (var fi = 0; fi < (clay && plan === "rapt" ? 2 : 4); fi++) {
         bp.push({ g: prim.sph(1, 7, 5), c: mixHex(bellyC, 0xffffff, 0.35), p: [(fi % 2 ? 1 : -1) * 0.26, 1.12 + (fi > 1 ? 0.05 : 0), 0.1 - fi * 0.12], s: [0.15, 0.11, 0.15] });
@@ -27601,6 +27680,35 @@
           /* 大镰爪：两段弯钩（主爪前下伸 + 尖端下弯） */
           bp.push({ g: prim.cone(0.074, 0.29, 5), c: hornC, p: [as * 0.585, 0.67, 0.71], r: [1.42, 0, as * -0.32] });
           bp.push({ g: prim.cone(0.048, 0.17, 5), c: hornC, p: [as * 0.585, 0.585, 0.855], r: [2.25, 0, as * -0.32] });
+        }
+      } else if (clayBaryJ) {
+        /* v184：重爪龙幼崽小前肢 + 奶油大镰爪（两段圆钩，可辨但圆钝） */
+        for (var asB = -1; asB <= 1; asB += 2) {
+          bp.push({ g: prim.sph(0.12, 8, 6), c: bodyC, p: [asB * 0.40, 0.93, 0.32], s: [1, 1, 1.35] });
+          addSeg(bp, asB * 0.40, 0.91, 0.36, asB * 0.455, 0.815, 0.585, 0.070, 0.055, bodyC, 8);
+          bp.push({ g: prim.sph(0.082, 8, 6), c: bodyC, p: [asB * 0.46, 0.80, 0.605], s: [1, 1, 1.05] });
+          var bayClawC = mixHex(hornC, accC, 0.28);
+          bp.push({ g: prim.sph(0.038, 7, 5), c: bayClawC, p: [asB * 0.425, 0.755, 0.685], s: [0.9, 0.8, 1.05] });
+          bp.push({ g: prim.sph(0.038, 7, 5), c: bayClawC, p: [asB * 0.505, 0.752, 0.675], s: [0.9, 0.8, 1.05] });
+          bp.push({ g: prim.cone(0.066, 0.20, 5), c: bayClawC, p: [asB * 0.465, 0.72, 0.69], r: [1.44, 0, asB * -0.26] });
+          bp.push({ g: prim.cone(0.042, 0.12, 5), c: bayClawC, p: [asB * 0.465, 0.648, 0.768], r: [2.25, 0, asB * -0.26] });
+        }
+      } else if (clayDiloJ) {
+        /* v184：双脊龙幼崽小圆前肢 + 圆钝奶油小爪 */
+        for (var asD = -1; asD <= 1; asD += 2) {
+          bp.push({ g: prim.sph(0.12, 8, 6), c: bodyC, p: [asD * 0.43, 0.90, 0.30], s: [1, 1, 1.40] });
+          addSeg(bp, asD * 0.43, 0.89, 0.34, asD * 0.50, 0.80, 0.52, 0.062, 0.050, bodyC, 8);
+          bp.push({ g: prim.sph(0.078, 8, 6), c: bodyC, p: [asD * 0.505, 0.79, 0.545] });
+          bp.push({ g: prim.sph(0.040, 7, 5), c: hornC, p: [asD * 0.472, 0.755, 0.635], s: [0.9, 0.8, 1.0] });
+          bp.push({ g: prim.sph(0.040, 7, 5), c: hornC, p: [asD * 0.540, 0.755, 0.615], s: [0.9, 0.8, 1.0] });
+        }
+      } else if (clayPachyJ) {
+        /* v184：肿头龙幼崽圆短前肢 + 小圆钝奶油指爪 */
+        for (var asP = -1; asP <= 1; asP += 2) {
+          bp.push({ g: prim.sph(0.12, 8, 6), c: bodyC, p: [asP * 0.43, 0.90, 0.30], s: [1, 1, 1.35] });
+          bp.push({ g: prim.cone(0.055, 0.17, 5), c: bodyC, p: [asP * 0.47, 0.81, 0.41], r: [1.0, 0, asP * -0.35] });
+          bp.push({ g: prim.sph(0.042, 7, 5), c: hornC, p: [asP * 0.495, 0.755, 0.505], s: [0.95, 0.8, 1.0] });
+          bp.push({ g: prim.sph(0.038, 7, 5), c: hornC, p: [asP * 0.535, 0.77, 0.475], s: [0.95, 0.8, 1.0] });
         }
       } else {
         var armScale = plan === "rapt" ? 1.15 : (1 + 0.25 * armP(P));
@@ -27654,8 +27762,26 @@
     var headZ = isSaur ? 0.53 : (clay && plan === "steg" ? 0.50 : (clayTyrJ ? 0.42 : 0.44));
     var hp = [];
     hp.push({ g: prim.sph(headR, 16, 12), c: bodyC, s: [clayTyrJ ? 1.05 : 1.03, 0.96, 1.0] });
-    var snoutLen = plan === "spin" ? 0.34 : (plan === "pter" ? (clayPterJ ? 0.32 : 0.44) : (plan === "rapt" ? (clay ? 0.36 : 0.3) : (plan === "saur" ? 0.24 : (clayTyrJ ? 0.44 : 0.28))));
-    var snoutW = plan === "ther" ? (clayTyrJ ? 0.36 : 0.32) : (plan === "spin" ? 0.25 : (clayPterJ ? 0.24 : 0.27));
+    var snoutLen = 0.28;
+    if (clayBaryJ) snoutLen = 0.48;
+    else if (clayDiloJ) snoutLen = 0.30;
+    else if (clayTuoJ) snoutLen = 0.26;
+    else if (clayPachyJ) snoutLen = 0.26;
+    else if (clayProtoJ) snoutLen = 0.27;
+    else if (plan === "spin") snoutLen = 0.34;
+    else if (plan === "pter") snoutLen = clayPterJ ? 0.32 : 0.44;
+    else if (plan === "rapt") snoutLen = clay ? 0.36 : 0.3;
+    else if (plan === "saur") snoutLen = 0.24;
+    else if (clayTyrJ) snoutLen = 0.44;
+    var snoutW = 0.27;
+    if (clayBaryJ) snoutW = 0.235;
+    else if (clayDiloJ) snoutW = 0.29;
+    else if (clayTuoJ) snoutW = 0.25;
+    else if (clayPachyJ) snoutW = 0.26;
+    else if (clayProtoJ) snoutW = 0.25;
+    else if (plan === "ther") snoutW = clayTyrJ ? 0.36 : 0.32;
+    else if (plan === "spin") snoutW = 0.25;
+    else if (clayPterJ) snoutW = 0.24;
     if (clayTyrJ) {
       /* v183a：霸王龙幼崽大头大颚（圆润上颌 + 奶油下颌/圆肚下巴 + 钝小牙，不凶） */
       hp.push({ g: prim.sph(1, 13, 10), c: bodyC, p: [0, -0.07, 0.45], s: [0.36, 0.29, 0.30] });
@@ -27676,18 +27802,20 @@
     } else {
       hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.1, 0.36 + snoutLen * 0.18], s: [snoutW, 0.25, snoutLen * 0.64] });
       /* 下颌：与吻部同色系并收进吻部里，不再露出游离的浅色圆片 */
-      hp.push({ g: prim.sph(1, 10, 7), c: (plan === "anky" && clay) ? bellyC : mixHex(bodyC, bellyC, 0.4), p: [0, -0.205, 0.35 + snoutLen * 0.14], s: [snoutW * 0.74, 0.075, snoutLen * 0.42] });
+      hp.push({ g: prim.sph(1, 10, 7), c: ((plan === "anky" && clay) || clayBaryJ) ? bellyC : mixHex(bodyC, bellyC, 0.4), p: [0, -0.205, 0.35 + snoutLen * 0.14], s: [snoutW * 0.74, 0.075, snoutLen * 0.42] });
       /* 嘴：吻下黑线 + 幼体两颗小牙（兽脚类）；甲龙幼崽用更小的圆嘴线，不露出方块 */
-      hp.push((plan === "anky" && clay)
-        ? { g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.205, 0.36 + snoutLen * 0.18 + 0.05], s: [snoutW * 0.72, 0.035, snoutLen * 0.44] }
-        : { g: prim.box(snoutW * 1.4, 0.03, snoutLen * 0.66), c: 0x3a2420, p: [0, -0.175, 0.42 + snoutLen * 0.1] });
+      if ((plan === "anky" && clay) || clayNewJ) hp.push({ g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.198, 0.37 + snoutLen * 0.16], s: [snoutW * (clayBaryJ ? 0.80 : 0.72), 0.032, snoutLen * 0.42] });
+      else hp.push({ g: prim.box(snoutW * 1.4, 0.03, snoutLen * 0.66), c: 0x3a2420, p: [0, -0.175, 0.42 + snoutLen * 0.1] });
       if (plan === "ther" || plan === "rapt" || plan === "spin") {
-        for (var td = -1; td <= 1; td += 2) hp.push({ g: prim.cone(0.028, 0.06, 4), c: 0xfff8e8, p: [td * snoutW * 0.36, -0.17, 0.46 + snoutLen * 0.12], r: [Math.PI, 0, 0] });
+        for (var td = -1; td <= 1; td += 2) {
+          if (clayBaryJ || clayDiloJ) hp.push({ g: prim.sph(0.027, 6, 4), c: 0xfff8e8, p: [td * snoutW * 0.36, -0.17, 0.46 + snoutLen * 0.12], s: [0.85, 1, 0.85] });
+          else hp.push({ g: prim.cone(0.028, 0.06, 4), c: 0xfff8e8, p: [td * snoutW * 0.36, -0.17, 0.46 + snoutLen * 0.12], r: [Math.PI, 0, 0] });
+        }
       }
       if (plan === "pter") {
         hp.push({ g: prim.cone(0.13, 0.46, 6), c: hornC, p: [0, -0.1, 0.64], r: [Math.PI / 2, 0, 0] });
         hp.push({ g: prim.cone(0.09, 0.34, 6), c: hornC, p: [0, -0.22, 0.56], r: [Math.PI / 2, 0, 0] });
-      } else if (plan === "cera" || plan === "steg" || plan === "anky" || plan === "saur") {
+      } else if ((plan === "cera" || plan === "steg" || plan === "anky" || plan === "saur") && !clayPachyJ && !clayProtoJ) {
         hp.push({ g: prim.cone(0.1, 0.16, 5), c: hornC, p: [0, -0.16, 0.56], r: [Math.PI / 2, 0, 0] });
       }
     }
@@ -27695,9 +27823,12 @@
     var eyeK = clayTyrJ ? 1.02 : (clayPterJ ? 1.04 : (clay ? (plan === "cera" ? 1.08 : (plan === "steg" ? 0.86 : 1)) : 1));
     var eyeX = clayTyrJ ? 0.255 : (clayPterJ ? 0.25 : (clay ? (plan === "cera" ? 0.27 : (plan === "steg" ? 0.21 : 0.24)) : 0.24));
     var eyeY = clayTyrJ ? 0.155 : (clayPterJ ? 0.12 : (clay && plan === "steg" ? 0.16 : 0.10));
-    var eyeZ = clayTyrJ ? 0.415 : (clayPterJ ? 0.39 : 0.38);
+    var eyeZ = clayTyrJ ? 0.415 : (clayPterJ ? 0.39 : (clayBaryJ ? 0.39 : 0.38));
     var blushZ = clayTyrJ ? 0.34 : 0.30;
-    var noseZJ = clayTyrJ ? 0.70 : (clayPterJ ? 0.55 : (0.56 + snoutLen * 0.16));
+    var noseZJ = clayTyrJ ? 0.70 : (clayPterJ ? 0.55 : (clayBaryJ ? 0.40 + snoutLen * 0.40 : (0.56 + snoutLen * 0.16)));
+    if (clayBaryJ || clayDiloJ) { eyeK = 1.04; eyeX = 0.25; eyeY = 0.12; }
+    if (clayTuoJ) { eyeK = 1.02; eyeX = 0.24; eyeY = 0.12; }
+    if (clayPachyJ || clayProtoJ) { eyeK = 1.08; eyeX = 0.265; eyeY = 0.12; }
     for (var es = -1; es <= 1; es += 2) {
       var ex = es * eyeX;
       hp.push({ g: prim.sph(0.16 * eyeK, 12, 9), c: 0xffffff, p: [ex, eyeY, eyeZ], s: [0.85, 1.05, 0.55] });
@@ -27711,7 +27842,36 @@
     if (plan === "cera") {
       var frillJ = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4) * 0.72;
       var hnJ = F.horns != null ? F.horns : 3;
-      if (clay) {
+      if (clayPachyJ) {
+        /* v184：肿头龙幼崽——圆润大圆顶（暖焦糖色，明显高出头顶）+ 沿顶缘一圈可见奶油圆瘤小角 + 奶油圆喙 + 小鼻瘤，无长角/无颈盾 */
+        var pachDomeC = mixHex(pal.accent, accC, 0.42);
+        hp.push({ g: prim.sph(1, 14, 10), c: pachDomeC, p: [0, 0.27, -0.03], s: [0.42, 0.29, 0.44] });
+        hp.push({ g: prim.sph(1, 12, 8), c: mixHex(pachDomeC, hornC, 0.36), p: [0, 0.415, -0.07], s: [0.275, 0.12, 0.29] });
+        var pachJRing = [0.20, 0.85, 2.25, 2.90, 3.55, 4.20, 4.85, 5.45];
+        for (var pjn = 0; pjn < pachJRing.length; pjn++) {
+          var pja2 = pachJRing[pjn];
+          hp.push({ g: prim.sph(0.062, 8, 6), c: hornC, p: [Math.cos(pja2) * 0.398, 0.29, -0.03 + Math.sin(pja2) * 0.418], s: [1, 0.92, 1] });
+        }
+        hp.push({ g: prim.sph(1, 11, 8), c: hornC, p: [0, -0.155, 0.56], s: [0.215, 0.14, 0.20] });
+        hp.push({ g: prim.cone(0.110, 0.20, 6), c: hornC, p: [0, -0.18, 0.675], r: [1.30, 0, 0], s: [0.94, 1, 0.86] });
+        hp.push({ g: prim.sph(1, 10, 6), c: mixHex(hornC, bellyC, 0.35), p: [0, -0.235, 0.59], s: [0.15, 0.07, 0.16] });
+        hp.push({ g: prim.sph(0.068, 8, 6), c: hornC, p: [0, 0.035, 0.595], s: [1, 0.8, 1] });
+      } else if (clayProtoJ) {
+        /* v184：原角龙幼崽——小圆颈盾（陶土边+奶油内圈+圆珠缘，微后倾）+ 大奶油喙 + 小圆鼻角（无大角） */
+        var prJO = 0.54;
+        hp.push({ g: prim.cyl(prJO, prJO * 0.93, 0.10, 16), c: accC, p: [0, 0.075, -0.32], r: [Math.PI / 2 - 0.14, 0, 0] });
+        hp.push({ g: prim.cyl(prJO * 0.78, prJO * 0.78, 0.105, 16), c: mixHex(hornC, bellyC, 0.5), p: [0, 0.075, -0.29], r: [Math.PI / 2 - 0.14, 0, 0] });
+        hp.push({ g: prim.cyl(prJO * 0.63, prJO * 0.63, 0.11, 16), c: mixHex(bodyC, bellyC, 0.22), p: [0, 0.075, -0.26], r: [Math.PI / 2 - 0.14, 0, 0] });
+        for (var pjf = 0; pjf < 7; pjf++) {
+          var pja = 0.10 + pjf * (Math.PI - 0.20) / 6;
+          hp.push({ g: prim.sph(0.072, 8, 6), c: mixHex(hornC, accC, pjf % 2 ? 0.0 : 0.22), p: [Math.cos(pja) * prJO * 0.90, 0.075 + Math.sin(pja) * prJO * 0.90, -0.35], s: [1, 1, 0.88] });
+        }
+        hp.push({ g: prim.cone(0.076, 0.215, 5), c: hornC, p: [0, 0.118, 0.565], r: [0.40, 0, 0] });
+        hp.push({ g: prim.sph(0.064, 8, 6), c: hornC, p: [0, 0.06, 0.552], s: [1.18, 0.74, 1.0] });
+        hp.push({ g: prim.sph(1, 11, 8), c: hornC, p: [0, -0.145, 0.575], s: [0.185, 0.125, 0.195] });
+        hp.push({ g: prim.cone(0.098, 0.23, 6), c: hornC, p: [0, -0.16, 0.695], r: [1.33, 0, 0], s: [0.90, 1, 0.83] });
+        hp.push({ g: prim.sph(1, 10, 6), c: mixHex(hornC, bellyC, 0.35), p: [0, -0.235, 0.605], s: [0.135, 0.065, 0.15] });
+      } else if (clay) {
         /* v180b：三角龙幼崽加宽扇形颈盾（珊瑚边）+ 奶油/鼠尾草内面 + 三只明显角胚 + 奶油喙 */
         var frJ = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
         var rOut = 0.58 * frJ;
@@ -27735,7 +27895,15 @@
         if (hnJ >= 1) hp.push({ g: prim.cone(0.055, 0.14, 5), c: hornC, p: [0, 0.04, 0.56], r: [0.3, 0, 0] });
       }
     } else if (plan === "ther") {
-      if (clayTyrJ) {
+      if (clayDiloJ) {
+        /* v184：双脊龙幼崽——头顶两片前后延伸的小圆润双冠（黄绿+奶油顶脊+珊瑚后珠，像两片并排小帆，不是兔耳） */
+        for (var dcsJ = -1; dcsJ <= 1; dcsJ += 2) {
+          hp.push({ g: prim.sph(1, 12, 8), c: accC, p: [dcsJ * 0.125, 0.46, -0.04], r: [-0.24, 0, dcsJ * 0.06], s: [0.050, 0.168, 0.235] });
+          hp.push({ g: prim.sph(1, 9, 6), c: mixHex(accC, bodyC, 0.25), p: [dcsJ * 0.122, 0.40, 0.135], r: [-0.24, 0, dcsJ * 0.06], s: [0.044, 0.088, 0.14] });
+          hp.push({ g: prim.sph(1, 9, 6), c: mixHex(accC, hornC, 0.58), p: [dcsJ * 0.127, 0.548, -0.052], r: [-0.24, 0, dcsJ * 0.06], s: [0.025, 0.068, 0.17] });
+          hp.push({ g: prim.sph(0.046, 8, 6), c: mixHex(accC, 0xe0764e, 0.65), p: [dcsJ * 0.128, 0.408, -0.255], r: [-0.24, 0, 0], s: [0.75, 1.0, 0.85] });
+        }
+      } else if (clayTyrJ) {
         /* v183a：霸王龙幼崽圆钝眉脊 + 头顶/后脑软绒羽（小钝牙不凶） */
         for (var bs2 = -1; bs2 <= 1; bs2 += 2) hp.push({ g: prim.sph(1, 9, 6), c: accC, p: [bs2 * 0.215, 0.285, 0.20], r: [0, 0, bs2 * 0.22], s: [0.13, 0.062, 0.115] });
         hp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [0.02, 0.47, -0.12], r: [-0.50, 0, 0.12], s: [0.07, 0.115, 0.045] });
@@ -27775,10 +27943,16 @@
       }
       if (F.horn) hp.push({ g: prim.cone(0.08, 0.16, 5), c: hornC, p: [0, -0.14, 0.58], r: [Math.PI / 2, 0, 0] });
     } else if (plan === "steg") {
-      if (F.horn) hp.push({ g: prim.cone(0.06, 0.12, 5), c: hornC, p: [0, 0.32, 0.16] });
-      for (var sj = 0; sj < 3; sj++) hp.push({ g: prim.cone(0.07, 0.12, 4), c: accC, p: [0, 0.4 - sj * 0.03, 0.04 - sj * 0.14], s: [0.4, 1, 1] });
+      if (!clayTuoJ) {
+        if (F.horn) hp.push({ g: prim.cone(0.06, 0.12, 5), c: hornC, p: [0, 0.32, 0.16] });
+        for (var sj = 0; sj < 3; sj++) hp.push({ g: prim.cone(0.07, 0.12, 4), c: accC, p: [0, 0.4 - sj * 0.03, 0.04 - sj * 0.14], s: [0.4, 1, 1] });
+      }
     } else if (plan === "spin") {
-      hp.push({ g: prim.cone(0.07, 0.2, 4), c: accC, p: [0, 0.36, -0.06], r: [-0.8, 0, 0] });
+      if (clayBaryJ) {
+        for (var brjS = -1; brjS <= 1; brjS += 2) hp.push({ g: prim.sph(1, 8, 6), c: accC, p: [brjS * 0.13, 0.40, -0.04], s: [0.055, 0.07, 0.16] });
+      } else {
+        hp.push({ g: prim.cone(0.07, 0.2, 4), c: accC, p: [0, 0.36, -0.06], r: [-0.8, 0, 0] });
+      }
     } else if (plan === "saur" && F.crest) {
       hp.push({ g: prim.sph(0.36, 10, 8), c: accC, p: [0, 0.32, -0.04], s: [0.55, 0.42, 0.8] });
     } else if (plan === "pter") {
@@ -28832,8 +29006,15 @@
     if (stage === 1) return markNoCull(buildJuvenile(plan, opts, pal, s, sp));
     if (stage === 3) return markNoCull(buildMecha(plan, opts, pal, s, sp));
     if (stage === 4) return markNoCull(buildUltimate(plan, opts, pal, s, sp));
+    /* v184：B 批黏土物种（成年）专属造型开关；仅 clay 模式生效 */
+    var adultSid = clayBSpecies(opts.seed);
+    var clayBary = !!(opts.clay && adultSid === "baryonyx");
+    var clayDilo = !!(opts.clay && adultSid === "dilopho");
+    var clayTuo = !!(opts.clay && adultSid === "tuojiang");
+    var clayPachy = !!(opts.clay && adultSid === "pachy");
+    var clayProto = !!(opts.clay && adultSid === "proto");
     var P = opts.p || (sp && sp.p) || {}, F = opts.flags || (sp && sp.flags) || {};
-    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter");
+    var biped = (plan === "ther" || plan === "rapt" || plan === "spin" || plan === "pter" || clayPachy);
     var isSaur = plan === "saur";
     var speciesScale = clamp(P.s || 1, 0.78, 1.18);
     var legScale = clamp(P.leg || 1, 0.82, 1.15);
@@ -28886,6 +29067,22 @@
 
     // 各 plan + flags 的身体专属件（同骨架不同物种不再一样）
     if (plan === "steg") {
+      if (clayTuo) {
+        /* v184：沱江龙黏土成年体——5 片宽大圆润叶状背板（横跨背部、沿背脊交错，根部埋入，不浮空；赭/暖橙两色交替）+ 双肩圆刺 */
+        var tuoH = [0.28, 0.38, 0.43, 0.38, 0.28];
+        var tuoZ = [0.34, 0.08, -0.18, -0.44, -0.68];
+        var tuoW = [0.23, 0.28, 0.31, 0.28, 0.22];
+        for (var tji = 0; tji < 5; tji++) {
+          var tzc = tuoZ[tji], thh = tuoH[tji], twh = tuoW[tji], txo = (tji % 2 ? 0.055 : -0.055);
+          var tcol = (tji % 2 ? mixHex(accC, hornC, 0.18) : accC);
+          bp.push({ g: prim.sph(1, 12, 8), c: tcol, p: [txo, 1.455, tzc], s: [twh, thh, 0.10], r: [0, 0, (tji % 2 ? -0.12 : 0.12)] });
+        }
+        var tuoSpikeC = mixHex(accC, hornC, 0.16);
+        for (var tss = -1; tss <= 1; tss += 2) {
+          bp.push({ g: prim.sph(1, 8, 6), c: accC, p: [tss * 0.49, 1.30, 0.28], s: [0.075, 0.06, 0.12] });
+          bp.push({ g: prim.cone(0.058, 0.21, 5), c: tuoSpikeC, p: [tss * 0.515, 1.35, 0.28], r: [0.10, 0, tss * -1.12] });
+        }
+      } else {
       var platesN = Math.max(2, Math.min(7, F.plates || 5));
       var pStyle = F.plateStyle || 0;
       for (var pi = 0; pi < platesN; pi++) {
@@ -28898,12 +29095,22 @@
           bp.push({ g: prim.cone(pbig ? 0.24 : 0.19, pStyle === 2 ? (pbig ? 0.58 : 0.46) : (pbig ? 0.5 : 0.4), 4), c: accC, p: [0, 1.44 + (pbig ? 0.06 : 0.02), pz], s: [0.28, 1, 1] });
         }
       }
+      }
     } else if (plan === "spin") {
+      if (clayBary) {
+        /* v184：重爪龙黏土成年体——低矮圆润背脊（不是大帆），赭色小背脊粒沿背中线 */
+        for (var bri = 0; bri < 5; bri++) {
+          var brz = 0.40 - bri * 0.215;
+          var bry = 1.475 - Math.abs(brz - 0.05) * 0.055;
+          bp.push({ g: prim.sph(1, 9, 6), c: (bri % 2 ? accC : mixHex(accC, bodyC, 0.35)), p: [0, bry, brz], s: [0.080, 0.100, 0.165] });
+        }
+      } else {
       var sailP = clamp(P.sail || 1, 0.5, 1.2);
       bp.push({ g: prim.sph(1, 12, 8), c: accC, p: [0, 1.06 + 0.58 * sailP, -0.05], s: [0.07, 0.62 * sailP, 0.58] });
       for (var si = 0; si < 4; si++) {
         var shh = (0.5 + (si === 1 || si === 2 ? 0.16 : 0)) * sailP;
         bp.push({ g: prim.cone(0.05, shh, 4), c: darkC, p: [0, 1.12 + shh * 0.6, 0.24 - si * 0.18], s: [0.6, 1, 1] });
+      }
       }
     } else if (plan === "anky") {
       var spikesN = (F.spikes != null ? F.spikes : 2);
@@ -28939,22 +29146,37 @@
         bp.push({ g: prim.cone(0.06, rapFeather ? 0.26 : 0.16, 4), c: accC, p: [0, 1.47 - ri * 0.015, 0.28 - ri * 0.2], r: [-0.45, 0, 0] });
       }
     } else if (plan === "cera") {
-      for (var ci = 0; ci < 3; ci++) {
-        bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 1.42, 0.2 - ci * 0.24], s: [0.16, 0.1, 0.16] });
+      if (!clayPachy && !clayProto) {
+        for (var ci = 0; ci < 3; ci++) {
+          bp.push({ g: prim.sph(1, 8, 5), c: accC, p: [0, 1.42, 0.2 - ci * 0.24], s: [0.16, 0.1, 0.16] });
+        }
       }
     }
 
     // 双足前肢
     if (biped && plan !== "pter") {
-      var armL = (plan === "rapt" ? 0.5 : (plan === "ther" ? 0.32 : 0.4)) * (0.7 + 0.3 * armP);
-      if (F.claw) armL *= 1.25;
+      var armL = (clayPachy ? 0.30 : (plan === "rapt" ? 0.5 : (plan === "ther" ? 0.32 : 0.4))) * (0.7 + 0.3 * armP);
+      if (F.claw && !clayPachy) armL *= 1.25;
       for (var as = -1; as <= 1; as += 2) {
         var sx0 = as * 0.38, sy0 = 1.14, sz0 = 0.42;
         var ex = as * (0.44 + armL * 0.18), ey = sy0 - armL * 0.42, ez = sz0 + armL * 0.4;
         addSeg(bp, sx0, sy0, sz0, ex, ey, ez, 0.085, 0.07, bodyC, 7);
         bp.push({ g: prim.sph(0.075, 7, 5), c: bodyC, p: [ex, ey, ez] });
-        bp.push({ g: prim.cone(0.035, 0.1, 4), c: clawC, p: [ex + as * 0.02, ey - 0.04, ez + 0.09], r: [Math.PI / 2, 0, 0] });
-        bp.push({ g: prim.cone(0.03, 0.085, 4), c: clawC, p: [ex + as * 0.06, ey - 0.03, ez + 0.08], r: [Math.PI / 2, 0, 0.4 * as] });
+        if (clayPachy) {
+          /* v184：肿头龙短圆前肢 + 圆钝奶油小指爪（草食感、不尖） */
+          bp.push({ g: prim.sph(0.060, 7, 5), c: hornC, p: [ex + as * 0.02, ey - 0.035, ez + 0.075], s: [0.95, 0.8, 1.0] });
+          bp.push({ g: prim.sph(0.052, 7, 5), c: hornC, p: [ex + as * 0.055, ey - 0.025, ez + 0.060], s: [0.95, 0.8, 1.0] });
+        } else {
+          bp.push({ g: prim.cone(0.035, 0.1, 4), c: clawC, p: [ex + as * 0.02, ey - 0.04, ez + 0.09], r: [Math.PI / 2, 0, 0] });
+          bp.push({ g: prim.cone(0.03, 0.085, 4), c: clawC, p: [ex + as * 0.06, ey - 0.03, ez + 0.08], r: [Math.PI / 2, 0, 0.4 * as] });
+        }
+        if (clayBary) {
+          /* v184：重爪龙大镰爪（拇指爪）——从手掌前下方向前弯出，两段圆润钩爪（暖赭奶油色，不惨白） */
+          var baryClawC = mixHex(hornC, accC, 0.30);
+          bp.push({ g: prim.cone(0.080, 0.25, 6), c: baryClawC, p: [ex + as * 0.035, ey - 0.10, ez + 0.13], r: [2.05, 0, as * -0.22] });
+          bp.push({ g: prim.cone(0.048, 0.14, 6), c: baryClawC, p: [ex + as * 0.035, ey - 0.205, ez + 0.215], r: [2.60, 0, as * -0.22] });
+          bp.push({ g: prim.sph(0.070, 7, 5), c: bodyC, p: [ex + as * 0.045, ey - 0.02, ez + 0.03], s: [1, 0.9, 1] });
+        }
         if (stage >= 3) bp.push({ g: prim.cyl(0.09, 0.095, 0.06, 9), c: 0x7fe0ff, p: [ex, ey + 0.02, ez - 0.01], r: [0.6, 0, 0] });
       }
     }
@@ -28989,37 +29211,80 @@
     /* ---------- 头部（本地坐标：原点=头心，+z 朝前） ---------- */
     var hp = [];
     hp.push({ g: prim.sph(headR, 14, 11), c: bodyC, s: [1.02, 0.94, 1.04] });
-    var snoutLen = plan === "spin" ? 0.46 : (plan === "pter" ? 0.42 : (plan === "rapt" ? 0.38 : 0.34));
-    var snoutW = plan === "spin" ? 0.21 : (plan === "ther" ? 0.29 : 0.25);
+    var snoutLen = clayBary ? 0.58 : (plan === "spin" ? 0.46 : (plan === "pter" ? 0.42 : (plan === "rapt" ? 0.38 : 0.34)));
+    var snoutW = clayBary ? 0.195 : (plan === "spin" ? 0.21 : (plan === "ther" ? 0.29 : 0.25));
     var snoutZ = 0.32 + snoutLen * 0.22;
     hp.push({ g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.08, snoutZ + 0.06], s: [snoutW, 0.2, snoutLen * 0.62] });
     hp.push({ g: prim.sph(1, 10, 7), c: bellyC, p: [0, -0.25, snoutZ + 0.04], s: [snoutW * 0.82, 0.085, snoutLen * 0.5] });
     if (plan === "anky" && opts.clay) hp.push({ g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.205, snoutZ + 0.10], s: [snoutW * 0.80, 0.035, snoutLen * 0.44] });
+    else if (clayBary || clayDilo || clayTuo || clayPachy || clayProto) hp.push({ g: prim.sph(1, 12, 7), c: 0x3a2420, p: [0, -0.195, snoutZ + snoutLen * 0.10], s: [snoutW * (clayBary ? 0.86 : 0.80), 0.032, snoutLen * 0.44] });
     else hp.push({ g: prim.box(snoutW * 1.95, 0.06, snoutLen * 0.9), c: 0x3a2420, p: [0, -0.185, snoutZ + 0.05] });
     hp.push({ g: prim.sph(0.021, 6, 4), c: 0x2a1a16, p: [0.07, -0.015, snoutZ + snoutLen * 0.38] });
     hp.push({ g: prim.sph(0.021, 6, 4), c: 0x2a1a16, p: [-0.07, -0.015, snoutZ + snoutLen * 0.38] });
     // 大眼睛（眼白 + 瞳孔 + 高光 + 小腮红）
+    var eyeKA = (clayBary || clayDilo || clayPachy || clayProto) ? 1.15 : (clayTuo ? 1.08 : 1);
     for (var es = -1; es <= 1; es += 2) {
-      hp.push({ g: prim.sph(0.095, 10, 8), c: 0xffffff, p: [es * 0.2, 0.09, 0.32], s: [0.72, 1, 0.6] });
-      hp.push({ g: prim.sph(0.06, 9, 7), c: 0x1a1418, p: [es * 0.195, 0.085, 0.365], s: [0.8, 1, 0.55] });
-      hp.push({ g: prim.sph(0.022, 6, 5), c: 0xffffff, p: [es * 0.18, 0.115, 0.39] });
+      var eZ = 0.32 + (eyeKA - 1) * 0.035;
+      hp.push({ g: prim.sph(0.095 * eyeKA, 10, 8), c: 0xffffff, p: [es * 0.2 * eyeKA, 0.09 + (eyeKA - 1) * 0.03, eZ], s: [0.72, 1, 0.6] });
+      hp.push({ g: prim.sph(0.06 * eyeKA, 9, 7), c: 0x1a1418, p: [es * 0.195 * eyeKA, 0.085 + (eyeKA - 1) * 0.03, eZ + 0.045], s: [0.8, 1, 0.55] });
+      hp.push({ g: prim.sph(0.022 * eyeKA, 6, 5), c: 0xffffff, p: [es * 0.18 * eyeKA, 0.115 + (eyeKA - 1) * 0.03, eZ + 0.070] });
       /* v179：第二颗小高光点（大眼更通透；4 部件黏土风） */
-      hp.push({ g: prim.sph(0.011, 5, 4), c: 0xffffff, p: [es * 0.192, 0.1, 0.392] });
-      hp.push({ g: prim.sph(0.05, 7, 5), c: blushC, p: [es * 0.295, -0.03, 0.23], s: [0.8, 0.55, 0.35] });
+      hp.push({ g: prim.sph(0.011 * eyeKA, 5, 4), c: 0xffffff, p: [es * 0.192 * eyeKA, 0.10 + (eyeKA - 1) * 0.03, eZ + 0.072] });
+      hp.push({ g: prim.sph(0.05, 7, 5), c: blushC, p: [es * (0.285 + (eyeKA - 1) * 0.12), -0.03, 0.23], s: [0.8, 0.55, 0.35] });
     }
     var carn = (plan === "ther" || plan === "rapt" || plan === "spin");
     if (carn) {
-      /* v148b：牙按吻宽/吻长比例摆在口缝外侧，不再埋进下颌或飘在吻外（审美官采样） */
+      /* v148b：牙按吻宽/吻长比例摆在口缝外侧，不再埋进下颌或飘在吻外（审美官采样）
+         v184：双脊龙/重爪龙黏土体用圆钝小乳牙（童趣不吓人） */
       var teethZ = [0.30, 0.48];
+      var softTeeth = opts.clay && (clayDilo || clayBary);
       for (var tsd = -1; tsd <= 1; tsd += 2) {
         for (var tk = 0; tk < 2; tk++) {
-          hp.push({ g: prim.cone(0.032, 0.09, 4), c: 0xfff8e8, p: [tsd * snoutW * (tk ? 0.58 : 0.28), -0.2, snoutZ + snoutLen * teethZ[tk]], r: [Math.PI, 0, 0] });
+          if (softTeeth) hp.push({ g: prim.sph(0.031, 7, 5), c: 0xfff8e8, p: [tsd * snoutW * (tk ? 0.58 : 0.28), -0.205, snoutZ + snoutLen * teethZ[tk]], s: [0.85, 1.0, 0.85] });
+          else hp.push({ g: prim.cone(0.032, 0.09, 4), c: 0xfff8e8, p: [tsd * snoutW * (tk ? 0.58 : 0.28), -0.2, snoutZ + snoutLen * teethZ[tk]], r: [Math.PI, 0, 0] });
         }
       }
-      hp.push({ g: prim.cone(0.03, 0.085, 4), c: 0xfff8e8, p: [0.05, -0.2, snoutZ + snoutLen * 0.55], r: [Math.PI, 0, 0] });
-      hp.push({ g: prim.cone(0.03, 0.085, 4), c: 0xfff8e8, p: [-0.05, -0.2, snoutZ + snoutLen * 0.55], r: [Math.PI, 0, 0] });
+      if (!clayDilo) {
+        if (softTeeth) {
+          hp.push({ g: prim.sph(0.028, 7, 5), c: 0xfff8e8, p: [0.05, -0.205, snoutZ + snoutLen * 0.55], s: [0.85, 1.0, 0.85] });
+          hp.push({ g: prim.sph(0.028, 7, 5), c: 0xfff8e8, p: [-0.05, -0.205, snoutZ + snoutLen * 0.55], s: [0.85, 1.0, 0.85] });
+        } else {
+          hp.push({ g: prim.cone(0.03, 0.085, 4), c: 0xfff8e8, p: [0.05, -0.2, snoutZ + snoutLen * 0.55], r: [Math.PI, 0, 0] });
+          hp.push({ g: prim.cone(0.03, 0.085, 4), c: 0xfff8e8, p: [-0.05, -0.2, snoutZ + snoutLen * 0.55], r: [Math.PI, 0, 0] });
+        }
+      }
     }
     if (plan === "cera") {
+      if (clayPachy) {
+        /* v184：肿头龙黏土成年体——明显大圆顶厚头骨（暖焦糖色）+ 顶部浅色圆盖 + 沿顶缘一圈可见的奶油圆瘤小角 + 圆钝奶油喙 + 小鼻瘤 */
+        hp.push({ g: prim.sph(1, 14, 10), c: mixHex(pal.accent, bodyC, 0.10), p: [0, 0.25, -0.01], s: [0.40, 0.30, 0.42] });
+        hp.push({ g: prim.sph(1, 12, 8), c: mixHex(accC, hornC, 0.38), p: [0, 0.395, -0.05], s: [0.275, 0.125, 0.29] });
+        var pachyRing = [0.20, 0.85, 2.25, 2.85, 3.45, 4.05, 4.65, 5.25];
+        for (var pn = 0; pn < pachyRing.length; pn++) {
+          var pa = pachyRing[pn];
+          hp.push({ g: prim.sph(0.060, 8, 6), c: hornC, p: [Math.cos(pa) * 0.378, 0.268, -0.01 + Math.sin(pa) * 0.398], s: [1, 0.92, 1] });
+        }
+        hp.push({ g: prim.sph(1, 11, 8), c: hornC, p: [0, -0.115, 0.56], s: [0.175, 0.12, 0.19] });
+        hp.push({ g: prim.cone(0.095, 0.20, 6), c: hornC, p: [0, -0.155, 0.665], r: [1.30, 0, 0], s: [0.95, 1, 0.86] });
+        hp.push({ g: prim.sph(1, 10, 6), c: mixHex(hornC, bellyC, 0.35), p: [0, -0.22, 0.58], s: [0.15, 0.07, 0.16] });
+        hp.push({ g: prim.sph(0.065, 8, 6), c: hornC, p: [0, 0.055, 0.555], s: [1, 0.8, 1] });
+      } else if (clayProto) {
+        /* v184：原角龙黏土成年体——小圆颈盾（陶土厚外圈+奶油窄内圈+圆珠缘，微微后倾）+ 大奶油喙 + 小圆鼻角（无大角） */
+        var pf = clamp(P.frill != null ? P.frill : 0.62, 0.55, 0.8);
+        var prO = 0.42 + pf * 0.13;
+        hp.push({ g: prim.cyl(prO, prO * 0.93, 0.10, 16), c: accC, p: [0, 0.05, -0.27], r: [Math.PI / 2 - 0.16, 0, 0] });
+        hp.push({ g: prim.cyl(prO * 0.78, prO * 0.78, 0.105, 16), c: mixHex(hornC, bellyC, 0.5), p: [0, 0.05, -0.238], r: [Math.PI / 2 - 0.16, 0, 0] });
+        hp.push({ g: prim.cyl(prO * 0.64, prO * 0.64, 0.11, 16), c: mixHex(bodyC, bellyC, 0.22), p: [0, 0.05, -0.208], r: [Math.PI / 2 - 0.16, 0, 0] });
+        for (var pri = 0; pri < 7; pri++) {
+          var pra = 0.10 + pri * (Math.PI - 0.20) / 6;
+          hp.push({ g: prim.sph(0.070, 8, 6), c: mixHex(hornC, accC, pri % 2 ? 0.0 : 0.22), p: [Math.cos(pra) * prO * 0.90, 0.05 + Math.sin(pra) * prO * 0.90, -0.33], s: [1, 1, 0.88] });
+        }
+        hp.push({ g: prim.cone(0.092, 0.27, 5), c: hornC, p: [0, 0.135, 0.555], r: [0.42, 0, 0] });
+        hp.push({ g: prim.sph(0.078, 8, 6), c: hornC, p: [0, 0.06, 0.542], s: [1.20, 0.76, 1.0] });
+        hp.push({ g: prim.sph(1, 11, 8), c: hornC, p: [0, -0.095, 0.565], s: [0.175, 0.115, 0.19] });
+        hp.push({ g: prim.cone(0.095, 0.25, 6), c: hornC, p: [0, -0.14, 0.685], r: [1.34, 0, 0], s: [0.90, 1, 0.82] });
+        hp.push({ g: prim.sph(1, 10, 6), c: mixHex(hornC, bellyC, 0.35), p: [0, -0.225, 0.60], s: [0.135, 0.065, 0.15] });
+      } else {
       var frill = clamp(P.frill != null ? P.frill : 1, 0.2, 1.4);
       var hornsN = (F.horns != null ? F.horns : 3);
       if (frill >= 0.45) {
@@ -29039,7 +29304,25 @@
         hp.push({ g: prim.cone(hornsN >= 3 ? 0.065 : 0.05, hornsN >= 3 ? 0.24 : 0.16, 5), c: hornC, p: [0, 0.03, 0.58], r: [0.35, 0, 0] });
       }
       hp.push({ g: prim.cone(0.1, 0.24, 5), c: hornC, p: [0, -0.14, 0.64], r: [Math.PI / 2, 0, 0] });
+      }
     } else if (plan === "ther") {
+      if (clayDilo) {
+        /* v184：双脊龙黏土成年体——头顶两片前后延伸的圆润双冠（左右各一片竖起的圆角叶形冠板，薄片、略后掠，黄绿冠面+奶油顶脊+珊瑚后珠，中间留缝清楚分辨）+ 颈后大圆扇颈伞（黄绿外圈/浅奶油内圈/珊瑚与奶油圆珠扇缘），不遮脸、不吓人 */
+        for (var dcs = -1; dcs <= 1; dcs += 2) {
+          hp.push({ g: prim.sph(1, 12, 8), c: accC, p: [dcs * 0.135, 0.452, -0.03], r: [-0.28, 0, dcs * 0.05], s: [0.056, 0.208, 0.195] });
+          hp.push({ g: prim.sph(1, 9, 6), c: mixHex(accC, hornC, 0.55), p: [dcs * 0.142, 0.545, -0.058], r: [-0.28, 0, dcs * 0.05], s: [0.030, 0.092, 0.148] });
+          hp.push({ g: prim.sph(0.050, 8, 6), c: mixHex(accC, 0xe0764e, 0.65), p: [dcs * 0.135, 0.38, -0.20], r: [-0.28, 0, 0], s: [0.75, 1.0, 0.85] });
+        }
+        /* 颈伞：脑后展开的圆扇，黄绿外圈 + 奶油中圈 + 身体色内芯，扇缘一圈大圆珠（珊瑚/奶油交替），3/4 清晰可见 */
+        var diloR = 0.68;
+        hp.push({ g: prim.cyl(diloR * 0.84, diloR, 0.08, 20), c: accC, p: [0, -0.15, -0.40], r: [Math.PI / 2 + 0.19, 0, 0] });
+        hp.push({ g: prim.cyl(diloR * 0.64, diloR * 0.76, 0.085, 18), c: mixHex(accC, bellyC, 0.62), p: [0, -0.15, -0.365], r: [Math.PI / 2 + 0.19, 0, 0] });
+        hp.push({ g: prim.cyl(diloR * 0.42, diloR * 0.50, 0.09, 16), c: mixHex(accC, bodyC, 0.30), p: [0, -0.15, -0.335], r: [Math.PI / 2 + 0.19, 0, 0] });
+        for (var dfi = 0; dfi < 9; dfi++) {
+          var dfa = -0.06 + dfi * (Math.PI + 0.12) / 8;
+          hp.push({ g: prim.sph(0.110, 9, 7), c: (dfi % 2 ? mixHex(accC, hornC, 0.55) : mixHex(accC, 0xe0764e, 0.60)), p: [Math.cos(dfa) * diloR * 0.90, -0.15 + Math.sin(dfa) * diloR * 0.90, -0.425], s: [1, 1, 0.72] });
+        }
+      } else {
       if (F.brow) {
         hp.push({ g: prim.cone(0.07, 0.22, 4), c: accC, p: [0.2, 0.3, 0.22], r: [-0.5, 0, -0.3] });
         hp.push({ g: prim.cone(0.07, 0.22, 4), c: accC, p: [-0.2, 0.3, 0.22], r: [-0.5, 0, 0.3] });
@@ -29049,6 +29332,7 @@
         hp.push({ g: prim.cone(0.14, 0.3, 5), c: accC, p: [-0.13, 0.34, 0.14], s: [0.3, 1, 1.1] });
       }
       if (F.horn) hp.push({ g: prim.cone(0.07, 0.2, 5), c: hornC, p: [0, 0.04, 0.57], r: [0.35, 0, 0] });
+      }
     } else if (plan === "rapt") {
       if (F.feather || F.crest) {
         hp.push({ g: prim.cone(0.065, 0.3, 4), c: accC, p: [0, 0.33, -0.1], r: [-1.0, 0, 0] });
@@ -29071,7 +29355,16 @@
     } else if (plan === "steg") {
       hp.push({ g: prim.cone(0.09, 0.2, 5), c: hornC, p: [0, -0.15, 0.62], r: [Math.PI / 2, 0, 0] });
     } else if (plan === "spin") {
-      hp.push({ g: prim.cone(0.05, 0.22, 4), c: accC, p: [0, 0.32, -0.08], r: [-0.8, 0, 0] });
+      if (clayBary) {
+        /* v184：重爪龙黏土成年体——长吻圆润前端 + 奶油下颌 + 小圆鼻孔 + 头顶两道赭色低脊（不是大帆/尖刺） */
+        hp.push({ g: prim.sph(1, 10, 7), c: bodyC, p: [0, -0.055, snoutZ + snoutLen * 0.30], s: [snoutW * 0.94, 0.155, snoutLen * 0.34] });
+        hp.push({ g: prim.sph(1, 10, 7), c: bellyC, p: [0, -0.235, snoutZ + snoutLen * 0.26], s: [snoutW * 0.78, 0.085, snoutLen * 0.46] });
+        hp.push({ g: prim.sph(0.022, 6, 4), c: 0x2a1a16, p: [0.075, 0.035, snoutZ + snoutLen * 0.36] });
+        hp.push({ g: prim.sph(0.022, 6, 4), c: 0x2a1a16, p: [-0.075, 0.035, snoutZ + snoutLen * 0.36] });
+        for (var bcs = -1; bcs <= 1; bcs += 2) hp.push({ g: prim.sph(1, 8, 6), c: accC, p: [bcs * 0.13, 0.33, 0.02], s: [0.060, 0.075, 0.17] });
+      } else {
+        hp.push({ g: prim.cone(0.05, 0.22, 4), c: accC, p: [0, 0.32, -0.08], r: [-0.8, 0, 0] });
+      }
     } else if (plan === "saur" && F.crest) {
       hp.push({ g: prim.sph(0.36, 10, 8), c: accC, p: [0, 0.3, -0.04], s: [0.55, 0.42, 0.8] });
     }
@@ -29106,9 +29399,20 @@
         }
       }
     } else if (plan === "steg") {
+      if (clayTuo) {
+        /* v184：沱江龙尾端两对圆润尾刺（左右成对，斜向后上方伸出，根部埋入尾侧） */
+        var tuoSpF = [0.62, 0.84];
+        for (var tsk = 0; tsk < 2; tsk++) {
+          var tsf = tuoSpF[tsk], tsy = 0.02 + 0.16 * tsf * tsf;
+          for (var tside = -1; tside <= 1; tside += 2) {
+            tp.push({ g: prim.cone(0.070 - tsk * 0.010, 0.30 - tsk * 0.04, 5), c: mixHex(accC, hornC, 0.16), p: [tside * (0.11 - tsk * 0.02), tsy + 0.10, -tailLen * tsf], r: [-0.68, 0, tside * -0.85] });
+          }
+        }
+      } else {
       for (var sk = 0; sk < 4; sk++) {
         var sf = 0.32 + sk * 0.17;
         tp.push({ g: prim.cone(0.14 - sk * 0.02, 0.3 - sk * 0.04, 4), c: accC, p: [0, 0.02 + 0.16 * sf * sf + 0.14, -tailLen * sf], s: [0.3, 1, 1] });
+      }
       }
     } else if (plan === "ther" || plan === "rapt" || plan === "spin") {
       if (F.spikes || F.feather) {
@@ -29146,6 +29450,17 @@
         { g: prim.cone(0.038, 0.13, 5), c: clawC, p: [0.09, -0.76, 0.28], r: [Math.PI / 2, 0, 0.3] },
         { g: prim.cone(0.038, 0.13, 5), c: clawC, p: [-0.09, -0.76, 0.28], r: [Math.PI / 2, 0, -0.3] }
       ];
+      if (clayPachy) {
+        /* v184：肿头龙圆润短腿 + 圆钝奶油趾甲（草食、不尖） */
+        legParts = [
+          { g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.18, 0.02], s: [0.18, 0.27, 0.23] },
+          { g: prim.cyl(0.09, 0.125, 0.38, 9), c: bodyC, p: [0, -0.5, 0.03] },
+          { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.73, 0.11], s: [0.155, 0.085, 0.25] },
+          { g: prim.sph(0.055, 8, 6), c: hornC, p: [0, -0.755, 0.30], s: [0.95, 0.72, 1.12] },
+          { g: prim.sph(0.052, 8, 6), c: hornC, p: [0.095, -0.755, 0.265], s: [0.95, 0.72, 1.08] },
+          { g: prim.sph(0.052, 8, 6), c: hornC, p: [-0.095, -0.755, 0.265], s: [0.95, 0.72, 1.08] }
+        ];
+      }
       if (stage >= 3) legParts.push({ g: prim.cyl(0.135, 0.145, 0.07, 10), c: 0x7fe0ff, p: [0, -0.5, 0.03] });
       legGeo = merge(legParts);
       legPos = [[0.3, 0.81, -0.1], [-0.3, 0.81, -0.1]];
@@ -29158,6 +29473,17 @@
         { g: prim.cone(0.04, 0.11, 5), c: clawC, p: [0.105, -0.69, 0.24], r: [Math.PI / 2, 0, 0.3] },
         { g: prim.cone(0.04, 0.11, 5), c: clawC, p: [-0.105, -0.69, 0.24], r: [Math.PI / 2, 0, -0.3] }
       ];
+      if (clayTuo || clayProto) {
+        /* v184：沱江龙/原角龙圆润脚掌 + 圆钝奶油趾甲（不尖） */
+        qParts = [
+          { g: prim.sph(1, 12, 9), c: bodyC, p: [0, -0.15, 0], s: [0.19, 0.23, 0.22] },
+          { g: prim.cyl(0.125, 0.145, 0.36, 9), c: bodyC, p: [0, -0.45, 0] },
+          { g: prim.sph(1, 10, 7), c: accC, p: [0, -0.67, 0.05], s: [0.18, 0.095, 0.24] },
+          { g: prim.sph(0.055, 8, 6), c: hornC, p: [0, -0.69, 0.285], s: [0.95, 0.72, 1.1] },
+          { g: prim.sph(0.052, 8, 6), c: hornC, p: [0.11, -0.69, 0.245], s: [0.95, 0.72, 1.06] },
+          { g: prim.sph(0.052, 8, 6), c: hornC, p: [-0.11, -0.69, 0.245], s: [0.95, 0.72, 1.06] }
+        ];
+      }
       if (stage >= 3) qParts.push({ g: prim.cyl(0.14, 0.15, 0.07, 10), c: 0x7fe0ff, p: [0, -0.45, 0] });
       legGeo = merge(qParts);
       legPos = [[0.32, 0.77, 0.44], [-0.32, 0.77, 0.44], [0.32, 0.77, -0.44], [-0.32, 0.77, -0.44]];
@@ -29212,7 +29538,10 @@
       rigged: { dims: procDims0 }
     };
     /* v183a：甲龙 GLB 仅 479 顶点且贴图头盾/眼球/浮离尖刺不适合黏土；黏土模式保留同一程序化成年体（与大世界/伙伴页一致） */
-    if (stage !== 0 && opts.model !== false && canUseModels() && !(opts.clay && plan === "anky")) queueModelUpgrade(root, plan, opts, pal);
+    /* v184：B 批 5 种黏土模式改用同源程序化体（长吻镰爪/双冠颈伞/背板尾刺/圆顶头/小颈盾），大世界与伙伴页统一；非黏土写实保留 GLB */
+    var clayProcBase = clayBSpecies(opts.seed);
+    var clayProcOnly = opts.clay && (plan === "anky" || clayProcBase === "baryonyx" || clayProcBase === "dilopho" || clayProcBase === "tuojiang" || clayProcBase === "pachy" || clayProcBase === "proto");
+    if (stage !== 0 && opts.model !== false && canUseModels() && !clayProcOnly) queueModelUpgrade(root, plan, opts, pal);
     markNoCull(root);
     return root;
   };
@@ -58179,7 +58508,8 @@
   };
   /* v180：三角龙/剑龙/迅猛龙成年+幼年使用 assets/clay 透明 WebP（懒加载，不塞 bundle）；缺图/失败回退原写实图 */
   /* v183a：A 批接入——甲龙/翼手龙 成年+幼年，霸王龙/无齿翼龙 幼年（成年仍用 v179 内嵌黏土精灵，不重导） */
-  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1 };
+  /* v184：B 批接入——重爪龙/双脊龙/沱江龙/肿头龙/原角龙 成年+幼年（assets/clay/<id>_{adult,juvenile}.webp） */
+  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1 };
   var CLAY_ASSET_STAGES = { tyranno: { 1: 1 }, pteranodon: { 1: 1 } };
   function claySpriteUrl(speciesId, stage) {
     var sid = String(speciesId == null ? "" : speciesId);

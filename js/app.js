@@ -17,7 +17,8 @@
   };
   /* v180：三角龙/剑龙/迅猛龙成年+幼年使用 assets/clay 透明 WebP（懒加载，不塞 bundle）；缺图/失败回退原写实图 */
   /* v183a：A 批接入——甲龙/翼手龙 成年+幼年，霸王龙/无齿翼龙 幼年（成年仍用 v179 内嵌黏土精灵，不重导） */
-  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1 };
+  /* v184：B 批接入——重爪龙/双脊龙/沱江龙/肿头龙/原角龙 成年+幼年（assets/clay/<id>_{adult,juvenile}.webp） */
+  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1 };
   var CLAY_ASSET_STAGES = { tyranno: { 1: 1 }, pteranodon: { 1: 1 } };
   function claySpriteUrl(speciesId, stage) {
     var sid = String(speciesId == null ? "" : speciesId);
