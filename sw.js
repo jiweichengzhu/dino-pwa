@@ -1,5 +1,5 @@
 /* ===== Service Worker：离线可用（红线：零第三方依赖） ===== */
-var CACHE = "dino-pinyin-v180";
+var CACHE = "dino-pinyin-v181";
 var ASSETS = [
   "./index.html",
   "./css/style.css",
@@ -7,14 +7,14 @@ var ASSETS = [
   "./css/battlefx.css",
   "./css/island.css",
   "./css/cute.css",
-  /* v180：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
+  /* v181：全部应用 JS 打包为单文件 bundle（国内高延迟下 1 个请求代替 ~40 个）；
      sprite-data-a/b/c(约7MB) 仍懒加载+运行时缓存，不进预缓存 */
   "./js/three.min.js",
   "./js/vendor/GLTFLoader.js",
   "./js/vendor/SkeletonUtils.js",
   "./js/bundle.js",
   "./js/sprite-keys.js",
-  /* v180：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
+  /* v181：离线语音包清单（m4a 音频由 fetch 运行时缓存，不预缓存全量） */
   "./js/voice-manifest.js",
   "./sw.js",
   "./manifest.webmanifest",
@@ -23,7 +23,7 @@ var ASSETS = [
   "./icons/icon-512.svg"
 ];
 
-/* ===== v180：黏土伙伴精灵 assets/clay/*.webp（懒加载 + 安装时动态预缓存） =====
+/* ===== v181：黏土伙伴精灵 assets/clay/*.webp（懒加载 + 安装时动态预缓存） =====
  * 部署脚本会把实际放进 assets/clay/ 的 webp 列到 assets/clay/manifest.json（后续新增物种只需放文件，不改 sw.js）。
  * SW 安装时读取该清单逐个预缓存；清单/单个文件缺失、损坏都不影响 install。
  * 本地没有 manifest 时退回已知物种名单（缺失文件自动跳过）；只缓存文件名合规、WebP 头正确且 ≤128KB 的图片，
@@ -110,7 +110,7 @@ self.addEventListener("install", function (ev) {
       return Promise.all(ASSETS.map(function (a) {
         return c.add(a).catch(function () { return null; });
       })).then(function () {
-        /* v180：动态清单预缓存黏土精灵；清单或任一图片失败都不阻塞安装 */
+        /* v181：动态清单预缓存黏土精灵；清单或任一图片失败都不阻塞安装 */
         return loadClayList().then(function (clayList) {
           return Promise.all(clayList.slice(0, CLAY_MAX_FILES).map(function (u) {
             return cacheClayFile(c, u);
@@ -125,7 +125,7 @@ self.addEventListener("install", function (ev) {
 
 self.addEventListener("activate", function (ev) {
   ev.waitUntil(
-    /* v180：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
+    /* v181：新缓存没拿到应用壳前不删旧缓存——否则新版安装时网络被墙/中断，
        旧的好缓存也被清掉，孩子就彻底打不开。保留旧缓存作离线兜底。 */
     caches.open(CACHE).then(function (c) { return c.match("./index.html"); }).then(function (hasShell) {
       return caches.keys().then(function (keys) {
@@ -137,7 +137,7 @@ self.addEventListener("activate", function (ev) {
   );
 });
 
-/* v180：跨所有缓存找资源（含旧版），网络失败时兜底 */
+/* v181：跨所有缓存找资源（含旧版），网络失败时兜底 */
 function matchAnyCache(req) {
   return caches.keys().then(function (ks) {
     return Promise.all(ks.map(function (k) {
@@ -154,7 +154,7 @@ self.addEventListener("fetch", function (ev) {
   ev.respondWith(
     caches.match(req).then(function (hit) {
       if (hit) return hit;
-      /* v180：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
+      /* v181：语音 m4a 常带 Range 请求，网络返回 206 半截文件不能写进缓存；
          改为请求完整文件（去掉 Range）拿到 200 再按完整性校验缓存。 */
       var fetchReq = req;
       try {
@@ -166,12 +166,12 @@ self.addEventListener("fetch", function (ev) {
         if (res && res.ok && res.status === 200) {
           var copy = res.clone();
           var len = parseInt(res.headers.get("Content-Length") || "0", 10);
-          /* v180：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
+          /* v181：完整性校验后才入缓存——下载被中断的半截响应若入缓存，
              会永远serve残缺 JPEG（装扮页身体碎块事故）。字节数不符就不缓存。 */
           copy.arrayBuffer().then(function (buf) {
             if (!buf.byteLength) return;
             if (len && buf.byteLength !== len) return;
-            /* v180：黏土精灵超过上限不入运行时缓存（预缓存也走同样 128KB 上限） */
+            /* v181：黏土精灵超过上限不入运行时缓存（预缓存也走同样 128KB 上限） */
             if (/\/assets\/clay\/[^/]+\.webp$/i.test(url.pathname) && buf.byteLength > CLAY_MAX_BYTES) return;
             var h = new Headers(res.headers);
             h.delete("Content-Encoding");
@@ -183,7 +183,7 @@ self.addEventListener("fetch", function (ev) {
         }
         return res;
       }).catch(function () {
-        /* v180：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
+        /* v181：网络失败先跨缓存找同资源（含旧版），导航再兜底应用壳 */
         return matchAnyCache(req).then(function (old) {
           if (old) return old;
           if (req.mode === "navigate") {

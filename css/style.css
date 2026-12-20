@@ -5620,3 +5620,31 @@ body.world-subgame .pf-view.pf-play #pfShip{bottom:calc(10px + env(safe-area-ins
 }
 /* v180b：裁切归一后伙伴主卡再放大 10%（主体 86% → ~93%，不裁切） */
 .partner-v175 #homeDino .rdino.clay-partner-mode .rdino-img{width:108%!important;height:108%!important;left:-4%!important;top:-4%!important}
+
+/* ===== v180d：问一问 / 钱包移入右侧安全按钮列（用户反馈：不再浮在场景中间挡角色/视野） ===== */
+.sb3d-ecowrap{flex-wrap:nowrap!important;width:auto!important;max-width:calc(100% - 66px)!important;align-items:flex-start}
+.sb3d-ecowrap .sb3d-ecobar{flex:0 1 auto!important;min-width:0;max-width:214px}
+.sb3d-side{gap:5px}
+.sb3d-side #sbAskBtn.sb3d-askbtn{width:46px;min-width:46px;min-height:46px;padding:2px;border-radius:14px;border:1.5px solid #e0ae55;background:#fff4d6;color:#6a4210;font-size:12px;font-weight:900;line-height:1.12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 3px 10px rgba(30,50,40,.22);white-space:normal}
+.sb3d-side #sbAskBtn.sb3d-askbtn .ui-svg{width:19px;height:19px;display:block;flex:0 0 auto}
+.sb3d-side #sbAskBtn.sb3d-askbtn span{display:block;line-height:1.1;white-space:nowrap}
+.sb3d-side #sbAskBtn.sb3d-askbtn:active{transform:scale(.95)}
+.sb3d-side #sbWallet.sb3d-wallet{width:46px;min-width:46px;min-height:46px;margin-left:0;padding:2px;border-radius:14px;border:1.5px solid #E8B78F;background:#fffdf8;color:#6B3A12;font-size:12px;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:0 3px 10px rgba(30,50,40,.22)}
+.sb3d-side #sbWallet.sb3d-wallet i.sbw-ico{font-size:17px;line-height:1.05;font-style:normal;flex:0 0 auto}
+.sb3d-side #sbWallet #sbWalletTxt{font-size:13px;font-weight:900;line-height:1.05;color:#5B2B10;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb3d-side #sbWallet.sb3d-wallet:active{transform:scale(.95)}
+@media (max-width:400px){
+  .sb3d-side{gap:4px}
+  .sb3d-side #sbAskBtn.sb3d-askbtn,.sb3d-side #sbWallet.sb3d-wallet{width:44px;min-width:44px;min-height:44px;padding:1px}
+  .sb3d-side #sbAskBtn.sb3d-askbtn .ui-svg{width:18px;height:18px}
+  .sb3d-ecowrap{left:8px;top:156px;max-width:calc(100% - 60px)!important;width:auto!important;gap:4px}
+  .sb3d-ecowrap .sb3d-ecobar{flex:0 1 auto!important;max-width:200px}
+}
+
+/* ===== v181b：长坐骑名在胶囊内自动换行（不再伸到右侧按钮列下方） ===== */
+.sb3d-mounthint{white-space:normal!important;overflow:hidden!important;text-overflow:clip!important;height:auto;max-width:calc(100% - 152px);box-sizing:border-box}
+.sb3d-mounthint .sb-mh-txt{white-space:normal!important;word-break:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;text-overflow:clip!important;line-height:1.3;min-width:0;flex:1 1 auto;max-width:100%}
+@media (max-width:400px){
+  .sb3d-mounthint{width:calc(100% - 152px);max-width:calc(100% - 152px);box-sizing:border-box}
+  .sb3d-mounthint .sb-mh-txt{min-width:0;width:auto;flex:1 1 auto}
+}

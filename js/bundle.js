@@ -47837,10 +47837,19 @@
   }
   /* v179d：顶部提示避让。pop 显示或预警出现时暂时隐藏坐骑提示（不占交互/不重叠）；顶部追踪条冲突时同样暂隐；
      pop 与 hint/alert 若发生交叠则把 pop 下移到它们下方；pop 结束/预警消失后恢复。只改内联 top/临时 class，不改布局结构。 */
+  /* v181c：只信任真实已布局（有 client rects）的浮层矩形，避免无布局桩/回退环境的默认占位矩形误报 */
+  function hudOverlayRect(el) {
+    if (!el || typeof el.getBoundingClientRect !== "function") return null;
+    try {
+      if (typeof el.getClientRects !== "function" || !el.getClientRects().length) return null;
+      var r = el.getBoundingClientRect();
+      return (r && r.width > 0 && r.height > 0) ? r : null;
+    } catch (e) { return null; }
+  }
   function layoutTopHints() {
     var vp = $("sbViewport"); if (!vp || !vp.getBoundingClientRect) return null;
     var pop = $("sbPop"), hint = $("sbHint"), mount = $("sbMountHint"), tracker = $("sbTracker"), alert = $("sbAlert");
-    var gait = $("sbGait"), hp = $("sbHpBar");
+    var gait = $("sbGait"), hp = $("sbHpBar"), eco = $("sbEcoBar"), mini = $("sbMiniMap");
     var vpR = vp.getBoundingClientRect();
     function isShown(el) {
       if (!el || el.hidden) return false;
@@ -47852,6 +47861,7 @@
     function isPopOn() { return !!(pop && pop.classList && pop.classList.contains("show")); }
     function inter(a, b) { return a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5; }
     if (pop && pop.style) pop.style.top = "";
+    if (mount && mount.style) mount.style.top = "";
     if (mount && mount.classList) mount.classList.remove("sb-hint-suppressed");
     if (tracker && tracker.classList) tracker.classList.remove("sb-hint-suppressed");
     var popOn = isPopOn();
@@ -47897,6 +47907,23 @@
         if (inter(mr, blocks[j])) { need = true; nt = Math.max(nt, blocks[j].bottom + 8); }
       }
       if (need && mount.style) mount.style.top = Math.round(nt - vpR.top) + "px";
+      /* v181c：坐骑提示下移后若仍与 hint/tracker/hp/eco/gait/mini 相交或越出视口底部，就与 pop 一样暂隐，
+         避免 375 + 追踪条 + 3 行长坐骑名时下移压住血条/生态条；追踪条消失后下次调用自动恢复 */
+      var mrAfter = mount.getBoundingClientRect();
+      var guards = [];
+      if (isShown(hint)) guards.push(hint.getBoundingClientRect());
+      if (!suppressTracker && isShown(tracker)) guards.push(tracker.getBoundingClientRect());
+      if (isShown(hp)) guards.push(hp.getBoundingClientRect());
+      var ecoR0 = hudOverlayRect(eco); if (ecoR0) guards.push(ecoR0);
+      if (isShown(gait)) guards.push(gait.getBoundingClientRect());
+      var miniR0 = hudOverlayRect(mini); if (miniR0) guards.push(miniR0);
+      var bad = mrAfter.bottom > vpR.bottom - 2;
+      for (var g = 0; g < guards.length && !bad; g++) { if (inter(mrAfter, guards[g])) bad = true; }
+      if (bad) {
+        suppressMount = true;
+        if (mount.classList) mount.classList.add("sb-hint-suppressed");
+        if (mount.style) mount.style.top = "";
+      }
     }
     lastHudLayout = { popOn: popOn, alertOn: alertOn, mountSuppressed: suppressMount, trackerSuppressed: suppressTracker, at: Date.now() };
     return lastHudLayout;
@@ -47905,7 +47932,7 @@
     var vp = $("sbViewport");
     if (!vp || !vp.getBoundingClientRect) return { ok: false, reason: "no_viewport", overlaps: [] };
     var pop = $("sbPop"), hint = $("sbHint"), mount = $("sbMountHint"), tracker = $("sbTracker"), alert = $("sbAlert");
-    var gait = $("sbGait"), hp = $("sbHpBar");
+    var gait = $("sbGait"), hp = $("sbHpBar"), eco = $("sbEcoBar"), mini = $("sbMiniMap");
     function R(el, popLike) {
       if (!el || !el.getBoundingClientRect) return null;
       var r = el.getBoundingClientRect();
@@ -47916,7 +47943,9 @@
         opacity: cs ? cs.opacity : null, display: cs ? cs.display : null, suppressed: !!(el.classList && el.classList.contains("sb-hint-suppressed")),
         text: (el.textContent || "").trim().slice(0, 80) };
     }
-    var items = { pop: R(pop, true), hint: R(hint), mountHint: R(mount), tracker: R(tracker), alert: R(alert), gait: R(gait), hp: R(hp) };
+    var items = { pop: R(pop, true), hint: R(hint), mountHint: R(mount), tracker: R(tracker), alert: R(alert), gait: R(gait), hp: R(hp), eco: R(eco), mini: R(mini) };
+    if (items.eco && !hudOverlayRect(eco)) items.eco.visible = false;
+    if (items.mini && !hudOverlayRect(mini)) items.mini.visible = false;
     var keys = ["pop", "hint", "mountHint", "tracker", "alert"];
     var overlaps = [];
     for (var i = 0; i < keys.length; i++) for (var j = i + 1; j < keys.length; j++) {
@@ -47931,10 +47960,17 @@
         if (items.pop.left < b.right - 0.5 && items.pop.right > b.left + 0.5 && items.pop.top < b.bottom - 0.5 && items.pop.bottom > b.top + 0.5) popHudOverlaps.push(k);
       });
     }
+    var mountHudOverlaps = [];
+    if (items.mountHint && items.mountHint.visible) {
+      ["gait", "hp", "eco", "mini"].forEach(function (k) {
+        var b = items[k]; if (!b || !b.visible) return;
+        if (items.mountHint.left < b.right - 0.5 && items.mountHint.right > b.left + 0.5 && items.mountHint.top < b.bottom - 0.5 && items.mountHint.bottom > b.top + 0.5) mountHudOverlaps.push(k);
+      });
+    }
     var vpR = vp.getBoundingClientRect();
-    return { ok: overlaps.length === 0 && popHudOverlaps.length === 0, viewport: { x: Math.round(vpR.left), y: Math.round(vpR.top), w: Math.round(vpR.width), h: Math.round(vpR.height) },
+    return { ok: overlaps.length === 0 && popHudOverlaps.length === 0 && mountHudOverlaps.length === 0, viewport: { x: Math.round(vpR.left), y: Math.round(vpR.top), w: Math.round(vpR.width), h: Math.round(vpR.height) },
       items: items, visible: { pop: !!(items.pop && items.pop.visible), hint: !!(items.hint && items.hint.visible), mountHint: !!(items.mountHint && items.mountHint.visible), tracker: !!(items.tracker && items.tracker.visible), alert: !!(items.alert && items.alert.visible) },
-      overlaps: overlaps, popHudOverlaps: popHudOverlaps, layout: lastHudLayout, at: Date.now() };
+      overlaps: overlaps, popHudOverlaps: popHudOverlaps, mountHudOverlaps: mountHudOverlaps, layout: lastHudLayout, at: Date.now() };
   }
   function toast(text) { msg(text); }
   function refreshAll() { save(); updateHud(); if (view3d) syncEntities(); updateTarget(); }
@@ -53671,8 +53707,6 @@
           '<div class="sb3d-hp" id="sbHpBar" role="status" aria-label="生命值 100/100"><span class="sb-hp-ico" aria-hidden="true">❤️</span><div class="sb-hp-track"><i id="sbHpFill" class="sb-hp-fill"></i></div><span class="sb-hp-txt" id="sbHpTxt">100/100</span></div>' +
           '<div class="sb3d-ecowrap">' +
             '<button type="button" class="sb3d-ecobar" id="sbEcoBar" aria-label="生态时间与天气，点击打开生态观察"><span class="ecobar-l1">🌱 春 · 第1日 · 上午 · ☀️晴</span> <span class="ecobar-l2">🌲 森林</span></button>' +
-            '<button type="button" class="sb3d-askbtn" id="sbAskBtn" aria-label="问一问：这是什么、为什么">' + ((window.UI && window.UI.icon) ? window.UI.icon("quiz") : "❓") + ' 问一问</button>' +
-            '<button type="button" class="sb3d-wallet" id="sbWallet" aria-label="贝壳币余额，点击打开营地集市"><span class="sbw-ico" aria-hidden="true">🐚</span><span id="sbWalletTxt">20</span></button>' +
           "</div>" +
           '<div class="sb3d-danger" id="sbDangerMark" hidden aria-hidden="true">危</div>' +
           '<div class="sb3d-down" id="sbDownBanner" hidden role="status">😵 累瘫了…休息一下回营地</div>' +
@@ -53684,6 +53718,9 @@
             '<button id="sbPack" aria-label="打开背包、工坊与牧场"><i>🎒</i><span>背包</span></button>' +
             '<button id="sbMount" aria-label="打开坐骑列表：上马或换乘"><i>🐎</i><span>坐骑</span></button>' +
             '<button id="sbMode" aria-label="切换走路或建造模式"><i id="sbModeIco">🚶</i><span id="sbModeTxt">走路</span></button>' +
+            /* v180d：问一问与钱包移入右侧安全按钮列，不再因 ecowrap 换行落在大世界中间挡角色/视野 */
+            '<button type="button" class="sb3d-askbtn sb-side-ask" id="sbAskBtn" aria-label="问一问：这是什么、为什么">' + ((window.UI && window.UI.icon) ? window.UI.icon("quiz") : "❓") + '<span>问一问</span></button>' +
+            '<button type="button" class="sb3d-wallet sb-side-wallet" id="sbWallet" aria-label="贝壳币余额，点击打开营地集市"><i class="sbw-ico" aria-hidden="true">🐚</i><span id="sbWalletTxt">20</span></button>' +
           "</div>" +
           '<div class="sb3d-buildbar" id="sbBuildBar" hidden><b id="sbBuildName"></b><button id="sbRemoveNear" class="danger">🧹拆除最近</button><button id="sbExitBuild">退出建造</button></div>' +
           '<div class="sb3d-stick" id="sbStick"><div class="sb3d-stick-ring"></div><div class="sb3d-knob" id="sbKnob"></div><div class="sb3d-stick-hint">拖动</div></div>' +
