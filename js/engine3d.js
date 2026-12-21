@@ -4354,12 +4354,17 @@
     var bodyC = pal.body, bellyC = pal.belly, accC = pal.accent;
     return {
       sid: sid, plan: plan,
-      isTri: (sid === "tricera" || plan === "cera"),
-      isTyranno: (sid === "tyranno" || (plan === "ther" && sid !== "raptor" && sid !== "dilopho" && sid !== "baryonyx")),
+      isTri: (sid === "tricera"),
+      isTyranno: (sid === "tyranno"),
       isStego: (sid === "stego" || plan === "steg"),
+      isTuo: (sid === "tuojiang" || plan === "steg"),
       isRaptor: (sid === "raptor" || plan === "rapt"),
       isAnkylo: (sid === "ankylo" || plan === "anky"),
       isPtera: (sid === "pteranodon" || sid === "pterodactyl" || plan === "pter"),
+      isBary: (sid === "baryonyx"),
+      isDilo: (sid === "dilopho"),
+      isPachy: (sid === "pachy"),
+      isProto: (sid === "proto"),
       creamC: mixHex(bellyC, 0xffffff, 0.22),
       silverC: mixHex(0xB9C4CA, bodyC, 0.08),
       silverDeep: mixHex(0x8C98A0, bodyC, 0.12),
@@ -4377,6 +4382,8 @@
     var sid = clayBSpecies(opts.seed);
     var st = clayMechaStyle(sid, plan, pal);
     var isTri = st.isTri, isTyranno = st.isTyranno, isStego = st.isStego, isRaptor = st.isRaptor, isAnkylo = st.isAnkylo, isPtera = st.isPtera;
+    var isTuo = st.isTuo, isBary = st.isBary, isDilo = st.isDilo, isPachy = st.isPachy, isProto = st.isProto;
+    var isStream = isRaptor || isPtera || isBary || isDilo || isPachy || isProto;
     var creamC = st.creamC, silverC = st.silverC, silverDeep = st.silverDeep, goldC = st.goldC, goldDeep = st.goldDeep, coralC = st.coralC, bodyArmorC = st.bodyArmorC;
     var bp = [];
     /* 1) 护颈/护领：奶油+银灰叠层 + 金边（板甲分色） */
@@ -4452,8 +4459,7 @@
         bp.push({ g: prim.sph(0.06, 8, 6), c: coralC, p: [aw * 0.42, 1.10, -0.62], s: [0.9, 0.9, 0.5] });
       }
     } else {
-      var isStream = isRaptor || isPtera;
-      var pk = isPtera ? 0.82 : (isRaptor ? 0.86 : 1);
+      var pk = (isPtera || isBary || isDilo) ? 0.80 : ((isRaptor || isPachy || isProto) ? 0.86 : 1);
       bp.push({ g: prim.sph(1, 10, 7), c: silverC, p: [0, 1.40, -0.46], s: [0.32 * pk, 0.24 * pk, 0.17 * pk] });
       bp.push({ g: prim.sph(1, 9, 6), c: creamC, p: [0, 1.47, -0.56], s: [0.23 * pk, 0.14 * pk, 0.10 * pk] });
       for (var ws = -1; ws <= 1; ws += 2) {
@@ -4478,11 +4484,20 @@
         bp.push({ g: prim.sph(isStream ? 0.052 : 0.068, 8, 6), c: coralC, p: [ws * (isStream ? 0.20 : 0.23), isStream ? 1.19 : 1.17, -0.67], s: [0.92, 0.92, 0.5] });
       }
     }
-    if (isRaptor) {
+    if (isRaptor || isBary) {
       for (var ra = -1; ra <= 1; ra += 2) {
-        bp.push({ g: prim.sph(1, 8, 6), c: silverC, p: [ra * 0.62, 0.73, 0.40], s: [0.105, 0.095, 0.115] });
-        bp.push({ g: prim.torus(0.085, 0.022, 5, 12), c: goldC, p: [ra * 0.64, 0.66, 0.46], r: [1.1, 0, -ra * 0.3] });
-        bp.push({ g: prim.sph(0.03, 7, 5), c: goldC, p: [ra * 0.68, 0.77, 0.43] });
+        if (isBary) {
+          /* 重爪龙：长臂银灰护臂 + 金环 + 铆钉；保留两段大镰爪外露 */
+          bp.push({ g: prim.sph(1, 9, 6), c: silverC, p: [ra * 0.53, 0.92, 0.43], s: [0.105, 0.085, 0.11], r: [0.2, 0, ra * 0.42] });
+          bp.push({ g: prim.torus(0.09, 0.024, 5, 12), c: goldC, p: [ra * 0.555, 0.87, 0.445], r: [0.6, 0, ra * 0.5] });
+          bp.push({ g: prim.sph(1, 8, 6), c: creamC, p: [ra * 0.61, 0.785, 0.46], s: [0.10, 0.085, 0.10] });
+          bp.push({ g: prim.torus(0.085, 0.020, 5, 12), c: goldC, p: [ra * 0.62, 0.76, 0.47], r: [0.3, 0, 0] });
+          bp.push({ g: prim.sph(0.032, 7, 5), c: goldC, p: [ra * 0.57, 0.96, 0.47] });
+        } else {
+          bp.push({ g: prim.sph(1, 8, 6), c: silverC, p: [ra * 0.62, 0.73, 0.40], s: [0.105, 0.095, 0.115] });
+          bp.push({ g: prim.torus(0.085, 0.022, 5, 12), c: goldC, p: [ra * 0.64, 0.66, 0.46], r: [1.1, 0, -ra * 0.3] });
+          bp.push({ g: prim.sph(0.03, 7, 5), c: goldC, p: [ra * 0.68, 0.77, 0.43] });
+        }
       }
     }
     inner.add(new T.Mesh(merge(bp, { linear: true }), clayArmorMat));
@@ -4545,6 +4560,76 @@
         hp.push({ g: prim.sph(0.045, 7, 5), c: goldC, p: [0, 0.445, 0.668], s: [0.9, 1.0, 0.9] });
         hp.push({ g: prim.torus(0.096, 0.028, 5, 14), c: goldC, p: [0, 0.062, 0.600], r: [Math.PI / 2 - 0.16, 0, 0] });
         hp.push({ g: prim.sph(0.085, 8, 6), c: creamC, p: [0, 0.028, 0.588], s: [1.15, 0.62, 1.05] });
+      } else if (isBary) {
+        /* 重爪龙：长吻/圆钝牙保留，奶油+银灰眉甲、护目镜、颊甲，头顶小低脊不遮长吻 */
+        hp.push({ g: prim.sph(1, 11, 6), c: creamC, p: [0, 0.30, 0.14], s: [0.31, 0.075, 0.23] });
+        hp.push({ g: prim.sph(1, 10, 6), c: silverC, p: [0, 0.36, 0.10], s: [0.21, 0.06, 0.19] });
+        hp.push({ g: prim.sph(0.05, 8, 6), c: goldC, p: [0, 0.41, 0.15] });
+        hp.push({ g: prim.sph(1, 8, 4), c: coralC, p: [0, 0.36, 0.24], s: [0.10, 0.03, 0.06] });
+        hp.push({ g: prim.torus(0.17, 0.026, 5, 16), c: goldC, p: [0, 0.35, -0.08], r: [Math.PI / 2 - 0.28, 0, 0] });
+        for (var hb = -1; hb <= 1; hb += 2) {
+          hp.push({ g: prim.sph(1, 9, 6), c: silverC, p: [hb * 0.375, 0.08, 0.02], s: [0.085, 0.13, 0.16] });
+          hp.push({ g: prim.sph(0.038, 7, 5), c: goldC, p: [hb * 0.42, 0.10, 0.07] });
+          hp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [hb * 0.33, 0.0, 0.14], s: [0.06, 0.09, 0.13] });
+        }
+      } else if (isDilo) {
+        /* 双脊龙：双冠与颈伞保留；轻盔眉甲+护目镜+耳护片+颈盾装甲环边 */
+        hp.push({ g: prim.sph(1, 11, 6), c: creamC, p: [0, 0.29, 0.15], s: [0.30, 0.075, 0.22] });
+        hp.push({ g: prim.sph(1, 10, 6), c: silverC, p: [0, 0.345, 0.11], s: [0.20, 0.06, 0.18] });
+        hp.push({ g: prim.sph(0.048, 8, 6), c: goldC, p: [0, 0.395, 0.16] });
+        hp.push({ g: prim.sph(1, 8, 4), c: coralC, p: [0, 0.345, 0.25], s: [0.10, 0.03, 0.055] });
+        for (var hd = -1; hd <= 1; hd += 2) {
+          hp.push({ g: prim.sph(1, 9, 6), c: silverC, p: [hd * 0.375, 0.085, 0.02], s: [0.085, 0.13, 0.15] });
+          hp.push({ g: prim.sph(0.04, 7, 5), c: goldC, p: [hd * 0.418, 0.11, 0.07] });
+          hp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [hd * 0.33, 0.0, 0.14], s: [0.06, 0.09, 0.13] });
+        }
+        /* 颈伞圆润装甲边：外缘 5 片银/奶油小盾瓣 + 金铆钉（贴扇缘外侧，不遮脸；保留双冠与扇面） */
+        for (var df = 0; df < 5; df++) {
+          var da = 0.22 + df * (Math.PI - 0.44) / 4;
+          var dpx = Math.cos(da) * 0.70, dpy = -0.15 + Math.sin(da) * 0.70;
+          hp.push({ g: prim.sph(1, 8, 5), c: (df % 2 ? creamC : silverC), p: [dpx, dpy, -0.440], s: [0.10, 0.09, 0.042], r: [0, 0, da] });
+          hp.push({ g: prim.sph(0.030, 7, 5), c: goldC, p: [Math.cos(da) * 0.735, -0.15 + Math.sin(da) * 0.735, -0.394] });
+        }
+      } else if (isPachy) {
+        /* 肿头龙：焦糖大圆顶保留；银灰圆顶护甲 + 奶油金环 + 圆角角状圆甲 + 眉甲/护目镜 */
+        hp.push({ g: prim.sph(1, 12, 7), c: silverC, p: [0, 0.50, -0.05], s: [0.295, 0.105, 0.30] });
+        hp.push({ g: prim.sph(1, 9, 5), c: creamC, p: [0, 0.57, -0.05], s: [0.17, 0.06, 0.18] });
+        hp.push({ g: prim.torus(0.35, 0.036, 6, 20), c: goldC, p: [0, 0.405, -0.04], r: [Math.PI / 2 - 0.06, 0, 0] });
+        hp.push({ g: prim.sph(1, 8, 5), c: coralC, p: [0, 0.625, -0.04], s: [0.06, 0.035, 0.15] });
+        for (var pk2 = 0; pk2 < 4; pk2++) {
+          var pka = 0.55 + pk2 * 1.10;
+          hp.push({ g: prim.sph(1, 8, 6), c: (pk2 % 2 ? silverC : creamC), p: [Math.cos(pka) * 0.37, 0.43, -0.03 + Math.sin(pka) * 0.395], s: [0.085, 0.075, 0.085] });
+          hp.push({ g: prim.sph(0.03, 6, 5), c: goldC, p: [Math.cos(pka) * 0.405, 0.46, -0.03 + Math.sin(pka) * 0.43] });
+        }
+        hp.push({ g: prim.sph(1, 11, 6), c: creamC, p: [0, 0.30, 0.19], s: [0.29, 0.07, 0.20] });
+        hp.push({ g: prim.sph(0.05, 8, 6), c: goldC, p: [0, 0.36, 0.24] });
+        for (var hp3 = -1; hp3 <= 1; hp3 += 2) {
+          hp.push({ g: prim.sph(1, 9, 6), c: silverC, p: [hp3 * 0.385, 0.09, 0.02], s: [0.085, 0.13, 0.15] });
+          hp.push({ g: prim.sph(0.04, 7, 5), c: goldC, p: [hp3 * 0.425, 0.11, 0.07] });
+          hp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [hp3 * 0.34, 0.0, 0.14], s: [0.06, 0.09, 0.13] });
+        }
+      } else if (isProto) {
+        /* 原角龙：小圆颈盾分段盾甲（4 片）+ 大喙/小鼻角保留 + 眉甲/护目镜/耳护片 */
+        hp.push({ g: prim.sph(1, 11, 6), c: creamC, p: [0, 0.295, 0.12], s: [0.30, 0.075, 0.22] });
+        hp.push({ g: prim.sph(1, 10, 6), c: silverC, p: [0, 0.35, 0.09], s: [0.20, 0.058, 0.18] });
+        hp.push({ g: prim.sph(0.048, 8, 6), c: goldC, p: [0, 0.40, 0.14] });
+        var prA = [0.50, 1.22, 1.92, 2.64];
+        for (var pfi = 0; pfi < 4; pfi++) {
+          var pfa = prA[pfi], pfr = 0.84;
+          var ppx = Math.cos(pfa) * 0.500 * pfr, ppy = 0.05 + Math.sin(pfa) * 0.500 * pfr;
+          hp.push({ g: prim.sph(1, 9, 5), c: (pfi === 1 || pfi === 2 ? creamC : silverC), p: [ppx, ppy, -0.268], s: [0.145, 0.16, 0.052], r: [0, 0, pfa] });
+          hp.push({ g: prim.box(0.028, 0.18, 0.028), c: goldC, p: [ppx * 0.88, 0.05 + (ppy - 0.05) * 0.88, -0.272], r: [0, 0, pfa] });
+          hp.push({ g: prim.sph(0.034, 7, 5), c: goldC, p: [Math.cos(pfa) * 0.5 * 0.92, 0.05 + Math.sin(pfa) * 0.5 * 0.92, -0.238] });
+        }
+        clayStarParts(hp, 0, 0.50, -0.25, 0.075, goldC, 0.026);
+        /* 小鼻角：银灰小角箍不遮角锥 */
+        hp.push({ g: prim.torus(0.068, 0.020, 5, 12), c: goldC, p: [0, 0.105, 0.555], r: [Math.PI / 2 - 0.42, 0, 0] });
+        hp.push({ g: prim.sph(0.06, 8, 5), c: silverC, p: [0, 0.075, 0.548], s: [1.05, 0.75, 1.0] });
+        for (var hp4 = -1; hp4 <= 1; hp4 += 2) {
+          hp.push({ g: prim.sph(1, 9, 6), c: silverC, p: [hp4 * 0.38, 0.085, 0.02], s: [0.085, 0.13, 0.15] });
+          hp.push({ g: prim.sph(0.04, 7, 5), c: goldC, p: [hp4 * 0.42, 0.11, 0.07] });
+          hp.push({ g: prim.sph(1, 8, 5), c: creamC, p: [hp4 * 0.335, 0.0, 0.14], s: [0.06, 0.09, 0.13] });
+        }
       } else if (isStego) {
         hp.push({ g: prim.sph(1, 11, 7), c: creamC, p: [0, 0.31, 0.09], s: [0.31, 0.10, 0.28] });
         hp.push({ g: prim.sph(1, 10, 6), c: silverC, p: [0, 0.385, 0.07], s: [0.20, 0.075, 0.22] });
@@ -4673,7 +4758,7 @@
     var sid = clayBSpecies(opts.seed);
     var st = clayMechaStyle(sid, plan, pal);
     var isTri = st.isTri, creamC = st.creamC, goldC = st.goldC, goldHi = 0xFFD36B, pastelPink = st.pastelPink, pastelRose = st.pastelRose, pastelLilac = st.pastelLilac, pastelMint = st.pastelMint, pastelSky = st.pastelSky, pastelCream = st.pastelCream, pastelCoral = st.pastelCoral;
-    if (sid === "stego" || sid === "raptor" || sid === "ankylo" || sid === "pteranodon") return buildClayUltimateOther(base, sid, plan, opts, pal, st);
+    if (sid === "stego" || sid === "raptor" || sid === "ankylo" || sid === "pteranodon" || sid === "pterodactyl" || sid === "tuojiang" || sid === "baryonyx" || sid === "dilopho" || sid === "pachy" || sid === "proto") return buildClayUltimateOther(base, sid, plan, opts, pal, st);
     var bp = [], aura = [];
     /* 光翼：大而圆润的粉彩羽瓣（哑光黏土主体）+ 更外一层半透明低亮柔光 */
     var lobes = isTri ? [
@@ -4786,11 +4871,19 @@
     var inner = base.userData.inner;
     var goldC = st.goldC, goldHi = st.goldHi, creamC = st.creamC, coralC = st.coralC;
     var isStego = sid === "stego", isRaptor = sid === "raptor", isAnkylo = sid === "ankylo", isPtera = sid === "pteranodon";
+    var isTuo = sid === "tuojiang", isPtero = sid === "pterodactyl", isBary = sid === "baryonyx", isDilo = sid === "dilopho", isPachy = sid === "pachy", isProto = sid === "proto";
     var cA, cB, cC, auA, auB, rib1, rib2, gem;
     if (isStego) { cA = 0x9CCB7E; cB = 0xE6C55A; cC = 0xF7E4B0; auA = 0xBFE6A8; auB = 0xFFE2A0; rib1 = 0xB5D88E; rib2 = 0xF2C35B; gem = 0xF29AB5; }
     else if (isRaptor) { cA = 0xF2A64A; cB = 0xFFD36B; cC = 0xF8C9A0; auA = 0xFFD9A0; auB = 0xBFEFF2; rib1 = 0xF6B24E; rib2 = 0xF7E0B8; gem = 0xF6A98D; }
     else if (isAnkylo) { cA = 0x8FCBE8; cB = 0xF2C35B; cC = 0xFFF0D8; auA = 0xBFE4F4; auB = 0xFFE3A0; rib1 = 0x9FD4EE; rib2 = 0xF5D27A; gem = 0xF6A98D; }
-    else { cA = 0x8FD8F0; cB = 0xF2C35B; cC = 0xF7E7C8; auA = 0xBFEAF8; auB = 0xFFF0C8; rib1 = 0x9FDFF2; rib2 = 0xF5D9A0; gem = 0xF6A98D; }
+    else if (isPtera) { cA = 0x8FD8F0; cB = 0xF2C35B; cC = 0xF7E7C8; auA = 0xBFEAF8; auB = 0xFFF0C8; rib1 = 0x9FDFF2; rib2 = 0xF5D9A0; gem = 0xF6A98D; }
+    else if (isTuo) { cA = 0xE8B54E; cB = 0xF29A4E; cC = 0xE4663A; auA = 0xFFD9A0; auB = 0xFFB37A; rib1 = 0xE8B54E; rib2 = 0xF2C35B; gem = 0xF2A35A; }
+    else if (isPtero) { cA = 0x8FD8F0; cB = 0xF2C35B; cC = 0xFFF0D8; auA = 0xBFEAF8; auB = 0xFFE0A0; rib1 = 0x9FDFF2; rib2 = 0xF5D27A; gem = 0xF6A98D; }
+    else if (isBary) { cA = 0x7FD0D4; cB = 0xF2C35B; cC = 0xD6F0EA; auA = 0xA8E4E4; auB = 0xFFE3A0; rib1 = 0x8AD8DC; rib2 = 0xF5D27A; gem = 0xF6A98D; }
+    else if (isDilo) { cA = 0xF7D06A; cB = 0xF58E7A; cC = 0xD8E89A; auA = 0xFFE6A0; auB = 0xF8B8A0; rib1 = 0xF7D06A; rib2 = 0xF59A84; gem = 0xF59A84; }
+    else if (isPachy) { cA = 0xF2B65A; cB = 0xFFE0A0; cC = 0xD98E5A; auA = 0xFFE0A0; auB = 0xE8B070; rib1 = 0xF2B65A; rib2 = 0xF5D27A; gem = 0xF6A98D; }
+    else if (isProto) { cA = 0xFFF0D8; cB = 0xF6A78A; cC = 0xF2C35B; auA = 0xFFE6C0; auB = 0xF8B8A0; rib1 = 0xFFF0D8; rib2 = 0xF5C27A; gem = 0xF6A28A; }
+    else { cA = 0xF2C35B; cB = 0xFFE0A0; cC = 0xFFF0D8; auA = 0xFFE6B0; auB = 0xF8C8A0; rib1 = 0xF2C35B; rib2 = 0xFFF0D8; gem = 0xF6A98D; }
     var bp = [], aura = [], hp = [], ha = [], tp = [], ta = [];
     var headMesh = base.userData.head, tailGroup = base.userData.tail;
     var tailLen = (plan === "anky" ? 1.22 : (sid === "raptor" ? 1.85 : (sid === "pteranodon" ? 0.85 : 1.35)));
@@ -4982,10 +5075,250 @@
       hp.push({ g: prim.torus(0.36, 0.035, 5, 20), c: goldC, p: [0, 0.44, -0.18], r: [0.24, 0, 0] });
       ha.push({ g: prim.torus(0.42, 0.048, 6, 20), c: auA, p: [0, 0.44, -0.21], r: [0.24, 0, 0] });
       ta.push({ g: prim.sph(1, 9, 5), c: auA, p: [0, 0.20, -tailLen - 0.05], s: [0.18, 0.18, 0.06] });
+    } else if (isTuo) {
+      /* 沱江龙：金叶星板光翼 + 暖金光轮（金橙红），保留金背板与肩尾刺 */
+      var tuZ = [0.38, 0.12, -0.14, -0.40, -0.65], tuH = [0.34, 0.42, 0.47, 0.42, 0.32], tuD = [0.105, 0.125, 0.135, 0.125, 0.105];
+      for (var ti = 0; ti < 5; ti++) {
+        bp.push({ g: prim.sph(0.05, 8, 6), c: goldC, p: [0, 1.47 + tuH[ti] + 0.02, tuZ[ti]] });
+        bp.push({ g: prim.sph(1, 9, 6), c: (ti % 2 ? cB : goldHi), p: [0, 1.47 + tuH[ti] + 0.085, tuZ[ti]], s: [0.08, 0.125, 0.08] });
+        bp.push({ g: prim.sph(0.036, 7, 5), c: goldC, p: [0.12, 1.47 + tuH[ti] * 0.45, tuZ[ti]] });
+        bp.push({ g: prim.sph(0.036, 7, 5), c: goldC, p: [-0.12, 1.47 + tuH[ti] * 0.45, tuZ[ti]] });
+        aura.push({ g: prim.sph(1, 10, 6), c: (ti % 2 ? auB : auA), p: [0, 1.47, tuZ[ti]], s: [0.11, tuH[ti] * 1.20, tuD[ti] * 1.70] });
+      }
+      for (var tw = -1; tw <= 1; tw += 2) {
+        var tt1 = lobe(tw, [0.72, 1.92, -0.44], [0.60, 0.17, 0.17], [0.24, 0.30, 0.84], goldHi, cB, auA, true);
+        bp.push({ g: prim.sph(0.075, 8, 6), c: goldHi, p: tt1 });
+        var tt2 = lobe(tw, [0.84, 1.58, -0.48], [0.64, 0.18, 0.18], [0.26, 0.34, 0.40], cB, cC, auB, true);
+        bp.push({ g: prim.sph(0.07, 8, 6), c: goldC, p: tt2 });
+        var tt3 = lobe(tw, [0.62, 1.32, -0.50], [0.44, 0.15, 0.16], [0.30, 0.38, 0.12], cA, goldHi, auA, true);
+        bp.push({ g: prim.sph(0.055, 8, 6), c: goldC, p: tt3 });
+        bp.push({ g: prim.sph(1, 8, 5), c: goldC, p: [tw * 0.50, 1.35, 0.28], s: [0.09, 0.075, 0.10] });
+        bp.push({ g: prim.sph(0.045, 7, 5), c: cC, p: [tw * 0.55, 1.43, 0.29] });
+      }
+      bp.push({ g: prim.torus(0.99, 0.050, 6, 24), c: goldC, p: [0, 1.64, -0.66], r: [0.08, 0, 0] });
+      bp.push({ g: prim.torus(0.88, 0.032, 5, 24), c: cB, p: [0, 1.64, -0.64], r: [0.08, 0, 0] });
+      bp.push({ g: prim.torus(0.75, 0.022, 5, 22), c: goldHi, p: [0, 1.64, -0.62], r: [0.08, 0, 0] });
+      aura.push({ g: prim.torus(1.08, 0.070, 6, 24), c: auB, p: [0, 1.64, -0.70], r: [0.08, 0, 0] });
+      clayStarParts(bp, 0, 2.61, -0.58, 0.14, goldHi, 0.035);
+      for (var tsg = -1; tsg <= 1; tsg += 2) {
+        clayStarParts(bp, tsg * 0.72, 2.31, -0.58, 0.09, cB, 0.03);
+        bp.push({ g: prim.sph(0.09, 8, 6), c: goldC, p: [tsg * 0.95, 1.72, -0.56], s: [1, 1, 0.6] });
+        bp.push({ g: prim.sph(0.05, 7, 5), c: cC, p: [tsg * 0.95, 1.72, -0.52] });
+        bp.push({ g: prim.sph(1, 10, 6), c: rib1, p: [tsg * 0.58, 1.26, -0.72], s: [0.56, 0.085, 0.10], r: [0.12, tsg * 0.42, -tsg * 0.46] });
+        bp.push({ g: prim.sph(1, 9, 5), c: cC, p: [tsg * 0.94, 0.95, -0.98], s: [0.40, 0.075, 0.09], r: [0.16, tsg * 0.52, -tsg * 0.82] });
+        bp.push({ g: prim.sph(0.07, 8, 6), c: goldC, p: [tsg * 1.16, 0.70, -1.12], s: [1, 0.9, 0.8] });
+      }
+      clayStarParts(hp, 0, 0.56, 0.16, 0.20, goldC, 0.04);
+      hp.push({ g: prim.sph(0.06, 8, 6), c: cB, p: [0, 0.56, 0.21], s: [1, 1, 0.6] });
+      clayStarParts(hp, 0.30, 0.43, 0.10, 0.11, goldHi, 0.033);
+      clayStarParts(hp, -0.30, 0.43, 0.10, 0.11, cB, 0.033);
+      hp.push({ g: prim.torus(0.38, 0.036, 5, 20), c: goldC, p: [0, 0.70, -0.20], r: [0.20, 0, 0] });
+      ha.push({ g: prim.torus(0.44, 0.050, 6, 20), c: auB, p: [0, 0.70, -0.23], r: [0.20, 0, 0] });
+      [0.62, 0.84].forEach(function (sf) {
+        var sy = 0.02 + 0.16 * sf * sf;
+        for (var sd2 = -1; sd2 <= 1; sd2 += 2) {
+          tp.push({ g: prim.sph(1, 8, 6), c: goldC, p: [sd2 * 0.105, sy + 0.075, -tailLen * sf], s: [0.115, 0.115, 0.12] });
+          tp.push({ g: prim.sph(0.042, 7, 5), c: cC, p: [sd2 * 0.16, sy + 0.075, -tailLen * sf + 0.03] });
+        }
+      });
+      ta.push({ g: prim.sph(1, 9, 5), c: auB, p: [0, 0.20, -tailLen - 0.05], s: [0.18, 0.18, 0.06] });
+    } else if (isPtero) {
+      /* 翼手龙：风羽/天空流光翼（细长流光羽片）+ 气流飘带 + 星环（天青暖金）；保留小头冠/长喙/珊瑚翼膜 */
+      var wingsMp = base.userData.wings || [];
+      wingsMp.forEach(function (wg) {
+        if (!wg) return;
+        var wb = [], wa = [];
+        var wls = [
+          { p: [0.42, 0.50, 0.050], s: [0.50, 0.120, 0.065], r: [0.05, 0.08, 0.76], c: cA, c2: cC, a: auA },
+          { p: [0.72, 0.66, 0.055], s: [0.56, 0.115, 0.060], r: [0.06, 0.14, 0.68], c: cC, c2: cA, a: auB },
+          { p: [1.00, 0.80, 0.055], s: [0.46, 0.105, 0.055], r: [0.06, 0.20, 0.62], c: cA, c2: cB, a: auA },
+          { p: [1.24, 0.92, 0.060], s: [0.34, 0.095, 0.050], r: [0.06, 0.26, 0.56], c: cB, c2: cC, a: auB }
+        ];
+        wls.forEach(function (L) {
+          var cr = Math.cos(L.r[2]), sr = Math.sin(L.r[2]);
+          wb.push({ g: prim.sph(1, 11, 7), c: L.c, p: L.p, s: L.s, r: L.r });
+          wb.push({ g: prim.sph(1, 9, 5), c: L.c2, p: [L.p[0] + cr * L.s[0] * 0.34, L.p[1] + sr * L.s[0] * 0.34, L.p[2] + 0.02], s: [L.s[0] * 0.58, L.s[1] * 0.55, L.s[2] * 0.72], r: L.r });
+          wb.push({ g: prim.sph(0.055, 8, 6), c: goldC, p: [L.p[0] + cr * L.s[0] * 0.88, L.p[1] + sr * L.s[0] * 0.88, L.p[2] - 0.01] });
+          wa.push({ g: prim.sph(1, 9, 5), c: L.a, p: [L.p[0] * 1.04, L.p[1] + 0.04, L.p[2] - 0.12], s: [L.s[0] * 1.22, L.s[1] * 1.42, 0.06], r: L.r });
+        });
+        wg.add(new T.Mesh(merge(wb, { linear: true }), clayMat));
+        wg.add(new T.Mesh(merge(wa, { linear: true }), clayAuraMat));
+      });
+      for (var pwr = -1; pwr <= 1; pwr += 2) {
+        bp.push({ g: prim.sph(1, 10, 6), c: rib1, p: [pwr * 0.40, 1.36, -0.70], s: [0.58, 0.06, 0.075], r: [0.10, pwr * 0.36, -pwr * 0.10] });
+        bp.push({ g: prim.sph(1, 9, 5), c: creamC, p: [pwr * 0.58, 1.20, -1.04], s: [0.48, 0.055, 0.065], r: [0.12, pwr * 0.42, -pwr * 0.16] });
+        bp.push({ g: prim.sph(0.065, 8, 6), c: goldC, p: [pwr * 0.74, 1.10, -1.28] });
+        aura.push({ g: prim.sph(1, 10, 5), c: auA, p: [pwr * 0.50, 1.28, -0.88], s: [0.56, 0.07, 0.06], r: [0.10, pwr * 0.38, -pwr * 0.14] });
+        bp.push({ g: prim.sph(1, 9, 5), c: cA, p: [pwr * 0.55, 1.48, -0.30], s: [0.26, 0.11, 0.14] });
+        bp.push({ g: prim.sph(0.05, 7, 5), c: goldC, p: [pwr * 0.56, 1.58, -0.31] });
+      }
+      bp.push({ g: prim.sph(1, 10, 6), c: rib2, p: [0, 1.26, -0.84], s: [0.54, 0.055, 0.07], r: [0.08, 0, 0] });
+      bp.push({ g: prim.sph(0.06, 8, 6), c: goldC, p: [0, 1.22, -1.30] });
+      bp.push({ g: prim.torus(0.56, 0.042, 6, 22), c: goldHi, p: [0, 1.62, -0.46], r: [0.18, 0, 0] });
+      bp.push({ g: prim.torus(0.48, 0.028, 5, 22), c: cA, p: [0, 1.62, -0.45], r: [0.18, 0, 0] });
+      aura.push({ g: prim.torus(0.64, 0.060, 6, 22), c: auA, p: [0, 1.62, -0.50], r: [0.18, 0, 0] });
+      for (var ps2 = 0; ps2 < 3; ps2++) {
+        var pa2 = -0.25 + ps2 * Math.PI / 2;
+        clayStarParts(bp, Math.cos(pa2) * 0.56, 1.62 + Math.sin(pa2) * 0.56, -0.41, 0.075, (ps2 % 2 ? cA : goldHi), 0.026);
+      }
+      clayStarParts(hp, 0, 0.33, 0.25, 0.14, goldC, 0.032);
+      hp.push({ g: prim.sph(0.048, 8, 6), c: cA, p: [0, 0.33, 0.29], s: [1, 1, 0.6] });
+      clayStarParts(hp, 0.25, 0.25, 0.17, 0.08, cA, 0.027);
+      clayStarParts(hp, -0.25, 0.25, 0.17, 0.08, goldHi, 0.027);
+      hp.push({ g: prim.torus(0.28, 0.032, 5, 18), c: goldC, p: [0, 0.38, -0.17], r: [0.26, 0, 0] });
+      ha.push({ g: prim.torus(0.33, 0.044, 6, 18), c: auA, p: [0, 0.38, -0.20], r: [0.26, 0, 0] });
+      ta.push({ g: prim.sph(1, 9, 5), c: auA, p: [0, 0.20, -tailLen - 0.05], s: [0.18, 0.18, 0.06] });
+    } else if (isBary) {
+      /* 重爪龙：水纹光翼/浪带 + 金环 + 爪星（湖蓝金），保留长吻与大镰爪 */
+      for (var bw = -1; bw <= 1; bw += 2) {
+        var bt1 = lobe(bw, [0.64, 1.90, -0.44], [0.60, 0.16, 0.17], [0.24, 0.30, 0.72], cA, cC, auA, true);
+        bp.push({ g: prim.sph(0.07, 8, 6), c: goldC, p: bt1 });
+        var bt2 = lobe(bw, [0.80, 1.62, -0.48], [0.64, 0.17, 0.18], [0.26, 0.34, 0.38], cC, cA, auA, true);
+        bp.push({ g: prim.sph(0.065, 8, 6), c: goldC, p: bt2 });
+        var bt3 = lobe(bw, [0.68, 1.34, -0.50], [0.46, 0.14, 0.15], [0.30, 0.38, 0.10], cB, goldHi, auB, true);
+        bp.push({ g: prim.sph(0.055, 8, 6), c: goldHi, p: bt3 });
+        bp.push({ g: prim.sph(1, 10, 6), c: rib1, p: [bw * 0.48, 1.32, -0.74], s: [0.62, 0.07, 0.085], r: [0.12, bw * 0.36, -bw * 0.14] });
+        bp.push({ g: prim.sph(1, 9, 5), c: creamC, p: [bw * 0.68, 1.12, -1.10], s: [0.50, 0.06, 0.075], r: [0.14, bw * 0.42, -bw * 0.20] });
+        bp.push({ g: prim.sph(0.07, 8, 6), c: goldC, p: [bw * 0.86, 0.99, -1.34] });
+        aura.push({ g: prim.sph(1, 10, 5), c: auA, p: [bw * 0.62, 1.22, -0.92], s: [0.58, 0.075, 0.07], r: [0.10, bw * 0.40, -bw * 0.16] });
+        bp.push({ g: prim.sph(0.05, 7, 5), c: cA, p: [bw * 0.58, 1.38, -0.60] });
+        bp.push({ g: prim.sph(0.042, 7, 5), c: goldHi, p: [bw * 0.78, 1.22, -0.92] });
+        /* 爪星：每只手外侧金/湖蓝星 */
+        clayStarParts(bp, bw * 0.78, 0.64, 0.62, 0.125, goldC, 0.036);
+        bp.push({ g: prim.sph(0.05, 8, 6), c: cA, p: [bw * 0.78, 0.64, 0.66], s: [1, 1, 0.6] });
+        clayStarParts(bp, bw * 0.60, 0.84, 0.46, 0.075, goldHi, 0.026);
+      }
+      bp.push({ g: prim.torus(0.70, 0.050, 6, 24), c: goldC, p: [0, 1.62, -0.56], r: [0.16, 0, 0] });
+      bp.push({ g: prim.torus(0.60, 0.028, 5, 24), c: goldHi, p: [0, 1.62, -0.54], r: [0.16, 0, 0] });
+      aura.push({ g: prim.torus(0.78, 0.060, 6, 24), c: auA, p: [0, 1.62, -0.60], r: [0.16, 0, 0] });
+      aura.push({ g: prim.torus(0.62, 0.045, 6, 22), c: auB, p: [0, 1.16, 0.02], r: [Math.PI / 2 - 0.22, 0, 0] });
+      for (var bs = 0; bs < 3; bs++) {
+        var bsa = -0.2 + bs * Math.PI / 2;
+        clayStarParts(bp, Math.cos(bsa) * 0.70, 1.62 + Math.sin(bsa) * 0.70, -0.50, 0.08, (bs % 2 ? cA : goldHi), 0.027);
+      }
+      clayStarParts(hp, 0, 0.34, 0.20, 0.15, goldC, 0.034);
+      hp.push({ g: prim.sph(0.05, 8, 6), c: cA, p: [0, 0.34, 0.24], s: [1, 1, 0.6] });
+      clayStarParts(hp, 0.26, 0.27, 0.12, 0.085, cA, 0.028);
+      clayStarParts(hp, -0.26, 0.27, 0.12, 0.085, goldHi, 0.028);
+      hp.push({ g: prim.torus(0.32, 0.034, 5, 20), c: goldC, p: [0, 0.42, -0.20], r: [0.22, 0, 0] });
+      ha.push({ g: prim.torus(0.38, 0.048, 6, 20), c: auA, p: [0, 0.42, -0.23], r: [0.22, 0, 0] });
+      ta.push({ g: prim.sph(1, 9, 5), c: auA, p: [0, 0.20, -tailLen - 0.06], s: [0.20, 0.20, 0.06] });
+    } else if (isDilo) {
+      /* 双脊龙：双冠霓虹柔光 + 颈伞花瓣光冠 + 星带（珊瑚黄绿，不恐怖），不遮脸 */
+      for (var dw = -1; dw <= 1; dw += 2) {
+        var dt1 = lobe(dw, [0.62, 1.86, -0.44], [0.48, 0.18, 0.16], [0.24, 0.30, 0.86], cB, cA, auB, true);
+        bp.push({ g: prim.sph(0.065, 8, 6), c: goldC, p: dt1 });
+        var dt2 = lobe(dw, [0.78, 1.58, -0.47], [0.54, 0.19, 0.17], [0.26, 0.34, 0.44], cC, cB, auA, true);
+        bp.push({ g: prim.sph(0.06, 8, 6), c: goldC, p: dt2 });
+        var dt3 = lobe(dw, [0.64, 1.32, -0.49], [0.40, 0.16, 0.15], [0.30, 0.38, 0.12], cA, goldHi, auA, true);
+        bp.push({ g: prim.sph(0.05, 8, 6), c: goldC, p: dt3 });
+        /* 星带：珊瑚/黄绿长带 + 沿带小星 */
+        bp.push({ g: prim.sph(1, 10, 6), c: rib2, p: [dw * 0.52, 1.30, -0.72], s: [0.60, 0.075, 0.09], r: [0.12, dw * 0.38, -dw * 0.34] });
+        bp.push({ g: prim.sph(1, 9, 5), c: rib1, p: [dw * 0.84, 1.03, -1.02], s: [0.46, 0.065, 0.08], r: [0.14, dw * 0.46, -dw * 0.68] });
+        for (var ds = 0; ds < 3; ds++) {
+          var dfx = 0.25 + ds * 0.28;
+          clayStarParts(bp, dw * (0.52 + 0.60 * dfx), 1.30 - 0.36 * dfx, -0.72 - 0.40 * dfx, 0.075 - ds * 0.012, (ds % 2 ? goldHi : cA), 0.025);
+        }
+      }
+      /* 双冠霓虹柔光描边 */
+      var dCrests = [[0.135, 0.455, -0.03], [-0.135, 0.455, -0.03]];
+      dCrests.forEach(function (cc) {
+        ha.push({ g: prim.sph(1, 9, 6), c: auA, p: [cc[0], cc[1] + 0.02, cc[2] - 0.04], s: [0.09, 0.26, 0.24], r: [-0.28, 0, cc[0] > 0 ? 0.05 : -0.05] });
+      });
+      /* 颈伞花瓣光冠（沿现有扇缘外侧一圈粉彩花瓣，位于扇后 z -0.47） */
+      for (var dp = 0; dp < 7; dp++) {
+        var dpa = 0.10 + dp * (Math.PI - 0.20) / 6;
+        var dpr = 0.80;
+        var dpxx = Math.cos(dpa) * 0.80 * dpr, dpyy = -0.15 + Math.sin(dpa) * 0.80 * dpr;
+        hp.push({ g: prim.sph(1, 10, 6), c: (dp % 2 ? cB : cC), p: [dpxx, dpyy, -0.47], s: [0.17, 0.23, 0.055], r: [0, 0, dpa] });
+        hp.push({ g: prim.sph(1, 8, 5), c: cA, p: [dpxx * 0.88, -0.15 + (dpyy + 0.15) * 0.88, -0.42], s: [0.09, 0.13, 0.04], r: [0, 0, dpa] });
+        hp.push({ g: prim.sph(0.035, 7, 5), c: goldC, p: [dpxx * 1.02, -0.15 + (dpyy + 0.15) * 1.02, -0.44] });
+        ha.push({ g: prim.sph(1, 9, 5), c: (dp % 2 ? auB : auA), p: [dpxx * 1.06, -0.15 + (dpyy + 0.15) * 1.06, -0.51], s: [0.16, 0.25, 0.05], r: [0, 0, dpa] });
+      }
+      clayStarParts(hp, 0, 0.31, 0.26, 0.14, goldC, 0.032);
+      hp.push({ g: prim.sph(0.048, 8, 6), c: cB, p: [0, 0.31, 0.30], s: [1, 1, 0.6] });
+      clayStarParts(hp, 0.25, 0.24, 0.18, 0.08, cA, 0.027);
+      clayStarParts(hp, -0.25, 0.24, 0.18, 0.08, cB, 0.027);
+      hp.push({ g: prim.torus(0.28, 0.032, 5, 18), c: goldC, p: [0, 0.38, -0.10], r: [0.35, 0, 0] });
+      ha.push({ g: prim.torus(0.34, 0.046, 6, 18), c: auA, p: [0, 0.38, -0.13], r: [0.35, 0, 0] });
+      ta.push({ g: prim.sph(1, 9, 5), c: auB, p: [0, 0.20, -tailLen - 0.06], s: [0.20, 0.20, 0.06] });
+    } else if (isPachy) {
+      /* 肿头龙：圆顶星盔 + 盾形光翼 + 堡垒星环（暖金棕），焦糖圆顶保留 */
+      for (var pw2 = -1; pw2 <= 1; pw2 += 2) {
+        var sh1r = [0.22, pw2 * 0.26, pw2 * 0.56];
+        bp.push({ g: prim.sph(1, 12, 8), c: cA, p: [pw2 * 0.66, 1.86, -0.44], s: [0.50, 0.30, 0.14], r: sh1r });
+        bp.push({ g: prim.sph(1, 10, 7), c: cB, p: [pw2 * 0.69, 1.86, -0.41], s: [0.34, 0.20, 0.12], r: sh1r });
+        bp.push({ g: prim.sph(1, 8, 5), c: cC, p: [pw2 * 0.72, 1.88, -0.37], s: [0.16, 0.10, 0.07], r: sh1r });
+        bp.push({ g: prim.sph(0.06, 8, 6), c: goldC, p: [pw2 * 0.94, 2.06, -0.48] });
+        aura.push({ g: prim.sph(1, 10, 6), c: auA, p: [pw2 * 0.68, 1.87, -0.56], s: [0.58, 0.36, 0.08], r: sh1r });
+        var sh2r = [0.26, pw2 * 0.32, pw2 * 0.20];
+        bp.push({ g: prim.sph(1, 11, 7), c: cC, p: [pw2 * 0.78, 1.48, -0.48], s: [0.44, 0.26, 0.13], r: sh2r });
+        bp.push({ g: prim.sph(1, 9, 6), c: cB, p: [pw2 * 0.80, 1.48, -0.45], s: [0.28, 0.16, 0.10], r: sh2r });
+        bp.push({ g: prim.sph(0.055, 8, 6), c: goldC, p: [pw2 * 0.99, 1.60, -0.54] });
+        aura.push({ g: prim.sph(1, 9, 5), c: auB, p: [pw2 * 0.80, 1.48, -0.58], s: [0.50, 0.30, 0.075], r: sh2r });
+        clayStarParts(bp, pw2 * 0.78, 1.78, -0.37, 0.09, goldHi, 0.028);
+        bp.push({ g: prim.sph(1, 10, 6), c: rib1, p: [pw2 * 0.56, 1.24, -0.72], s: [0.56, 0.085, 0.10], r: [0.12, pw2 * 0.40, -pw2 * 0.42] });
+        bp.push({ g: prim.sph(1, 9, 5), c: cB, p: [pw2 * 0.90, 0.94, -0.98], s: [0.40, 0.075, 0.09], r: [0.16, pw2 * 0.50, -pw2 * 0.78] });
+        bp.push({ g: prim.sph(0.07, 8, 6), c: goldC, p: [pw2 * 1.12, 0.70, -1.12], s: [1, 0.9, 0.8] });
+      }
+      bp.push({ g: prim.torus(0.88, 0.055, 6, 24), c: goldC, p: [0, 1.60, -0.66] });
+      bp.push({ g: prim.torus(0.72, 0.040, 6, 24), c: cA, p: [0, 1.60, -0.68] });
+      bp.push({ g: prim.torus(0.58, 0.028, 5, 24), c: goldHi, p: [0, 1.60, -0.64] });
+      aura.push({ g: prim.torus(1.00, 0.070, 6, 24), c: auA, p: [0, 1.60, -0.74] });
+      aura.push({ g: prim.torus(0.80, 0.058, 6, 24), c: auB, p: [0, 1.60, -0.76] });
+      for (var ps3 = 0; ps3 < 4; ps3++) {
+        var pa3 = ps3 * Math.PI / 2 + 0.78;
+        var px3 = Math.cos(pa3) * 0.88, py3 = 1.60 + Math.sin(pa3) * 0.88;
+        bp.push({ g: prim.sph(1, 8, 6), c: (ps3 % 2 ? cB : creamC), p: [px3, py3, -0.62], s: [0.13, 0.13, 0.08] });
+        clayStarParts(bp, px3, py3, -0.56, 0.095, (ps3 % 2 ? goldHi : cA), 0.028);
+      }
+      hp.push({ g: prim.sph(1, 12, 7), c: cA, p: [0, 0.50, -0.05], s: [0.30, 0.11, 0.31] });
+      hp.push({ g: prim.sph(1, 10, 6), c: goldHi, p: [0, 0.57, -0.05], s: [0.19, 0.07, 0.20] });
+      hp.push({ g: prim.torus(0.35, 0.038, 6, 20), c: goldC, p: [0, 0.405, -0.04], r: [Math.PI / 2 - 0.06, 0, 0] });
+      hp.push({ g: prim.torus(0.35, 0.026, 5, 20), c: cB, p: [0, 0.42, -0.04], r: [Math.PI / 2 - 0.06, 0, 0] });
+      clayStarParts(hp, 0, 0.67, -0.03, 0.17, goldHi, 0.038);
+      hp.push({ g: prim.sph(0.065, 8, 6), c: cC, p: [0, 0.67, 0.02], s: [1, 1, 0.6] });
+      for (var hs10 = -1; hs10 <= 1; hs10 += 2) {
+        clayStarParts(hp, hs10 * 0.31, 0.50, -0.02, 0.09, cB, 0.03);
+        hp.push({ g: prim.sph(0.055, 7, 5), c: goldC, p: [hs10 * 0.34, 0.60, -0.02], s: [1, 1, 0.6] });
+      }
+      clayStarParts(hp, 0, 0.32, 0.23, 0.12, goldC, 0.03);
+      hp.push({ g: prim.sph(0.045, 8, 6), c: cA, p: [0, 0.32, 0.27], s: [1, 1, 0.6] });
+      ha.push({ g: prim.torus(0.44, 0.052, 6, 22), c: auA, p: [0, 0.48, -0.06], r: [Math.PI / 2 - 0.08, 0, 0] });
+      ta.push({ g: prim.sph(1, 9, 5), c: auA, p: [0, 0.20, -tailLen - 0.06], s: [0.20, 0.20, 0.06] });
+    } else if (isProto) {
+      /* 原角龙：小盾星轮 + 花瓣光翼 + 星冠（奶油珊瑚金），保留小圆颈盾/大喙/小鼻角 */
+      for (var ow = -1; ow <= 1; ow += 2) {
+        var ot1 = lobe(ow, [0.62, 1.86, -0.44], [0.48, 0.18, 0.16], [0.24, 0.30, 0.86], cB, cA, auB, true);
+        bp.push({ g: prim.sph(0.065, 8, 6), c: goldC, p: ot1 });
+        var ot2 = lobe(ow, [0.78, 1.58, -0.47], [0.54, 0.19, 0.17], [0.26, 0.34, 0.44], cA, cB, auA, true);
+        bp.push({ g: prim.sph(0.06, 8, 6), c: goldC, p: ot2 });
+        var ot3 = lobe(ow, [0.64, 1.32, -0.49], [0.40, 0.16, 0.15], [0.30, 0.38, 0.12], cC, goldHi, auA, true);
+        bp.push({ g: prim.sph(0.05, 8, 6), c: goldC, p: ot3 });
+        bp.push({ g: prim.sph(1, 10, 6), c: rib1, p: [ow * 0.58, 1.26, -0.72], s: [0.56, 0.085, 0.10], r: [0.12, ow * 0.42, -ow * 0.46] });
+        bp.push({ g: prim.sph(1, 9, 5), c: cB, p: [ow * 0.94, 0.95, -0.98], s: [0.40, 0.075, 0.09], r: [0.16, ow * 0.52, -ow * 0.82] });
+        bp.push({ g: prim.sph(0.07, 8, 6), c: goldC, p: [ow * 1.16, 0.70, -1.12], s: [1, 0.9, 0.8] });
+      }
+      hp.push({ g: prim.torus(0.57, 0.042, 6, 22), c: goldC, p: [0, 0.05, -0.35], r: [0.16, 0, 0], s: [1.10, 1.0, 1.0] });
+      hp.push({ g: prim.torus(0.47, 0.030, 5, 22), c: cB, p: [0, 0.05, -0.37], r: [0.16, 0, 0], s: [1.10, 1.0, 1.0] });
+      ha.push({ g: prim.torus(0.65, 0.056, 6, 22), c: auB, p: [0, 0.05, -0.40], r: [0.16, 0, 0], s: [1.10, 1.0, 1.0] });
+      for (var ostar = 0; ostar < 4; ostar++) {
+        var oa = 0.35 + ostar * Math.PI / 2;
+        var ox = Math.cos(oa) * 0.57 * 1.10, oy = 0.05 + Math.sin(oa) * 0.57;
+        clayStarParts(hp, ox, oy, -0.31, 0.085, (ostar % 2 ? cA : goldHi), 0.027);
+      }
+      clayStarParts(hp, 0, 0.66, -0.12, 0.16, goldC, 0.036);
+      hp.push({ g: prim.sph(0.055, 8, 6), c: cB, p: [0, 0.66, -0.075], s: [1, 1, 0.6] });
+      clayStarParts(hp, 0.30, 0.53, -0.12, 0.10, cB, 0.030);
+      clayStarParts(hp, -0.30, 0.53, -0.12, 0.10, cA, 0.030);
+      clayStarParts(hp, 0, 0.33, 0.24, 0.115, goldC, 0.03);
+      hp.push({ g: prim.sph(0.042, 8, 6), c: cB, p: [0, 0.33, 0.275], s: [1, 1, 0.6] });
+      ha.push({ g: prim.torus(0.46, 0.05, 6, 22), c: auA, p: [0, 0.50, -0.15], r: [0.22, 0, 0] });
+      ta.push({ g: prim.sph(1, 9, 5), c: auA, p: [0, 0.20, -tailLen - 0.06], s: [0.20, 0.20, 0.06] });
     }
 
-    /* 通用尾环（4 种新究极）：粉彩/金分节环 + 尾尖星 */
-    var frs = isStego ? [0.22, 0.42] : [0.34, 0.66];
+    /* 通用尾环（10 种新究极）：粉彩/金分节环 + 尾尖星 */
+    var frs = (isStego || isTuo) ? [0.22, 0.42] : [0.34, 0.66];
     for (var ri = 0; ri < frs.length; ri++) {
       var fr = frs[ri], tz = -tailLen * fr, ty = 0.02 + 0.16 * fr * fr, trad = 0.27 - fr * 0.25;
       tp.push({ g: prim.torus(trad + 0.032, ri === 0 ? 0.055 : 0.046, 6, 16), c: (ri === 0 ? rib1 : cB), p: [0, ty, tz] });
