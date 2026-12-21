@@ -758,7 +758,7 @@
     { id: 0, name: "恐龙蛋",     short: "蛋",   icon: "🥚", need: 12,  atk: 6,  hp: 42,  desc: "在蛋壳里，听得见外面的读书声" },
     { id: 1, name: "幼年期",     short: "幼年", icon: "🐣", need: 45,  atk: 11, hp: 66,  desc: "刚刚破壳，好奇地看着世界" },
     { id: 2, name: "成年体",     short: "成年", icon: "🦖", need: 120, atk: 18, hp: 96,  desc: "身体强壮了，能保护身边的小伙伴" },
-    { id: 3, name: "机甲形态",   short: "机甲", icon: "⚙️", need: 300, atk: 28, hp: 132, desc: "穿上银白机甲，能量在体内奔涌" },
+    { id: 3, name: "机甲形态",   short: "机甲", icon: "⚙️", need: 300, atk: 28, hp: 132, desc: "穿上奶油银甲，能量在体内奔涌" },
     { id: 4, name: "究极进化体", short: "究极", icon: "🌟", need: null, atk: 42, hp: 180, desc: "传说中与光同行的最终形态" }
   ];
   function stageNeed(stage) { return (STAGES[stage] && STAGES[stage].need) ? STAGES[stage].need : null; }

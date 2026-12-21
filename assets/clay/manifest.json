@@ -1,10 +1,12 @@
 {
   "version": 1,
   "dir": "assets/clay/",
-  "count": 24,
+  "count": 36,
   "files": [
     "assets/clay/ankylo_adult.webp",
     "assets/clay/ankylo_juvenile.webp",
+    "assets/clay/ankylo_mecha.webp",
+    "assets/clay/ankylo_ultimate.webp",
     "assets/clay/baryonyx_adult.webp",
     "assets/clay/baryonyx_juvenile.webp",
     "assets/clay/dilopho_adult.webp",
@@ -15,17 +17,27 @@
     "assets/clay/proto_juvenile.webp",
     "assets/clay/pteranodon_adult.webp",
     "assets/clay/pteranodon_juvenile.webp",
+    "assets/clay/pteranodon_mecha.webp",
+    "assets/clay/pteranodon_ultimate.webp",
     "assets/clay/pterodactyl_adult.webp",
     "assets/clay/pterodactyl_juvenile.webp",
     "assets/clay/raptor_adult.webp",
     "assets/clay/raptor_juvenile.webp",
+    "assets/clay/raptor_mecha.webp",
+    "assets/clay/raptor_ultimate.webp",
     "assets/clay/stego_adult.webp",
     "assets/clay/stego_juvenile.webp",
+    "assets/clay/stego_mecha.webp",
+    "assets/clay/stego_ultimate.webp",
     "assets/clay/tricera_adult.webp",
     "assets/clay/tricera_juvenile.webp",
+    "assets/clay/tricera_mecha.webp",
+    "assets/clay/tricera_ultimate.webp",
     "assets/clay/tuojiang_adult.webp",
     "assets/clay/tuojiang_juvenile.webp",
     "assets/clay/tyranno_adult.webp",
-    "assets/clay/tyranno_juvenile.webp"
+    "assets/clay/tyranno_juvenile.webp",
+    "assets/clay/tyranno_mecha.webp",
+    "assets/clay/tyranno_ultimate.webp"
   ]
 }

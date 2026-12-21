@@ -15,12 +15,16 @@
   /* v184：B 批接入——重爪龙/双脊龙/沱江龙/肿头龙/原角龙 成年+幼年（assets/clay/<id>_{adult,juvenile}.webp） */
   /* v186：成年霸王龙/无齿翼龙改 assets/clay 圆眼黏土图（共 24 张/12 物种全部成年+幼年走 assets/clay；旧 CLAY_PARTNER_SPRITES 内嵌低模 data URL 已删除减包） */
   var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1 };
+  /* v190a/v190b：机甲/究极阶段黏土图（霸王龙/三角龙/剑龙/迅猛龙/甲龙/无齿翼龙；其余物种和未打样阶段继续走原阶段图，缺图/加载失败回退 cute_sp_*） */
+  var CLAY_STAGE34_SPECIES = { tyranno: 1, tricera: 1, stego: 1, raptor: 1, ankylo: 1, pteranodon: 1 };
   function claySpriteUrl(speciesId, stage) {
     var sid = String(speciesId == null ? "" : speciesId);
     var st = Number(stage);
     if (!CLAY_ASSET_SPECIES[sid]) return "";
     if (st === 1) return "assets/clay/" + sid + "_juvenile.webp";
     if (st === 2) return "assets/clay/" + sid + "_adult.webp";
+    if (st === 3 && CLAY_STAGE34_SPECIES[sid]) return "assets/clay/" + sid + "_mecha.webp";
+    if (st === 4 && CLAY_STAGE34_SPECIES[sid]) return "assets/clay/" + sid + "_ultimate.webp";
     return "";
   }
   function clayPartnerSprite(speciesId, stage) { return claySpriteUrl(speciesId, stage); }

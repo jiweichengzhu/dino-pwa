@@ -5845,3 +5845,10 @@ body.world-immersive .sb3d-viewport.build-on .sb3d-pop{top:calc(52px + env(safe-
 /* v183c：沉浸 toast 隐藏时立即不可见，避免淡出 0.18s 内与重新出现的坐骑/操作提示条叠影 */
 body.world-immersive .sb3d-viewport .sb3d-pop{transition:none}
 body.world-immersive .sb3d-viewport .sb3d-pop:not(.show){visibility:hidden}
+
+/* v190b：伙伴页成长路五阶段标签单行（375 宽「究极进化体」不折两行；字号保持 12px） */
+.partner-v175 .growth-stage{white-space:nowrap}
+@media (max-width:400px){
+  .partner-v175 .growth-road{gap:3px}
+  .partner-v175 .growth-stage{font-size:12px;min-height:56px;padding:6px 0;letter-spacing:-0.35px}
+}
