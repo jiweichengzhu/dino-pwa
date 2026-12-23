@@ -1,12 +1,16 @@
 {
   "version": 1,
   "dir": "assets/clay/",
-  "count": 48,
+  "count": 64,
   "files": [
     "assets/clay/ankylo_adult.webp",
     "assets/clay/ankylo_juvenile.webp",
     "assets/clay/ankylo_mecha.webp",
     "assets/clay/ankylo_ultimate.webp",
+    "assets/clay/baihu_adult.webp",
+    "assets/clay/baihu_juvenile.webp",
+    "assets/clay/baihu_mecha.webp",
+    "assets/clay/baihu_ultimate.webp",
     "assets/clay/baryonyx_adult.webp",
     "assets/clay/baryonyx_juvenile.webp",
     "assets/clay/baryonyx_mecha.webp",
@@ -31,6 +35,10 @@
     "assets/clay/pterodactyl_juvenile.webp",
     "assets/clay/pterodactyl_mecha.webp",
     "assets/clay/pterodactyl_ultimate.webp",
+    "assets/clay/qinglong_adult.webp",
+    "assets/clay/qinglong_juvenile.webp",
+    "assets/clay/qinglong_mecha.webp",
+    "assets/clay/qinglong_ultimate.webp",
     "assets/clay/raptor_adult.webp",
     "assets/clay/raptor_juvenile.webp",
     "assets/clay/raptor_mecha.webp",
@@ -50,6 +58,14 @@
     "assets/clay/tyranno_adult.webp",
     "assets/clay/tyranno_juvenile.webp",
     "assets/clay/tyranno_mecha.webp",
-    "assets/clay/tyranno_ultimate.webp"
+    "assets/clay/tyranno_ultimate.webp",
+    "assets/clay/xuanwu_adult.webp",
+    "assets/clay/xuanwu_juvenile.webp",
+    "assets/clay/xuanwu_mecha.webp",
+    "assets/clay/xuanwu_ultimate.webp",
+    "assets/clay/zhuque_adult.webp",
+    "assets/clay/zhuque_juvenile.webp",
+    "assets/clay/zhuque_mecha.webp",
+    "assets/clay/zhuque_ultimate.webp"
   ]
 }

@@ -5852,3 +5852,28 @@ body.world-immersive .sb3d-viewport .sb3d-pop:not(.show){visibility:hidden}
   .partner-v175 .growth-road{gap:3px}
   .partner-v175 .growth-stage{font-size:12px;min-height:56px;padding:6px 0;letter-spacing:-0.35px}
 }
+
+/* ================= v193：写实恐龙默认美术（去黏土；伙伴页/图鉴/神兽阁/顶栏/同行/成长路） ================= */
+.rdino.real-partner-mode .rdino-card{background:#15181c!important;border-color:#3a3f43!important;box-shadow:0 8px 22px rgba(10,12,14,.28)!important}
+.rdino.real-partner-mode .rdino-flip{transform:none!important}
+.rdino.real-partner-mode .rdino-img{object-fit:contain!important;object-position:center center!important;width:100%!important;height:100%!important;left:0!important;top:0!important;filter:none!important;z-index:2;background:radial-gradient(120% 95% at 50% 38%,#2a2f33 0%,#171a1e 62%,#101214 100%)}
+.rdino.real-partner-mode .rdino-fog,
+.rdino.real-partner-mode .rdino-vignette,
+.rdino.real-partner-mode .rdino-stagelight{display:none!important}
+.brand-emoji.brand-emoji-real{background:#171a1e;border-color:#3c4246;padding:0;overflow:hidden}
+.brand-emoji .real-brand-art{width:30px;height:30px;display:block;object-fit:cover;border-radius:8px}
+.pr-ico.pr-ico-real{background:#171a1e;border-color:#3c4246;overflow:hidden;padding:0}
+.pr-ico-real .pr-real-ico{width:34px;height:34px;object-fit:cover;display:block}
+.growth-stage .gs-ico img.gs-real-ico{width:26px;height:26px;object-fit:cover;border-radius:6px;display:block;margin:0 auto;background:#171a1e}
+.partner-v175 .growth-stage .gs-ico img.gs-real-ico{width:26px;height:26px}
+
+/* v195 修复：我的页 375/428 双列按钮副文案允许换行（不再裁切） */
+.explorer-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px}
+.explorer-actions .explorer-btn{min-width:0!important;width:100%;height:auto!important;align-items:flex-start!important;overflow:visible!important}
+.explorer-actions .ex-txt{min-width:0;overflow:visible}
+.explorer-actions .ex-txt b{white-space:normal;overflow-wrap:anywhere}
+.explorer-actions .ex-txt small{white-space:normal!important;overflow-wrap:anywhere;line-height:1.25;display:block}
+.my-v195 .suggest{overflow-wrap:anywhere;line-height:1.45;white-space:normal}
+
+/* v195 修复：我的页底部留白，保证「下一步建议」滚到底部不被 Tab 遮住 */
+.my-v195{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))!important}

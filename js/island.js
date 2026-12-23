@@ -2208,17 +2208,18 @@
     var G3D = window.G3D;
     var canPre = !!(G3D && G3D.preloadModels && G3D.modelStats && G3D.modelStats().available);
     if (!canPre) { render(); welcome(); return; }
+    /* v195 修复：进入 3D 小岛必须先同步替换 #view 为加载占位（不再是 .sb3d-wrap 大世界），
+       否则 App.launchWorldGame 会在 preload 完成前判定“仍在大世界”并把启动回滚。 */
+    var v0 = document.getElementById("view");
+    if (v0) v0.innerHTML = '<div class="view isl-view"><div class="card" style="text-align:center;padding:24px 16px">' +
+      '<div style="font-size:44px">🏝️</div><div style="font-weight:800;margin-top:8px">小岛正在醒来…</div>' +
+      '<div class="sub" style="margin-top:4px">恐龙们马上就到 · 左上「← 回大世界」可随时返回</div></div></div>';
     /* v152：进岛先把 8 个 GLB 预加载完（最多等 2.2s，超时/失败就用程序化），避免游玩中突然换模 */
-    var loadT = setTimeout(function () {
-      if (mySeq !== startSeq || !G) return;
-      if (document.getElementById("isl3dCanvas")) return;
-      var v = document.getElementById("view");
-      if (v) v.innerHTML = '<div class="view isl-view"><div class="card" style="text-align:center;padding:24px 16px">' +
-        '<div style="font-size:44px">🏝️</div><div style="font-weight:800;margin-top:8px">小岛正在醒来…</div>' +
-        '<div class="sub" style="margin-top:4px">恐龙们马上就到</div></div></div>';
-    }, 400);
     G3D.preloadModels(null, 2200).then(function () {
-      clearTimeout(loadT);
+      if (mySeq !== startSeq || !G) return;
+      render();
+      welcome();
+    }, function () {
       if (mySeq !== startSeq || !G) return;
       render();
       welcome();

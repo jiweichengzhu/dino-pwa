@@ -375,8 +375,6 @@
         '<button class="close-x" id="albClose">✕</button>' +
         "<h3>🦕 恐龙图鉴</h3>" +
         '<div class="sub">已收集 <b style="color:var(--gold)">' + ownedCount + " / " + total + "</b> 只 · 点已收集的恐龙可以选它出战</div>" +
-        '<button class="btn purple block" id="btnMyth" style="margin:8px 0 2px">🌟 神兽阁 · 四象 / 龙生九子 / 上古凶兽（已唤醒 ' +
-          ((window.Myth && window.Myth._ownedCount) ? window.Myth._ownedCount() : 0) + " / " + (D.MYTH_LIST || []).length + "）</button>" +
         '<div class="album-tabs">' +
           '<button class="album-tab is-on" data-filter="all">全部 ' + total + "</button>" +
           '<button class="album-tab" data-filter="owned">已收集 ' + ownedCount + "</button>" +
@@ -385,12 +383,6 @@
         '<div class="album-body" data-filter="all">' + groupsHtml + "</div>" +
       "</div></div>";
 
-    var mythBtn = ov.querySelector("#btnMyth");
-    if (mythBtn) mythBtn.addEventListener("click", function () {
-      if (window.SFX) SFX.click();
-      ov.innerHTML = "";
-      if (window.Myth) window.Myth.render();
-    });
     var body = ov.querySelector(".album-body");
     var cells = Array.prototype.slice.call(ov.querySelectorAll(".album-cell"));
 

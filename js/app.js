@@ -10,13 +10,13 @@
       Dino = window.Dino, Academy = window.Academy, Library = window.Library,
       Gacha = window.Gacha, Battle = window.Battle, Parent = window.Parent;
 
-  /* v180：三角龙/剑龙/迅猛龙成年+幼年使用 assets/clay 透明 WebP（懒加载，不塞 bundle）；缺图/失败回退原写实图 */
-  /* v183a：A 批接入——甲龙/翼手龙 成年+幼年，霸王龙/无齿翼龙 幼年 */
-  /* v184：B 批接入——重爪龙/双脊龙/沱江龙/肿头龙/原角龙 成年+幼年（assets/clay/<id>_{adult,juvenile}.webp） */
-  /* v186：成年霸王龙/无齿翼龙改 assets/clay 圆眼黏土图（共 24 张/12 物种全部成年+幼年走 assets/clay；旧 CLAY_PARTNER_SPRITES 内嵌低模 data URL 已删除减包） */
-  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1 };
-  /* v190a/v190b/v191：12 种高频黏土物种的机甲/究极阶段黏土图全部接入（assets/clay/<id>_mecha/ultimate.webp）；缺图/加载失败回退原 cute_sp_* 阶段图，不退回矢量 */
-  var CLAY_STAGE34_SPECIES = { tyranno: 1, tricera: 1, stego: 1, raptor: 1, ankylo: 1, pteranodon: 1, pterodactyl: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1 };
+  /* v193：恐龙默认写实——默认停用黏土精灵（CLAY_ART_DEFAULT=true 可回滚 v192 黏土）；2D 走项目现有写实图：
+     v193b 默认改走 assets/real/ 透明写实图（512 WebP，清底去水印；3 只打样与四象为写实 3D 离线渲染）；
+     旧 sprite-opt 保留作最后回退；绝不默认回退 cute_sp / clay / 矢量。 */
+  var CLAY_ART_DEFAULT = false;
+  var SP_REAL_ADULT = { allosaur: 1, ankylo: 1, apato: 1, baryonyx: 1, brachio: 1, bronto: 1, camara: 1, carchar: 1, carnotaur: 1, centrosaur: 1, cerato: 1, chasmo: 1, compsognath: 1, deinonych: 1, dilopho: 1, diplodocus: 1, euoplo: 1, giganto: 1, gigantspino: 1, gorgosaur: 1, huayang: 1, irritator: 1, kentro: 1, lexovi: 1, mamenchi: 1, micro: 1, mononyk: 1, nodosaur: 1, nycto: 1, ornitho: 1, oviraptor: 1, pachy: 1, pentacera: 1, pinaco: 1, polacanth: 1, proto: 1, ptera: 1, pteranodon: 1, pterodactyl: 1, pyroraptor: 1, quetzal: 1, raptor: 1, saichania: 1, sinocera: 1, spino: 1, stego: 1, styraco: 1, sucho: 1, tarbosaur: 1, therizino: 1, tricera: 1, tuojiang: 1, tyranno: 1, utahraptor: 1, yongchuan: 1 };
+  var CLAY_ASSET_SPECIES = { tricera: 1, stego: 1, raptor: 1, ankylo: 1, pterodactyl: 1, tyranno: 1, pteranodon: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1, qinglong: 1, zhuque: 1, xuanwu: 1, baihu: 1 };
+  var CLAY_STAGE34_SPECIES = { tyranno: 1, tricera: 1, stego: 1, raptor: 1, ankylo: 1, pteranodon: 1, pterodactyl: 1, baryonyx: 1, dilopho: 1, tuojiang: 1, pachy: 1, proto: 1, qinglong: 1, zhuque: 1, xuanwu: 1, baihu: 1 };
   function claySpriteUrl(speciesId, stage) {
     var sid = String(speciesId == null ? "" : speciesId);
     var st = Number(stage);
@@ -28,39 +28,99 @@
     return "";
   }
   function clayPartnerSprite(speciesId, stage) { return claySpriteUrl(speciesId, stage); }
-  function applyClayToMountElement(el, speciesId, stage) {
+  /* v193b：写实图清底/去水印转向 assets/real/（512 透明 WebP）：
+     54 物种 sp_<id>_adult.webp + 8 套 plan <plan>_{juvenile,adult,mecha,ultimate}.webp + egg.webp；
+     霸王龙/三角龙/无齿翼龙 5 阶段与四象 4×4 阶段是写实 3D 离线渲染透明图（与 3D 同源、无水印）；
+     其余旧图已清底去水印（保留本地 sprite-opt 作为最后回退，不退回黏土/cute_sp/矢量）。 */
+  var REAL_NEW_DEFAULT = true;
+  var REAL_NEW_DIR = "assets/real/";
+  var REAL_NEW_MYTH = { qinglong: 1, zhuque: 1, xuanwu: 1, baihu: 1 };
+  function realNewDir() { return REAL_NEW_DEFAULT ? REAL_NEW_DIR : "assets/sprite-opt/"; }
+  function realNewExt() { return REAL_NEW_DEFAULT ? ".webp" : ".jpg"; }
+  function realSpriteChain(speciesId, stage) {
+    var sid = String(speciesId == null ? "" : speciesId);
+    var sp = (D && D.SPECIES && D.SPECIES[sid]) || {};
+    var plan = sp.plan || "ther";
+    var st = Number(stage) || 0;
+    var list = [];
+    function add(u) { if (u && list.indexOf(u) < 0) list.push(u); }
+    var dir = realNewDir(), ext = realNewExt();
+    if (st <= 0) {
+      if (REAL_NEW_DEFAULT) add("assets/real/egg.webp");
+      add("assets/sprite-opt/egg.jpg");
+    } else if (REAL_NEW_MYTH[sid]) {
+      var sufM = st === 1 ? "juvenile" : (st === 2 ? "adult" : (st === 3 ? "mecha" : "ultimate"));
+      if (REAL_NEW_DEFAULT) { add("assets/real/" + sid + "_" + sufM + ".webp"); add("assets/real/" + plan + "_" + sufM + ".webp"); }
+      add("assets/sprite-opt/" + plan + "_" + sufM + ".jpg");
+      add("assets/sprite-opt/" + plan + "_adult.jpg");
+    } else if (st === 2) {
+      if (SP_REAL_ADULT[sid]) {
+        if (REAL_NEW_DEFAULT) add("assets/real/sp_" + sid + "_adult.webp");
+        add("assets/sprite-opt/sp_" + sid + "_adult.jpg");
+      }
+      if (REAL_NEW_DEFAULT) add("assets/real/" + plan + "_adult.webp");
+      add("assets/sprite-opt/" + plan + "_adult.jpg");
+    } else {
+      var suf = st === 1 ? "juvenile" : (st === 3 ? "mecha" : "ultimate");
+      if (REAL_NEW_DEFAULT) add("assets/real/" + plan + "_" + suf + ".webp");
+      add("assets/sprite-opt/" + plan + "_" + suf + ".jpg");
+      if (REAL_NEW_DEFAULT) add("assets/real/" + plan + "_adult.webp");
+      add("assets/sprite-opt/" + plan + "_adult.jpg");
+      if (SP_REAL_ADULT[sid]) {
+        if (REAL_NEW_DEFAULT) add("assets/real/sp_" + sid + "_adult.webp");
+        add("assets/sprite-opt/sp_" + sid + "_adult.jpg");
+      }
+    }
+    return list;
+  }
+  function realSpriteUrl(speciesId, stage) { var c = realSpriteChain(speciesId, stage); return c[0] || ""; }
+  function artSpriteChain(speciesId, stage) {
+    if (CLAY_ART_DEFAULT) { var cu = claySpriteUrl(speciesId, stage); return cu ? [cu] : []; }
+    return realSpriteChain(speciesId, stage);
+  }
+  function artSpriteUrl(speciesId, stage) { var c = artSpriteChain(speciesId, stage); return c[0] || ""; }
+  function artModeCls() { return CLAY_ART_DEFAULT ? "clay-partner-mode" : "real-partner-mode"; }
+  function artImgLabel() { return CLAY_ART_DEFAULT ? " 黏土形象" : " 写实形象"; }
+  function applyArtToMountElement(el, speciesId, stage) {
     if (!el) return false;
     var rd = el;
     if (!(rd.classList && rd.classList.contains("rdino"))) rd = el.querySelector ? el.querySelector(".rdino") : null;
     if (!rd) return false;
-    var url = claySpriteUrl(speciesId, stage);
-    if (!url) return false;
+    var chain = artSpriteChain(speciesId, stage);
+    if (!chain.length) return false;
     var img = rd.querySelector(".rdino-img");
     if (!img) return false;
-    if (img.getAttribute("data-clay-failed") === "1") return false;
+    var failAttr = CLAY_ART_DEFAULT ? "data-clay-failed" : "data-real-failed";
+    if (img.getAttribute(failAttr) === "1") return false;
     if (img.getAttribute("data-clay-orig-src") == null) {
       img.setAttribute("data-clay-orig-src", img.getAttribute("src") || "");
       img.setAttribute("data-clay-orig-alt", img.getAttribute("alt") || "");
     }
     var spName = (D && D.SPECIES && D.SPECIES[speciesId] && D.SPECIES[speciesId].name) || "";
-    rd.classList.add("clay-partner-mode");
+    rd.classList.remove("clay-partner-mode", "real-partner-mode");
+    rd.classList.add(artModeCls());
     img.loading = "lazy";
     img.decoding = "async";
-    img.alt = (spName || img.alt || "恐龙伙伴") + " 黏土形象";
+    img.alt = (spName || img.alt || "恐龙伙伴") + artImgLabel();
+    var idx = 1;
     img.onerror = function () {
+      if (idx < chain.length) { img.src = chain[idx++]; return; }
       img.onerror = null;
-      img.setAttribute("data-clay-failed", "1");
-      rd.classList.remove("clay-partner-mode");
+      img.setAttribute(failAttr, "1");
+      if (!CLAY_ART_DEFAULT) img.setAttribute("data-clay-failed", "1");
+      rd.classList.remove("clay-partner-mode", "real-partner-mode");
       var orig = img.getAttribute("data-clay-orig-src") || "";
       if (orig) img.src = orig;
       var oa = img.getAttribute("data-clay-orig-alt") || "";
       img.alt = oa;
     };
-    img.setAttribute("data-clay-src", url);
-    img.src = url;
+    img.setAttribute("data-clay-src", chain[0]);
+    img.setAttribute("data-art-src", chain[0]);
+    img.src = chain[0];
     return true;
   }
-  /* 统一拦截所有静态 Dino.mount（伙伴页、图鉴、装扮/档案预览、战斗/同行等）：支持的物种/阶段自动换黏土精灵，失败回退原图 */
+  function applyClayToMountElement(el, speciesId, stage) { return applyArtToMountElement(el, speciesId, stage); }
+  /* 统一拦截所有静态 Dino.mount（伙伴页、图鉴、神兽阁、装扮/档案预览、战斗/同行等）：默认换成写实立绘，失败按写实回退链→原图（不退回矢量） */
   if (Dino && typeof Dino.mount === "function" && !Dino.__clayPatched) {
     var __clayOrigMount = Dino.mount;
     Dino.mount = function (container, opts) {
@@ -68,21 +128,21 @@
       try {
         if (m && m.wrap && !m.enemy && opts && !opts.enemy) {
           var st = opts.stage != null ? opts.stage : 1;
-          applyClayToMountElement(m.wrap, opts.spec || opts.speciesId || "", st);
+          applyArtToMountElement(m.wrap, opts.spec || opts.speciesId || "", st);
         }
       } catch (eClayMount) {}
       return m;
     };
     Dino.__clayPatched = true;
   }
-  var TABS = ["home", "academy", "battle", "gacha", "library", "parent"];
+  var TABS = ["home", "world", "academy", "battle", "gacha", "library", "parent"];
   var curTab = "home";
   var toastTimer = 0;
   /* 进化庆祝是全局覆盖层：任何其它弹窗（宝箱/盲盒/家长面板）正开着时不能直接写，
      否则会把那个弹窗冲掉、按钮消失、游戏卡在弹窗状态。先排队，等弹窗关掉再补播。 */
   var pendingEvo = null;
   /* v159：恐龙大世界（世界融合）状态 */
-  var worldMode = false, worldAtWorld = false, worldLaunching = false, worldOverlay = false;
+  var worldMode = false, worldAtWorld = false, worldLaunching = false, worldOverlay = false, worldReturnCam = null;
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   /* v176a：统一圆润 SVG 图标（2.2 线 + 软填色，24/28；导航/关闭/书本/地图/问号/锁） */
@@ -177,7 +237,7 @@
   }
   window.UI = { icon: uiIcon, icons: UI_ICONS, clayEgg: clayEggSVG };
   function applyUiChrome() {
-    var map = { home: "home", academy: "book", battle: "sword", gacha: "egg" };
+    var map = { home: "home", world: "map", academy: "book", battle: "sword", gacha: "egg" };
     var tabs = document.querySelectorAll("#tabbar .tab");
     Array.prototype.forEach.call(tabs, function (tab) {
       var k = tab.getAttribute("data-tab");
@@ -199,8 +259,9 @@
     b.type = "button";
     b.className = "world-home-btn";
     b.hidden = true;
-    b.setAttribute("aria-label", "回家：回到恐龙大世界");
-    b.textContent = "🏕️ 回家";
+    b.setAttribute("aria-label", "回大世界");
+    b.textContent = "← 回大世界";
+    try { b.style.minHeight = "44px"; b.style.minWidth = "44px"; b.style.zIndex = "9999"; } catch (eBtnS) {}
     b.addEventListener("click", function () {
       try { if (window.SFX) SFX.click(); } catch (e) {}
       if (worldMode) App.returnToWorld();
@@ -219,12 +280,12 @@
       } catch (eFsY) {}
     }
     var btn = ensureWorldHomeBtn();
-    var showHome = !!(worldMode && !worldAtWorld && !worldOverlay && !worldLaunching);
+    var showHome = !!(worldMode && !worldAtWorld && !worldLaunching);
     if (btn) btn.hidden = !showHome;
     var body = document.body;
     if (body && body.classList) {
       body.classList.toggle("world-mode", !!worldMode);
-      body.classList.toggle("world-subgame", !!showHome);
+      body.classList.toggle("world-subgame", !!(showHome && !worldOverlay));
     }
   }
   function worldCleanupSubgames() {
@@ -238,35 +299,57 @@
     try { if (w.Island && w.Island.exit) w.Island.exit(); } catch (e6) {}
     try { if (w.EatGame && w.EatGame.exit) w.EatGame.exit(); } catch (e7) {}
     try { if (w.Dino && w.Dino.stopAll) w.Dino.stopAll(); } catch (e8) {}
+    try { if (w.Olympic && w.Olympic.cleanup) w.Olympic.cleanup(); else if (w.Olympic && w.Olympic.exit) w.Olympic.exit(); } catch (e9) {}
+    try { if (w.Express && w.Express.stop) w.Express.stop(); } catch (e10) {}
+    try { if (w.StoryMath && w.StoryMath.stop) w.StoryMath.stop(); } catch (e11) {}
+    try { if (w.FoodWeb && w.FoodWeb.stop) w.FoodWeb.stop(); } catch (e12) {}
+    try { if (w.Fossil && w.Fossil.stop) w.Fossil.stop(); } catch (e13) {}
+    try { if (w.Myth && w.Myth.stop) w.Myth.stop(); } catch (e14) {}
+    try { if (w.Gacha && w.Gacha.close) w.Gacha.close(); } catch (e15) {}
   }
 
   var App = {
     go: function (tab) {
-      if (TABS.indexOf(tab) === -1 && tab !== "partner") return;
+      /* v195：大世界成为唯一游戏主入口；底部只留「大世界」「我的」；旧学院/冒险/孵化/图书馆路由重定向到大世界 */
+      if (tab === "world") { App.openWorld({ gesture: true }); return; }
+      /* v195：子游戏内旧模块的返回/旧页跳转统一回大世界原地，不再落到旧独立页 */
+      if (worldMode && !worldLaunching && !worldAtWorld) { App.returnToWorld(); return; }
+      if (tab === "academy" || tab === "battle" || tab === "gacha" || tab === "library") { App.openWorldAt(tab); return; }
+      if (tab !== "home" && tab !== "parent" && tab !== "partner") return;
       if (worldMode && !worldLaunching) { App.returnToWorld(); return; }
       curTab = tab;
-      Battle.cleanup();
-      if (window.Command && window.Command.cleanup) window.Command.cleanup();
-      if (window.CodeMaze && window.CodeMaze.stop) window.CodeMaze.stop();
-      if (window.Monopoly && window.Monopoly.stop) window.Monopoly.stop();
+      worldCleanupSubgames();
       if (window.Sandbox && window.Sandbox.stop) window.Sandbox.stop();
-      if (window.Gomoku && window.Gomoku.stop) window.Gomoku.stop();
-      if (window.Dungeon && window.Dungeon.exit) window.Dungeon.exit();
-      if (window.Island && window.Island.exit) window.Island.exit();
-      if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
       Dino.stopAll();
       if (tab === "partner") { App.openPartner(); return; }
-      // 图书馆已并入学院：进图书馆时让「学院」高亮，界面上不会出现"没有选中任何标签"
-      var tabForBar = tab === "library" ? "academy" : tab;
-      document.getElementById("tabbar").querySelectorAll(".tab").forEach(function (b) {
-        b.classList.toggle("active", b.getAttribute("data-tab") === tabForBar);
-      });
-      var fn = {
-        home: renderHome, academy: Academy.render, battle: Battle.render,
-        gacha: Gacha.render, library: Library.render, parent: Parent.render
-      }[tab];
+      var bar = document.getElementById("tabbar");
+      if (bar && bar.querySelectorAll) bar.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === (tab === "parent" ? "home" : tab)); });
+      var fn = { home: renderHome, parent: Parent.render }[tab];
       fn();
       worldSyncChrome();
+      window.scrollTo(0, 0);
+    },
+
+    /* v195：旧路由/入口收口——重定向到大世界对应建筑/入口；无世界环境时给引导卡 */
+    openWorldAt: function (tab) {
+      var map = { academy: "academy", library: "academy_library", battle: "training", gacha: "hatchery", training: "training", hatchery: "hatchery" };
+      var key = map[tab] || tab;
+      if (!window.Sandbox || typeof window.Sandbox.render !== "function" || !window.G3D || !window.G3D.ready) { App.showWorldGuide(tab); return; }
+      window.__sbPendingFocus = key;
+      App.openWorld({ auto: true });
+    },
+    showWorldGuide: function (tab) {
+      var names = { academy: "学院屋", library: "学院屋 · 图书馆", battle: "训练场", gacha: "孵化园", training: "训练场", hatchery: "孵化园" };
+      var nm = names[tab] || "大世界";
+      var el = document.getElementById("view");
+      if (!el) return;
+      worldMode = false; worldAtWorld = false; worldLaunching = false; worldOverlay = false; worldSyncChrome();
+      el.innerHTML = '<div class="view home-v175"><div class="card" style="text-align:center;padding:24px 16px">' +
+        '<div style="font-size:40px">🌍</div><h2>已搬到大世界 · ' + esc(nm) + '</h2>' +
+        '<div class="sub">这个入口已经整合进恐龙大世界啦！所有学习、养成、冒险和玩法都在大世界里的建筑/点位里。</div>' +
+        '<button class="btn blue block" id="btnGuideWorld" type="button" style="margin-top:14px">🌍 进入大世界</button></div></div>';
+      var b = document.getElementById("btnGuideWorld");
+      if (b) b.addEventListener("click", function () { SFX.click(); App.openWorld({ gesture: true }); });
       window.scrollTo(0, 0);
     },
 
@@ -282,22 +365,24 @@
       if (window.Island && window.Island.exit) window.Island.exit();
       if (window.EatGame && window.EatGame.exit) window.EatGame.exit();
       Dino.stopAll();
-      if (worldMode) { worldMode = false; worldAtWorld = false; worldOverlay = false; worldLaunching = false; worldSyncChrome(); }
+      if (!worldMode) { worldMode = false; worldAtWorld = false; worldOverlay = false; worldLaunching = false; worldSyncChrome(); }
       curTab = "partner";
       var bar = document.getElementById("tabbar");
       if (bar && bar.querySelectorAll) bar.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === "home"); });
       renderPartner();
+      worldSyncChrome();
       try { window.scrollTo(0, 0); } catch (e) {}
       return true;
     },
 
     /* ---------- v159：恐龙大世界（唯一世界入口） ---------- */
-    openWorld: function () {
+    openWorld: function (opts) {
+      opts = opts || {};
       if (!window.Sandbox || typeof window.Sandbox.render !== "function") { App.toast("大世界暂时打不开，请刷新再试"); return; }
       worldMode = true; worldAtWorld = true; worldLaunching = false; worldOverlay = false;
       curTab = "home";
-      /* v182b：用户手势内同步请求浏览器原生全屏，并始终开启沉浸模式 */
-      try { if (window.Sandbox._enterWorldFullscreen) window.Sandbox._enterWorldFullscreen({ requestNative: true }); } catch (eFs) {}
+      /* v195：默认启动自动进大世界不强求原生全屏（仅用户手势时请求）；始终开启沉浸模式；世界内显示全屏按钮 */
+      try { if (window.Sandbox._enterWorldFullscreen) window.Sandbox._enterWorldFullscreen({ requestNative: !!opts.gesture }); } catch (eFs) {}
       worldSyncChrome();
       try {
         window.Sandbox.render();
@@ -316,35 +401,50 @@
     },
     launchWorldGame: function (fn) {
       if (typeof fn !== "function") return;
+      /* v195：保存进子游戏前的大世界镜头，退出回世界时恢复原地/原镜头 */
+      if (!worldReturnCam) { try { worldReturnCam = (window.Sandbox && window.Sandbox._cam) ? window.Sandbox._cam() : null; } catch (eCam0) {} }
       /* 启动前确保世界状态已保存、世界 3D/计时器已停 */
       if (window.Sandbox && window.Sandbox.stop) { try { window.Sandbox.stop(); } catch (e0) {} }
       worldCleanupSubgames();
       worldMode = true; worldAtWorld = false; worldOverlay = false; worldLaunching = true;
       worldSyncChrome();
-      var thrown = null;
-      try { fn(); } catch (e) { thrown = e; }
-      worldLaunching = false;
+      var finishLaunch = function () {
+        worldLaunching = false;
+        var ov = document.getElementById("overlayRoot");
+        var view = document.getElementById("view");
+        var hasOverlay = !!(ov && String(ov.innerHTML || "").trim());
+        var stillWorld = !!(view && view.querySelector && view.querySelector(".sb3d-wrap"));
+        if (stillWorld && hasOverlay) {
+          worldOverlay = true;
+          worldSyncChrome();
+        } else if (stillWorld) {
+          worldOverlay = false;
+          App.returnToWorld();
+          return;
+        } else {
+          worldOverlay = false;
+          worldSyncChrome();
+        }
+        try { window.scrollTo(0, 0); } catch (e2) {}
+      };
+      var ret = null, thrown = null;
+      try { ret = fn(); } catch (e) { thrown = e; }
       if (thrown) {
         if (window.console && console.warn) console.warn("world launch:", thrown && thrown.message);
         App.returnToWorld();
         return;
       }
-      var ov = document.getElementById("overlayRoot");
-      var view = document.getElementById("view");
-      var hasOverlay = !!(ov && String(ov.innerHTML || "").trim());
-      var stillWorld = !!(view && view.querySelector && view.querySelector(".sb3d-wrap"));
-      if (stillWorld && hasOverlay) {
-        worldOverlay = true;
+      /* 异步模块（返回 Promise）：等它落定再判断；启动期间保持 worldLaunching，不回滚大世界 */
+      if (ret && typeof ret.then === "function") {
+        worldLaunching = true;
         worldSyncChrome();
-      } else if (stillWorld) {
-        worldOverlay = false;
-        App.returnToWorld();
+        ret.then(function () { finishLaunch(); }, function (err) {
+          if (window.console && console.warn) console.warn("world launch async:", err && err.message);
+          finishLaunch();
+        });
         return;
-      } else {
-        worldOverlay = false;
-        worldSyncChrome();
       }
-      try { window.scrollTo(0, 0); } catch (e2) {}
+      finishLaunch();
     },
     returnToWorld: function () {
       /* 清理：Battle.cleanup / Command.cleanup / CodeMaze.stop / Monopoly.stop / Gomoku.stop / Dungeon.exit / Island.exit / EatGame.exit / Dino.stopAll */
@@ -365,8 +465,22 @@
           try { App.go("home"); } catch (e2) {}
           return;
         }
+        var camR = worldReturnCam; worldReturnCam = null;
+        if (camR && window.Sandbox._setCam) {
+          setTimeout(function () { try { if (worldMode && window.Sandbox && window.Sandbox._setCam) window.Sandbox._setCam(camR); } catch (eCamR) {} }, 650);
+        }
       }
       try { window.scrollTo(0, 0); } catch (e3) {}
+    },
+    /* v195：伙伴/我的恐龙在孵化园内以统一外壳展示（不再回到旧独立页） */
+    openPartnerInWorld: function () {
+      worldCleanupSubgames();
+      if (window.Sandbox && window.Sandbox.stop) { try { window.Sandbox.stop(); } catch (e0) {} }
+      worldMode = true; worldAtWorld = false; worldOverlay = false; worldLaunching = false; curTab = "partner";
+      renderPartner();
+      worldSyncChrome();
+      try { window.scrollTo(0, 0); } catch (eP) {}
+      return true;
     },
 
     _worldState: function () { return { mode: worldMode, atWorld: worldAtWorld, overlay: worldOverlay, launching: worldLaunching }; },
@@ -395,23 +509,26 @@
       var brandEmoji = document.getElementById("brandEmoji");
       if (brandEmoji) {
         var shownSt = a ? S.shownStage(a) : 0;
-        var clayBrand = a ? claySpriteUrl(a.id, shownSt) : "";
-        if (clayBrand) {
-          brandEmoji.classList.remove("brand-emoji-egg");
-          brandEmoji.classList.add("brand-emoji-clay");
-          brandEmoji.innerHTML = '<img class="clay-brand-art" src="' + clayBrand + '" alt="' + esc((D.SPECIES[a.id] && D.SPECIES[a.id].name) || "恐龙伙伴") + ' 黏土形象">';
-          var cbImg = brandEmoji.querySelector(".clay-brand-art");
+        var brandChain = a ? artSpriteChain(a.id, shownSt) : [];
+        var brandUrl = brandChain[0] || "";
+        var brandCls = CLAY_ART_DEFAULT ? "clay-brand-art" : "real-brand-art";
+        var brandWrapCls = CLAY_ART_DEFAULT ? "brand-emoji-clay" : "brand-emoji-real";
+        if (brandUrl) {
+          brandEmoji.classList.remove("brand-emoji-egg", "brand-emoji-clay", "brand-emoji-real");
+          brandEmoji.classList.add(brandWrapCls);
+          brandEmoji.innerHTML = '<img class="' + brandCls + '" src="' + brandUrl + '" alt="' + esc((D.SPECIES[a.id] && D.SPECIES[a.id].name) || "恐龙伙伴") + artImgLabel() + '">';
+          var cbImg = brandEmoji.querySelector("." + brandCls);
           if (cbImg) cbImg.addEventListener("error", function () {
-            brandEmoji.classList.remove("brand-emoji-clay");
+            brandEmoji.classList.remove("brand-emoji-clay", "brand-emoji-real");
             if (shownSt === 0) { brandEmoji.innerHTML = clayEggSVG("Brand"); brandEmoji.classList.add("brand-emoji-egg"); }
             else { brandEmoji.textContent = icons[shownSt] || "🦖"; }
           });
         } else if (shownSt === 0) {
-          brandEmoji.classList.remove("brand-emoji-clay");
+          brandEmoji.classList.remove("brand-emoji-clay", "brand-emoji-real");
           brandEmoji.innerHTML = clayEggSVG("Brand");
           brandEmoji.classList.add("brand-emoji-egg");
         } else {
-          brandEmoji.classList.remove("brand-emoji-egg", "brand-emoji-clay");
+          brandEmoji.classList.remove("brand-emoji-egg", "brand-emoji-clay", "brand-emoji-real");
           brandEmoji.textContent = icons[shownSt] || "🦖";
         }
       }
@@ -537,9 +654,10 @@
     var html = '<div class="growth-road">';
     D.STAGES.forEach(function (s, i) {
       var cls = i < stage ? "done" : (i === stage ? "current" : "future");
-      var gsCl = speciesId ? claySpriteUrl(speciesId, i) : "";
+      var gsCl = speciesId ? artSpriteUrl(speciesId, i) : "";
+      var icoCls = CLAY_ART_DEFAULT ? "gs-clay-ico" : "gs-real-ico";
       var icoHtml = gsCl
-        ? '<img class="gs-clay-ico" src="' + gsCl + '" alt="' + esc(s.name) + '黏土形象" data-gs-fb="' + esc(s.icon) + '" loading="lazy" decoding="async">'
+        ? '<img class="' + icoCls + '" src="' + gsCl + '" alt="' + esc(s.name) + (CLAY_ART_DEFAULT ? "黏土形象" : "写实形象") + '" data-gs-fb="' + esc(s.icon) + '" loading="lazy" decoding="async">'
         : s.icon;
       html += '<div class="growth-stage ' + cls + '"><span class="gs-ico">' + icoHtml + "</span>" + s.name + "</div>";
     });
@@ -989,42 +1107,26 @@
     };
   }
 
+  /* v195：「我的」页——只保留档案/成长/最近发现/追踪、伙伴入口（指向大世界·孵化园）、家长锁/设置/存档/帮助；所有玩法入口收口到大世界 */
   function renderHome() {
     var st = S.state;
     var d = S.getActive();
     var spec = D.SPECIES[d.id] || {};
     var info = homeInfo();
-    var eqCount = Object.keys(d.equip || {}).length;
-    /* 经典玩法入口（v150 三组，保留全部旧 id；v175 移到探索家首屏下方，不再以恐龙为主角） */
-    var g3d = T("btnIsland", "island", "3D 小岛", "自由转视角 · 探索 · 驯服 · 战斗", "green", true) +
-      T("btnEatGame", "dino", "大吃小", "3D 猎场 · 边走边算", "red") +
-      T("btnSandbox", "layers", "沙盒岛", "3D 生存建造 · 采集 · 工坊 · 驯服 · 牧场", "green");
-    var gLearn = T("btnPlace", "box", "打包工厂", "十只一笼 · 十笼一箱 · 拆封发货", "orange") +
-      T("btnStory", "story", "故事算术", "把一句话听成算式", "blue") +
-      T("btnNumLine", "ruler", "数轴跳跃", "加是往前 · 减是往回", "ghost") +
-      T("btnCommand", "compass", "指挥官", "读懂了，恐龙才听你的", "purple") +
-      T("btnDetective", "search", "谁在说谎", "读一段话，找出对不上的那句", "blue") +
-      T("btnMaze", "puzzle", "编程训练营", "主线课 · Bug 实验室 · 敢试敢改", "purple") +
-      T("btnFoodWeb", "link", "生态救援", "先想再推演 · 养好一条食物链", "ghost") +
-      T("btnFossil", "bone", "化石骨骼拼图", "把骨头拼回去", "ghost");
-    var gFun = T("btnOlympic", "run", "恐龙运动营", "身体陪练 · 先猜再动", "orange") +
-      T("btnMonopoly", "dice", "恐龙大富翁", "一个人玩 / 两个人轮流 · 买地算租", "orange") +
-      T("btnGomoku", "gomoku", "恐龙五子棋", "和恐龙下 / 两个人下 · 五连获胜", "ghost") +
-      T("btnWardrobe", "shirt", "装扮", "已穿 " + eqCount + " / 7 件", "blue");
     var ic = info.tracked ? (uiIcon("target") + " 追踪：" + esc(info.tracked.name) + " · 在「大世界」里看方向") : (info.recentFind ? (uiIcon("sparkle") + " 最近发现：" + esc(info.recentFind)) : (uiIcon("sparkle") + " 还没有发现地标，去大世界逛逛吧"));
     var timeChip = info.seasonIcon + " " + info.seasonName + " · 第 " + info.dayInSeason + " 日 · " + info.dayPhase;
     var weatherChip = info.weatherIcon + " " + info.weatherName;
     var regionChip = (info.regionIcon || "") + " " + info.regionName;
     var view = document.getElementById("view");
     view.innerHTML =
-      '<div class="view home-v175">' +
+      '<div class="view home-v175 my-v195">' +
       '<div class="card explorer-hero">' +
         '<div class="explorer-top">' +
           explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg()) +
           '<div class="explorer-main">' +
             '<div class="hero-kicker">我的冒险家</div>' +
             '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
-            '<div class="explorer-role">恐龙世界的探索者 · 自由选择想去的方向</div>' +
+            '<div class="explorer-role">大世界唯一主入口 · 所有玩法都在恐龙大世界等你</div>' +
           '</div>' +
         '</div>' +
         '<div class="eco-chips explorer-chips" id="homeEcoClock" aria-label="当前季节、天气与区域">' +
@@ -1042,29 +1144,17 @@
           '</div>' +
           '<div class="ep-target">' + ic + '</div>' +
         '</div>' +
-        '<button class="world-cta-btn" id="btnWorld" type="button" aria-label="🌍 进入大世界：一个世界，探索、建造和所有玩法">' +
+        '<button class="world-cta-btn" id="btnMyWorld" type="button" aria-label="🌍 进入大世界">' +
           '<span class="wc-ico">' + uiIcon("map") + '</span>' +
-          '<span class="wc-txt"><b>进入大世界</b><small>探索 9 区 · 观察生态 · 采集建造 · 玩法秘境</small></span>' +
+          '<span class="wc-txt"><b>🌍 进入恐龙大世界</b><small>探索 · 观察 · 建造 · 学习 · 玩法都在这里</small></span>' +
           '<span class="wc-arrow" aria-hidden="true">→</span>' +
         '</button>' +
         '<div class="explorer-actions">' +
-          '<button class="btn ghost explorer-btn" id="btnPartner" type="button"><span class="ex-ico ex-ico-blue">' + uiIcon("users") + '</span><span class="ex-txt"><b>伙伴 / 我的恐龙</b><small>成长 · 装扮 · 档案</small></span></button>' +
-          '<button class="btn ghost explorer-btn" id="btnClassic" type="button"><span class="ex-ico ex-ico-warm">' + uiIcon("book") + '</span><span class="ex-txt"><b>经典玩法</b><small>故事 · 数学 · 阅读</small></span></button>' +
+          '<button class="btn ghost explorer-btn" id="btnPartner" type="button"><span class="ex-ico ex-ico-blue">' + uiIcon("users") + '</span><span class="ex-txt"><b>伙伴 / 我的恐龙</b><small>大世界 · 孵化园</small></span></button>' +
+          '<button class="btn ghost explorer-btn" id="btnMyParent" type="button"><span class="ex-ico ex-ico-warm">' + uiIcon("lock") + '</span><span class="ex-txt"><b>家长中心</b><small>家长锁 · 设置 · 存档 · 帮助</small></span></button>' +
         '</div>' +
       '</div>' +
-
-      '<div class="world-legacy-title" id="classicPlay">经典玩法 · 学习与游戏</div>' +
-      T("btnTalk", "mic", "讲给我听", "讲清楚才算懂 · 已讲清 " + (window.Express ? window.Express._cleared() : 0) + " 个", "talk", true) +
-      '<div class="section-title">' + uiIcon("gamepad") + ' 玩什么</div>' +
-      (g3d ? '<div class="tile-group-title"><span class="tgt-main">3D 探险</span><span class="tgt-note">转着看 · 走着玩</span></div>' +
-        '<div class="tile-grid">' + g3d + "</div>" : "") +
-      (gLearn ? '<details class="tile-fold">' +
-        '<summary class="tile-group-sum"><span class="tgs-ico">' + uiIcon("book") + '</span><span class="tgs-main">学本领</span><span class="tgs-note">故事 · 数学 · 阅读 · 思考</span></summary>' +
-        '<div class="tile-grid">' + gLearn + "</div></details>" : "") +
-      (gFun ? '<details class="tile-fold">' +
-        '<summary class="tile-group-sum"><span class="tgs-ico">' + uiIcon("dice") + '</span><span class="tgs-main">一起玩</span><span class="tgs-note">运动营 · 大富翁 · 五子棋 · 装扮</span></summary>' +
-        '<div class="tile-grid">' + gFun + "</div></details>" : "") +
-      '<div class="section-title">' + uiIcon("seedling") + ' 今日成长</div>' +
+      '<div class="section-title">' + uiIcon("seedling") + ' 我的成长统计</div>' +
       '<div class="card" style="padding:12px">' +
         '<div class="dash-grid">' +
           dashCell(uiIcon("pencil"), S.totalAnswers() + " 题", "累计练习") +
@@ -1074,54 +1164,19 @@
         '<div class="mastery-list">' + domainRows() + "</div>" +
         '<div class="suggest">💡 <b>下一步建议：</b>' + suggestNext() + "</div>" +
       "</div>" +
+      '<div class="card" style="padding:12px 14px">' +
+        '<div class="section-title" style="margin-top:0">' + uiIcon("compass") + ' 最近发现与追踪</div>' +
+        '<div class="sub" style="text-align:left;margin:0">' + ic + "</div>" +
+        '<div class="sub" style="text-align:left;margin:6px 0 0">所有学习/玩法/养成/冒险入口已收进大世界：营地 5 建筑 + 世界 7 点位（神兽阁/地下城/化石工坊/生态站/远航码头/森林猎场/游园车）。</div>' +
+      "</div>" +
       '<div class="growth-feed">' + feedHTML() + "</div>" +
       "</div>";
-
-    var worldBtn = view.querySelector("#btnWorld");
-    if (worldBtn) worldBtn.addEventListener("click", function () { SFX.click(); App.openWorld(); });
+    var worldBtn = view.querySelector("#btnMyWorld");
+    if (worldBtn) worldBtn.addEventListener("click", function () { SFX.click(); App.openWorld({ gesture: true }); });
     var partnerBtn = view.querySelector("#btnPartner");
-    if (partnerBtn) partnerBtn.addEventListener("click", function () { SFX.click(); App.openPartner(); });
-    var classicBtn = view.querySelector("#btnClassic");
-    if (classicBtn) classicBtn.addEventListener("click", function () {
-      SFX.click();
-      var el = document.getElementById("classicPlay");
-      if (el && el.scrollIntoView) { try { el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) { el.scrollIntoView(); } }
-    });
-    var islBtn = view.querySelector("#btnIsland");
-    if (islBtn) islBtn.addEventListener("click", function () { SFX.click(); if (window.Island) window.Island.start(); });
-    var fwBtn2 = view.querySelector("#btnFoodWeb");
-    if (fwBtn2) fwBtn2.addEventListener("click", function () { SFX.click(); if (window.FoodWeb) window.FoodWeb.render(); });
-    var egBtn = view.querySelector("#btnEatGame");
-    if (egBtn) egBtn.addEventListener("click", function () { SFX.click(); if (window.EatGame) window.EatGame.list(); });
-    var tkBtn = view.querySelector("#btnTalk");
-    if (tkBtn) tkBtn.addEventListener("click", function () { SFX.click(); if (window.Express) window.Express.render(); });
-    var pkBtn = view.querySelector("#btnPlace");
-    if (pkBtn) pkBtn.addEventListener("click", function () { SFX.click(); if (window.Place) window.Place.render(); });
-    var stBtn = view.querySelector("#btnStory");
-    if (stBtn) stBtn.addEventListener("click", function () { SFX.click(); if (window.StoryMath) window.StoryMath.render(); });
-    var cmBtn = view.querySelector("#btnCommand");
-    if (cmBtn) cmBtn.addEventListener("click", function () { SFX.click(); if (window.Command) window.Command.render(); });
-    var dtBtn = view.querySelector("#btnDetective");
-    if (dtBtn) dtBtn.addEventListener("click", function () { SFX.click(); if (window.Detective) window.Detective.render(); });
-    var nlBtn = view.querySelector("#btnNumLine");
-    if (nlBtn) nlBtn.addEventListener("click", function () { SFX.click(); if (window.NumLine) window.NumLine.render(); });
-    var fsBtn = view.querySelector("#btnFossil");
-    if (fsBtn) fsBtn.addEventListener("click", function () { SFX.click(); if (window.Fossil) window.Fossil.render(); });
-    var olBtn = view.querySelector("#btnOlympic");
-    if (olBtn) olBtn.addEventListener("click", function () { SFX.click(); if (window.Olympic) window.Olympic.render(); });
-    var mzBtn = view.querySelector("#btnMaze");
-    if (mzBtn) mzBtn.addEventListener("click", function () { SFX.click(); if (window.CodeMaze) window.CodeMaze.render(); });
-    var mpBtn = view.querySelector("#btnMonopoly");
-    if (mpBtn) mpBtn.addEventListener("click", function () { SFX.click(); if (window.Monopoly) window.Monopoly.render(); });
-    var gkBtn = view.querySelector("#btnGomoku");
-    if (gkBtn) gkBtn.addEventListener("click", function () { SFX.click(); if (window.Gomoku) window.Gomoku.render(); });
-    var sbBtn = view.querySelector("#btnSandbox");
-    if (sbBtn) sbBtn.addEventListener("click", function () { SFX.click(); if (window.Sandbox) window.Sandbox.render(); });
-    var wbBtn = view.querySelector("#btnWardrobe");
-    if (wbBtn) wbBtn.addEventListener("click", function () { SFX.click(); if (window.Gacha && window.Gacha.openWardrobe) window.Gacha.openWardrobe(); });
-    view.querySelectorAll("[data-go]").forEach(function (b) {
-      b.addEventListener("click", function () { SFX.click(); App.go(b.getAttribute("data-go")); });
-    });
+    if (partnerBtn) partnerBtn.addEventListener("click", function () { SFX.click(); App.openWorldAt("hatchery"); });
+    var parentBtn = view.querySelector("#btnMyParent");
+    if (parentBtn) parentBtn.addEventListener("click", function () { SFX.click(); App.go("parent"); });
     App.refreshHeader();
   }
 
@@ -1143,9 +1198,11 @@
       var sp = D.SPECIES[x.id] || {};
       var active = x.id === d.id;
       var stg = stageInfo(x.stage || 0);
-      var rowClay = claySpriteUrl(x.id, x.stage || 0);
-      var rowIco = rowClay
-        ? '<span class="pr-ico pr-ico-clay" data-pr-fb="' + esc(stg.icon || "🦖") + '"><img class="pr-clay-ico" src="' + rowClay + '" alt="' + esc((sp.name || x.id) + " " + stg.name + " 黏土形象") + '" loading="lazy" decoding="async"></span>'
+      var rowArt = artSpriteUrl(x.id, x.stage || 0);
+      var rowIcoCls = CLAY_ART_DEFAULT ? "pr-ico-clay" : "pr-ico-real";
+      var rowImgCls = CLAY_ART_DEFAULT ? "pr-clay-ico" : "pr-real-ico";
+      var rowIco = rowArt
+        ? '<span class="pr-ico ' + rowIcoCls + '" data-pr-fb="' + esc(stg.icon || "🦖") + '"><img class="' + rowImgCls + '" src="' + rowArt + '" alt="' + esc((sp.name || x.id) + " " + stg.name + artImgLabel()) + '" loading="lazy" decoding="async"></span>'
         : '<span class="pr-ico">' + (stg.icon || "🦖") + '</span>';
       return '<div class="partner-row' + (active ? " on" : "") + '">' + rowIco +
         '<div class="pr-info"><b>' + esc(x.nick || sp.name || x.id) + '</b><small>' + esc(sp.name || x.id) + " · " + esc(stg.name) + " · " + (x.xp || 0) + ' XP</small></div>' +
@@ -1155,7 +1212,7 @@
     view.innerHTML =
       '<div class="view partner-v175">' +
       '<div class="card partner-head">' +
-        '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">' + uiIcon("arrowLeft") + ' 回首页</button><h2>' + uiIcon("users") + ' 伙伴 / 我的恐龙</h2></div>' +
+        '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">' + uiIcon("arrowLeft") + ' ' + (worldMode ? '回大世界' : '回我的') + '</button><h2>' + uiIcon("users") + ' 伙伴 / 我的恐龙</h2></div>' +
         '<div class="sub">这里是你和恐龙伙伴的成长中心：抚摸、喂养、进化与属性都在这里。「同行伙伴」只在进入战斗/地下城时使用，首页不再摆恐龙数值。</div>' +
       '</div>' +
       '<div class="card home-hero partner-hero" style="text-align:center">' +
@@ -1181,7 +1238,7 @@
       "</div>" +
       "</div>";
     var back = view.querySelector("#btnPartnerBack");
-    if (back) back.addEventListener("click", function () { SFX.click(); App.go("home"); });
+    if (back) back.addEventListener("click", function () { SFX.click(); if (worldMode && App.returnToWorld) App.returnToWorld(); else App.go("home"); });
     var profBtn = view.querySelector("#btnProfile");
     if (profBtn) profBtn.addEventListener("click", function () { SFX.click(); if (window.SpeciesUI) window.SpeciesUI.render(d.id, { from: "partner" }); });
     var wb = view.querySelector("#btnPartnerWardrobe");
@@ -1189,7 +1246,7 @@
     var advBtn = view.querySelector("#btnAdvDress");
     if (advBtn) advBtn.addEventListener("click", function () { SFX.click(); openAdvDress("hat"); });
     var pworld = view.querySelector("#btnPartnerWorld");
-    if (pworld) pworld.addEventListener("click", function () { SFX.click(); App.openWorld(); });
+    if (pworld) pworld.addEventListener("click", function () { SFX.click(); App.openWorld({ gesture: true }); });
     view.querySelectorAll("[data-partner-id]").forEach(function (b) {
       b.addEventListener("click", function () {
         SFX.click();
@@ -1223,21 +1280,21 @@
       }
     });
     /* v180：支持的物种/阶段在 Dino.mount 后自动换黏土精灵；这里再确认一次并绑定同行列表/进化预览的缺图回退 */
-    try { applyClayToMountElement(box, d.id, mountStage); } catch (eClay) {}
-    Array.prototype.forEach.call(view.querySelectorAll(".pr-ico-clay img"), function (im) {
+    try { applyArtToMountElement(box, d.id, mountStage); } catch (eClay) {}
+    Array.prototype.forEach.call(view.querySelectorAll(".pr-ico-clay img, .pr-ico-real img"), function (im) {
       im.addEventListener("error", function () {
         var par = im.parentNode; if (!par) return;
-        par.classList.remove("pr-ico-clay");
+        par.classList.remove("pr-ico-clay", "pr-ico-real");
         par.textContent = par.getAttribute("data-pr-fb") || "🦖";
       });
     });
-    Array.prototype.forEach.call(view.querySelectorAll(".gs-clay-ico"), function (im) {
+    Array.prototype.forEach.call(view.querySelectorAll(".gs-clay-ico, .gs-real-ico"), function (im) {
       im.addEventListener("error", function () {
         var par = im.parentNode; if (!par) return;
         par.textContent = im.getAttribute("data-gs-fb") || "🥚";
       });
     });
-    if (mountStage === 0) {
+    if (mountStage === 0 && CLAY_ART_DEFAULT) {
       try {
         var rdEgg = box.querySelector(".rdino");
         if (rdEgg) rdEgg.classList.add("clay-egg-mode");
@@ -1406,7 +1463,16 @@
     }
 
     try {
-      App.go("home");
+      /* v195：默认直接进入大世界（启动非手势不请求原生全屏）；没有沙盒环境时退回「我的」 */
+      try {
+        if (window.Sandbox && typeof window.Sandbox.render === "function" && window.G3D && window.G3D.ready) App.openWorld({ auto: true });
+        else App.go("home");
+      } catch (eBootWorld) { try { App.go("home"); } catch (eBootHome) {} }
+      document.addEventListener("keydown", function (ev) {
+        if (!ev || (ev.key !== "Escape" && ev.key !== "Esc")) return;
+        if (worldMode && !worldAtWorld && !worldLaunching) { try { ev.preventDefault(); } catch (eK) {} App.returnToWorld(); }
+      }, false);
+      window.addEventListener("popstate", function () { if (worldMode && !worldAtWorld && !worldLaunching) { try { App.returnToWorld(); } catch (ePop) {} } });
       try { window.dispatchEvent(new Event("dp-sprites")); } catch (e) {}
       if (S._recovered) App.toast("⚠️ 上次的存档没写完整，已经用备份恢复到最近一次");
       maybeInstallToast();

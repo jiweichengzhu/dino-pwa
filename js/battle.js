@@ -91,24 +91,10 @@
         "</div>" +
         '<div class="sub battle-meta">当前难度 <b>' + rank + " 年级</b> · 已胜利 " + st.battles.win + " 次 · 已挑战 " + st.battles.lose + " 次 · 家长可在面板调年级</div>" +
       "</div>" +
-      '<div class="card battle-more">' +
-        '<div class="battle-more-title">其它玩法</div>' +
-        '<div class="battle-more-row">' +
-          '<button type="button" class="btn ghost battle-more-btn" id="btnDungeon"><b>🗡️ 地下城</b><span>横版闯关 · 掉落装备</span></button>' +
-          '<button type="button" class="btn ghost battle-more-btn" id="btnMythLobby"><b>🌟 神兽阁</b><span>看六只上古凶兽</span></button>' +
-        "</div>" +
-      "</div>" +
       "</div>";
     view.querySelector("#btnAdv").addEventListener("click", function () { start("adv"); });
     view.querySelector("#btnExpedition").addEventListener("click", function () { start("expedition"); });
     view.querySelector("#btnBoss").addEventListener("click", function () { start("boss"); });
-    var mlb = view.querySelector("#btnMythLobby");
-    if (mlb) mlb.addEventListener("click", function () { if (window.SFX) SFX.click(); if (window.Myth) window.Myth.render(); });
-    var dgBtn = view.querySelector("#btnDungeon");
-    if (dgBtn) dgBtn.addEventListener("click", function () {
-      SFX.click();
-      if (window.Dungeon) window.Dungeon.start();
-    });
   }
 
   /* 当前战斗难度（年级）：年级 + 家长允许的超前档 + 层数渐进，最高可跨到 8 年级 */
