@@ -42,3 +42,11 @@
   3. base/normal 压至 2048 WebP q82、MR 1024 WebP q80；颈盾/尾刺高饱和红橙改色为橄榄/赭红；
   4. `js/engine3d.js` 内专用 loader + 自研自动绑骨（20 骨）与程序化 Idle/Walk/Run 步态（非手工逐骨 K 帧动画）；无 WebGL/加载失败回退旧低模/程序化模型。
 - 口径：CC0 静态写实高模减面 + 自动蒙皮程序化步态（精修中）；不称与霸王龙同级手工动画。
+
+## Grab3D — Stegosaurus（CC0 1.0，v197 剑龙高模）
+- 文件：`stego_web.glb`（27,000 tris / 21,613 verts / 1,480,208 B；1 draw call；2K base+normal、1K MR WebP）
+- 作品：Grab3D Stegosaurus（AI 辅助生成，CC0 1.0 Universal，可商用、无需署名；此处自愿署名）
+- 来源：https://grab3d.com/models/creatures/stegosaurus/
+- 授权：CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/）
+- 离线修改说明（v197）：原完整版 375k/减面素材由后端完成（meshoptimizer 减至 27k 级，保留 4 根尾刺与背板）；前端仅重烘 baseColor：红橙背板降饱和约 40%、略降明度 10%，过渡到赭石/棕橙并保留米白/黄褐骨质边（身体绿色与斑点未动），输出 2K WebP q82；保留 2K normal、1K MR WebP。`js/engine3d.js` 专用 loader + 自研自动绑骨（20 骨；背板单骨刚性绑 chest/hips、尾刺/尾锤单骨刚性绑 tail3）+ 程序化 Idle/Walk/Run 步态（非手工 K 帧）；步行形态与三角龙共用 Sprint 相位缩放。
+- 口径：CC0 静态写实高模减面（27k）+ 自动蒙皮程序化步态（精修中）；背板/尾刺刚性绑定防撕裂。

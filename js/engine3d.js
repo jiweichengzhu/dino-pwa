@@ -760,6 +760,12 @@
   var HERO_TRICERA_TARGET_H = 3.02;   /* 站高约 3.0m（源 4.08m） */
   var HERO_TRICERA_TARGET_D = 7.90;   /* 体长约 7.9m（源 8.49m；轻拉长以贴近大世界比例） */
   var heroTriceraTpl = null, heroTriceraPending = null, heroTriceraBroken = null;
+  /* v197：写实剑龙 Grab3D CC0 减面高模（27k，背板/尾刺刚性自动绑骨+程序步态；仅 speciesId=stego） */
+  var HERO_STEGO_ENABLED = true;
+  var HERO_STEGO_FILE = "stego_web.glb";
+  var HERO_STEGO_TARGET_H = 3.00;   /* 站高 3.0m（源 3.92m） */
+  var HERO_STEGO_TARGET_D = 7.60;   /* 体长 7.6m（源 9.0m） */
+  var heroStegoTpl = null, heroStegoPending = null, heroStegoBroken = null;
   var HERO_TREX_SCALE = 9.0; /* v194 比例 C：满尺寸 72%（高≈3.78m、长≈8.99m），与现营地/其他旧模型折中；野生成年/驯养同步高模 */
   var HERO_TREX_EYE_TINT = 0x8a6a42; /* 橙红眼 → 深琥珀褐（材质 tint） */
   var heroTrexTpl = null, heroTrexPending = null, heroTrexBroken = null;
@@ -1101,7 +1107,10 @@
     var run = false, gait = "idle";
     if (moving && !tired) { run = Number(speed) > 1.85; gait = run ? "run" : "walk"; }
     var period = gait === "run" ? 0.78 : 1.4; /* P0：Walk 1.4s、Run 0.78s */
-    if (gait === "idle") r.triPhase += dt * 1.3; else r.triPhase += dt * (Math.PI * 2 / period);
+    /* v197：Sprint 共用相位缩放——按实际速度/基准 Run 速度缩放推进（三角龙基准 Run 2.55；2.9 时 ×1.137） */
+    if (gait === "idle") r.triPhase += dt * 1.3;
+    else if (gait === "walk") r.triPhase += dt * (Math.PI * 2 / 1.4);
+    else r.triPhase += dt * (Math.PI * 2 / 0.78) * clamp((Number(speed) || 2.55) / 2.55, 0.55, 1.5);
     if (r.triPhase > Math.PI * 200) r.triPhase -= Math.PI * 2;
     r.triGait = gait; r.current = gait;
     resetTriBones(r);
@@ -1125,6 +1134,171 @@
       if (b.tail1) { b.tail1.rotation.y = Math.sin(ph - 0.4) * (run ? 0.18 : 0.13); b.tail1.rotation.x = run ? 0.03 : 0.015; }
       if (b.tail2) b.tail2.rotation.y = Math.sin(ph - 0.9) * (run ? 0.22 : 0.16);
       if (b.tail3) b.tail3.rotation.y = Math.sin(ph - 1.4) * (run ? 0.26 : 0.19);
+    }
+  }
+  /* ---------- v197：Grab3D 剑龙高模专用 loader / 自动绑骨（背板+尾刺刚性）/ 程序步态 ---------- */
+  function prepareHeroStegoTemplate(gltf) {
+    if (!gltf || !gltf.scene) return;
+    gltf.scene.traverse(function (o) {
+      if (!o.isMesh) return;
+      o.frustumCulled = false;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (var i = 0; i < ms.length; i++) { var m = ms[i]; if (!m) continue; m.skinning = true; m.side = T.DoubleSide; m.needsUpdate = true; }
+    });
+  }
+  function loadHeroStegoModel() {
+    if (heroStegoTpl) return Promise.resolve(heroStegoTpl);
+    if (heroStegoBroken) return Promise.reject(heroStegoBroken);
+    if (heroStegoPending) return heroStegoPending;
+    heroStegoPending = new Promise(function (resolve, reject) {
+      if (!canUseModels()) { heroStegoBroken = new Error("hero stego unavailable"); heroStegoPending = null; reject(heroStegoBroken); return; }
+      try {
+        new T.GLTFLoader().load(MODEL_DIR + HERO_STEGO_FILE, function (gltf) {
+          try { prepareHeroStegoTemplate(gltf); } catch (ePrep) {}
+          heroStegoTpl = gltf; heroStegoPending = null; resolve(gltf);
+        }, undefined, function (err) { heroStegoBroken = err || new Error("hero stego load failed"); heroStegoPending = null; reject(heroStegoBroken); });
+      } catch (e) { heroStegoBroken = e || new Error("hero stego load threw"); heroStegoPending = null; reject(heroStegoBroken); }
+    });
+    return heroStegoPending;
+  }
+  function stegoWeights(x, y, z) {
+    var ax = Math.abs(x), sideKey = x >= 0 ? "R" : "L";
+    /* 背板刚性：高背、|x|窄（板状）→ 单骨 hips/chest，不混合，避免背板撕裂 */
+    if (y > 2.32 && ax < 0.34 && z > -2.55 && z < 1.95) { var pw = {}; if (z > -0.35) pw.chest = 1; else pw.hips = 1; return pw; }
+    /* 尾刺/尾锤刚性：z<-3.45 且外露（y>0.85 或 |x|>0.28）→ 单骨 tail3，不弯刺/不穿地 */
+    if (z < -3.45 && (y > 0.85 || ax > 0.28)) { var tw = {}; tw.tail3 = 1; return tw; }
+    var body = {}, anchors = [["tail3", -4.15], ["tail2", -3.25], ["tail1", -2.25], ["hips", -0.85], ["chest", 0.85], ["neck", 2.85], ["head", 3.85]];
+    var zz = z, found = false;
+    for (var i = 0; i < anchors.length - 1; i++) { var a = anchors[i], b = anchors[i + 1]; if (zz >= a[1] && zz <= b[1]) { var t = (zz - a[1]) / (b[1] - a[1]); body[a[0]] = 1 - t; body[b[0]] = t; found = true; break; } }
+    if (!found) body[zz < anchors[0][1] ? "tail3" : (zz > anchors[anchors.length - 1][1] ? "head" : "hips")] = 1;
+    var isFront = z > 0.55, key = isFront ? (sideKey === "R" ? "FL" : "FR") : (sideKey === "R" ? "HL" : "HR");
+    var legF = _tcSstep(0.20, 0.44, ax) * _tcSstep(1.85, 1.25, y) * (isFront ? _tcSstep(0.15, 0.65, z) * (1 - _tcSstep(3.25, 3.75, z)) : (_tcSstep(-2.35, -1.95, z) * (1 - _tcSstep(0.35, 0.85, z))));
+    if (legF > 0.001) {
+      var foot = 1 - _tcSstep(0.34, 0.72, y), upper = _tcSstep(1.05, 1.48, y), lower = Math.max(0, 1 - foot - upper);
+      for (var k in body) body[k] = body[k] * (1 - legF * 0.86);
+      var lw = {}; lw["leg" + key + "_upper"] = upper * legF; lw["leg" + key + "_lower"] = lower * legF; lw["leg" + key + "_foot"] = foot * legF;
+      for (var k2 in lw) if (lw[k2] > 1e-4) body[k2] = lw[k2];
+    }
+    return body;
+  }
+  function makeHeroStegoRig(rootObj, gltf, opts) {
+    opts = opts || {};
+    var u = rootObj && rootObj.userData; if (!u || !gltf || !gltf.scene) return null;
+    var plan = "steg";
+    var oldRig = u.rigged;
+    if (oldRig && oldRig.wrap && oldRig.wrap.parent === rootObj) { try { rootObj.remove(oldRig.wrap); } catch (eOld) {} }
+    var model = T.SkeletonUtils && T.SkeletonUtils.clone ? T.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+    model.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+    var baseSc = Number(opts.scale) || 1;
+    var kY = HERO_STEGO_TARGET_H / Math.max(0.01, size.y * baseSc);
+    var kX = kY, kZ = HERO_STEGO_TARGET_D / Math.max(0.01, size.z * baseSc);
+    var mesh = null; model.traverse(function (o) { if (!mesh && o.isMesh) mesh = o; });
+    if (!mesh || !T.SkinnedMesh) return null;
+    var geo = mesh.geometry.clone();
+    var bones = {}, allBones = [];
+    function mkBone(name, parent, wp) {
+      var b = new T.Bone(); b.name = name;
+      var pp = parent && parent.userData && parent.userData.wp ? parent.userData.wp : [0, 0, 0];
+      b.position.set(wp[0] - pp[0], wp[1] - pp[1], wp[2] - pp[2]);
+      b.userData = { wp: wp.slice(), restPos: b.position.clone(), restQuat: b.quaternion.clone() };
+      if (parent) parent.add(b);
+      bones[name] = b; allBones.push(b); return b;
+    }
+    var rootBone = mkBone("root", null, [0, 2.0, 0]);
+    var defs = [
+      ["hips", "root", [0, 2.0, -0.85]], ["chest", "hips", [0, 2.05, 0.85]], ["neck", "chest", [0, 2.1, 2.85]], ["head", "neck", [0, 2.15, 3.85]],
+      ["tail1", "hips", [0, 2.0, -1.6]], ["tail2", "tail1", [0, 1.85, -2.75]], ["tail3", "tail2", [0, 1.6, -3.8]],
+      ["legFL_upper", "chest", [0.56, 1.7, 2.25]], ["legFL_lower", "legFL_upper", [0.56, 0.98, 2.25]], ["legFL_foot", "legFL_lower", [0.56, 0.3, 2.25]],
+      ["legFR_upper", "chest", [-0.56, 1.7, 2.25]], ["legFR_lower", "legFR_upper", [-0.56, 0.98, 2.25]], ["legFR_foot", "legFR_lower", [-0.56, 0.3, 2.25]],
+      ["legHL_upper", "hips", [0.55, 1.72, -0.75]], ["legHL_lower", "legHL_upper", [0.55, 0.98, -0.75]], ["legHL_foot", "legHL_lower", [0.55, 0.3, -0.75]],
+      ["legHR_upper", "hips", [-0.55, 1.72, -0.75]], ["legHR_lower", "legHR_upper", [-0.55, 0.98, -0.75]], ["legHR_foot", "legHR_lower", [-0.55, 0.3, -0.75]]
+    ];
+    for (var di = 0; di < defs.length; di++) { var d = defs[di]; mkBone(d[0], d[1] === "root" ? rootBone : bones[d[1]], d[2]); }
+    var posA = geo.attributes.position, nV = posA.count;
+    var si = new Uint16Array(nV * 4), sw = new Float32Array(nV * 4);
+    var idxOf = {}; allBones.forEach(function (b, i) { idxOf[b.name] = i; });
+    for (var vi = 0; vi < nV; vi++) {
+      var w = stegoWeights(posA.getX(vi), posA.getY(vi), posA.getZ(vi)), arr = [];
+      for (var bn in w) { if (w[bn] > 1e-4 && idxOf[bn] != null) arr.push([idxOf[bn], w[bn]]); }
+      arr.sort(function (a, b) { return b[1] - a[1]; });
+      var sum = 0, m = Math.min(4, arr.length); for (var j = 0; j < m; j++) sum += arr[j][1];
+      if (sum <= 1e-6) { arr = [[idxOf.root || 0, 1]]; sum = 1; m = 1; }
+      for (var j2 = 0; j2 < 4; j2++) { if (j2 < m) { si[vi * 4 + j2] = arr[j2][0]; sw[vi * 4 + j2] = arr[j2][1] / sum; } else { si[vi * 4 + j2] = 0; sw[vi * 4 + j2] = 0; } }
+    }
+    geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(si, 4));
+    geo.setAttribute("skinWeight", new T.Float32BufferAttribute(sw, 4));
+    var mat = mesh.material && mesh.material.clone ? mesh.material.clone() : mesh.material;
+    if (mat) { mat.skinning = true; mat.side = T.DoubleSide; mat.needsUpdate = true; }
+    var wrap = new T.Group(); wrap.scale.set(kX, kY, kZ); wrap.add(rootBone); wrap.updateMatrixWorld(true);
+    var sm = new T.SkinnedMesh(geo, mat); sm.frustumCulled = false; wrap.add(sm); wrap.updateMatrixWorld(true);
+    var skel = new T.Skeleton(allBones); sm.bind(skel); sm.updateMatrixWorld(true);
+    if (u.inner) u.inner.visible = false;
+    try {
+      for (var ci = 0; ci < rootObj.children.length; ci++) {
+        var ch = rootObj.children[ci];
+        if (ch && ch.isMesh && ch.material === blobMat) { ch.scale.set(1.12, 1.12, 1.12); break; }
+      }
+    } catch (eSh3) {}
+    rootObj.add(wrap);
+    try {
+      for (var oi = 0; oi < rootObj.children.length; oi++) {
+        var oc = rootObj.children[oi];
+        if (!oc || oc === wrap) continue;
+        if (oc.isMesh && oc.material === blobMat) continue;
+        oc.visible = false;
+      }
+    } catch (eHideOld2) {}
+    rootObj.scale.setScalar(baseSc);
+    var dims = { w: size.x * kX * baseSc, h: size.y * kY * baseSc, d: size.z * kZ * baseSc };
+    /* 鞍座：前移到颈根/肩前较矮背板区并抬高（世界约 y=2.18m、z=+2.45m；除以 root scale 得到局部坐标）
+       原 z=+1.05 正好落在高背板/身体内，骑手和鞍具被两侧背板挡住（v197 P0 修复） */
+    var seat = { y: 2.18 / baseSc, z: 2.45 / baseSc };
+    var rig = {
+      model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
+      current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
+      dims: dims, k: kY, sx: kX, sy: kY, sz: kZ, stage: 2, plan: plan,
+      boneList: { head: bones.head, spine: bones.chest, hips: bones.hips, tail: bones.tail1, tailChain: [bones.tail1, bones.tail2, bones.tail3], foldLegs: [], flyWings: [], rings: [] },
+      chain: [], decor: null, gearRoot: null, gearSlots: null,
+      hero: true, heroTrex: false, heroTricera: false, heroStego: true, jawBone: null, seat: seat,
+      topBins: null, gearScale: 1, headBoost: 1,
+      stegoPhase: 0, stegoGait: "idle", stegoT: 0, stegoDims: dims
+    };
+    u.rigged = rig; u.heroStego = true; u.real = true; u.stage = 2; u.plan = plan;
+    markNoCull(rootObj);
+    return rig;
+  }
+  function poseHeroStego(r, dt, moving, speed, tired) {
+    var run = false, gait = "idle";
+    if (moving && !tired) { run = Number(speed) > 1.85; gait = run ? "run" : "walk"; }
+    r.stegoGait = gait; r.current = gait;
+    /* v197：Walk 1.4s / Run 0.78s；Sprint 共用相位缩放——按实际速度/基准 Run 2.5 缩放（2.6 → ×1.04） */
+    if (gait === "idle") r.stegoPhase += dt * 1.2;
+    else if (gait === "walk") r.stegoPhase += dt * (Math.PI * 2 / 1.4);
+    else r.stegoPhase += dt * (Math.PI * 2 / 0.78) * clamp((Number(speed) || 2.5) / 2.5, 0.55, 1.5);
+    if (r.stegoPhase > Math.PI * 200) r.stegoPhase -= Math.PI * 2;
+    resetTriBones(r);
+    var b = r.bones, ph = r.stegoPhase;
+    if (gait === "idle") {
+      r.wrap.position.y = Math.sin(ph) * 0.010;
+      if (b.chest) { b.chest.rotation.x = Math.sin(ph) * 0.012; b.chest.rotation.y = Math.sin(ph * 0.55) * 0.012; }
+      if (b.neck) b.neck.rotation.x = Math.sin(ph + 0.5) * 0.02;
+      if (b.head) { b.head.rotation.x = Math.sin(ph + 0.9) * 0.018; b.head.rotation.y = Math.sin(ph * 0.6) * 0.035; }
+      if (b.tail1) { b.tail1.rotation.y = Math.sin(ph * 0.9) * 0.06; b.tail2.rotation.y = Math.sin(ph * 0.9 - 0.55) * 0.08; b.tail3.rotation.y = Math.sin(ph * 0.9 - 1.1) * 0.10; }
+    } else {
+      /* 沿用三角龙过线参数：Walk amp .29/lift .12；Run amp .345/lift .16；支撑相伸直承重、仅摆动相小幅屈膝 */
+      var amp = run ? 0.345 : 0.29, lift = run ? 0.16 : 0.12;
+      setTriLegPose(r, "FL", ph, amp, lift); setTriLegPose(r, "HR", ph, amp, lift);
+      setTriLegPose(r, "FR", ph + Math.PI, amp, lift); setTriLegPose(r, "HL", ph + Math.PI, amp, lift);
+      r.wrap.position.y = (run ? 0.060 : 0.035) * Math.abs(Math.sin(ph)) + (run ? 0.010 : -0.012);
+      if (b.chest) { b.chest.rotation.x = (run ? -0.010 : 0.012) + Math.sin(ph * 2) * 0.014; b.chest.rotation.z = Math.sin(ph) * (run ? 0.022 : 0.016); }
+      if (b.hips) b.hips.rotation.y = Math.sin(ph) * (run ? 0.022 : 0.014);
+      /* Run 时头颈略抬 5–8°（负 X 抬升），避免低垂拖感 */
+      if (b.neck) b.neck.rotation.x = (run ? -0.095 : -0.020) + Math.sin(ph * 2 + 0.4) * (run ? 0.020 : 0.016);
+      if (b.head) b.head.rotation.x = (run ? -0.045 : -0.005) + Math.sin(ph * 2 + 0.8) * (run ? 0.018 : 0.014);
+      if (b.tail1) { b.tail1.rotation.y = Math.sin(ph - 0.4) * (run ? 0.15 : 0.11); b.tail1.rotation.x = run ? 0.025 : 0.012; }
+      if (b.tail2) b.tail2.rotation.y = Math.sin(ph - 0.9) * (run ? 0.19 : 0.14);
+      if (b.tail3) b.tail3.rotation.y = Math.sin(ph - 1.4) * (run ? 0.23 : 0.17);
     }
   }
   function clipRole(name) {
@@ -3088,7 +3262,7 @@
     return true;
   };
   G3D.modelStats = function () {
-    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF), heroLoaded: !!heroTrexTpl, heroFailed: !!heroTrexBroken, heroTriceraLoaded: !!heroTriceraTpl, heroTriceraFailed: !!heroTriceraBroken, realStage3D: REAL_STAGE3D };
+    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF), heroLoaded: !!heroTrexTpl, heroFailed: !!heroTrexBroken, heroTriceraLoaded: !!heroTriceraTpl, heroTriceraFailed: !!heroTriceraBroken, heroStegoLoaded: !!heroStegoTpl, heroStegoFailed: !!heroStegoBroken, realStage3D: REAL_STAGE3D };
   };
   G3D.modelReady = function (plan) { return !!modelTpl[plan]; };
   G3D.preloadHeroTrex = function () {
@@ -3131,6 +3305,28 @@
       rootObj.userData._heroUpgraded = true;
       return true;
     } catch (eUp) { return false; }
+  };
+  G3D.preloadHeroStego = function () {
+    if (!canUseModels()) return Promise.resolve(null);
+    return loadHeroStegoModel().then(function (g) { return g; }, function () { return null; });
+  };
+  G3D.heroStegoReady = function () { return !!heroStegoTpl; };
+  G3D.heroStegoInfo = function (rootObj) {
+    var r = rootObj && rootObj.userData && rootObj.userData.rigged;
+    if (!r || !r.heroStego) return null;
+    return { heroStego: true, gait: r.stegoGait, phase: r.stegoPhase, period: r.stegoGait === 'run' ? 0.78 : (r.stegoGait === 'walk' ? 1.4 : 0), dims: r.dims, seat: r.seat, tris: 27000, bones: Object.keys(r.bones).length };
+  };
+  G3D.upgradeHeroStego = function (rootObj, opts) {
+    if (!rootObj || !rootObj.userData || !heroStegoTpl) return false;
+    var r0 = rootObj.userData.rigged;
+    if (r0 && r0.heroStego) return true;
+    try {
+      var sc = (rootObj.scale && rootObj.scale.x) || 1;
+      var o = Object.assign({}, opts || {}); o.scale = sc;
+      makeHeroStegoRig(rootObj, heroStegoTpl, o);
+      rootObj.userData._heroUpgraded = true;
+      return true;
+    } catch (eUp3) { return false; }
   };
   G3D.setRealStage3D = function (v) { REAL_STAGE3D = !!v; };
   G3D.realStage3D = function () { return REAL_STAGE3D; };
@@ -5433,6 +5629,25 @@
         }).catch(function () { tcFallback(); });
       }
       return tcRoot;
+    }
+    /* v197：成年剑龙（speciesId=stego）玩家坐骑/已驯养/近距野生走 Grab3D 降饱和高模；专用 loader/自动蒙皮（背板+尾刺刚性）/程序步态，失败回退旧 GLB */
+    if (!opts.clay && stage === 2 && HERO_STEGO_ENABLED && opts.heroModel && !opts._heroBase && plan === "steg" && (opts.heroStego === true || (opts.heroStego == null && String(opts.seed || "") === "stego")) && canUseModels()) {
+      var stBaseOpts = Object.assign({}, opts, { heroModel: false, _heroBase: true, model: false });
+      var stRoot = G3D.dino(plan, stBaseOpts);
+      var stFallback = function () {
+        if (!stRoot || (stRoot.userData && stRoot.userData._disposed)) return;
+        if (stRoot.userData && stRoot.userData.rigged && stRoot.userData.rigged.heroStego) return;
+        try { queueModelUpgrade(stRoot, plan, stBaseOpts, pal); } catch (eSf) {}
+      };
+      if (heroStegoTpl) {
+        try { makeHeroStegoRig(stRoot, heroStegoTpl, opts); } catch (eSt0) { stFallback(); }
+      } else {
+        loadHeroStegoModel().then(function (gltf) {
+          if (!stRoot || (stRoot.userData && stRoot.userData._disposed)) return;
+          try { makeHeroStegoRig(stRoot, gltf, opts); } catch (eSt1) { stFallback(); }
+        }).catch(function () { stFallback(); });
+      }
+      return stRoot;
     }
     if (stage === 1) return markNoCull(opts.clay ? buildJuvenile(plan, opts, pal, s, sp) : (plan === "pter" ? buildRealPterosaur(plan, Object.assign({}, opts, { _baby: true }), pal, s, sp) : buildRealBaby(plan, opts, pal, s, sp)));
     if (stage === 3) return markNoCull(opts.clay ? buildClayMecha(plan, opts, pal, s, sp) : buildRealMecha(plan, opts, pal, s, sp));
@@ -8471,6 +8686,15 @@
       try { poseHeroTricera(tr, dtT, moving && !fly, speed, u.tired); } catch (eTrPose) {}
       if (tr.gearRoot) updateRigGear(rootObj);
       if (tr.decor) updateRigDecor(rootObj);
+      return;
+    }
+    if (u.rigged && u.rigged.heroStego) {
+      var sr = u.rigged;
+      var dtS = sr.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - sr.lastT));
+      sr.lastT = t; sr.animTime += dtS;
+      try { poseHeroStego(sr, dtS, moving && !fly, speed, u.tired); } catch (eStPose) {}
+      if (sr.gearRoot) updateRigGear(rootObj);
+      if (sr.decor) updateRigDecor(rootObj);
       return;
     }
     if (u.rigged && u.rigged.mixer) {
