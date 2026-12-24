@@ -20,7 +20,12 @@ var ASSETS = [
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.svg",
-  "./icons/icon-512.svg"
+  "./icons/icon-512.svg",
+  /* v198：半写实人物 2D 资产（我的页 hero/头像/伙伴页/骑乘图） */
+  "./assets/char/hero_explorer.webp",
+  "./assets/char/partner_explorer.webp",
+  "./assets/char/avatar_explorer.webp",
+  "./assets/char/ride_explorer.webp"
 ];
 
 /* ===== v198：黏土伙伴精灵 assets/clay/*.webp（懒加载 + 安装时动态预缓存） =====
