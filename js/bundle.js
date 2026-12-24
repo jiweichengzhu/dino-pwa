@@ -26246,6 +26246,12 @@
      不复用旧 loadDinoModel/makeRig/rigMaterial/realSkinGeometry/addRealRigEyes/buildRigDecor 流程。 */
   var HERO_TREX_ENABLED = true;
   var HERO_TREX_FILE = "tyrannosaurus-rex_prepared.glb";
+  /* v196：写实三角龙 Grab3D CC0 减面高模（26k，自动绑骨+程序步态；由 heroTricera 显式标记，只用于 speciesId=tricera） */
+  var HERO_TRICERA_ENABLED = true;
+  var HERO_TRICERA_FILE = "tricera_web.glb";
+  var HERO_TRICERA_TARGET_H = 3.02;   /* 站高约 3.0m（源 4.08m） */
+  var HERO_TRICERA_TARGET_D = 7.90;   /* 体长约 7.9m（源 8.49m；轻拉长以贴近大世界比例） */
+  var heroTriceraTpl = null, heroTriceraPending = null, heroTriceraBroken = null;
   var HERO_TREX_SCALE = 9.0; /* v194 比例 C：满尺寸 72%（高≈3.78m、长≈8.99m），与现营地/其他旧模型折中；野生成年/驯养同步高模 */
   var HERO_TREX_EYE_TINT = 0x8a6a42; /* 橙红眼 → 深琥珀褐（材质 tint） */
   var heroTrexTpl = null, heroTrexPending = null, heroTrexBroken = null;
@@ -26420,6 +26426,197 @@
     } else {
       /* v195 修复：实测旋转到 +0.58rad 才真正合嘴（仅把 0.07 的动画值留给骨骼仍会露舌/露牙） */
       if (jb.rotation.x < 0.58) jb.rotation.x = 0.58;
+    }
+  }
+  /* ---------- v196：Grab3D 三角龙高模专用 loader / 自动绑骨 / 程序化步态 ---------- */
+  function heroTriceraUnsupported() { return false; }
+  function prepareHeroTriceraTemplate(gltf) {
+    if (!gltf || !gltf.scene) return;
+    gltf.scene.traverse(function (o) {
+      if (!o.isMesh) return;
+      o.frustumCulled = false;
+      var ms = Array.isArray(o.material) ? o.material : [o.material];
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i]; if (!m) continue;
+        m.skinning = true; m.side = T.DoubleSide; m.needsUpdate = true;
+      }
+    });
+  }
+  function loadHeroTriceraModel() {
+    if (heroTriceraTpl) return Promise.resolve(heroTriceraTpl);
+    if (heroTriceraBroken) return Promise.reject(heroTriceraBroken);
+    if (heroTriceraPending) return heroTriceraPending;
+    heroTriceraPending = new Promise(function (resolve, reject) {
+      if (!canUseModels()) { heroTriceraBroken = new Error("hero tricera unavailable"); heroTriceraPending = null; reject(heroTriceraBroken); return; }
+      try {
+        new T.GLTFLoader().load(MODEL_DIR + HERO_TRICERA_FILE, function (gltf) {
+          try { prepareHeroTriceraTemplate(gltf); } catch (ePrep) {}
+          heroTriceraTpl = gltf; heroTriceraPending = null; resolve(gltf);
+        }, undefined, function (err) {
+          heroTriceraBroken = err || new Error("hero tricera load failed"); heroTriceraPending = null; reject(heroTriceraBroken);
+        });
+      } catch (e) {
+        heroTriceraBroken = e || new Error("hero tricera load threw"); heroTriceraPending = null; reject(heroTriceraBroken);
+      }
+    });
+    return heroTriceraPending;
+  }
+  function _tcSstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function triceraWeights(x, y, z) {
+    var ax = Math.abs(x), sideKey = x >= 0 ? "R" : "L";
+    var body = {}, anchors = [["tail3", -3.9], ["tail2", -3.05], ["tail1", -2.15], ["hips", -0.85], ["chest", 0.8], ["neck", 2.15], ["head", 3.25]];
+    var zz = z; if (z > 1.85 && y > 2.25) zz = Math.max(zz, 3.2);
+    var found = false;
+    for (var i = 0; i < anchors.length - 1; i++) {
+      var a = anchors[i], b = anchors[i + 1];
+      if (zz >= a[1] && zz <= b[1]) { var t = (zz - a[1]) / (b[1] - a[1]); body[a[0]] = 1 - t; body[b[0]] = t; found = true; break; }
+    }
+    if (!found) body[zz < anchors[0][1] ? anchors[0][0] : anchors[anchors.length - 1][0]] = 1;
+    var isFront = z > 0.15, key = isFront ? (sideKey === "R" ? "FL" : "FR") : (sideKey === "R" ? "HL" : "HR");
+    var legF = _tcSstep(0.22, 0.50, ax) * _tcSstep(1.95, 1.35, y) * _tcSstep(-2.25, -1.85, z) * (1 - _tcSstep(1.85, 2.25, z));
+    if (legF > 0.001) {
+      var foot = 1 - _tcSstep(0.38, 0.78, y), upper = _tcSstep(1.02, 1.48, y), lower = Math.max(0, 1 - foot - upper);
+      for (var k in body) body[k] = body[k] * (1 - legF * 0.86);
+      var lw = {}; lw["leg" + key + "_upper"] = upper * legF; lw["leg" + key + "_lower"] = lower * legF; lw["leg" + key + "_foot"] = foot * legF;
+      for (var k2 in lw) if (lw[k2] > 1e-4) body[k2] = lw[k2];
+    }
+    return body;
+  }
+  function makeHeroTriceraRig(rootObj, gltf, opts) {
+    opts = opts || {};
+    var u = rootObj && rootObj.userData; if (!u || !gltf || !gltf.scene) return null;
+    var plan = "cera";
+    var oldRig = u.rigged;
+    if (oldRig && oldRig.wrap && oldRig.wrap.parent === rootObj) { try { rootObj.remove(oldRig.wrap); } catch (eOld) {} }
+    var model = T.SkeletonUtils && T.SkeletonUtils.clone ? T.SkeletonUtils.clone(gltf.scene) : gltf.scene.clone(true);
+    model.updateMatrixWorld(true);
+    var box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+    var baseSc = Number(opts.scale) || 1;
+    var kY = HERO_TRICERA_TARGET_H / Math.max(0.01, size.y * baseSc);
+    var kX = kY, kZ = HERO_TRICERA_TARGET_D / Math.max(0.01, size.z * baseSc);
+    var mesh = null; model.traverse(function (o) { if (!mesh && o.isMesh) mesh = o; });
+    if (!mesh || !T.SkinnedMesh) return null;
+    var geo = mesh.geometry.clone();
+    var bones = {}, allBones = [];
+    function mkBone(name, parent, wp) {
+      var b = new T.Bone(); b.name = name;
+      var pp = parent && parent.userData && parent.userData.wp ? parent.userData.wp : [0, 0, 0];
+      b.position.set(wp[0] - pp[0], wp[1] - pp[1], wp[2] - pp[2]);
+      b.userData = { wp: wp.slice(), restPos: b.position.clone(), restQuat: b.quaternion.clone() };
+      if (parent) parent.add(b);
+      bones[name] = b; allBones.push(b); return b;
+    }
+    var rootBone = mkBone("root", null, [0, 2.0, 0]);
+    var defs = [
+      ["hips", "root", [0, 2.02, -0.85]], ["chest", "hips", [0, 2.1, 0.8]], ["neck", "chest", [0, 2.2, 2.15]], ["head", "neck", [0, 2.6, 3.25]],
+      ["tail1", "hips", [0, 1.9, -2.15]], ["tail2", "tail1", [0, 1.65, -3.05]], ["tail3", "tail2", [0, 1.42, -3.95]],
+      ["legFL_upper", "chest", [0.82, 1.65, 1.2]], ["legFL_lower", "legFL_upper", [0.82, 0.95, 1.18]], ["legFL_foot", "legFL_lower", [0.82, 0.3, 1.15]],
+      ["legFR_upper", "chest", [-0.82, 1.65, 1.2]], ["legFR_lower", "legFR_upper", [-0.82, 0.95, 1.18]], ["legFR_foot", "legFR_lower", [-0.82, 0.3, 1.15]],
+      ["legHL_upper", "hips", [0.88, 1.68, -1.3]], ["legHL_lower", "legHL_upper", [0.88, 0.95, -1.32]], ["legHL_foot", "legHL_lower", [0.88, 0.3, -1.34]],
+      ["legHR_upper", "hips", [-0.88, 1.68, -1.3]], ["legHR_lower", "legHR_upper", [-0.88, 0.95, -1.32]], ["legHR_foot", "legHR_lower", [-0.88, 0.3, -1.34]]
+    ];
+    for (var di = 0; di < defs.length; di++) { var d = defs[di]; mkBone(d[0], d[1] === "root" ? rootBone : bones[d[1]], d[2]); }
+    /* 自动蒙皮权重（与 v196 原型同一套算法：z 体段插值 + 四腿 x/y/z 区域平滑衰减） */
+    var posA = geo.attributes.position, nV = posA.count;
+    var si = new Uint16Array(nV * 4), sw = new Float32Array(nV * 4);
+    var idxOf = {}; allBones.forEach(function (b, i) { idxOf[b.name] = i; });
+    for (var vi = 0; vi < nV; vi++) {
+      var w = triceraWeights(posA.getX(vi), posA.getY(vi), posA.getZ(vi)), arr = [];
+      for (var bn in w) { if (w[bn] > 1e-4 && idxOf[bn] != null) arr.push([idxOf[bn], w[bn]]); }
+      arr.sort(function (a, b) { return b[1] - a[1]; });
+      var sum = 0, m = Math.min(4, arr.length); for (var j = 0; j < m; j++) sum += arr[j][1];
+      if (sum <= 1e-6) { arr = [[idxOf.root || 0, 1]]; sum = 1; m = 1; }
+      for (var j2 = 0; j2 < 4; j2++) { if (j2 < m) { si[vi * 4 + j2] = arr[j2][0]; sw[vi * 4 + j2] = arr[j2][1] / sum; } else { si[vi * 4 + j2] = 0; sw[vi * 4 + j2] = 0; } }
+    }
+    geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(si, 4));
+    geo.setAttribute("skinWeight", new T.Float32BufferAttribute(sw, 4));
+    var mat = mesh.material && mesh.material.clone ? mesh.material.clone() : mesh.material;
+    if (mat) { mat.skinning = true; mat.side = T.DoubleSide; mat.needsUpdate = true; }
+    var wrap = new T.Group();
+    wrap.scale.set(kX, kY, kZ);
+    wrap.add(rootBone);
+    wrap.updateMatrixWorld(true);
+    var sm = new T.SkinnedMesh(geo, mat); sm.frustumCulled = false; wrap.add(sm); wrap.updateMatrixWorld(true);
+    var skel = new T.Skeleton(allBones); sm.bind(skel); sm.updateMatrixWorld(true);
+    if (u.inner) u.inner.visible = false;
+    try {
+      for (var ci = 0; ci < rootObj.children.length; ci++) {
+        var ch = rootObj.children[ci];
+        if (ch && ch.isMesh && ch.material === blobMat) { ch.scale.set(1.15, 1.15, 1.15); break; }
+      }
+    } catch (eSh2) {}
+    rootObj.add(wrap);
+    /* 隐藏旧程序化底座的全部残留（inner/装饰/背刺/旧鞍具等），只保留 wrap 与脚底软影 */
+    try {
+      for (var oi = 0; oi < rootObj.children.length; oi++) {
+        var oc = rootObj.children[oi];
+        if (!oc || oc === wrap) continue;
+        if (oc.isMesh && oc.material === blobMat) continue;
+        oc.visible = false;
+      }
+    } catch (eHideOld) {}
+    rootObj.scale.setScalar(opts.scale || 1);
+    var dims = { w: size.x * kX * baseSc, h: size.y * kY * baseSc, d: size.z * kZ * baseSc };
+    /* 鞍座：肩后、颈盾之后的背脊（局部 z≈+0.32，y≈3.2；rootObj.scale 再乘 baseSc 后约 2.27m） */
+    var seat = { y: 3.2 * kY - 0.10, z: 0.32 * kZ };
+    var rig = {
+      model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
+      current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
+      dims: dims, k: kY, sx: kX, sy: kY, sz: kZ, stage: 2, plan: plan,
+      boneList: { head: bones.head, spine: bones.chest, hips: bones.hips, tail: bones.tail1, tailChain: [bones.tail1, bones.tail2, bones.tail3], foldLegs: [], flyWings: [], rings: [] },
+      chain: [], decor: null, gearRoot: null, gearSlots: null,
+      hero: true, heroTrex: false, heroTricera: true, jawBone: null, seat: seat,
+      topBins: null, gearScale: 1, headBoost: 1,
+      triPhase: 0, triGait: "idle", triT: 0, triDims: dims
+    };
+    u.rigged = rig; u.heroTricera = true; u.real = true; u.stage = 2; u.plan = plan;
+    markNoCull(rootObj);
+    return rig;
+  }
+  function resetTriBones(r) {
+    var b = r.bones;
+    for (var k in b) { if (!b[k] || !b[k].userData) continue; var bn = b[k]; bn.position.copy(bn.userData.restPos); bn.quaternion.copy(bn.userData.restQuat); }
+    r.wrap.position.set(0, 0, 0);
+  }
+  function setTriLegPose(r, key, ph, amp, lift) {
+    var b = r.bones; var up = b["leg" + key + "_upper"], low = b["leg" + key + "_lower"], foot = b["leg" + key + "_foot"];
+    if (!up || !low || !foot) return;
+    var sw = Math.sin(ph), cs = Math.cos(ph);
+    up.rotation.x = -sw * amp;
+    /* v196 修复：只在摆动相（cos>0 前摆）抬脚，且只屈膝/肘很小角度；支撑相保持承重伸直，避免前肢折叠贴地/交叉 */
+    var swing = Math.max(0, cs);
+    var knee = swing * lift + Math.max(0, -sw) * lift * 0.08;
+    low.rotation.x = knee;
+    foot.rotation.x = -(up.rotation.x + low.rotation.x) * 0.62;
+  }
+  function poseHeroTricera(r, dt, moving, speed, tired) {
+    var run = false, gait = "idle";
+    if (moving && !tired) { run = Number(speed) > 1.85; gait = run ? "run" : "walk"; }
+    var period = gait === "run" ? 0.78 : 1.4; /* P0：Walk 1.4s、Run 0.78s */
+    if (gait === "idle") r.triPhase += dt * 1.3; else r.triPhase += dt * (Math.PI * 2 / period);
+    if (r.triPhase > Math.PI * 200) r.triPhase -= Math.PI * 2;
+    r.triGait = gait; r.current = gait;
+    resetTriBones(r);
+    var b = r.bones, ph = r.triPhase;
+    if (gait === "idle") {
+      r.wrap.position.y = Math.sin(ph) * 0.012;
+      if (b.chest) { b.chest.rotation.x = Math.sin(ph) * 0.014; b.chest.rotation.y = Math.sin(ph * 0.5) * 0.014; }
+      if (b.neck) b.neck.rotation.x = Math.sin(ph + 0.5) * 0.026;
+      if (b.head) { b.head.rotation.x = Math.sin(ph + 0.9) * 0.022; b.head.rotation.y = Math.sin(ph * 0.55) * 0.04; }
+      if (b.tail1) { b.tail1.rotation.y = Math.sin(ph * 0.85) * 0.09; b.tail2.rotation.y = Math.sin(ph * 0.85 - 0.55) * 0.12; b.tail3.rotation.y = Math.sin(ph * 0.85 - 1.1) * 0.15; }
+    } else {
+      /* P0-2 修复：Walk amp .40/lift .14，Run amp .48/lift .20；支撑相腿伸直承重，不伏身、不折叠拖行、不交叉 */
+      var amp = run ? 0.345 : 0.29, lift = run ? 0.16 : 0.12; /* P0-2 步幅-速度匹配：v*T/(4R) → walk≈0.27/run≈0.34，估算支撑相滑移 ≤5cm */
+      setTriLegPose(r, "FL", ph, amp, lift); setTriLegPose(r, "HR", ph, amp, lift);
+      setTriLegPose(r, "FR", ph + Math.PI, amp, lift); setTriLegPose(r, "HL", ph + Math.PI, amp, lift);
+      r.wrap.position.y = (run ? 0.060 : 0.035) * Math.abs(Math.sin(ph)) + (run ? 0.010 : -0.012); /* Run 重心始终高于 Walk */
+      if (b.chest) { b.chest.rotation.x = (run ? -0.012 : 0.014) + Math.sin(ph * 2) * 0.015; b.chest.rotation.z = Math.sin(ph) * (run ? 0.024 : 0.018); }
+      if (b.hips) b.hips.rotation.y = Math.sin(ph) * (run ? 0.025 : 0.016);
+      if (b.neck) b.neck.rotation.x = (run ? -0.015 : -0.008) + Math.sin(ph * 2 + 0.4) * (run ? 0.022 : 0.018);
+      if (b.head) b.head.rotation.x = Math.sin(ph * 2 + 0.8) * (run ? 0.02 : 0.016);
+      if (b.tail1) { b.tail1.rotation.y = Math.sin(ph - 0.4) * (run ? 0.18 : 0.13); b.tail1.rotation.x = run ? 0.03 : 0.015; }
+      if (b.tail2) b.tail2.rotation.y = Math.sin(ph - 0.9) * (run ? 0.22 : 0.16);
+      if (b.tail3) b.tail3.rotation.y = Math.sin(ph - 1.4) * (run ? 0.26 : 0.19);
     }
   }
   function clipRole(name) {
@@ -28383,7 +28580,7 @@
     return true;
   };
   G3D.modelStats = function () {
-    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF), heroLoaded: !!heroTrexTpl, heroFailed: !!heroTrexBroken, realStage3D: REAL_STAGE3D };
+    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF), heroLoaded: !!heroTrexTpl, heroFailed: !!heroTrexBroken, heroTriceraLoaded: !!heroTriceraTpl, heroTriceraFailed: !!heroTriceraBroken, realStage3D: REAL_STAGE3D };
   };
   G3D.modelReady = function (plan) { return !!modelTpl[plan]; };
   G3D.preloadHeroTrex = function () {
@@ -28391,6 +28588,29 @@
     return loadHeroTrexModel().then(function (g) { return g; }, function () { return null; });
   };
   G3D.heroTrexReady = function () { return !!heroTrexTpl; };
+  /* v196：三角龙高模专用 loader / 自动绑骨 / 程序步态导出 */
+  G3D.preloadHeroTricera = function () {
+    if (!canUseModels()) return Promise.resolve(null);
+    return loadHeroTriceraModel().then(function (g) { return g; }, function () { return null; });
+  };
+  G3D.heroTriceraReady = function () { return !!heroTriceraTpl; };
+  G3D.heroTriceraInfo = function (rootObj) {
+    var r = rootObj && rootObj.userData && rootObj.userData.rigged;
+    if (!r || !r.heroTricera) return null;
+    return { heroTricera: true, gait: r.triGait, phase: r.triPhase, period: r.triGait === 'run' ? 0.78 : (r.triGait === 'walk' ? 1.4 : 0), dims: r.dims, seat: r.seat, tris: 26000, bones: Object.keys(r.bones).length };
+  };
+  G3D.upgradeHeroTricera = function (rootObj, opts) {
+    if (!rootObj || !rootObj.userData || !heroTriceraTpl) return false;
+    var r0 = rootObj.userData.rigged;
+    if (r0 && r0.heroTricera) return true;
+    try {
+      var sc = (rootObj.scale && rootObj.scale.x) || 1;
+      var o = Object.assign({}, opts || {}); o.scale = sc;
+      makeHeroTriceraRig(rootObj, heroTriceraTpl, o);
+      rootObj.userData._heroUpgraded = true;
+      return true;
+    } catch (eUp2) { return false; }
+  };
   /* v194 比例 C：将已存在的旧野生霸王龙根对象原地升级为真高模（保留位置/缩放/朝向；失败返回 false 保持旧低模 LOD） */
   G3D.upgradeHeroTrex = function (rootObj, opts) {
     if (!rootObj || !rootObj.userData || !heroTrexTpl) return false;
@@ -30686,6 +30906,25 @@
         }).catch(function () { fallbackHero(); });
       }
       return heroRoot;
+    }
+    /* v196：成年三角龙（speciesId=tricera）玩家坐骑/已驯养/近距野生走 Grab3D 减面高模；专用 loader/自动蒙皮/程序步态，失败回退旧 GLB */
+    if (!opts.clay && stage === 2 && HERO_TRICERA_ENABLED && opts.heroModel && !opts._heroBase && plan === "cera" && (opts.heroTricera === true || (opts.heroTricera == null && String(opts.seed || "") === "tricera")) && canUseModels()) {
+      var tcBaseOpts = Object.assign({}, opts, { heroModel: false, _heroBase: true, model: false });
+      var tcRoot = G3D.dino(plan, tcBaseOpts);
+      var tcFallback = function () {
+        if (!tcRoot || (tcRoot.userData && tcRoot.userData._disposed)) return;
+        if (tcRoot.userData && tcRoot.userData.rigged && tcRoot.userData.rigged.heroTricera) return;
+        try { queueModelUpgrade(tcRoot, plan, tcBaseOpts, pal); } catch (eTf) {}
+      };
+      if (heroTriceraTpl) {
+        try { makeHeroTriceraRig(tcRoot, heroTriceraTpl, opts); } catch (eTc0) { tcFallback(); }
+      } else {
+        loadHeroTriceraModel().then(function (gltf) {
+          if (!tcRoot || (tcRoot.userData && tcRoot.userData._disposed)) return;
+          try { makeHeroTriceraRig(tcRoot, gltf, opts); } catch (eTc1) { tcFallback(); }
+        }).catch(function () { tcFallback(); });
+      }
+      return tcRoot;
     }
     if (stage === 1) return markNoCull(opts.clay ? buildJuvenile(plan, opts, pal, s, sp) : (plan === "pter" ? buildRealPterosaur(plan, Object.assign({}, opts, { _baby: true }), pal, s, sp) : buildRealBaby(plan, opts, pal, s, sp)));
     if (stage === 3) return markNoCull(opts.clay ? buildClayMecha(plan, opts, pal, s, sp) : buildRealMecha(plan, opts, pal, s, sp));
@@ -33716,6 +33955,16 @@
     if (!u || !u.dino) return;
     opts = opts || {};
     var fly = !!(opts.mode === "fly" || opts.mode === "flight" || opts.fly === true);
+    /* v196：三角龙自动骨架程序步态（不走 AnimationMixer；Walk 1.4s / Run 0.78s） */
+    if (u.rigged && u.rigged.heroTricera) {
+      var tr = u.rigged;
+      var dtT = tr.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - tr.lastT));
+      tr.lastT = t; tr.animTime += dtT;
+      try { poseHeroTricera(tr, dtT, moving && !fly, speed, u.tired); } catch (eTrPose) {}
+      if (tr.gearRoot) updateRigGear(rootObj);
+      if (tr.decor) updateRigDecor(rootObj);
+      return;
+    }
     if (u.rigged && u.rigged.mixer) {
       var r = u.rigged;
       var dt = r.lastT == null ? 0.016 : Math.min(0.1, Math.max(0, t - r.lastT));
@@ -48813,7 +49062,7 @@
   /* v193c：外环两区视觉加密（红杉巨林/冰封峡湾）——远景合批 + 区域天象层；不改坐标/水陆/玩法数据 */
   var outerFxGroup = null, outerScenicGlow = { redwood: null }, outerScenicStats = null;
   /* v195：全玩法入大世界——7 个世界入口点位（前端沙盒层；不改 sandbox-core 坐标/内容/存档字段） */
-  var worldSiteGroup = null, worldSiteVisited = {}, wildHeroStats = { upgraded: 0, visible: 0, hiddenFar: 0 };
+  var worldSiteGroup = null, worldSiteVisited = {}, wildHeroStats = { upgraded: 0, visible: 0, hiddenFar: 0 }, wildTriStats = { upgraded: 0, visible: 0, hiddenFar: 0 };
   var WORLD_SITES = [
     { id: "myth", name: "神兽阁", icon: "🌟", x: 10, z: -54, r: 4.2, color: "#c9a54a", prompt: "参拜神兽阁", key: "myth", desc: "四象 · 龙子 · 凶兽 · 唤醒与试炼" },
     { id: "dungeon", name: "地下城", icon: "🗡️", x: 56, z: 42, r: 4.2, color: "#8b6bb5", prompt: "进入地下城", key: "dungeon", desc: "横版闯关 · 掉落装备" },
@@ -48889,7 +49138,7 @@
     yaw: 0, humanSwim: false, anim: "idle", animT: 0,
     camReturn: null, flyResume: null, sprintResume: null, _wasFly: false, _wasSprint: false,
     flyTrans: null, flyBank: 0, _flight: null,
-    waterToastT: 0, edgeToastT: 0, _hintText: "", _heroMount: false
+    waterToastT: 0, edgeToastT: 0, _hintText: "", _heroMount: false, _heroTricera: false
   };
   var STAGE_SCALE = [0.82, 0.9, 1.0, 1.08, 1.16];
   var NODE_META = {
@@ -51907,7 +52156,8 @@
     var sk = advActiveSkillNow();
     var ring = g.getObjectByName("windRing"), light = g.getObjectByName("fireLight"), glow = g.getObjectByName("fireGlow");
     var tideFx = g.getObjectByName("tideFx"), rockFx = g.getObjectByName("rockFx"), natureFx = g.getObjectByName("natureFx");
-    if (ring) ring.visible = sk === "wind";
+    /* v196：骑乘时隐藏风羽环，避免在骑手腰背/深色颈盾前出现“蓝游泳圈”；步行形态保持原样 */
+    if (ring) ring.visible = (sk === "wind") && !avatar.mounted;
     if (light) light.visible = sk === "fire";
     if (glow) glow.visible = sk === "fire";
     if (tideFx) tideFx.visible = sk === "tide";
@@ -52852,7 +53102,8 @@
     /* v160b：神兽坐骑不再用 stage 4 究极形态（晶冠/晶刺/能量翼围住骑手），统一用干净的成年 stage2 真骨骼模型 */
     var model = G3D.dino(plan, {
       scale: 0.96, stage: 2, seed: avatar.speciesId, clay: DINO_CLAY_DEFAULT,
-      hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan), heroModel: true
+      hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan), heroModel: true,
+      heroTricera: String(avatar.speciesId) === "tricera"
     });
     if (!model) return false;
     /* 隐藏 G3D 程序附加的物种装饰（头刺/夸张扇面/额外背棱），保留模型本体轮廓与翼/帆/背板 */
@@ -52876,9 +53127,10 @@
     /* v160c：坐姿高度整体降低 15%，更贴合坐骑背脊；v194：高模霸王龙用专用 rig.seat（真实体型背脊）并放大鞍具 */
     var seatY = clamp(hgt * 0.6, 1.32, 1.78) * 0.85;
     var seatZ = plan === "saur" ? 0.04 : (plan === "pter" ? 0.05 : -0.03);
-    var heroMount = !!(rgModel && rgModel.heroTrex);
+    var heroTricera = !!(rgModel && rgModel.heroTricera);
+    var heroMount = !!(rgModel && (rgModel.heroTrex || rgModel.heroTricera));
     if (heroMount && rgModel.seat) { seatY = Number(rgModel.seat.y) || seatY; seatZ = Number(rgModel.seat.z) || seatZ; }
-    avatar._heroMount = heroMount;
+    avatar._heroMount = heroMount; avatar._heroTricera = heroTricera;
     /* 若上马时高模仍在后台加载：待其就绪后重建坐骑视觉（重新读取 rig.seat/heroMount 并适配镜头），失败则保留旧模型 */
     if (!heroMount && plan === "ther" && String(avatar.speciesId) === "tyranno" && G3D.preloadHeroTrex && G3D.heroTrexReady && !G3D.heroTrexReady() && !avatar._heroRefreshPending) {
       avatar._heroRefreshPending = true;
@@ -52888,6 +53140,16 @@
         if (!avatar.mounted || !mountObj) return;
         if (avatar.plan !== "ther" || String(avatar.speciesId) !== "tyranno" || avatar._heroMount) return;
         try { buildMountVisual(); } catch (eHeroRef) {}
+      }, function () { avatar._heroRefreshPending = false; });
+    }
+    if (!heroMount && String(avatar.speciesId) === "tricera" && G3D.preloadHeroTricera && G3D.heroTriceraReady && !G3D.heroTriceraReady() && !avatar._heroRefreshPending) {
+      avatar._heroRefreshPending = true;
+      G3D.preloadHeroTricera().then(function () {
+        avatar._heroRefreshPending = false;
+        if (!G3D.heroTriceraReady || !G3D.heroTriceraReady()) return;
+        if (!avatar.mounted || !mountObj) return;
+        if (String(avatar.speciesId) !== "tricera" || avatar._heroTricera) return;
+        try { buildMountVisual(); } catch (eHeroRef2) {}
       }, function () { avatar._heroRefreshPending = false; });
     }
     avatar.seat = { y: seatY, z: seatZ };
@@ -52945,7 +53207,7 @@
     avatar.camReturn = null; avatar.flyResume = null; avatar.sprintResume = null; avatar._wasFly = false; avatar._wasSprint = false;
     avatar._wasMountedCam = false; avatar._rideCamReturn = null;
     avatar.flyTrans = null; avatar.flyBank = 0; avatar._flight = null;
-    avatar.seat = null; avatar._heroMount = false; avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
+    avatar.seat = null; avatar._heroMount = false; avatar._heroTricera = false; avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
   }
   function restoreAvatarMount() {
     resetAvatarFields();
@@ -53192,7 +53454,7 @@
     avatar.alt = 0; avatar.jumpActive = false; avatar.jumpVy = 0; avatar.jumpY = 0; avatar.landSquash = 0;
     avatar.sprinting = false; avatar.sprintT = 0; avatar.gait = "idle"; avatar.speed = 0; avatar.moving = false;
     avatar.humanSwim = inWaterNow(px, pz); avatar.anim = avatar.humanSwim ? "swim" : "idle";
-    avatar._wasFly = false; avatar._wasSprint = false; avatar.camReturn = camBack; avatar.flyResume = null; avatar.sprintResume = null; avatar.seat = null; avatar._heroMount = false;
+    avatar._wasFly = false; avatar._wasSprint = false; avatar.camReturn = camBack; avatar.flyResume = null; avatar.sprintResume = null; avatar.seat = null; avatar._heroMount = false; avatar._heroTricera = false;
     avatar.flyTrans = null; avatar.flyBank = 0; avatar._flight = null;
     avatar.waterToastT = 0; avatar.edgeToastT = 0; avatar._hintText = "";
     if (mythFx) mythFx.visible = false;
@@ -55972,7 +56234,8 @@
       var baby = !!t.baby;
       var m = G3D.dino(plan, {
         scale: baby ? 0.45 : 0.8, stage: baby ? 1 : 2, seed: (t.speciesId || plan) + (t.id || ""), clay: DINO_CLAY_DEFAULT,
-        hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan), detail: false, heroModel: !baby, heroTyranno: (!baby && t.speciesId === "tyranno")
+        hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan), detail: false, heroModel: !baby, heroTyranno: (!baby && t.speciesId === "tyranno"),
+        heroTricera: (!baby && t.speciesId === "tricera")
       });
       return m;
     }, function (m, t) {
@@ -57203,6 +57466,7 @@
       }
       /* v195：最小挡墙——坐骑（尤其霸王龙）不穿营房/点位立牌/风石/帐篷；可沿轴滑动，不会卡死 */
       var mr = avatar._heroMount ? 1.75 : 0.55;
+      if (avatar._heroTricera) mr = 1.7; /* v196：三角龙碰撞半径 1.7m */
       if (mountBlockedAt(tx, tz, mr)) {
         var curX = Number(state.px) || 0, curZ = Number(state.pz) || 0;
         if (!mountBlockedAt(tx, curZ, mr)) return { x: tx, z: curZ };
@@ -57243,7 +57507,13 @@
       } else { avatar.sprintT = 0; avatar.sprinting = false; }
       var MS = moveSpeeds();
       var speeds;
-      if (avatar.mounted) speeds = MS.mount[avatar.mode] || MS.mount.land;
+      if (avatar.mounted) {
+        speeds = MS.mount[avatar.mode] || MS.mount.land;
+        /* v196：三角龙程序步态步幅匹配（Walk 1.4s/约1.6m、Run 0.78s/约2.0m 步幅），重型坐骑陆行速度单独匹配，减少脚底滑步 */
+        if (avatar._heroTricera && avatar.mode === "land") {
+          speeds = Object.assign({}, speeds, { walk: 1.15, run: 2.55, sprint: 2.9 });
+        }
+      }
       else if (avatar.humanSwim) speeds = HUMAN_SWIM_SPEEDS;
       else speeds = MS.human;
       var bootsMul = (!avatar.mounted && !avatar.humanSwim && owned("boots")) ? 1.15 : 1;
@@ -57433,8 +57703,10 @@
       if (window.G3D && window.G3D.animateDino) {
         var flyingPose = !!(avatar.mounted && (avatar.mode === "fly" || landingActive));
         var spdParam = flyingPose ? (avatar.sprinting ? 1.5 : 1.25) : (avatar.mode === "swim" ? 0.55 : (avatar.sprinting ? 1.35 : 0.95));
+        var animSpeed = spdParam;
+        if (avatar._heroTricera && !flyingPose) animSpeed = avatar.moving ? (Number(avatar.speed) || 1.15) : 0.45;
         var fOpts = flyingPose ? { mode: "fly", bank: avatar.flyBank || 0, sprint: !!(avatar.sprinting && avatar.mode === "fly"), hover: !avatar.moving, landing: landingActive } : { mode: "ground" };
-        window.G3D.animateDino(mountObj, t, !!(avatar.moving && !pausedUI), avatar.moving ? spdParam : 0.45, fOpts);
+        window.G3D.animateDino(mountObj, t, !!(avatar.moving && !pausedUI), avatar.moving ? animSpeed : 0.45, fOpts);
         var uM = mountObj.userData || {};
         var hasProcWings = !!(uM.wings && uM.wings.length === 2);
         var rigPlan = (uM.rigged && uM.rigged.plan) || uM.plan || avatar.plan || "";
@@ -57579,8 +57851,14 @@
         var narrowC = vpWc <= 400;
         var wantDist = avatar.mode === "fly" ? (narrowC ? 11.4 : 12.4) : (narrowC ? 9.8 : 10.8);
         if (avatar._heroMount) {
-          wantDist = avatar.mode === "fly" ? (narrowC ? 19.5 : 21) : (narrowC ? 16.2 : 17.8);
-          rig.pitch = clamp(Math.min(rig.pitch, 0.34), 0.18, 0.9);
+          if (avatar._heroTricera) {
+            /* v196：三角龙骑乘镜头——看到头盾前缘 + 骑手 + 前方 3–5m */
+            wantDist = avatar.mode === "fly" ? (narrowC ? 18.8 : 20) : (narrowC ? 14.4 : 15.8);
+            rig.pitch = clamp(Math.min(rig.pitch, 0.30), 0.16, 0.9);
+          } else {
+            wantDist = avatar.mode === "fly" ? (narrowC ? 19.5 : 21) : (narrowC ? 16.2 : 17.8);
+            rig.pitch = clamp(Math.min(rig.pitch, 0.34), 0.18, 0.9);
+          }
         }
         rig.dist = rig.dist + (wantDist - rig.dist) * Math.min(1, k * 1.5);
       } else {
@@ -57604,7 +57882,7 @@
     view3d.t += dt;
     var t = view3d.t;
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
-    wildHeroStats.upgraded = 0; wildHeroStats.visible = 0; wildHeroStats.hiddenFar = 0;
+    wildHeroStats.upgraded = 0; wildHeroStats.visible = 0; wildHeroStats.hiddenFar = 0; wildTriStats.upgraded = 0; wildTriStats.visible = 0; wildTriStats.hiddenFar = 0;
     wildAnim.forEach(function (o) {
       var w = wildById(o.wildId);
       var moving = false;
@@ -57655,7 +57933,31 @@
         if (o.mesh.visible !== !farHide) o.mesh.visible = !farHide;
         if (farHide) { wildHeroStats.hiddenFar++; } else { wildHeroStats.visible++; }
       }
-      window.G3D.animateDino(o.mesh, t + o.phase, moving, moving ? 0.9 : 0.45);
+      /* v196：野生三角龙同款高模 LOD：近距最多 2 只升级为高模，>120m 隐藏，不用旧低模冒充；旧 GLB 仅加载失败/无高模降级 */
+      var isWildTri = !!(w && String(w.speciesId || "") === "tricera" && !(w.juvenile || w.baby || w.isJuvenile || w.age === "juvenile"));
+      if (isWildTri) {
+        var td2 = (o.mesh.position.x - px) * (o.mesh.position.x - px) + (o.mesh.position.z - pz) * (o.mesh.position.z - pz);
+        if (!o.mesh.userData._heroUpgraded && window.G3D && window.G3D.upgradeHeroTricera && window.G3D.heroTriceraReady && window.G3D.heroTriceraReady() && td2 <= 90 * 90 && wildTriStats.upgraded < 2) {
+          var tuOk = false;
+          try { tuOk = window.G3D.upgradeHeroTricera(o.mesh, { heroTricera: true, seed: w.speciesId || "tricera" }); } catch (eTU) { tuOk = false; }
+          if (tuOk) { o.mesh.userData._heroUpgraded = true; if (o.mesh.userData.leaderMark) o.mesh.userData.leaderMark.position.y = 3.35; }
+        }
+        var tcFailed = false;
+        try { tcFailed = !!(window.G3D.modelStats && window.G3D.modelStats().heroTriceraFailed); } catch (eTcf) {}
+        if (o.mesh.userData._heroUpgraded) {
+          wildTriStats.upgraded++;
+          var triFar = td2 > 120 * 120;
+          if (o.mesh.visible !== !triFar) o.mesh.visible = !triFar;
+          if (triFar) wildTriStats.hiddenFar++; else wildTriStats.visible++;
+        } else if (!tcFailed) {
+          /* 未升级的成年野生三角龙（超过 2 只上限/高模尚未就绪/超出 90m 排队）：一律隐藏，默认路径不出现旧低模；
+             仅当高模加载失败降级（heroTriceraFailed）时才保留旧模兜底 */
+          if (o.mesh.visible !== false) o.mesh.visible = false;
+          wildTriStats.hiddenFar++;
+        }
+      }
+      var wildAnimateSpeed = isWildTri && o.mesh.userData._heroUpgraded ? (moving ? 2.55 : 0.45) : (moving ? 0.9 : 0.45);
+      window.G3D.animateDino(o.mesh, t + o.phase, moving, wildAnimateSpeed);
     });
     Object.keys(remainsMeshes).forEach(function (rk) {
       var rm = remainsMeshes[rk]; if (!rm || !rm.userData || !rm.userData.rem) return;
@@ -57731,7 +58033,7 @@
     updateWaterWorldFx(dt || 0.016, t);
     if (view3d.rig) {
       var focusOff = avatar.mounted ? 1.18 : 0.95;
-      if (avatar.mounted && avatar._heroMount && avatar.seat) focusOff = Math.max(1.4, avatar.seat.y - 0.32);
+      if (avatar.mounted && avatar._heroMount && avatar.seat) focusOff = avatar._heroTricera ? Math.max(1.15, avatar.seat.y - 0.26) : Math.max(1.4, avatar.seat.y - 0.32);
       var playerY = playerObj ? playerObj.position.y : groundY(px, pz);
       view3d.rig.setTarget(px, playerY + focusOff, pz);
       view3d.rig.update(dt || 0.016);
@@ -62371,7 +62673,7 @@
     var px2 = tx + Math.cos(ang) * (rr + 1.7), pz2 = tz + Math.sin(ang) * (rr + 1.7);
     if (inWaterNow(px2, pz2)) { px2 = tx; pz2 = tz + rr + 1.7; }
     state.px = px2; state.pz = pz2;
-    avatar.mounted = false; avatar.mode = "land"; avatar.seat = null; avatar._heroMount = false;
+    avatar.mounted = false; avatar.mode = "land"; avatar.seat = null; avatar._heroMount = false; avatar._heroTricera = false;
     try {
       if (playerObj) playerObj.position.set(px2, groundY(px2, pz2), pz2);
       if (view3d && view3d.rig) { view3d.rig.setTarget(px2, groundY(px2, pz2) + 1.2, pz2); view3d.rig.dist = 14; }
@@ -64123,6 +64425,7 @@
     if (!canPre) { finishBoot(seq); return; }
     /* v194：高模霸王龙 4.7MB 不阻塞首屏/预载超时，进入沙盒后后台预取；骑马时通常已就绪，失败自动回退旧 GLB */
     if (G3D.preloadHeroTrex) { try { G3D.preloadHeroTrex(); } catch (eHeroPre) {} }
+    if (G3D.preloadHeroTricera) { try { G3D.preloadHeroTricera(); } catch (eTricPre) {} }
     var tm = setTimeout(function () {
       if (seq !== bootSeq) return;
       var l = $("sbLoading");
@@ -65985,7 +66288,10 @@
     _focusWorldTarget: function (key) { return focusWorldTarget(key, true); },
     _tourCartGame: function () { return tourCartGame(); },
     _wildHeroInfo: function () { return { upgraded: wildHeroStats.upgraded, visible: wildHeroStats.visible, hiddenFar: wildHeroStats.hiddenFar }; },
+    _wildTriceraInfo: function () { return { upgraded: wildTriStats.upgraded, visible: wildTriStats.visible, hiddenFar: wildTriStats.hiddenFar }; },
     _mountBlockedAt: function (x, z, rad) { return mountBlockedAt(Number(x), Number(z), rad == null ? 1.75 : Number(rad)); },
+    _setStick: function (x, y, mag) { try { stick.active = true; stick.x = Number(x) || 0; stick.y = Number(y) || 0; stick.mag = mag == null ? 0.5 : Number(mag); return true; } catch (eSt) { return false; } },
+    _clearStick: function () { try { stick.active = false; stick.x = 0; stick.y = 0; stick.mag = 0; return true; } catch (eSt2) { return false; } },
     _no3dEntries: function () { return !!(document.getElementById("sbNo3dEntries")); },
     _clayInfo: function () { return clayInfoNow(); },
     _envClayInfo: function () { return envClayInfoNow(); },
@@ -66018,7 +66324,11 @@
       var r = mountObj && mountObj.userData && mountObj.userData.rigged;
       if (!r) return null;
       var act = r.currentAction;
-      return { hero: !!r.heroTrex, current: r.current || "", clip: act && act.getClip ? act.getClip().name : null, time: act ? +Number(act.time || 0).toFixed(2) : 0, oneShot: !!r.oneShot, jawX: r.jawBone ? +Number(r.jawBone.rotation.x || 0).toFixed(3) : null };
+      if (r.heroTricera) return { hero: true, heroTrex: false, heroTricera: true, current: r.triGait || "idle", gait: r.triGait || "idle", period: r.triGait === "run" ? 0.78 : (r.triGait === "walk" ? 1.4 : 0), phase: +(Number(r.triPhase) || 0).toFixed(3), clip: "procedural_" + (r.triGait || "idle"), time: +Number(r.animTime || 0).toFixed(2), oneShot: false, jawX: null };
+      /* v195 霸王龙（及一般带 AnimationMixer 的高模）钩子恢复：QA 读 Idle/Walk/Attack 的 jawX */
+      if (r.heroTrex || r.mixer) return { hero: !!r.heroTrex, heroTrex: !!r.heroTrex, heroTricera: false, current: r.current || "", clip: act && act.getClip ? act.getClip().name : null, time: act ? +Number(act.time || 0).toFixed(2) : 0, oneShot: !!r.oneShot, jawX: r.jawBone ? +Number(r.jawBone.rotation.x || 0).toFixed(3) : null };
+      /* 旧模型/降级兜底：保留相同字段，方便 QA 区分 */
+      return { hero: false, heroTrex: false, heroTricera: false, fallback: true, current: r.current || "", clip: act && act.getClip ? act.getClip().name : null, time: act ? +Number(act.time || 0).toFixed(2) : 0, oneShot: !!r.oneShot, jawX: r.jawBone ? +Number(r.jawBone.rotation.x || 0).toFixed(3) : null };
     },
     _heroMountInfo: function () {
       var m = mountObj, u = m && m.userData, r = u && u.rigged;
@@ -66030,7 +66340,7 @@
         if (o.visible) vis++;
         if (meshes.length < 20) meshes.push({ n: o.name || "", type: o.type, visible: o.visible, mats: mn, frustumCulled: o.frustumCulled, p: o.parent && o.parent.name || "" });
       });
-      return { exists: !!m, hero: !!(r && r.heroTrex), avatarHero: !!avatar._heroMount, avatarSeat: avatar.seat || null,
+      return { exists: !!m, hero: !!(r && r.heroTrex), heroTricera: !!(r && r.heroTricera), avatarHero: !!avatar._heroMount, avatarHeroTricera: !!avatar._heroTricera, avatarSeat: avatar.seat || null,
         rigSeat: r && r.seat || null, dims: r && r.dims || null, rootScale: m && m.scale ? m.scale.toArray() : null,
         rootPos: m && m.position ? m.position.toArray() : null, wrapScale: r && r.wrap && r.wrap.scale ? r.wrap.scale.toArray() : null,
         wrapPos: r && r.wrap && r.wrap.position ? r.wrap.position.toArray() : null, meshes: count, visibleMeshes: vis, list: meshes,

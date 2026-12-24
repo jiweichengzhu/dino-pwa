@@ -30,3 +30,15 @@
   > Tyrannosaurus rex – Animated, Science-Based by AnimalAnimator.com (https://animalanimator.com), licensed under CC BY 4.0. Textures downscaled/re-encoded to WebP; geometry, rig and animations unchanged.
 - 修改说明：12 张贴图由 JPEG 转为 WebP q82 并降采样（body/head base+normal 2048、MR 1024、眼/舌 512）；重打包 GLB；几何/84 关节/4 动画段（01_Idle 8s、02_Walk 3s、03_Run 1.2s、04_Attack 4s）未改；GLB 内 `asset.copyright`/`asset.extras` 已写署名与修改说明。运行时仅做眼材质的深琥珀色 tint、下颌骨 Idle/Walk 闭合 + Attack 张大修正，以及按游戏尺寸缩放。
 - 校验：38,356 tris；12 贴图（raw≈78MB / GPU mip≈104MB）；GLTFLoader r128 加载正常，无 Draco/Basis；本地加载约 0.26s；375 隔离渲染 7 calls/38,356 tris。
+
+## Grab3D — Triceratops（CC0 1.0，v196 三角龙高模）
+- 文件：`tricera_web.glb`（26,000 tris / 18,673 verts / 2,019,936 B；1 draw call；2K base+normal、1K MR WebP）
+- 作品：Grab3D Triceratops（AI 辅助生成，CC0 1.0 Universal，可商用、无需署名；此处自愿署名）
+- 来源：https://grab3d.com/models/creatures/triceratops/
+- 授权：CC0 1.0（https://creativecommons.org/publicdomain/zero/1.0/）
+- 离线修改说明（v196）：
+  1. 原模 469,058 tris / 251,883 verts / 3×4096 JPEG（19.54MB）用 meshoptimizer `simplifyWithAttributes` 减面至 26,000 tris（保 UV/法线，UV 权重 1.0、法线 0.35，误差约 0.0102）；
+  2. 尾部红橙尖刺顶点按 UV 红色区域识别后向尾核心几何收拢，并把尖刺 UV 重映射到尾部皮肤；颈盾骨质边缘保留；
+  3. base/normal 压至 2048 WebP q82、MR 1024 WebP q80；颈盾/尾刺高饱和红橙改色为橄榄/赭红；
+  4. `js/engine3d.js` 内专用 loader + 自研自动绑骨（20 骨）与程序化 Idle/Walk/Run 步态（非手工逐骨 K 帧动画）；无 WebGL/加载失败回退旧低模/程序化模型。
+- 口径：CC0 静态写实高模减面 + 自动蒙皮程序化步态（精修中）；不称与霸王龙同级手工动画。
