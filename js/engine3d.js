@@ -222,7 +222,13 @@
       renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true, alpha: !!opts.alpha, powerPreference: "high-performance" });
     } catch (e) { return null; }
     if (!renderer) return null;
-    renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, opts.maxDpr || 1.5));
+    /* v198 性能：画面质量档（auto/smooth/quality）+ 自适应 DPR；默认 auto 初始 1.25（像素较 1.5 少约 30%），运行时按帧耗时升降 */
+    var _q = "auto";
+    try { _q = String((root.localStorage && root.localStorage.getItem("dino_render_quality")) || "auto"); } catch (eQ0) {}
+    var _cap = opts.maxDpr || 1.5;
+    var _initDpr = _q === "smooth" ? Math.min(1.0, _cap) : (_q === "quality" ? _cap : Math.min(1.25, _cap));
+    var _curDpr = Math.min(root.devicePixelRatio || 1, _initDpr);
+    renderer.setPixelRatio(_curDpr);
     /* v148：sRGB 输出让黏土配色更通透（旧版线性输出偏灰发闷） */
     if (T.sRGBEncoding != null && "outputEncoding" in renderer) renderer.outputEncoding = T.sRGBEncoding;
     var scene = new T.Scene();
@@ -255,7 +261,14 @@
     var view = {
       renderer: renderer, scene: scene, camera: camera, canvas: canvas,
       lights: { hemi: hemi, key: sun, rim: rim },
-      width: 360, height: 300,
+      width: 360, height: 300, dpr: _curDpr, maxDpr: _cap,
+      /* v198：动态像素比（只改内部缓冲分辨率，不改 CSS 尺寸/画面构图） */
+      setDpr: function (d) {
+        var cap = (view && view.maxDpr) || _cap;
+        var nd = Math.max(0.75, Math.min(cap, Number(d) || 1));
+        try { renderer.setPixelRatio(nd); renderer.setSize(view.width, view.height, false); } catch (eD) {}
+        view.dpr = nd; return nd;
+      },
       resize: function (w, h) {
         w = Math.max(1, Math.round(w || 360)); h = Math.max(1, Math.round(h || 300));
         view.width = w; view.height = h;
@@ -263,6 +276,32 @@
         camera.aspect = w / h; camera.updateProjectionMatrix();
       },
       render: function () { renderer.render(scene, camera); },
+      /* v198：方向光阴影分档（quality 2048 / auto 1024 / smooth 关闭）；阴影相机跟随玩家 ±40m，由沙盒控制刷新频率 */
+      setShadowMode: function (on, size) {
+        try {
+          if (on && !renderer.shadowMap.enabled) renderer.shadowMap.enabled = true;
+          renderer.shadowMap.type = T.PCFShadowMap || T.PCFSoftShadowMap || 1;
+          sun.castShadow = !!on;
+          if (on) {
+            var sz = size || 1024;
+            if (sun.shadow.mapSize.x !== sz) {
+              sun.shadow.mapSize.set(sz, sz);
+              if (sun.shadow.map) { try { sun.shadow.map.dispose(); } catch (eSm) {} sun.shadow.map = null; }
+            }
+            var cam = sun.shadow.camera;
+            cam.left = -40; cam.right = 40; cam.top = 40; cam.bottom = -40; cam.near = 1; cam.far = 180;
+            if (cam.updateProjectionMatrix) cam.updateProjectionMatrix();
+            sun.shadow.bias = -0.0006;
+            renderer.shadowMap.autoUpdate = false;
+          }
+          scene.traverse(function (o) {
+            if (!o.isMesh && !o.isSkinnedMesh) return;
+            var ms = Array.isArray(o.material) ? o.material : [o.material];
+            for (var i = 0; i < ms.length; i++) { if (ms[i]) ms[i].needsUpdate = true; }
+          });
+          return true;
+        } catch (eSh) { return false; }
+      },
       project: function (v) {
         tmpV.copy(v).project(camera);
         return {
@@ -754,21 +793,27 @@
      不复用旧 loadDinoModel/makeRig/rigMaterial/realSkinGeometry/addRealRigEyes/buildRigDecor 流程。 */
   var HERO_TREX_ENABLED = true;
   var HERO_TREX_FILE = "tyrannosaurus-rex_prepared.glb";
+  var HERO_TREX_LOD_FILE = "tyrannosaurus-rex_lod.glb";
   /* v196：写实三角龙 Grab3D CC0 减面高模（26k，自动绑骨+程序步态；由 heroTricera 显式标记，只用于 speciesId=tricera） */
   var HERO_TRICERA_ENABLED = true;
   var HERO_TRICERA_FILE = "tricera_web.glb";
+  var HERO_TRICERA_LOD_FILE = "tricera_lod.glb";
   var HERO_TRICERA_TARGET_H = 3.02;   /* 站高约 3.0m（源 4.08m） */
   var HERO_TRICERA_TARGET_D = 7.90;   /* 体长约 7.9m（源 8.49m；轻拉长以贴近大世界比例） */
   var heroTriceraTpl = null, heroTriceraPending = null, heroTriceraBroken = null;
+  var heroTriceraLodTpl = null, heroTriceraLodPending = null, heroTriceraLodBroken = null;
   /* v197：写实剑龙 Grab3D CC0 减面高模（27k，背板/尾刺刚性自动绑骨+程序步态；仅 speciesId=stego） */
   var HERO_STEGO_ENABLED = true;
   var HERO_STEGO_FILE = "stego_web.glb";
+  var HERO_STEGO_LOD_FILE = "stego_lod.glb";
   var HERO_STEGO_TARGET_H = 3.00;   /* 站高 3.0m（源 3.92m） */
   var HERO_STEGO_TARGET_D = 7.60;   /* 体长 7.6m（源 9.0m） */
   var heroStegoTpl = null, heroStegoPending = null, heroStegoBroken = null;
+  var heroStegoLodTpl = null, heroStegoLodPending = null, heroStegoLodBroken = null;
   var HERO_TREX_SCALE = 9.0; /* v194 比例 C：满尺寸 72%（高≈3.78m、长≈8.99m），与现营地/其他旧模型折中；野生成年/驯养同步高模 */
   var HERO_TREX_EYE_TINT = 0x8a6a42; /* 橙红眼 → 深琥珀褐（材质 tint） */
   var heroTrexTpl = null, heroTrexPending = null, heroTrexBroken = null;
+  var heroTrexLodTpl = null, heroTrexLodPending = null, heroTrexLodBroken = null;
   /* v194：默认隐藏旧 3D 幼年/机甲/究极卡通模型（回退到成年写实/旧低模）；true 可回滚旧 5 阶段 3D 构建。 */
   var REAL_STAGE3D = false;
   var MODEL_GEAR_NOMINAL = {
@@ -847,6 +892,22 @@
       }
     });
     return heroTrexPending;
+  }
+  /* v198：贴图 LOD 模板（1K/512，同几何/骨骼结构；供野生/非当前坐骑/预览用，降低显存） */
+  function loadHeroTrexLodModel() {
+    if (heroTrexLodTpl) return Promise.resolve(heroTrexLodTpl);
+    if (heroTrexLodBroken) return Promise.reject(heroTrexLodBroken);
+    if (heroTrexLodPending) return heroTrexLodPending;
+    heroTrexLodPending = new Promise(function (resolve, reject) {
+      if (!canUseModels()) { heroTrexLodBroken = new Error("hero trex lod unavailable"); heroTrexLodPending = null; reject(heroTrexLodBroken); return; }
+      try {
+        new T.GLTFLoader().load(MODEL_DIR + HERO_TREX_LOD_FILE, function (gltf) {
+          try { prepareHeroTrexTemplate(gltf); } catch (ePrep) {}
+          heroTrexLodTpl = gltf; heroTrexLodPending = null; resolve(gltf);
+        }, undefined, function (err) { heroTrexLodBroken = err || new Error("hero trex lod load failed"); heroTrexLodPending = null; reject(heroTrexLodBroken); });
+      } catch (e) { heroTrexLodBroken = e || new Error("hero trex lod load threw"); heroTrexLodPending = null; reject(heroTrexLodBroken); }
+    });
+    return heroTrexLodPending;
   }
   function heroBoneKey(n) {
     var k = normBoneName(n);
@@ -975,6 +1036,29 @@
     });
     return heroTriceraPending;
   }
+  function loadHeroTriceraLodModel() {
+    if (heroTriceraLodTpl) return Promise.resolve(heroTriceraLodTpl);
+    if (heroTriceraLodBroken) return Promise.reject(heroTriceraLodBroken);
+    if (heroTriceraLodPending) return heroTriceraLodPending;
+    heroTriceraLodPending = new Promise(function (resolve, reject) {
+      if (!canUseModels()) { heroTriceraLodBroken = new Error("hero tricera lod unavailable"); heroTriceraLodPending = null; reject(heroTriceraLodBroken); return; }
+      try {
+        new T.GLTFLoader().load(MODEL_DIR + HERO_TRICERA_LOD_FILE, function (gltf) {
+          try { prepareHeroTriceraTemplate(gltf); } catch (ePrep) {}
+          heroTriceraLodTpl = gltf; heroTriceraLodPending = null; resolve(gltf);
+        }, undefined, function (err) { heroTriceraLodBroken = err || new Error("hero tricera lod load failed"); heroTriceraLodPending = null; reject(heroTriceraLodBroken); });
+      } catch (e) { heroTriceraLodBroken = e || new Error("hero tricera lod load threw"); heroTriceraLodPending = null; reject(heroTriceraLodBroken); }
+    });
+    return heroTriceraLodPending;
+  }
+  function heroBackSampleY(posA, localZ, halfW, halfZ) {
+    var best = -1;
+    for (var i = 0; i < posA.count; i++) {
+      var x = posA.getX(i), z = posA.getZ(i);
+      if (Math.abs(x) <= halfW && Math.abs(z - localZ) <= halfZ) { var y = posA.getY(i); if (y > best) best = y; }
+    }
+    return best > 0 ? best : 2.4;
+  }
   function _tcSstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
   function triceraWeights(x, y, z) {
     var ax = Math.abs(x), sideKey = x >= 0 ? "R" : "L";
@@ -1071,15 +1155,18 @@
     } catch (eHideOld) {}
     rootObj.scale.setScalar(opts.scale || 1);
     var dims = { w: size.x * kX * baseSc, h: size.y * kY * baseSc, d: size.z * kZ * baseSc };
-    /* 鞍座：肩后、颈盾之后的背脊（局部 z≈+0.32，y≈3.2；rootObj.scale 再乘 baseSc 后约 2.27m） */
-    var seat = { y: 3.2 * kY - 0.10, z: 0.32 * kZ };
+    /* v198 最终：鞍具贴颈盾后真实背脊（世界 z=-1.05），厚鞍垫桥接到骑手；骑手髋部抬到颈盾顶(3.0m)之上≈3.15m */
+    var backLocalZ = -1.05 / Math.max(0.01, kZ * baseSc);
+    var saddleWorldY = heroBackSampleY(posA, backLocalZ, 0.26, 0.16) * kY * baseSc + 0.05;
+    var seat = { y: saddleWorldY / baseSc, z: -1.05 / baseSc };
+    var riderSeat = { y: 3.15 / baseSc, z: -1.05 / baseSc };
     var rig = {
       model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
       current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
       dims: dims, k: kY, sx: kX, sy: kY, sz: kZ, stage: 2, plan: plan,
       boneList: { head: bones.head, spine: bones.chest, hips: bones.hips, tail: bones.tail1, tailChain: [bones.tail1, bones.tail2, bones.tail3], foldLegs: [], flyWings: [], rings: [] },
       chain: [], decor: null, gearRoot: null, gearSlots: null,
-      hero: true, heroTrex: false, heroTricera: true, jawBone: null, seat: seat,
+      hero: true, heroTrex: false, heroTricera: true, jawBone: null, seat: seat, riderSeat: riderSeat,
       topBins: null, gearScale: 1, headBoost: 1,
       triPhase: 0, triGait: "idle", triT: 0, triDims: dims
     };
@@ -1160,6 +1247,21 @@
       } catch (e) { heroStegoBroken = e || new Error("hero stego load threw"); heroStegoPending = null; reject(heroStegoBroken); }
     });
     return heroStegoPending;
+  }
+  function loadHeroStegoLodModel() {
+    if (heroStegoLodTpl) return Promise.resolve(heroStegoLodTpl);
+    if (heroStegoLodBroken) return Promise.reject(heroStegoLodBroken);
+    if (heroStegoLodPending) return heroStegoLodPending;
+    heroStegoLodPending = new Promise(function (resolve, reject) {
+      if (!canUseModels()) { heroStegoLodBroken = new Error("hero stego lod unavailable"); heroStegoLodPending = null; reject(heroStegoLodBroken); return; }
+      try {
+        new T.GLTFLoader().load(MODEL_DIR + HERO_STEGO_LOD_FILE, function (gltf) {
+          try { prepareHeroStegoTemplate(gltf); } catch (ePrep) {}
+          heroStegoLodTpl = gltf; heroStegoLodPending = null; resolve(gltf);
+        }, undefined, function (err) { heroStegoLodBroken = err || new Error("hero stego lod load failed"); heroStegoLodPending = null; reject(heroStegoLodBroken); });
+      } catch (e) { heroStegoLodBroken = e || new Error("hero stego lod load threw"); heroStegoLodPending = null; reject(heroStegoLodBroken); }
+    });
+    return heroStegoLodPending;
   }
   function stegoWeights(x, y, z) {
     var ax = Math.abs(x), sideKey = x >= 0 ? "R" : "L";
@@ -1251,16 +1353,18 @@
     } catch (eHideOld2) {}
     rootObj.scale.setScalar(baseSc);
     var dims = { w: size.x * kX * baseSc, h: size.y * kY * baseSc, d: size.z * kZ * baseSc };
-    /* 鞍座：前移到颈根/肩前较矮背板区并抬高（世界约 y=2.18m、z=+2.45m；除以 root scale 得到局部坐标）
-       原 z=+1.05 正好落在高背板/身体内，骑手和鞍具被两侧背板挡住（v197 P0 修复） */
-    var seat = { y: 2.18 / baseSc, z: 2.45 / baseSc };
+    /* v198 最终：鞍具贴颈根低背（世界 z=+2.65），厚鞍垫桥接到骑手；骑手髋部抬到背板顶(≈3.0m)之上≈3.12m */
+    var backLocalZs = 2.65 / Math.max(0.01, kZ * baseSc);
+    var saddleWorldYs = heroBackSampleY(posA, backLocalZs, 0.26, 0.16) * kY * baseSc + 0.05;
+    var seat = { y: saddleWorldYs / baseSc, z: 2.65 / baseSc };
+    var riderSeat = { y: 3.12 / baseSc, z: 2.65 / baseSc };
     var rig = {
       model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
       current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
       dims: dims, k: kY, sx: kX, sy: kY, sz: kZ, stage: 2, plan: plan,
       boneList: { head: bones.head, spine: bones.chest, hips: bones.hips, tail: bones.tail1, tailChain: [bones.tail1, bones.tail2, bones.tail3], foldLegs: [], flyWings: [], rings: [] },
       chain: [], decor: null, gearRoot: null, gearSlots: null,
-      hero: true, heroTrex: false, heroTricera: false, heroStego: true, jawBone: null, seat: seat,
+      hero: true, heroTrex: false, heroTricera: false, heroStego: true, jawBone: null, seat: seat, riderSeat: riderSeat,
       topBins: null, gearScale: 1, headBoost: 1,
       stegoPhase: 0, stegoGait: "idle", stegoT: 0, stegoDims: dims
     };
@@ -3262,7 +3366,7 @@
     return true;
   };
   G3D.modelStats = function () {
-    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF), heroLoaded: !!heroTrexTpl, heroFailed: !!heroTrexBroken, heroTriceraLoaded: !!heroTriceraTpl, heroTriceraFailed: !!heroTriceraBroken, heroStegoLoaded: !!heroStegoTpl, heroStegoFailed: !!heroStegoBroken, realStage3D: REAL_STAGE3D };
+    return { available: canUseModels(), loaded: Object.keys(modelTpl), pending: Object.keys(modelPending), failed: Object.keys(modelBroken), defs: Object.keys(MODEL_DEF), heroLoaded: !!heroTrexTpl, heroFailed: !!heroTrexBroken, heroTriceraLoaded: !!heroTriceraTpl, heroTriceraFailed: !!heroTriceraBroken, heroStegoLoaded: !!heroStegoTpl, heroStegoFailed: !!heroStegoBroken, heroTrexLodLoaded: !!heroTrexLodTpl, heroTrexLodFailed: !!heroTrexLodBroken, heroTriceraLodLoaded: !!heroTriceraLodTpl, heroTriceraLodFailed: !!heroTriceraLodBroken, heroStegoLodLoaded: !!heroStegoLodTpl, heroStegoLodFailed: !!heroStegoLodBroken, realStage3D: REAL_STAGE3D };
   };
   G3D.modelReady = function (plan) { return !!modelTpl[plan]; };
   G3D.preloadHeroTrex = function () {
@@ -3270,38 +3374,46 @@
     return loadHeroTrexModel().then(function (g) { return g; }, function () { return null; });
   };
   G3D.heroTrexReady = function () { return !!heroTrexTpl; };
+  G3D.preloadHeroTrexLod = function () { if (!canUseModels()) return Promise.resolve(null); return loadHeroTrexLodModel().then(function (g) { return g; }, function () { return null; }); };
+  G3D.heroTrexLodReady = function () { return !!heroTrexLodTpl; };
   /* v196：三角龙高模专用 loader / 自动绑骨 / 程序步态导出 */
   G3D.preloadHeroTricera = function () {
     if (!canUseModels()) return Promise.resolve(null);
     return loadHeroTriceraModel().then(function (g) { return g; }, function () { return null; });
   };
   G3D.heroTriceraReady = function () { return !!heroTriceraTpl; };
+  G3D.preloadHeroTriceraLod = function () { if (!canUseModels()) return Promise.resolve(null); return loadHeroTriceraLodModel().then(function (g) { return g; }, function () { return null; }); };
+  G3D.heroTriceraLodReady = function () { return !!heroTriceraLodTpl; };
   G3D.heroTriceraInfo = function (rootObj) {
     var r = rootObj && rootObj.userData && rootObj.userData.rigged;
     if (!r || !r.heroTricera) return null;
     return { heroTricera: true, gait: r.triGait, phase: r.triPhase, period: r.triGait === 'run' ? 0.78 : (r.triGait === 'walk' ? 1.4 : 0), dims: r.dims, seat: r.seat, tris: 26000, bones: Object.keys(r.bones).length };
   };
   G3D.upgradeHeroTricera = function (rootObj, opts) {
-    if (!rootObj || !rootObj.userData || !heroTriceraTpl) return false;
+    var useLod = !!(opts && opts.lod);
+    var tplT2 = useLod ? (heroTriceraLodTpl || heroTriceraTpl) : heroTriceraTpl;
+    if (!rootObj || !rootObj.userData || !tplT2) return false;
     var r0 = rootObj.userData.rigged;
     if (r0 && r0.heroTricera) return true;
     try {
       var sc = (rootObj.scale && rootObj.scale.x) || 1;
       var o = Object.assign({}, opts || {}); o.scale = sc;
-      makeHeroTriceraRig(rootObj, heroTriceraTpl, o);
+      makeHeroTriceraRig(rootObj, tplT2, o);
       rootObj.userData._heroUpgraded = true;
       return true;
     } catch (eUp2) { return false; }
   };
   /* v194 比例 C：将已存在的旧野生霸王龙根对象原地升级为真高模（保留位置/缩放/朝向；失败返回 false 保持旧低模 LOD） */
   G3D.upgradeHeroTrex = function (rootObj, opts) {
-    if (!rootObj || !rootObj.userData || !heroTrexTpl) return false;
+    var useLod = !!(opts && opts.lod);
+    var tplT = useLod ? (heroTrexLodTpl || heroTrexTpl) : heroTrexTpl;
+    if (!rootObj || !rootObj.userData || !tplT) return false;
     var r0 = rootObj.userData.rigged;
     if (r0 && r0.heroTrex) return true;
     try {
       var sc = (rootObj.scale && rootObj.scale.x) || 1;
       var o = Object.assign({}, opts || {}); o.scale = sc;
-      makeHeroTrexRig(rootObj, heroTrexTpl, o);
+      makeHeroTrexRig(rootObj, tplT, o);
       rootObj.userData._heroUpgraded = true;
       return true;
     } catch (eUp) { return false; }
@@ -3311,19 +3423,23 @@
     return loadHeroStegoModel().then(function (g) { return g; }, function () { return null; });
   };
   G3D.heroStegoReady = function () { return !!heroStegoTpl; };
+  G3D.preloadHeroStegoLod = function () { if (!canUseModels()) return Promise.resolve(null); return loadHeroStegoLodModel().then(function (g) { return g; }, function () { return null; }); };
+  G3D.heroStegoLodReady = function () { return !!heroStegoLodTpl; };
   G3D.heroStegoInfo = function (rootObj) {
     var r = rootObj && rootObj.userData && rootObj.userData.rigged;
     if (!r || !r.heroStego) return null;
     return { heroStego: true, gait: r.stegoGait, phase: r.stegoPhase, period: r.stegoGait === 'run' ? 0.78 : (r.stegoGait === 'walk' ? 1.4 : 0), dims: r.dims, seat: r.seat, tris: 27000, bones: Object.keys(r.bones).length };
   };
   G3D.upgradeHeroStego = function (rootObj, opts) {
-    if (!rootObj || !rootObj.userData || !heroStegoTpl) return false;
+    var useLod = !!(opts && opts.lod);
+    var tplT3 = useLod ? (heroStegoLodTpl || heroStegoTpl) : heroStegoTpl;
+    if (!rootObj || !rootObj.userData || !tplT3) return false;
     var r0 = rootObj.userData.rigged;
     if (r0 && r0.heroStego) return true;
     try {
       var sc = (rootObj.scale && rootObj.scale.x) || 1;
       var o = Object.assign({}, opts || {}); o.scale = sc;
-      makeHeroStegoRig(rootObj, heroStegoTpl, o);
+      makeHeroStegoRig(rootObj, tplT3, o);
       rootObj.userData._heroUpgraded = true;
       return true;
     } catch (eUp3) { return false; }
@@ -5186,20 +5302,20 @@
     else look.cape = "light";
     if (["wind", "fire", "tide", "rock", "nature"].indexOf(look.skill) === -1) look.skill = "";
     look.colors = {
-      hat: look.hat === "sun" ? 0xf3dfa8 : look.hat === "snow" ? 0xd9e7ee : look.hat === "lamp" ? 0xe9d2a6 : 0xf0dfc0,
-      hat2: look.hat === "sun" ? 0xe6c77c : look.hat === "snow" ? 0xc4d8e2 : 0xe4cfa9,
-      hatBand: look.hat === "sun" ? 0xd9784e : look.hat === "snow" ? 0x7fa6b8 : 0x8a6a45,
+      hat: look.hat === "sun" ? 0xd8c39a : look.hat === "snow" ? 0xcfdfe6 : look.hat === "lamp" ? 0xdcc39a : 0xcbb58c,
+      hat2: look.hat === "sun" ? 0xc8b084 : look.hat === "snow" ? 0xb6cbd4 : look.hat === "lamp" ? 0xc8ae82 : 0xb9a279,
+      hatBand: look.hat === "sun" ? 0x8a6a45 : look.hat === "snow" ? 0x6f92a2 : 0x6e573e,
       scarf: look.scarf === "sky" ? 0x6fc1de : look.scarf === "lakeside" ? 0x4fae9a : look.scarf === "green" ? 0x6fbf9a : 0xe8782f,
       scarf2: look.scarf === "sky" ? 0x4ea6c8 : look.scarf === "lakeside" ? 0xf2f8ee : look.scarf === "green" ? 0x4f9f7c : 0xc95f22,
-      shirt: 0xf6ecd8,
-      vest: look.vest === "overall" ? 0x6b8aa8 : 0xc9a46e,
-      vest2: look.vest === "overall" ? 0x52708e : 0xa9854f,
-      pants: look.vest === "overall" ? 0x5a7694 : 0x566a4b,
-      pack: look.backpack === "gather" ? 0x7a8f4e : look.backpack === "lamp" ? 0x3f5f4a : 0x8a5a34,
-      pack2: look.backpack === "gather" ? 0x5d7038 : look.backpack === "lamp" ? 0x2f4b3a : 0x6d4527,
+      shirt: 0xece0c8,
+      vest: look.vest === "overall" ? 0x5f7d99 : 0x6f7447,
+      vest2: look.vest === "overall" ? 0x4b657e : 0x575c37,
+      pants: look.vest === "overall" ? 0x506a86 : 0x4b5238,
+      pack: look.backpack === "gather" ? 0x6f8246 : look.backpack === "lamp" ? 0x375442 : 0x876442,
+      pack2: look.backpack === "gather" ? 0x556633 : look.backpack === "lamp" ? 0x2a4033 : 0x644a30,
       packLamp: 0xffdf8a,
-      shoe: look.shoes === "grip" ? 0x4a5a63 : look.shoes === "stream" ? 0x3f9a94 : 0x6d4a32,
-      sole: look.shoes === "grip" ? 0x2f3a40 : look.shoes === "stream" ? 0xc8f1ef : 0xe8dcc0,
+      shoe: look.shoes === "grip" ? 0x434f56 : look.shoes === "stream" ? 0x3a8984 : 0x6b4a32,
+      sole: look.shoes === "grip" ? 0x2a3338 : look.shoes === "stream" ? 0xbfe8e6 : 0x3f3226,
       cape: look.cape === "star" ? 0x3f5580 : look.cape === "winter" ? 0xb46a4a : look.cape === "rain" ? 0x8fc6e2 : 0x7fb7a6,
       cape2: look.cape === "star" ? 0xf0d27a : look.cape === "winter" ? 0xf3e4cf : look.cape === "rain" ? 0xe8f6fb : 0xead9b4,
       capeWarm: 0xf2a35e,
@@ -5216,8 +5332,8 @@
     var C = look.colors;
     var root = new T.Group();
     var rig = new T.Group(); root.add(rig);
-    var SKIN = 0xf2c69d, SKIN2 = 0xe0ae82, HAIR = 0x4a3323, SHIRT = C.shirt,
-        EYE = 0x1c1a1a, WHITE = 0xffffff, BLUSH = 0xf0a58f;
+    var SKIN = 0xe8bb92, SKIN2 = 0xd6a57b, HAIR = 0x3f2e22, SHIRT = C.shirt,
+        EYE = 0x2a2420, WHITE = 0xf4efe6, BLUSH = 0xd9977f;
     var HIP = 0.42;
     var mVC = clayMat || vcMat;
     var NB = function () { return (G3D.batchLinear ? G3D.batchLinear() : G3D.batch()); };
@@ -5310,6 +5426,24 @@
         bb.add(G3D.prim.sph(0.02, 6, 4), 0xffe08a, [0, 0.335, -0.295]);
         bb.add(G3D.prim.sph(0.016, 6, 4), 0xffe08a, [-0.13, 0.28, -0.29]);
       } else bb.add(G3D.prim.sph(0.04, 7, 5), 0xe8782f, [0.04, 0.22, -0.28]);
+    }
+    /* v198 半写实 B：腰带+指南针+工具袋、颈挂黄铜护目镜、棕色背包卷垫（随躯干同批，不增 draw call） */
+    bb.add(G3D.prim.box(0.36, 0.045, 0.285), 0x6b4a2f, [0, 0.128, 0]);
+    bb.add(G3D.prim.box(0.065, 0.052, 0.035), 0xc9a45a, [0, 0.128, 0.148]);
+    bb.add(G3D.prim.cyl(0.046, 0.046, 0.022, 12), 0xc9a45a, [0.105, 0.125, 0.148], [Math.PI / 2, 0, 0]);
+    bb.add(G3D.prim.cyl(0.036, 0.036, 0.026, 12), 0xe6dcc4, [0.105, 0.125, 0.151], [Math.PI / 2, 0, 0]);
+    bb.add(G3D.prim.box(0.11, 0.115, 0.065), 0x7b5a3a, [-0.155, 0.075, 0.075]);
+    bb.add(G3D.prim.box(0.115, 0.035, 0.07), 0x5d432b, [-0.155, 0.118, 0.078]);
+    /* 颈挂黄铜护目镜 */
+    bb.add(G3D.prim.box(0.27, 0.028, 0.022), 0x4a3a2a, [0, 0.462, 0.118]);
+    bb.add(G3D.prim.torus(0.042, 0.012, 5, 12), 0xcaa45a, [0.068, 0.452, 0.148], [0, 0, 0]);
+    bb.add(G3D.prim.torus(0.042, 0.012, 5, 12), 0xcaa45a, [-0.068, 0.452, 0.148], [0, 0, 0]);
+    bb.add(G3D.prim.cyl(0.034, 0.034, 0.016, 10), 0x6a8a8c, [0.068, 0.452, 0.150], [Math.PI / 2, 0, 0]);
+    bb.add(G3D.prim.cyl(0.034, 0.034, 0.016, 10), 0x6a8a8c, [-0.068, 0.452, 0.150], [Math.PI / 2, 0, 0]);
+    if (look.backpack === "brown") {
+      bb.add(G3D.prim.cyl(0.055, 0.055, 0.25, 10), 0xb59a6b, [0, 0.475, -0.19], [0, 0, Math.PI / 2]);
+      bb.add(G3D.prim.cyl(0.058, 0.058, 0.026, 10), 0x6b4f33, [0.07, 0.475, -0.19], [0, 0, Math.PI / 2]);
+      bb.add(G3D.prim.cyl(0.058, 0.058, 0.026, 10), 0x6b4f33, [-0.07, 0.475, -0.19], [0, 0, Math.PI / 2]);
     }
     if (look.scarf !== "none") {
       bb.add(G3D.prim.cyl(0.135, 0.15, 0.075, 12), C.scarf, [0, 0.44, 0]);
@@ -5424,8 +5558,8 @@
     hb.add(G3D.prim.sph(0.045, 7, 5), SKIN2, [0.18, -0.01, 0]);
     hb.add(G3D.prim.sph(0.045, 7, 5), SKIN2, [-0.18, -0.01, 0]);
     hb.add(G3D.prim.sph(0.022, 6, 4), SKIN2, [0, 0.005, 0.175]);
-    hb.add(G3D.prim.sph(0.032, 6, 4), BLUSH, [0.115, -0.035, 0.145], null, [1, 0.6, 0.35]);
-    hb.add(G3D.prim.sph(0.032, 6, 4), BLUSH, [-0.115, -0.035, 0.145], null, [1, 0.6, 0.35]);
+    hb.add(G3D.prim.sph(0.022, 6, 4), BLUSH, [0.115, -0.035, 0.145], null, [1, 0.55, 0.30]);
+    hb.add(G3D.prim.sph(0.022, 6, 4), BLUSH, [-0.115, -0.035, 0.145], null, [1, 0.55, 0.30]);
     hb.add(G3D.prim.box(0.05, 0.012, 0.02), 0x9a5648, [0, -0.07, 0.172]);
     hb.add(G3D.prim.sph(0.19, 12, 8), HAIR, [0, 0.05, -0.035], null, [0.98, 0.88, 0.95]);
     hb.add(G3D.prim.sph(1, 14, 8), HAIR, [0, 0.118, 0.038], null, [0.172, 0.04, 0.108]);
@@ -5473,9 +5607,9 @@
     /* 大眼 + 每只眼 2 个白点高光（独立 roughness 0.25 光泽材质，仅 +1 draw call） */
     var eyeParts = [];
     for (var es = -1; es <= 1; es += 2) {
-      eyeParts.push({ g: G3D.prim.sph(0.032, 8, 6), c: EYE, p: [es * 0.07, 0.035, 0.158] });
-      eyeParts.push({ g: G3D.prim.sph(0.0105, 6, 5), c: WHITE, p: [es * 0.07 - 0.011, 0.049, 0.186] });
-      eyeParts.push({ g: G3D.prim.sph(0.0055, 5, 4), c: WHITE, p: [es * 0.07 - 0.001, 0.036, 0.188] });
+      eyeParts.push({ g: G3D.prim.sph(0.024, 8, 6), c: EYE, p: [es * 0.066, 0.032, 0.160] });
+      eyeParts.push({ g: G3D.prim.sph(0.0072, 6, 5), c: WHITE, p: [es * 0.066 - 0.008, 0.042, 0.182] });
+      eyeParts.push({ g: G3D.prim.sph(0.0038, 5, 4), c: WHITE, p: [es * 0.066 - 0.001, 0.032, 0.184] });
     }
     head.add(new T.Mesh(merge(eyeParts, { linear: true }), clayGlossVC));
     /* 技能形态外观（独立 1 个 mesh 叠加在背部/肩部，不与装扮槽冲突） */
@@ -5569,6 +5703,13 @@
       }
       skillMesh = partMesh(kb); body.add(skillMesh);
     }
+    /* v198 保守回退（QA P0）：6 头身比例重排使三角龙/剑龙骑手被遮挡，暂回 v197 已验收比例，保留 B 配色/护目镜/腰包/卷垫等配件；6 头身留 v199 重做 */
+    legL.scale.set(1, 1, 1); legR.scale.set(1, 1, 1);
+    legL.position.set(0.096, HIP, 0); legR.position.set(-0.096, HIP, 0);
+    body.position.set(0, HIP, 0);
+    head.scale.setScalar(1); head.position.set(0, 0.52, 0);
+    armL.scale.set(1, 1, 1); armR.scale.set(1, 1, 1);
+    armL.position.set(0.22, 0.37, 0); armR.position.set(-0.22, 0.37, 0);
     root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2, cape: cape, skillMesh: skillMesh, look: look }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true, look: look };
     markNoCull(root);
     return root;

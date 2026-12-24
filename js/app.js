@@ -1122,9 +1122,13 @@
       '<div class="view home-v175 my-v195">' +
       '<div class="card explorer-hero">' +
         '<div class="explorer-top">' +
-          explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg()) +
+          '<div class="explorer-art explorer-art-photo" id="homeExplorerArt">' +
+            '<span class="explorer-photo-glow" aria-hidden="true"></span>' +
+            '<img class="char-photo char-photo-hero" src="assets/char/hero_explorer.webp" alt="冒险家" decoding="async" loading="eager" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'photo-failed\')">' +
+            '<div class="char-photo-fallback">' + explorerSvg(advEquippedRawForSvg(), advSkillRawForSvg()) + '</div>' +
+          '</div>' +
           '<div class="explorer-main">' +
-            '<div class="hero-kicker">我的冒险家</div>' +
+            '<div class="hero-kicker"><img class="char-avatar-mini" src="assets/char/avatar_explorer.webp" alt="" decoding="async" loading="lazy" onerror="this.style.display=\'none\'"> 我的冒险家</div>' +
             '<h2 class="explorer-name">' + esc(info.name) + '</h2>' +
             '<div class="explorer-role">大世界唯一主入口 · 所有玩法都在恐龙大世界等你</div>' +
           '</div>' +
@@ -1213,6 +1217,7 @@
       '<div class="view partner-v175">' +
       '<div class="card partner-head">' +
         '<div class="partner-head-row"><button class="btn ghost sm" id="btnPartnerBack">' + uiIcon("arrowLeft") + ' ' + (worldMode ? '回大世界' : '回我的') + '</button><h2>' + uiIcon("users") + ' 伙伴 / 我的恐龙</h2></div>' +
+        '<div class="partner-char-wrap"><img class="char-photo char-photo-partner" src="assets/char/partner_explorer.webp" alt="冒险家" decoding="async" loading="lazy" onerror="this.style.display=\'none\'"></div>' +
         '<div class="sub">这里是你和恐龙伙伴的成长中心：抚摸、喂养、进化与属性都在这里。「同行伙伴」只在进入战斗/地下城时使用，首页不再摆恐龙数值。</div>' +
       '</div>' +
       '<div class="card home-hero partner-hero" style="text-align:center">' +

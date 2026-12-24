@@ -5877,3 +5877,30 @@ body.world-immersive .sb3d-viewport .sb3d-pop:not(.show){visibility:hidden}
 
 /* v195 修复：我的页底部留白，保证「下一步建议」滚到底部不被 Tab 遮住 */
 .my-v195{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))!important}
+/* v198 画面质量三档（家长中心，安静设置） */
+.parent-quality-row{display:flex;gap:8px;margin:10px 0 6px;flex-wrap:wrap}
+.parent-quality-row .pq-btn{flex:1;min-width:88px;min-height:44px;font-weight:800;border-radius:14px}
+.parent-quality-row .pq-btn.on{background:#2f6f5e!important;color:#fff!important;border-color:#2f6f5e!important;box-shadow:0 2px 0 #1f4f42}
+/* v198：半写实 2D 人物接入（我的页 hero / 伙伴页 / 小头像），旧 explorerSvg 保留降级 */
+.explorer-art-photo{flex:0 0 98px;width:98px;height:152px;position:relative;align-items:flex-end;justify-content:center}
+.explorer-art-photo .explorer-photo-glow{position:absolute;left:50%;bottom:2px;width:112px;height:112px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,214,140,.42) 0%,rgba(255,214,140,.16) 48%,rgba(255,214,140,0) 72%);pointer-events:none;z-index:0}
+.explorer-art-photo .char-photo{position:relative;z-index:1;max-width:100%;max-height:100%;width:auto;height:150px;object-fit:contain;display:block;filter:drop-shadow(0 6px 8px rgba(60,45,20,.18))}
+.explorer-art-photo .char-photo-fallback{display:none;width:100%;height:100%;align-items:flex-end;justify-content:center}
+.explorer-art-photo.photo-failed .char-photo{display:none}
+.explorer-art-photo.photo-failed .char-photo-fallback{display:flex}
+.explorer-art-photo .char-photo-fallback svg{width:100%;height:100%;display:block}
+.explorer-main .hero-kicker{display:flex;align-items:center;gap:6px}
+.char-avatar-mini{width:28px;height:28px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:2px solid #fffaf0;box-shadow:0 1px 4px rgba(60,45,20,.22);background:#f4ead6;flex:0 0 auto}
+.partner-head{position:relative}
+.partner-char-wrap{display:flex;justify-content:flex-end;margin:-4px 0 -2px;pointer-events:none}
+.char-photo-partner{height:96px;width:auto;max-width:46vw;object-fit:contain;display:block;filter:drop-shadow(0 5px 7px rgba(60,45,20,.16))}
+@media (max-width:400px){
+ .explorer-art-photo{flex-basis:80px;width:80px;height:132px}
+ .explorer-art-photo .char-photo{height:130px}
+ .char-photo-partner{height:82px}
+}
+
+/* v198 QA：伙伴页 2D 人物放大到约 52×124，不挡按钮 */
+.partner-char-wrap{margin:-8px 0 -4px}
+.char-photo-partner{height:124px;max-height:150px}
+@media (max-width:400px){.char-photo-partner{height:108px}}

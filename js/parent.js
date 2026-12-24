@@ -27,6 +27,16 @@
         "<h2>" + ic("lock", "🛡️") + " 家长面板</h2>" +
         '<div class="sub">这里可以调整孩子的进度与账号设置（默认 PIN：0000）</div>' +
       "</div>" +
+      '<div class="card" id="parentQualityCard">' +
+        '<div class="section-title" style="margin-top:0">🖥️ 画面质量</div>' +
+        '<div class="sub" style="text-align:left">自动会在掉帧时降低分辨率保护流畅；选择立即生效并保存，不影响进度与奖励。</div>' +
+        '<div class="parent-quality-row" id="parentQualityRow">' +
+          '<button type="button" class="btn ghost pq-btn" data-quality="auto">自动</button>' +
+          '<button type="button" class="btn ghost pq-btn" data-quality="smooth">流畅</button>' +
+          '<button type="button" class="btn ghost pq-btn" data-quality="quality">画质</button>' +
+        '</div>' +
+        '<div class="sub" id="parentQualityNote" style="text-align:left"></div>' +
+      '</div>' +
       '<div class="card">' +
         '<div class="section-title" style="margin-top:0">资产与进度</div>' +
         '<label class="f">⭐ 星星数量（0–100000）</label>' +
@@ -150,6 +160,25 @@
       "</div>" +
       "</div>";
 
+    /* v198：画面质量三档（默认自动）；只写偏好并实时通知沙盒，安静无弹窗 */
+    (function () {
+      var row = view.querySelector("#parentQualityRow"), note = view.querySelector("#parentQualityNote");
+      function readQ() { var q = "auto"; try { q = localStorage.getItem("dino_render_quality") || "auto"; } catch (e) {} return (q === "smooth" || q === "quality") ? q : "auto"; }
+      function paintQ() {
+        var q = readQ();
+        if (row) Array.prototype.forEach.call(row.querySelectorAll("[data-quality]"), function (b) { var on = b.getAttribute("data-quality") === q; if (on) b.classList.add("on"); else b.classList.remove("on"); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+        if (note) note.textContent = "当前：" + (q === "auto" ? "自动（推荐，掉帧时自动降低分辨率）" : (q === "smooth" ? "流畅（更低分辨率，优先帧率）" : "画质（最高分辨率）"));
+      }
+      if (row) Array.prototype.forEach.call(row.querySelectorAll("[data-quality]"), function (b) {
+        b.addEventListener("click", function () {
+          var q = b.getAttribute("data-quality") || "auto";
+          try { localStorage.setItem("dino_render_quality", q); } catch (e) {}
+          try { if (window.Sandbox && window.Sandbox._setQuality) window.Sandbox._setQuality(q); } catch (e2) {}
+          paintQ(); try { if (SFX && SFX.click) SFX.click(); } catch (e3) {}
+        });
+      });
+      paintQ();
+    })();
     view.querySelector("#btnSaveBasic").addEventListener("click", function () {
       S.setField("stars", parseFloat(view.querySelector("#fStars").value) || 0);
       S.setField("eggs", parseFloat(view.querySelector("#fEggs").value) || 0);
