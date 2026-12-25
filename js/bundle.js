@@ -38525,7 +38525,7 @@
   var SI = (typeof window !== "undefined" && window.SpeciesInfo) ? window.SpeciesInfo
     : (typeof require === "function" ? require("./species-info.js") : null);
 
-  var WORLD_V = 4;
+  var WORLD_V = 5;
   var WORLD_R = 280;
   var WORLD_LIMIT = 276;
   var INNER_WORLD_R = 140;
@@ -38535,9 +38535,17 @@
   var OUTER_LAND_MAX_R = 270;
   var V193_OUTER_REGIONS = {
     redwood: { id: "redwood", degMin: 111, degMax: 150, radMin: 163, radMax: 266 },
-    icefjord: { id: "icefjord", degMin: 201, degMax: 240, radMin: 163, radMax: 266 }
+    icefjord: { id: "icefjord", degMin: 201, degMax: 240, radMin: 163, radMax: 266 },
+    mistmarsh: { id: "mistmarsh", degMin: 155, degMax: 196, radMin: 163, radMax: 266 },
+    windkarst: { id: "windkarst", degMin: 245, degMax: 286, radMin: 163, radMax: 266 },
+    glowgrove: { id: "glowgrove", degMin: 290, degMax: 331, radMin: 163, radMax: 266 },
+    wreckcoast: { id: "wreckcoast", degMin: 335, degMax: 376, radMin: 163, radMax: 266, wrap: true },
+    hotspring: { id: "hotspring", degMin: 20, degMax: 61, radMin: 163, radMax: 266 },
+    saltflats: { id: "saltflats", degMin: 65, degMax: 106, radMin: 163, radMax: 266 }
   };
-  var V193_OUTER_REGION_IDS = ["redwood", "icefjord"];
+  var V193_OUTER_REGION_IDS = ["redwood", "icefjord", "mistmarsh", "windkarst", "glowgrove", "wreckcoast", "hotspring", "saltflats"];
+  /* v200：追加的 6 个外环新区（顺序与 REGIONS 末尾一致） */
+  var V200_NEW_REGION_IDS = ["mistmarsh", "windkarst", "glowgrove", "wreckcoast", "hotspring", "saltflats"];
   var CRISIS = {
     SAFE_CAMP_R: 6, SAFE_BUILDING_R: 4, AGGRO_R: 6.5, WARN_MS: 1500,
     CHASE_SPEED: 2.475, CATCH_DIST: 1.25, CHASE_MAX_MS: 9000, CHASE_MAX_DIST: 18,
@@ -38638,9 +38646,35 @@
     { id: "icefjord", name: "冰封峡湾", icon: "🧊", color: "#9fc6de", biome: "icefjord",
       angleRange: [198, 243], rMin: 155, rMax: 280,
       desc: "西北外环的冰封峡湾，蓝色冰川从山谷伸进海湾，浮冰上常有海豹和耐寒的恐龙。" }
+ ,
+    /* v200 */
+    { id: "mistmarsh", name: "迷雾沼泽", icon: "🌫️", color: "#5f8f7a", biome: "mistmarsh",
+      angleRange: [153, 198], rMin: 155, rMax: 280,
+      desc: "外环西南的迷雾沼泽，浅水、芦苇和浮萍藏在薄雾里，泥炭地像海绵一样存着雨水，住着爱在雾里散步的温和恐龙。" },
+    /* v200 */
+    { id: "windkarst", name: "风蚀石林", icon: "🪨", color: "#b08a5a", biome: "windkarst",
+      angleRange: [243, 288], rMin: 155, rMax: 280,
+      desc: "外环西北的风蚀石林，风像画笔一样把岩石打磨成一根根石柱和石拱，石缝里藏着化石和耐风的小树。" },
+    /* v200 */
+    { id: "glowgrove", name: "荧光菌林", icon: "🍄", color: "#8a78b5", biome: "glowgrove",
+      angleRange: [288, 333], rMin: 155, rMax: 280,
+      desc: "外环东北的荧光菌林，夜晚会亮起蓝绿色的蘑菇灯，潮湿的树根和苔藓间藏着许多夜行的小动物。" },
+    /* v200 */
+    { id: "wreckcoast", name: "沉船海岸", icon: "⛵", color: "#b5834f", biome: "wreckcoast",
+      angleRange: [333, 378], wrap: true, rMin: 155, rMax: 280,
+      desc: "外环东侧的沉船海岸，金黄的沙滩上搁浅着一艘古老的木帆船，潮池和礁石间住着海鸟、贝壳和爱赶海的恐龙。" },
+    /* v200 */
+    { id: "hotspring", name: "热泉台地", icon: "♨️", color: "#d39a6a", biome: "hotspring",
+      angleRange: [18, 63], rMin: 155, rMax: 280,
+      desc: "外环东南的热泉台地，层层叠叠的钙华梯田盛着温热的泉水，白色蒸汽像云朵一样从水面升起。" },
+    /* v200 */
+    { id: "saltflats", name: "盐白戈壁", icon: "🏜️", color: "#d9d2bd", biome: "saltflats",
+      angleRange: [63, 108], rMin: 155, rMax: 280,
+      desc: "外环南侧的盐白戈壁，白色的盐晶在阳光下闪闪发亮，干燥的石滩上长着顽强的耐旱灌木，风一吹就有细小的盐粒飞起来。" }
   ];
   REGIONS.forEach(function (r) { REGIONS[r.id] = r; });
   var REGION_IDS = REGIONS.map(function (r) { return r.id; });
+  var TOTAL_REGIONS = REGION_IDS.length;
 
   /* ---------- v174：星落群岛（r>84 为海，3 个圆岛；岛心与地标/资源错开） ---------- */
   var ISLANDS = [
@@ -38779,6 +38813,31 @@
     { id: "icefjord_glacier", name: "冰封峡湾", x: -162, z: -136, icon: "🧊", biome: "icefjord", r: 5,
       story: "西北外环的冰封峡湾里，蓝色冰川从山谷缓缓伸进海湾，水面漂着像小岛一样的浮冰。小海豹偶尔探出头，在浮冰上晒太阳。",
       fact: "冰川是多年积雪被压紧后慢慢变成的冰；冰会流动，也会把山体磨出深深的峡湾。" }
+ ,
+    /* v200 */
+    { id: "mistmarsh_heart", name: "雾沼之心", x: -233.2, z: 12.9, icon: "🪷", biome: "mistmarsh", r: 5,
+      story: "迷雾沼泽的中央有一片会呼吸的浅水湖，水面上浮着圆圆的睡莲叶，雾气像轻纱一样在芦苇间飘。踩在软软的泥炭上要慢慢走，才不会惊动藏在草丛里的小青蛙。",
+      fact: "沼泽里的泥炭像海绵一样能存住很多水，也能把枯叶和植物慢慢保存很多年。" },
+    /* v200 */
+    { id: "windkarst_arch", name: "风蚀石拱", x: -18.6, z: -185.6, icon: "🪨", biome: "windkarst", r: 5,
+      story: "风蚀石林里立着许多高高的石柱，正中一座大石拱像一道天然的门。风吹过石缝时会发出低低的口哨声，好像石头在给路过的小探险家讲故事。",
+      fact: "风带着沙子常年打磨岩石，软的部分被吹走，硬的部分留下来，就成了石林和石拱。" },
+    /* v200 */
+    { id: "glowgrove_cap", name: "荧光巨菇", x: 121.2, z: -120.9, icon: "🍄", biome: "glowgrove", r: 5,
+      story: "荧光菌林深处长着一朵比小探险家还高的巨菇，伞盖下泛着柔柔的蓝绿色光。夜里靠近它，连脚边的苔藓和小石头都被照得清清楚楚。",
+      fact: "有些蘑菇会发光，是因为它们体内有能发光的物质，在潮湿黑暗的森林里更容易被看见。" },
+    /* v200 */
+    { id: "wreckcoast_wreck", name: "搁浅古船", x: 226.6, z: -38.7, icon: "⛵", biome: "wreckcoast", r: 5,
+      story: "沉船海岸的沙滩上斜躺着一艘老木船，船帆虽然破了，桅杆还高高立着。退潮的时候，船边的潮池里能看见小鱼、贝壳和慢慢爬的小螃蟹。",
+      fact: "木船泡在海水里久了会变重，被潮水推上沙滩后慢慢风干，就成了海边的沉船遗迹。" },
+    /* v200 */
+    { id: "hotspring_travertine", name: "热泉梯田", x: 104.2, z: 145.6, icon: "♨️", biome: "hotspring", r: 5,
+      story: "热泉台地像一层层白色的小水池，每个池子里都盛着温温的泉水，水面飘着白白的汽。阳光照下来时，池水会映出淡淡的蓝绿色。",
+      fact: "温泉水里溶解着很多矿物质，水流过台地时矿物质慢慢沉淀下来，就形成了一层层的钙华梯田。" },
+    /* v200 */
+    { id: "saltflats_crystal", name: "盐晶石林", x: -42.8, z: 202.9, icon: "🏜️", biome: "saltflats", r: 5,
+      story: "盐白戈壁的中央立着一片白色的盐晶和石丘，阳光一照就闪出细碎的光。地面的盐壳踩上去咔咔作响，像走在薄薄的雪地上。",
+      fact: "含盐的水蒸发后，盐分会留在泥土表面结成白色的盐壳；风沙打磨久了，还会堆成奇特的盐晶和石丘。" }
   ];
   LANDMARKS.forEach(function (lm) { LANDMARKS[lm.id] = lm; });
   var LANDMARK_IDS = LANDMARKS.map(function (lm) { return lm.id; });
@@ -38831,6 +38890,31 @@
     { id: "icefjord_glacier", landmarkId: "icefjord_glacier", name: "冰湾推理秘境", icon: "🧊", mode: "detective",
       modeName: "谁在说谎", stamp: "冰湾秘境章", xp: 2, items: { fiber: 2, ore: 1 },
       desc: "浮冰上的脚印被风雪盖住了一半，读读留下的线索，找出对不上的那一句。" }
+ ,
+    /* v200 */
+    { id: "mistmarsh_heart", landmarkId: "mistmarsh_heart", name: "雾沼生态秘境", icon: "🪷", mode: "foodweb",
+      modeName: "食物链沙盘", stamp: "雾沼秘境章", xp: 2, items: {"berry": 2, "fiber": 1},
+      desc: "雾沼里的水草、小鱼、青蛙和恐龙在等你排好食物链，看看谁吃谁、谁又帮谁。" },
+    /* v200 */
+    { id: "windkarst_arch", landmarkId: "windkarst_arch", name: "石林迷宫秘境", icon: "🪨", mode: "codemaze",
+      modeName: "迷宫编程", stamp: "石林秘境章", xp: 2, items: {"stone": 2, "ore": 1},
+      desc: "风蚀石林像一座天然迷宫，给小恐龙排好指令，绕过石柱走出石林。" },
+    /* v200 */
+    { id: "glowgrove_cap", landmarkId: "glowgrove_cap", name: "菌林推理秘境", icon: "🍄", mode: "detective",
+      modeName: "谁在说谎", stamp: "菌林秘境章", xp: 2, items: {"berry": 2, "fiber": 1},
+      desc: "荧光菌林的纸条在夜里发亮，读读句子找出对不上的那一句。" },
+    /* v200 */
+    { id: "wreckcoast_wreck", landmarkId: "wreckcoast_wreck", name: "沉船诗湖秘境", icon: "⛵", mode: "library",
+      modeName: "图书馆·古诗", stamp: "沉船秘境章", xp: 2, items: {"berry": 2, "fiber": 1},
+      desc: "沉船里的旧书被海风吹开，读一读、听一听，把海岸的秘密记下来。" },
+    /* v200 */
+    { id: "hotspring_travertine", landmarkId: "hotspring_travertine", name: "热泉化石秘境", icon: "♨️", mode: "fossil",
+      modeName: "化石骨骼拼图", stamp: "热泉秘境章", xp: 2, items: {"ore": 1, "stone": 1},
+      desc: "热泉边的岩层里藏着远古小动物的骨头，把骨架拼回去，听听千万年前的故事。" },
+    /* v200 */
+    { id: "saltflats_crystal", landmarkId: "saltflats_crystal", name: "盐白表达秘境", icon: "🏜️", mode: "express",
+      modeName: "讲给我听", stamp: "盐白秘境章", xp: 2, items: {"stone": 2, "fiber": 1},
+      desc: "盐白戈壁很安静，戈壁上的小动物想听你用自己的话讲一个知识点。" }
   ];
   SECRET_REALMS.forEach(function (r) { SECRET_REALMS[r.landmarkId] = r; });
 
@@ -38866,6 +38950,43 @@
       desc: "冰封峡湾的冰芯里冻着古老的空气泡，算对冰层的厚度，就能得到石头和矿石。" },
     { id: "icefjord_seal", name: "浮冰邮差", icon: "🦭", domain: "reading", xp: 3, items: { fiber: 2, plank: 1 }, region: "icefjord",
       desc: "一只小海豹趴在浮冰上，身旁有一封被雪打湿的信，读对信里的句子，它会送你纤维和木板。" }
+ ,
+    /* v200 */
+    { id: "mistmarsh_reed", name: "芦苇算术", icon: "🌾", domain: "math", xp: 3, items: {"fiber": 2, "wood": 1}, region: "mistmarsh",
+      desc: "沼泽的芦苇有一人多高，数一数成束的芦苇，就能得到纤维和木头。" },
+    /* v200 */
+    { id: "mistmarsh_fog", name: "雾中散文", icon: "📖", domain: "reading", xp: 3, items: {"berry": 2, "fiber": 1}, region: "mistmarsh",
+      desc: "薄雾里传来轻轻的读书声，读对雾沼里的句子，小青蛙会留下莓果和纤维。" },
+    /* v200 */
+    { id: "windkarst_echo", name: "石林回声", icon: "🔊", domain: "math", xp: 3, items: {"stone": 2, "ore": 1}, region: "windkarst",
+      desc: "风在石柱间来回吹，数一数回声传来的次数，石林会送你石头和矿石。" },
+    /* v200 */
+    { id: "windkarst_carving", name: "岩画谜语", icon: "🪨", domain: "reading", xp: 3, items: {"fiber": 2, "stone": 1}, region: "windkarst",
+      desc: "石壁上刻着古老的岩画和谜语，读对岩画里的句子，就能得到纤维和石头。" },
+    /* v200 */
+    { id: "glowgrove_spores", name: "孢子算术", icon: "✨", domain: "math", xp: 3, items: {"berry": 2, "fiber": 2}, region: "glowgrove",
+      desc: "夜晚的孢子像会发光的小星星，算对孢子的数量，菌林会送你莓果和纤维。" },
+    /* v200 */
+    { id: "glowgrove_story", name: "夜光故事", icon: "📖", domain: "reading", xp: 3, items: {"wood": 2, "berry": 1}, region: "glowgrove",
+      desc: "蘑菇灯下压着一本小小的故事书，读一读发光的句子，就能得到木料和莓果。" },
+    /* v200 */
+    { id: "wreckcoast_tide", name: "潮汐算术", icon: "🌊", domain: "math", xp: 3, items: {"berry": 2, "fiber": 2}, region: "wreckcoast",
+      desc: "潮水一涨一落，算对潮汐的时间，海岸会送你莓果和纤维。" },
+    /* v200 */
+    { id: "wreckcoast_letter", name: "瓶中船信", icon: "✉️", domain: "reading", xp: 3, items: {"wood": 2, "plank": 1}, region: "wreckcoast",
+      desc: "漂流瓶里装着一封船长写的信，读对信里的句子，就能得到木头和木板。" },
+    /* v200 */
+    { id: "hotspring_geyser", name: "间歇泉算术", icon: "♨️", domain: "math", xp: 3, items: {"stone": 2, "ore": 1}, region: "hotspring",
+      desc: "间歇泉隔一会儿就喷一次，算对喷发的间隔，就能得到石头和矿石。" },
+    /* v200 */
+    { id: "hotspring_legend", name: "热泉传说", icon: "📖", domain: "reading", xp: 3, items: {"fiber": 2, "berry": 2}, region: "hotspring",
+      desc: "台地边的大石头上刻着一个传说，读对上面的句子，就能得到纤维和莓果。" },
+    /* v200 */
+    { id: "saltflats_crystal", name: "盐晶算术", icon: "💎", domain: "math", xp: 3, items: {"stone": 2, "ore": 1}, region: "saltflats",
+      desc: "阳光下的盐晶闪着光，数一数盐晶的切面，就能得到石头和矿石。" },
+    /* v200 */
+    { id: "saltflats_riddle", name: "戈壁谜语", icon: "📜", domain: "reading", xp: 3, items: {"fiber": 2, "berry": 1}, region: "saltflats",
+      desc: "干涸的水洼旁有一块刻着谜语的石头，读对谜语，就能得到纤维和莓果。" }
   ];
   WORLD_EVENTS.forEach(function (e) { WORLD_EVENTS[e.id] = e; });
   var WORLD_EVENT_IDS = WORLD_EVENTS.map(function (e) { return e.id; });
@@ -38878,6 +38999,19 @@
     /* v193：外环 2 样板区瞭望台 */
     { id: "lookout_redwood", name: "红杉瞭望台", icon: "🔭", x: -85, z: 159, r: 3 },
     { id: "lookout_icefjord", name: "冰湾瞭望台", icon: "🔭", x: -111, z: -142, r: 3 }
+ ,
+    /* v200 */
+    { id: "lookout_mistmarsh", name: "雾沼瞭望台", icon: "🔭", x: -249.8, z: 16.2, r: 3 },
+    /* v200 */
+    { id: "lookout_windkarst", name: "石林瞭望台", icon: "🔭", x: -35.7, z: -188.3, r: 3 },
+    /* v200 */
+    { id: "lookout_glowgrove", name: "菌林瞭望台", icon: "🔭", x: 163.8, z: -122.6, r: 3 },
+    /* v200 */
+    { id: "lookout_wreckcoast", name: "海岸瞭望台", icon: "🔭", x: 188.8, z: -25.8, r: 3 },
+    /* v200 */
+    { id: "lookout_hotspring", name: "热泉瞭望台", icon: "🔭", x: 96.3, z: 143, r: 3 },
+    /* v200 */
+    { id: "lookout_saltflats", name: "盐白瞭望台", icon: "🔭", x: 29.1, z: 169.9, r: 3 }
   ];
   LOOKOUTS.forEach(function (l) { LOOKOUTS[l.id] = l; });
   var LOOKOUT_IDS = LOOKOUTS.map(function (l) { return l.id; });
@@ -38912,6 +39046,61 @@
       hint: "冰封峡湾冰川末端，雪堆后面", reward: { xp: 14, items: { ore: 1, plank: 1 } } },
     { id: "chest_icefjord_3", name: "峡湾尽头宝箱", icon: "🎁", x: -137, z: -219,
       hint: "冰封峡湾最南端岸边，雪松林边上", reward: { xp: 14, items: { stone: 2, berry: 2, ore: 1 } } }
+ ,
+    /* v200 */
+    { id: "chest_mistmarsh_1", name: "芦苇丛宝箱", icon: "🎁", x: -198.8, z: -22.7,
+      hint: "迷雾沼泽北侧，芦苇丛和浮萍之间", reward: {"xp": 12, "items": {"berry": 3, "fiber": 2}}, region: "mistmarsh" },
+    /* v200 */
+    { id: "chest_mistmarsh_2", name: "泥炭岸宝箱", icon: "🎁", x: -175.7, z: 70.6,
+      hint: "迷雾沼泽西侧，踏着软软的泥炭地走一走", reward: {"xp": 12, "items": {"wood": 3, "fiber": 1}}, region: "mistmarsh" },
+    /* v200 */
+    { id: "chest_mistmarsh_3", name: "雾沼深处宝箱", icon: "🎁", x: -170, z: 41.1,
+      hint: "迷雾沼泽南缘，薄雾最浓的树下", reward: {"xp": 13, "items": {"plank": 1, "berry": 2, "ore": 1}}, region: "mistmarsh" },
+    /* v200 */
+    { id: "chest_windkarst_1", name: "石柱后宝箱", icon: "🎁", x: -29.9, z: -247.5,
+      hint: "风蚀石林北侧，一根高石柱的后面", reward: {"xp": 12, "items": {"stone": 3, "fiber": 1}}, region: "windkarst" },
+    /* v200 */
+    { id: "chest_windkarst_2", name: "石拱下宝箱", icon: "🎁", x: 45.8, z: -229.4,
+      hint: "风蚀石林中部，大石拱的阴影里", reward: {"xp": 13, "items": {"stone": 2, "ore": 1}}, region: "windkarst" },
+    /* v200 */
+    { id: "chest_windkarst_3", name: "风蚀谷宝箱", icon: "🎁", x: 4.7, z: -251.6,
+      hint: "风蚀石林南缘，风声最响的石缝旁", reward: {"xp": 14, "items": {"stone": 2, "ore": 1, "plank": 1}}, region: "windkarst" },
+    /* v200 */
+    { id: "chest_glowgrove_1", name: "蘑菇圈宝箱", icon: "🎁", x: 173.4, z: -171.7,
+      hint: "荧光菌林北侧，一圈发光的小蘑菇中央", reward: {"xp": 12, "items": {"berry": 3, "fiber": 2}}, region: "glowgrove" },
+    /* v200 */
+    { id: "chest_glowgrove_2", name: "苔藓树洞宝箱", icon: "🎁", x: 136.4, z: -101,
+      hint: "荧光菌林西侧，长满苔藓的老树洞里", reward: {"xp": 13, "items": {"wood": 2, "plank": 1}}, region: "glowgrove" },
+    /* v200 */
+    { id: "chest_glowgrove_3", name: "林间亮光宝箱", icon: "🎁", x: 187.1, z: -161.5,
+      hint: "荧光菌林南缘，夜里最亮的那片树下", reward: {"xp": 14, "items": {"berry": 2, "ore": 1}}, region: "glowgrove" },
+    /* v200 */
+    { id: "chest_wreckcoast_1", name: "沙滩宝箱", icon: "🎁", x: 237, z: 6.8,
+      hint: "沉船海岸北侧，被潮水冲得平平的沙滩上", reward: {"xp": 12, "items": {"wood": 3, "fiber": 2}}, region: "wreckcoast" },
+    /* v200 */
+    { id: "chest_wreckcoast_2", name: "礁石宝箱", icon: "🎁", x: 246.8, z: 38.3,
+      hint: "沉船海岸西侧，两块礁石之间", reward: {"xp": 13, "items": {"plank": 1, "ore": 1}}, region: "wreckcoast" },
+    /* v200 */
+    { id: "chest_wreckcoast_3", name: "沉船宝箱", icon: "🎁", x: 255.3, z: 7.1,
+      hint: "沉船海岸南缘，古船残骸旁边", reward: {"xp": 14, "items": {"wood": 2, "plank": 1, "berry": 2}}, region: "wreckcoast" },
+    /* v200 */
+    { id: "chest_hotspring_1", name: "泉边宝箱", icon: "🎁", x: 124.7, z: 166.3,
+      hint: "热泉台地北侧，一汪温泉水边", reward: {"xp": 12, "items": {"stone": 3, "fiber": 1}}, region: "hotspring" },
+    /* v200 */
+    { id: "chest_hotspring_2", name: "梯田宝箱", icon: "🎁", x: 175.4, z: 116.7,
+      hint: "热泉台地西侧，钙华梯田的石阶旁", reward: {"xp": 13, "items": {"ore": 1, "plank": 1}}, region: "hotspring" },
+    /* v200 */
+    { id: "chest_hotspring_3", name: "蒸汽谷宝箱", icon: "🎁", x: 151.8, z: 115.8,
+      hint: "热泉台地南缘，白汽最多的地方", reward: {"xp": 14, "items": {"stone": 2, "ore": 1, "berry": 2}}, region: "hotspring" },
+    /* v200 */
+    { id: "chest_saltflats_1", name: "盐壳宝箱", icon: "🎁", x: 10.3, z: 218.8,
+      hint: "盐白戈壁北侧，白色盐壳最厚的地方", reward: {"xp": 12, "items": {"stone": 3, "fiber": 1}}, region: "saltflats" },
+    /* v200 */
+    { id: "chest_saltflats_2", name: "石丘宝箱", icon: "🎁", x: 20.5, z: 224.4,
+      hint: "盐白戈壁西侧，一座低矮的石丘背后", reward: {"xp": 13, "items": {"ore": 1, "plank": 1}}, region: "saltflats" },
+    /* v200 */
+    { id: "chest_saltflats_3", name: "戈壁深处宝箱", icon: "🎁", x: 33.8, z: 187,
+      hint: "盐白戈壁南缘，风沙吹出的石沟里", reward: {"xp": 14, "items": {"stone": 2, "ore": 1, "plank": 1}}, region: "saltflats" }
   ];
   CHESTS.forEach(function (c) { CHESTS[c.id] = c; });
   var CHEST_IDS = CHESTS.map(function (c) { return c.id; });
@@ -38926,16 +39115,58 @@
       desc: "红杉巨林里的古老风石，发现红杉巨木或走近它就能点亮。" },
     { id: "windstone_icefjord", name: "冰湾风石", icon: "🧊", x: -187, z: -126, region: "icefjord", unlocked: false,
       desc: "冰封峡湾岸边的风石，发现冰封峡湾地标或走近它就能点亮。" }
+ ,
+    /* v200 */
+    { id: "windstone_mistmarsh", name: "雾沼风石", icon: "🌫️", x: -184, z: 20.9, region: "mistmarsh", unlocked: false,
+      desc: "迷雾沼泽里的风石，发现雾沼之心或走近它就能点亮。" },
+    /* v200 */
+    { id: "windstone_windkarst", name: "石林风石", icon: "🪨", x: 32.7, z: -191.5, region: "windkarst", unlocked: false,
+      desc: "风蚀石林里的风石，发现风蚀石拱或走近它就能点亮。" },
+    /* v200 */
+    { id: "windstone_glowgrove", name: "菌林风石", icon: "🍄", x: 112.5, z: -148.9, region: "glowgrove", unlocked: false,
+      desc: "荧光菌林里的风石，发现荧光巨菇或走近它就能点亮。" },
+    /* v200 */
+    { id: "windstone_wreckcoast", name: "海岸风石", icon: "⛵", x: 172.7, z: 34, region: "wreckcoast", unlocked: false,
+      desc: "沉船海岸上的风石，发现搁浅古船或走近它就能点亮。" },
+    /* v200 */
+    { id: "windstone_hotspring", name: "热泉风石", icon: "♨️", x: 172.3, z: 175.4, region: "hotspring", unlocked: false,
+      desc: "热泉台地上的风石，发现热泉梯田或走近它就能点亮。" },
+    /* v200 */
+    { id: "windstone_saltflats", name: "盐白风石", icon: "🏜️", x: -20.5, z: 187, region: "saltflats", unlocked: false,
+      desc: "盐白戈壁上的风石，发现盐晶石林或走近它就能点亮。" }
   ];
   var WIND_STONE_BY_ID = {};
   WIND_STONES.forEach(function (s) { WIND_STONE_BY_ID[s.id] = s; });
   var WIND_STONE_IDS = WIND_STONES.map(function (s) { return s.id; });
-  var WIND_STONE_BY_LANDMARK = { redwood_giant: "windstone_redwood", icefjord_glacier: "windstone_icefjord" };
+  var WIND_STONE_BY_LANDMARK = {"mistmarsh_heart": "windstone_mistmarsh", "windkarst_arch": "windstone_windkarst", "glowgrove_cap": "windstone_glowgrove", "wreckcoast_wreck": "windstone_wreckcoast", "hotspring_travertine": "windstone_hotspring", "saltflats_crystal": "windstone_saltflats", "redwood_giant": "windstone_redwood", "icefjord_glacier": "windstone_icefjord"};
   var WIND_CURRENTS = [
     { id: "current_redwood", name: "红杉风道", icon: "🌀", x: -154, z: 150, r: 26, speedBoost: 1.25, boostPct: 25, region: "redwood",
       desc: "红杉树冠间的环形气流，在风道内飞行或奔跑会更快。" },
     { id: "current_icefjord", name: "冰湾风道", icon: "🌀", x: -150, z: -155, r: 26, speedBoost: 1.25, boostPct: 25, region: "icefjord",
       desc: "冰封峡湾上空的冷风带，在风道内飞行或奔跑会更快。" }
+ ,
+    /* v200 */
+    { id: "current_mistmarsh", name: "雾沼风道", icon: "🌀", x: -211.3, z: 16.6, r: 26, speedBoost: 1.25, boostPct: 25, region: "mistmarsh",
+      desc: "沼泽上方缓缓流动的雾风，在风道内飞行或奔跑会更快。" },
+    /* v200 */
+    { id: "current_windkarst", name: "石林风道", icon: "🌀", x: -16.6, z: -211.3, r: 26, speedBoost: 1.25, boostPct: 25, region: "windkarst",
+      desc: "石柱之间呼啸的穿堂风，在风道内飞行或奔跑会更快。" },
+    /* v200 */
+    { id: "current_glowgrove", name: "菌林风道", icon: "🌀", x: 137.7, z: -161.2, r: 26, speedBoost: 1.25, boostPct: 25, region: "glowgrove",
+      desc: "菌林上空带着微光的夜风，在风道内飞行或奔跑会更快。" },
+    /* v200 */
+    { id: "current_wreckcoast", name: "海岸风道", icon: "🌀", x: 211.3, z: -16.6, r: 26, speedBoost: 1.25, boostPct: 25, region: "wreckcoast",
+      desc: "沿着海滩吹拂的海风，在风道内飞行或奔跑会更快。" },
+    /* v200 */
+    { id: "current_hotspring", name: "热泉风道", icon: "🌀", x: 161.2, z: 137.7, r: 26, speedBoost: 1.25, boostPct: 25, region: "hotspring",
+      desc: "热泉台地上空带着暖意的风，在风道内飞行或奔跑会更快。" },
+    /* v200 */
+    { id: "current_saltflats", name: "盐白风道", icon: "🌀", x: 16.6, z: 211.3, r: 26, speedBoost: 1.25, boostPct: 25, region: "saltflats",
+      desc: "戈壁上卷着细沙的风带，在风道内飞行或奔跑会更快。" }
+  ];
+  /* v200：免费渡船（星落群岛/星光湖岸 ↔ 沉船海岸；cost 0 / 无冷却；交互由前端 v200b 接入） */
+  var FERRY_ROUTES = [
+    {"id": "ferry_lake_wreck", "name": "湖岸渡船", "icon": "⛵", "from": {"id": "dock_lake", "name": "星光湖渡口", "region": "lake", "x": -11.9, "z": 135.9}, "to": {"id": "dock_wreckcoast", "name": "沉船海岸渡口", "region": "wreckcoast", "x": 174.7, "z": 20.1}, "cost": 0, "cooldownMs": 0, "starFree": true, "desc": "星光湖渡口到沉船海岸的免费渡船，随叫随到，不花材料、不用等待；风石之间也能免费互传。"}
   ];
   /* 外环固定野龙（wild_27..wild_36；旧 wild_1..wild_26 不变；坐标已验 land/zone/避让） */
   var V193_OUTER_WILDS = [
@@ -38950,6 +39181,92 @@
     { id: "wild_35", speciesId: "ankylo", x: -137, z: -203, danger: false, juvenile: false },
     { id: "wild_36", speciesId: "dilopho", x: -187, z: -163, danger: true, juvenile: false }
   ];
+  /* v200：外环 6 新区固定野龙（wild_37..wild_66；4 温 + 1 凶/区；坐标已验 land/zone/避让） */
+  var V200_OUTER_WILDS = [
+    { id: "wild_37", speciesId: "pachy", x: -250.6, z: 35.5, danger: false, juvenile: false },
+    { id: "wild_38", speciesId: "pachy", x: -207.1, z: 25.3, danger: false, juvenile: true },
+    { id: "wild_39", speciesId: "tuojiang", x: -215.5, z: 18.1, danger: false, juvenile: false },
+    { id: "wild_40", speciesId: "stego", x: -210.7, z: -14.7, danger: false, juvenile: false },
+    { id: "wild_41", speciesId: "dilopho", x: -238.6, z: -25.1, danger: true, juvenile: false },
+    { id: "wild_42", speciesId: "kentro", x: -35.5, z: -205.8, danger: false, juvenile: false },
+    { id: "wild_43", speciesId: "kentro", x: -48.1, z: -194.7, danger: false, juvenile: true },
+    { id: "wild_44", speciesId: "nodosaur", x: -31, z: -175.4, danger: false, juvenile: false },
+    { id: "wild_45", speciesId: "styraco", x: 4.5, z: -189.4, danger: false, juvenile: false },
+    { id: "wild_46", speciesId: "raptor", x: -58.7, z: -169.4, danger: true, juvenile: false },
+    { id: "wild_47", speciesId: "kentro", x: 136.6, z: -211.3, danger: false, juvenile: false },
+    { id: "wild_48", speciesId: "kentro", x: 159.9, z: -114.9, danger: false, juvenile: true },
+    { id: "wild_49", speciesId: "ornitho", x: 116.1, z: -225, danger: false, juvenile: false },
+    { id: "wild_50", speciesId: "pachy", x: 151.1, z: -168.8, danger: false, juvenile: false },
+    { id: "wild_51", speciesId: "dilopho", x: 83.4, z: -156.8, danger: true, juvenile: false },
+    { id: "wild_52", speciesId: "stego", x: 175.9, z: -48.3, danger: false, juvenile: false },
+    { id: "wild_53", speciesId: "stego", x: 181.9, z: 8.2, danger: false, juvenile: true },
+    { id: "wild_54", speciesId: "ankylo", x: 228.1, z: -29.1, danger: false, juvenile: false },
+    { id: "wild_55", speciesId: "proto", x: 200.5, z: -69.7, danger: false, juvenile: false },
+    { id: "wild_56", speciesId: "raptor", x: 244.2, z: -15.6, danger: true, juvenile: false },
+    { id: "wild_57", speciesId: "stego", x: 165.8, z: 159.4, danger: false, juvenile: false },
+    { id: "wild_58", speciesId: "stego", x: 186.1, z: 170.6, danger: false, juvenile: true },
+    { id: "wild_59", speciesId: "proto", x: 136.8, z: 158.8, danger: false, juvenile: false },
+    { id: "wild_60", speciesId: "tuojiang", x: 158.4, z: 124.3, danger: false, juvenile: false },
+    { id: "wild_61", speciesId: "dilopho", x: 126.4, z: 189, danger: true, juvenile: false },
+    { id: "wild_62", speciesId: "styraco", x: 54.7, z: 182.6, danger: false, juvenile: false },
+    { id: "wild_63", speciesId: "styraco", x: -31.1, z: 176.1, danger: false, juvenile: true },
+    { id: "wild_64", speciesId: "nodosaur", x: 16, z: 232.2, danger: false, juvenile: false },
+    { id: "wild_65", speciesId: "ornitho", x: 0.2, z: 174.8, danger: false, juvenile: false },
+    { id: "wild_66", speciesId: "dilopho", x: -7.2, z: 217.5, danger: true, juvenile: false }
+  ];
+
+  /* v200：外环 6 新区预生成节点（240 个；确定性，旧 245 节点 id/坐标/顺序不变） */
+  var V200_OUTER_NODE_LIST = [
+    { type: "tree", x: -200.6, z: 58.6 }, { type: "tree", x: -217.8, z: -4.5 }, { type: "tree", x: -237.7, z: 1.6 }, { type: "tree", x: -197, z: -42.3 }, { type: "tree", x: -239.7, z: 96 }, { type: "tree", x: -183.1, z: -11.1 },
+    { type: "tree", x: -187.9, z: 55.8 }, { type: "tree", x: -215.2, z: 30.7 }, { type: "tree", x: -202.4, z: 6.9 }, { type: "tree", x: -180.5, z: 1 }, { type: "tree", x: -218.2, z: 32.7 }, { type: "tree", x: -191.9, z: -26.6 },
+    { type: "berry", x: -205.1, z: -14 }, { type: "berry", x: -199.7, z: -48.2 }, { type: "berry", x: -242.9, z: 10.7 }, { type: "berry", x: -224.7, z: -33.1 }, { type: "berry", x: -175.6, z: 37.9 }, { type: "berry", x: -230, z: 70.5 },
+    { type: "berry", x: -197.2, z: 13.3 }, { type: "berry", x: -235.4, z: -43.6 }, { type: "berry", x: -182.6, z: 56.9 }, { type: "berry", x: -164.5, z: 61.1 }, { type: "berry", x: -211.8, z: -38.3 }, { type: "berry", x: -166.2, z: -9.1 },
+    { type: "rock", x: -222.7, z: 81.6 }, { type: "rock", x: -202.4, z: 66.3 }, { type: "rock", x: -219.4, z: -14 }, { type: "rock", x: -194, z: 11.2 }, { type: "rock", x: -222.2, z: -4.1 }, { type: "rock", x: -235.4, z: 39.7 },
+    { type: "rock", x: -164.6, z: 36.4 }, { type: "rock", x: -183.6, z: -33.5 }, { type: "fossil", x: -164.5, z: -29 }, { type: "fossil", x: -179.4, z: -44.6 }, { type: "fossil", x: -230.5, z: -30.7 }, { type: "fossil", x: -169.2, z: 68.9 },
+    { type: "fossil", x: -170.3, z: -29.4 }, { type: "fossil", x: -254.8, z: 59.4 }, { type: "ore", x: -183.3, z: -28.2 }, { type: "ore", x: -200.3, z: 51.9 }, { type: "tree", x: 10.3, z: -226.4 }, { type: "tree", x: 34.3, z: -240.9 },
+    { type: "tree", x: 17.6, z: -199.1 }, { type: "tree", x: 21.6, z: -261.7 }, { type: "tree", x: 42.7, z: -181.4 }, { type: "berry", x: -46.4, z: -212.4 }, { type: "berry", x: 52.6, z: -237.7 }, { type: "berry", x: -55.1, z: -174 },
+    { type: "berry", x: 26.1, z: -203.1 }, { type: "berry", x: -39.1, z: -169.3 }, { type: "rock", x: 41.8, z: -175.7 }, { type: "rock", x: 37.8, z: -216 }, { type: "rock", x: 26.5, z: -217.5 }, { type: "rock", x: 27.1, z: -185.5 },
+    { type: "rock", x: -78.8, z: -229.2 }, { type: "rock", x: -93.9, z: -242.1 }, { type: "rock", x: -38.3, z: -163.8 }, { type: "rock", x: -70.3, z: -204 }, { type: "rock", x: -12.6, z: -248.6 }, { type: "rock", x: -63.7, z: -209.2 },
+    { type: "rock", x: 20.6, z: -190.4 }, { type: "rock", x: 22.9, z: -192.6 }, { type: "rock", x: -3.2, z: -193.8 }, { type: "rock", x: 21.5, z: -176.3 }, { type: "rock", x: -41.7, z: -217.9 }, { type: "rock", x: -22.6, z: -199.5 },
+    { type: "rock", x: -53.5, z: -226.5 }, { type: "rock", x: 41.8, z: -214.9 }, { type: "fossil", x: 11, z: -172.6 }, { type: "fossil", x: -7.4, z: -168.7 }, { type: "fossil", x: -4.1, z: -200.6 }, { type: "fossil", x: -0.1, z: -179.5 },
+    { type: "fossil", x: 20.1, z: -205.6 }, { type: "fossil", x: -55.4, z: -193.5 }, { type: "fossil", x: -61.6, z: -243.6 }, { type: "fossil", x: -73.3, z: -182.6 }, { type: "fossil", x: -55.7, z: -249.1 }, { type: "ore", x: -77.9, z: -210.7 },
+    { type: "ore", x: -32.9, z: -235.3 }, { type: "ore", x: 16.3, z: -210.8 }, { type: "tree", x: 133.7, z: -119.5 }, { type: "tree", x: 93.5, z: -226.5 }, { type: "tree", x: 191, z: -176.2 }, { type: "tree", x: 200.1, z: -165.3 },
+    { type: "tree", x: 157.1, z: -192 }, { type: "tree", x: 103.6, z: -227.9 }, { type: "tree", x: 153.1, z: -105.3 }, { type: "tree", x: 171.8, z: -148.7 }, { type: "tree", x: 108, z: -182.8 }, { type: "tree", x: 133.3, z: -134.9 },
+    { type: "tree", x: 151.2, z: -113.8 }, { type: "tree", x: 141.5, z: -114.9 }, { type: "tree", x: 152.5, z: -152 }, { type: "tree", x: 103.9, z: -206.9 }, { type: "berry", x: 150.7, z: -198.8 }, { type: "berry", x: 155.5, z: -200.2 },
+    { type: "berry", x: 64.1, z: -155.9 }, { type: "berry", x: 204.5, z: -138.1 }, { type: "berry", x: 141.7, z: -89.2 }, { type: "berry", x: 186.3, z: -121.9 }, { type: "berry", x: 74.8, z: -161.2 }, { type: "berry", x: 144.9, z: -187.8 },
+    { type: "berry", x: 193.9, z: -145.8 }, { type: "berry", x: 163.2, z: -178.9 }, { type: "rock", x: 72.3, z: -151.6 }, { type: "rock", x: 125.2, z: -211.8 }, { type: "rock", x: 74.4, z: -164.4 }, { type: "rock", x: 98.1, z: -136.8 },
+    { type: "rock", x: 126.7, z: -218.3 }, { type: "rock", x: 98.5, z: -224.3 }, { type: "fossil", x: 161.6, z: -138 }, { type: "fossil", x: 138.1, z: -222.8 }, { type: "fossil", x: 114, z: -194.5 }, { type: "fossil", x: 204.7, z: -159.4 },
+    { type: "fossil", x: 183.2, z: -111.6 }, { type: "fossil", x: 137.8, z: -189.2 }, { type: "fossil", x: 148.8, z: -148.7 }, { type: "ore", x: 149.6, z: -109.2 }, { type: "ore", x: 107.6, z: -162.8 }, { type: "ore", x: 95.3, z: -212.9 },
+    { type: "tree", x: 203.8, z: 7.3 }, { type: "tree", x: 234.9, z: -47.2 }, { type: "tree", x: 171.6, z: 8.2 }, { type: "tree", x: 161.5, z: 34.4 }, { type: "tree", x: 242.7, z: -79.8 }, { type: "tree", x: 233.8, z: -71.3 },
+    { type: "tree", x: 190.8, z: 20.3 }, { type: "tree", x: 234.8, z: -79.5 }, { type: "berry", x: 173.2, z: -55.1 }, { type: "berry", x: 220.6, z: -61.8 }, { type: "berry", x: 221, z: -77.6 }, { type: "berry", x: 241.3, z: 41.2 },
+    { type: "berry", x: 237.9, z: 50.2 }, { type: "berry", x: 257, z: -39.8 }, { type: "berry", x: 222.4, z: -80.4 }, { type: "berry", x: 204.8, z: 17.5 }, { type: "rock", x: 198, z: -41.5 }, { type: "rock", x: 234.4, z: -68.2 },
+    { type: "rock", x: 228.8, z: -21.7 }, { type: "rock", x: 233.7, z: 48.6 }, { type: "rock", x: 252.4, z: -73.3 }, { type: "rock", x: 155.6, z: -64 }, { type: "rock", x: 231.3, z: 14.2 }, { type: "rock", x: 163.9, z: -37.1 },
+    { type: "rock", x: 202.5, z: 39.1 }, { type: "fossil", x: 248.6, z: -57.7 }, { type: "fossil", x: 212.8, z: -38.7 }, { type: "fossil", x: 172.2, z: 0 }, { type: "fossil", x: 216.5, z: 18.5 }, { type: "fossil", x: 166.3, z: 41.1 },
+    { type: "fossil", x: 215.9, z: 7.9 }, { type: "fossil", x: 247.5, z: -72.7 }, { type: "fossil", x: 253.4, z: -37.6 }, { type: "fossil", x: 177.4, z: 25.8 }, { type: "fossil", x: 209.9, z: -50.5 }, { type: "fossil", x: 233.3, z: -9 },
+    { type: "fossil", x: 199, z: 4.8 }, { type: "ore", x: 169.2, z: -18.3 }, { type: "ore", x: 243.3, z: -8.2 }, { type: "ore", x: 216.8, z: 22.1 }, { type: "tree", x: 104.4, z: 166.7 }, { type: "tree", x: 186.6, z: 113 },
+    { type: "tree", x: 175.8, z: 92.4 }, { type: "tree", x: 136.6, z: 114.5 }, { type: "tree", x: 139.9, z: 200.4 }, { type: "tree", x: 147.4, z: 89.9 }, { type: "tree", x: 132.8, z: 127.7 }, { type: "tree", x: 169.6, z: 182.7 },
+    { type: "tree", x: 171.7, z: 86.4 }, { type: "tree", x: 181.2, z: 185.7 }, { type: "tree", x: 194.6, z: 159.2 }, { type: "tree", x: 188.2, z: 163.6 }, { type: "berry", x: 206.4, z: 160 }, { type: "berry", x: 197, z: 94.7 },
+    { type: "berry", x: 131.1, z: 211.7 }, { type: "berry", x: 213.2, z: 97.7 }, { type: "berry", x: 195.1, z: 142.8 }, { type: "berry", x: 206.1, z: 92.4 }, { type: "berry", x: 181.2, z: 127.8 }, { type: "berry", x: 123.9, z: 204.3 },
+    { type: "rock", x: 220.7, z: 90.8 }, { type: "rock", x: 226.2, z: 113.2 }, { type: "rock", x: 143.3, z: 95.4 }, { type: "rock", x: 97.3, z: 136.8 }, { type: "rock", x: 192.1, z: 98 }, { type: "rock", x: 138.1, z: 110.4 },
+    { type: "rock", x: 147.4, z: 204.8 }, { type: "rock", x: 123.1, z: 123.5 }, { type: "rock", x: 133.4, z: 97.4 }, { type: "rock", x: 164.6, z: 193.6 }, { type: "rock", x: 154.3, z: 80.5 }, { type: "fossil", x: 187.7, z: 123 },
+    { type: "fossil", x: 203.8, z: 136.1 }, { type: "fossil", x: 127.8, z: 143.6 }, { type: "fossil", x: 108.2, z: 155 }, { type: "fossil", x: 145.7, z: 123.3 }, { type: "fossil", x: 152.5, z: 152.8 }, { type: "ore", x: 154.9, z: 130.5 },
+    { type: "ore", x: 157.3, z: 162.4 }, { type: "ore", x: 123, z: 117.4 }, { type: "tree", x: 86.9, z: 237.5 }, { type: "tree", x: -42.7, z: 220.1 }, { type: "tree", x: 14.9, z: 211.1 }, { type: "tree", x: -47.5, z: 240.8 },
+    { type: "tree", x: 18.5, z: 184.3 }, { type: "berry", x: -13.9, z: 200.3 }, { type: "berry", x: 19, z: 260.4 }, { type: "berry", x: 57.9, z: 235.1 }, { type: "berry", x: -52.2, z: 241.3 }, { type: "rock", x: -3.1, z: 211.3 },
+    { type: "rock", x: -30.4, z: 197.1 }, { type: "rock", x: 61.5, z: 231 }, { type: "rock", x: 12.4, z: 243.5 }, { type: "rock", x: 5.7, z: 181.9 }, { type: "rock", x: -47, z: 221.3 }, { type: "rock", x: -31.2, z: 189.3 },
+    { type: "rock", x: -27.4, z: 170.7 }, { type: "rock", x: 16.2, z: 243.6 }, { type: "rock", x: -0.3, z: 224.4 }, { type: "rock", x: -4.4, z: 166.9 }, { type: "rock", x: -37.2, z: 175 }, { type: "rock", x: 62.5, z: 185 },
+    { type: "rock", x: -10.3, z: 210.4 }, { type: "rock", x: 28.8, z: 177.6 }, { type: "fossil", x: 35.5, z: 206.3 }, { type: "fossil", x: 43.8, z: 241.9 }, { type: "fossil", x: 19.2, z: 166.7 }, { type: "fossil", x: 64.5, z: 230.3 },
+    { type: "fossil", x: -4.6, z: 251.6 }, { type: "fossil", x: -50.4, z: 248 }, { type: "fossil", x: -2, z: 240.9 }, { type: "fossil", x: -14.6, z: 224.7 }, { type: "fossil", x: 0.6, z: 244.4 }, { type: "fossil", x: -24.7, z: 202.2 },
+    { type: "fossil", x: -12.1, z: 176 }, { type: "fossil", x: 36.5, z: 209.4 }, { type: "ore", x: 56.3, z: 169.9 }, { type: "ore", x: 14.8, z: 164.6 }, { type: "ore", x: 45.1, z: 196.5 }, { type: "ore", x: 12.6, z: 169.6 }
+  ];
+  /* v200：外环 6 新区植物坐标（每区 8 个；确定性；state.seed 仅影响 initPlantPatch 的初始阶段） */
+  var V200_PLANT_PLAN = {
+    "mistmarsh": [{"kind": "grass", "x": -198.1, "z": 9.2}, {"kind": "grass", "x": -174.7, "z": 16.1}, {"kind": "bush", "x": -244.5, "z": 59.8}, {"kind": "bush", "x": -202.9, "z": 73.5}, {"kind": "bush", "x": -207.8, "z": -5.2}, {"kind": "tree", "x": -176.8, "z": 52.5}, {"kind": "tree", "x": -212.2, "z": -32.1}, {"kind": "tree", "x": -254.4, "z": 29.9}],
+    "windkarst": [{"kind": "grass", "x": -65.9, "z": -177.6}, {"kind": "grass", "x": 17.5, "z": -208.2}, {"kind": "grass", "x": -35.5, "z": -232.3}, {"kind": "bush", "x": -42, "z": -235.4}, {"kind": "bush", "x": -54.6, "z": -161}, {"kind": "tree", "x": -56.6, "z": -184.3}, {"kind": "tree", "x": -83.1, "z": -209.7}, {"kind": "tree", "x": -17.7, "z": -166.5}],
+    "glowgrove": [{"kind": "tree", "x": 191.3, "z": -122.3}, {"kind": "tree", "x": 118.3, "z": -207.4}, {"kind": "tree", "x": 121, "z": -214.1}, {"kind": "tree", "x": 140.3, "z": -141.4}, {"kind": "bush", "x": 154, "z": -176.8}, {"kind": "bush", "x": 132.7, "z": -127.9}, {"kind": "grass", "x": 141.2, "z": -175.5}, {"kind": "grass", "x": 118.4, "z": -196.9}],
+    "wreckcoast": [{"kind": "grass", "x": 249.2, "z": 10.7}, {"kind": "grass", "x": 221.4, "z": 10.1}, {"kind": "grass", "x": 168.9, "z": 23.5}, {"kind": "bush", "x": 242.2, "z": -37.3}, {"kind": "bush", "x": 221.3, "z": -22.3}, {"kind": "bush", "x": 171.7, "z": -3.7}, {"kind": "tree", "x": 204.7, "z": 36.6}, {"kind": "tree", "x": 250.7, "z": 14.6}],
+    "hotspring": [{"kind": "grass", "x": 234.9, "z": 104.6}, {"kind": "grass", "x": 190.5, "z": 91.2}, {"kind": "grass", "x": 138.5, "z": 196}, {"kind": "grass", "x": 112.9, "z": 168.6}, {"kind": "bush", "x": 191.4, "z": 102.9}, {"kind": "bush", "x": 183.9, "z": 102.7}, {"kind": "tree", "x": 206.4, "z": 129.9}, {"kind": "tree", "x": 179.6, "z": 137.6}],
+    "saltflats": [{"kind": "grass", "x": -45.9, "z": 244.8}, {"kind": "grass", "x": -24.2, "z": 219.8}, {"kind": "grass", "x": -37.3, "z": 217.8}, {"kind": "grass", "x": 6.8, "z": 171.3}, {"kind": "grass", "x": 2.4, "z": 213.8}, {"kind": "bush", "x": 61, "z": 169.5}, {"kind": "bush", "x": -32.6, "z": 255.4}, {"kind": "tree", "x": 33.7, "z": 164}]
+  };
 
   /* ---------- 小工具 ---------- */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -39339,6 +39656,8 @@
         }
       });
     });
+    /* v200：外环 6 新区节点（预生成坐标，追加在旧 245 之后；旧节点 id/坐标/顺序完全不变） */
+    V200_OUTER_NODE_LIST.forEach(function (nn) { addNode(nn.type, nn.x, nn.z); });
     return nodes;
   }
 
@@ -39759,7 +40078,7 @@
       }
     }
     /* ---------- v193：外环 2 样板区固定野龙（wild_27..wild_36，旧 wild_1..wild_26 原样保留） ---------- */
-    V193_OUTER_WILDS.forEach(function (spec) {
+    V193_OUTER_WILDS.concat(V200_OUTER_WILDS).forEach(function (spec) {
       var sp = spMap[spec.speciesId];
       if (!sp) return;
       var wNew = {
@@ -39786,7 +40105,7 @@
       v: 2, seed: seed, px: 0, pz: 0,
       avatar: "explorer", mount: { speciesId: "", mode: "land", active: false },
       inv: {}, tools: {}, gear: {},
-      worldV: 4,
+      worldV: WORLD_V,
       seen: {
         crafted: {}, houseDone: false, guide: false, landmarks: {}, landmarkQuiz: {}, realms: {},
         explored: {}, chests: {}, lookouts: {}, zoneStamps: {}, tracked: null, lookoutHints: [],
@@ -40692,6 +41011,19 @@
         if (!cwN4 || !cwN4.id || haveW4[cwN4.id] || tamedW4[cwN4.id]) continue;
         state.wilds.push(cwN4);
         haveW4[cwN4.id] = 1;
+      }
+    } else if (prevWorldV < 5) {
+      /* v200：worldV4→5 旧档保留旧 36 只野龙，增量追加外环 6 新区 wild_37..wild_66（不重复、不复活已驯服；旧 11 区进度不动） */
+      var canonW5 = genWilds(state.seed);
+      var haveW5 = {};
+      state.wilds.forEach(function (w) { if (w && w.id) haveW5[w.id] = 1; });
+      var tamedW5 = {};
+      if (Array.isArray(state.tamed)) state.tamed.forEach(function (t) { if (t && t.id) tamedW5[t.id] = 1; });
+      for (var wiNew5 = 36; wiNew5 < canonW5.length; wiNew5++) {
+        var cwN5 = canonW5[wiNew5];
+        if (!cwN5 || !cwN5.id || haveW5[cwN5.id] || tamedW5[cwN5.id]) continue;
+        state.wilds.push(cwN5);
+        haveW5[cwN5.id] = 1;
       }
     }
     var rawWilds = state.wilds;
@@ -42177,11 +42509,13 @@
   function pickEventPos(state, seq, regionId) {
     var zones = safeZones(state);
     var rnd = eventRng(state.seed, seq);
-    /* v193：带 region 的事件优先落在红杉巨林/冰封峡湾陆地上 */
+    /* v193/v200：带 region 的事件优先落在对应外环陆地上（按 REGIONS[regionId].angleRange；旧红杉 108–153/冰湾 198–243 完全一致） */
     if (regionId && REGIONS[regionId] && REGIONS[regionId].rMax > 140) {
+      var regEv = REGIONS[regionId];
+      var evA0 = (Array.isArray(regEv.angleRange) && regEv.angleRange.length === 2) ? regEv.angleRange[0] : 108;
+      var evSpan = (Array.isArray(regEv.angleRange) && regEv.angleRange.length === 2) ? (regEv.angleRange[1] - regEv.angleRange[0]) : 45;
       for (var tr = 0; tr < 360; tr++) {
-        var angR = (108 + rnd() * 45) * Math.PI / 180;
-        if (regionId === "icefjord") angR = (198 + rnd() * 45) * Math.PI / 180;
+        var angR = (evA0 + rnd() * evSpan) * Math.PI / 180;
         var radR = 164 + rnd() * 98;
         var xR = round2(Math.cos(angR) * radR), zR = round2(Math.sin(angR) * radR);
         if (zoneOf(xR, zR) === regionId && eventSpotOk(state, xR, zR, zones)) return { x: xR, z: zR };
@@ -42296,6 +42630,19 @@
     /* v193：外环 2 样板区探索章 */
     redwood: { xp: 16, items: { wood: 3, fiber: 3, berry: 2, plank: 1 }, stampName: "红杉探索章" },
     icefjord: { xp: 16, items: { stone: 3, ore: 2, fiber: 2, plank: 1 }, stampName: "冰湾探索章" }
+ ,
+    /* v200 */
+    "mistmarsh": {"xp": 16, "items": {"wood": 3, "fiber": 3, "berry": 2, "plank": 1}, "stampName": "雾沼探索章"},
+    /* v200 */
+    "windkarst": {"xp": 16, "items": {"stone": 4, "ore": 2, "fiber": 2, "plank": 1}, "stampName": "石林探索章"},
+    /* v200 */
+    "glowgrove": {"xp": 16, "items": {"berry": 4, "fiber": 3, "wood": 2, "ore": 1}, "stampName": "菌林探索章"},
+    /* v200 */
+    "wreckcoast": {"xp": 16, "items": {"wood": 4, "fiber": 2, "berry": 3, "plank": 1}, "stampName": "海岸探索章"},
+    /* v200 */
+    "hotspring": {"xp": 16, "items": {"stone": 4, "ore": 2, "fiber": 2, "plank": 1}, "stampName": "热泉探索章"},
+    /* v200 */
+    "saltflats": {"xp": 16, "items": {"stone": 3, "ore": 2, "fiber": 2, "berry": 2}, "stampName": "盐白探索章"}
   };
   function ensureExploreSeen(state) {
     if (!state || typeof state !== "object") return null;
@@ -42728,6 +43075,19 @@
     /* v193 外环 2 样板区植物（每区 8 片；由独立确定性 rng 生成，旧 9 区 72 片不变） */
     redwood: ["tree", "tree", "tree", "tree", "bush", "bush", "grass", "grass"],
     icefjord: ["grass", "grass", "grass", "bush", "bush", "bush", "tree", "tree"]
+ ,
+    /* v200 */
+    "mistmarsh": ["grass", "grass", "bush", "bush", "bush", "tree", "tree", "tree"],
+    /* v200 */
+    "windkarst": ["grass", "grass", "grass", "bush", "bush", "tree", "tree", "tree"],
+    /* v200 */
+    "glowgrove": ["tree", "tree", "tree", "tree", "bush", "bush", "grass", "grass"],
+    /* v200 */
+    "wreckcoast": ["grass", "grass", "grass", "bush", "bush", "bush", "tree", "tree"],
+    /* v200 */
+    "hotspring": ["grass", "grass", "grass", "grass", "bush", "bush", "tree", "tree"],
+    /* v200 */
+    "saltflats": ["grass", "grass", "grass", "grass", "grass", "bush", "bush", "tree"]
   };
   var BASE_WEATHER = {
     forest: { sunny: 0.24, rain: 0.49, snow: 0.06, fog: 0.21 },
@@ -42741,6 +43101,19 @@
     star_archipelago: { sunny: 0.27, rain: 0.55, snow: 0.04, fog: 0.14 },
     redwood: { sunny: 0.22, rain: 0.52, snow: 0.04, fog: 0.22 },
     icefjord: { sunny: 0.14, rain: 0.06, snow: 0.68, fog: 0.12 }
+ ,
+    /* v200 */
+    "mistmarsh": {"sunny": 0.15, "rain": 0.45, "snow": 0.05, "fog": 0.35},
+    /* v200 */
+    "windkarst": {"sunny": 0.3, "rain": 0.15, "snow": 0.15, "fog": 0.4},
+    /* v200 */
+    "glowgrove": {"sunny": 0.12, "rain": 0.38, "snow": 0.08, "fog": 0.42},
+    /* v200 */
+    "wreckcoast": {"sunny": 0.3, "rain": 0.42, "snow": 0.03, "fog": 0.25},
+    /* v200 */
+    "hotspring": {"sunny": 0.3, "rain": 0.2, "snow": 0.12, "fog": 0.38},
+    /* v200 */
+    "saltflats": {"sunny": 0.55, "rain": 0.08, "snow": 0.05, "fog": 0.32}
   };
   var REGION_NEIGHBORS = {
     forest: ["peak", "grove", "lake", "snow_peak"],
@@ -42755,12 +43128,25 @@
     /* v193：新 2 区（旧 9 区邻居表保持原样，避免改变旧区群的迁徙走向） */
     redwood: ["lake", "grove", "forest", "icefjord"],
     icefjord: ["snow_peak", "peak", "lake", "redwood"]
+ ,
+    /* v200：新区邻居（旧 11 区邻居表保持原样，旧区迁徙路线不变） */
+    "mistmarsh": ["redwood", "icefjord", "windkarst", "saltflats"],
+    /* v200：新区邻居（旧 11 区邻居表保持原样，旧区迁徙路线不变） */
+    "windkarst": ["icefjord", "glowgrove", "mistmarsh"],
+    /* v200：新区邻居（旧 11 区邻居表保持原样，旧区迁徙路线不变） */
+    "glowgrove": ["windkarst", "wreckcoast", "icefjord"],
+    /* v200：新区邻居（旧 11 区邻居表保持原样，旧区迁徙路线不变） */
+    "wreckcoast": ["glowgrove", "hotspring", "saltflats"],
+    /* v200：新区邻居（旧 11 区邻居表保持原样，旧区迁徙路线不变） */
+    "hotspring": ["wreckcoast", "saltflats", "redwood"],
+    /* v200：新区邻居（旧 11 区邻居表保持原样，旧区迁徙路线不变） */
+    "saltflats": ["hotspring", "redwood", "wreckcoast"]
   };
   var HERD_SEASON_BIAS = [
-    { forest: 10, grove: 10, lake: 8, badlands: 7, highland: 5, peak: 4, snow_peak: -4, obsidian_volcano: -2, star_archipelago: 2, redwood: 10, icefjord: 0 },
-    { lake: 9, forest: 8, grove: 8, peak: 6, highland: 4, badlands: 3, snow_peak: 2, obsidian_volcano: -2, star_archipelago: 4, redwood: 8, icefjord: 2 },
-    { forest: 9, grove: 9, highland: 7, badlands: 8, lake: 6, peak: 4, snow_peak: 0, obsidian_volcano: 4, star_archipelago: 2, redwood: 9, icefjord: 1 },
-    { lake: 12, grove: 11, forest: 10, badlands: 5, highland: 4, peak: 2, obsidian_volcano: -2, snow_peak: -8, star_archipelago: 6, redwood: 5, icefjord: -2 }
+    { forest: 10, grove: 10, lake: 8, badlands: 7, highland: 5, peak: 4, snow_peak: -4, obsidian_volcano: -2, star_archipelago: 2, redwood: 10, icefjord: 0, mistmarsh: 8, windkarst: 4, glowgrove: 6, wreckcoast: 6, hotspring: 7, saltflats: 2},
+    { lake: 9, forest: 8, grove: 8, peak: 6, highland: 4, badlands: 3, snow_peak: 2, obsidian_volcano: -2, star_archipelago: 4, redwood: 8, icefjord: 2, mistmarsh: 7, windkarst: 3, glowgrove: 6, wreckcoast: 7, hotspring: 5, saltflats: -2},
+    { forest: 9, grove: 9, highland: 7, badlands: 8, lake: 6, peak: 4, snow_peak: 0, obsidian_volcano: 4, star_archipelago: 2, redwood: 9, icefjord: 1, mistmarsh: 7, windkarst: 4, glowgrove: 7, wreckcoast: 7, hotspring: 5, saltflats: 3},
+    { lake: 12, grove: 11, forest: 10, badlands: 5, highland: 4, peak: 2, obsidian_volcano: -2, snow_peak: -8, star_archipelago: 6, redwood: 5, icefjord: -2, mistmarsh: 6, windkarst: -4, glowgrove: 3, wreckcoast: 8, hotspring: 4, saltflats: -6}
   ];
 
   /* ---------- v176：活生态二期（捕食/竞争/繁殖/伤病死亡/避敌护幼/LOD） ---------- */
@@ -42768,9 +43154,10 @@
   var ECO_MATURE_DAYS = 6;
   var ECO_BABY_DAYS = 0.8;
   var ECO_HERD_MAX = 6;
-  var ECO_MAX_WILDS = 60;
-  var ECO_MAX_GENTLE = 48;
-  var ECO_MAX_PREDATORS = 10;
+  /* v200：17 区 66 野龙（13 凶 53 温）初始，上限上调以允许繁殖/补群 */
+  var ECO_MAX_WILDS = 110;
+  var ECO_MAX_GENTLE = 90;
+  var ECO_MAX_PREDATORS = 16;
   var ECO_REGION_CAP = 12;
   var ECO_REGION_MIN_GENTLE = 2;
   var ECO_MIN_GENTLE_TOTAL = 12;
@@ -43233,8 +43620,8 @@
       return null;
     }
     REGION_IDS.forEach(function (regionId) {
-      /* v193：外环 2 样板区植物由独立确定性 rng 在 ensureOuterV193Plants 里生成，旧 9 区 72 片保持原序原样 */
-      if (regionId === "redwood" || regionId === "icefjord") return;
+      /* v193/v200：外环 8 区植物由 ensureOuterV193Plants 生成（旧 9 区 72 片保持原序原样） */
+      if (V193_OUTER_REGIONS[regionId]) return;
       var mix = PLANT_MIX[regionId] || PLANT_MIX.forest;
       for (var i = 0; i < mix.length; i++) {
         var kind = mix[i];
@@ -43321,6 +43708,21 @@
     var added = 0;
     need.forEach(function (regionId) {
       var reg = V193_OUTER_REGIONS[regionId];
+      if (!reg) return;
+      /* v200：新 6 区植物使用预生成坐标 + 每区独立确定性 rng（新档与旧档迁移得到同一套） */
+      if (V200_PLANT_PLAN[regionId]) {
+        var planP = V200_PLANT_PLAN[regionId];
+        var rngP = mulberry32(((state.seed >>> 0) ^ 0x3c9a5f17 ^ ecoStrHash("v200:" + regionId)) >>> 0);
+        for (var pi = 0; pi < planP.length; pi++) {
+          var pn = planP[pi];
+          var noP = patches.filter(function (p) { return p && p.region === regionId; }).length + 1;
+          var pnewP = { id: "plant_" + regionId + "_" + noP, region: regionId, x: pn.x, z: pn.z, kind: pn.kind };
+          initPlantPatch(pnewP, rngP);
+          patches.push(pnewP);
+          added++;
+        }
+        return;
+      }
       var mix = PLANT_MIX[regionId] || PLANT_MIX.forest;
       for (var i = 0; i < mix.length; i++) {
         var placed = null, tries;
@@ -43913,6 +44315,31 @@
       explainOptions: ["它们会把幼崽围在群体中间，一起找背风的地方", "它们会把幼崽独自留在冰面上"],
       note: "把你在峡湾看到的草食龙数量和幼崽记下来。", concept: "群体与御寒"
     }
+ ,
+    /* v200 */
+    {"id": "obs_mistmarsh_weather", "region": "mistmarsh", "title": "迷雾沼泽今天的天气", "predict": {"prompt": "猜一猜：今天迷雾沼泽会是什么天气？", "opts": ["晴朗", "下雨或有雾", "下雪"]}, "observeKey": "weather.mistmarsh.label", "observePrompt": "看看沼泽上的薄雾和水面的波纹，现在是什么天气？", "explainPrompt": "为什么迷雾沼泽常常起雾？", "explainOptions": ["沼泽水面多、水汽足，潮湿空气遇冷容易成雾", "沼泽里一点水都没有，所以从不起雾"], "note": "记下迷雾沼泽今天的天气和雾的样子。", "concept": "湿地与水汽"},
+    /* v200 */
+    {"id": "obs_mistmarsh_herd", "region": "mistmarsh", "title": "迷雾沼泽有几只温和草食龙？", "predict": {"prompt": "猜一猜：迷雾沼泽会有温和的草食龙吗？", "opts": ["会，有1只以上", "不会，一只也没有"]}, "observeKey": "herd.mistmarsh.count", "observePrompt": "数一数雾沼边现在有几只温和的草食龙。", "explainPrompt": "草食龙为什么喜欢待在水草多的地方？", "explainOptions": ["水草丰美，有食物也方便躲藏", "它们只是为了喝雨水"], "note": "把你在雾沼看到的草食龙数量和样子记下来。", "concept": "湿地栖息地"},
+    /* v200 */
+    {"id": "obs_windkarst_weather", "region": "windkarst", "title": "风蚀石林今天的天气", "predict": {"prompt": "猜一猜：今天风蚀石林会是什么天气？", "opts": ["晴朗", "下雨或有雾", "下雪"]}, "observeKey": "weather.windkarst.label", "observePrompt": "看看石柱间的天空和飘动的沙尘，现在是什么天气？", "explainPrompt": "为什么石林里常常有风？", "explainOptions": ["石柱之间通道窄，风穿过时会被挤得更快", "石林会把风全都挡住，一点风也没有"], "note": "记下石林今天的天气和风声。", "concept": "风与地形"},
+    /* v200 */
+    {"id": "obs_windkarst_plant_biomass", "region": "windkarst", "title": "风蚀石林的植物多不多？", "predict": {"prompt": "猜一猜：风蚀石林的植物现在有多茂盛？", "opts": ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"]}, "observeKey": "plant.windkarst.avgBiomass", "observePrompt": "看看石缝里的小树、灌木和草，估计一下它们的平均生物量。", "explainPrompt": "石缝里的植物为什么长得矮矮的？", "explainOptions": ["风大土少，矮小的植物不容易被吹倒", "石缝里没有阳光，所以植物都长不高"], "note": "记下石缝里植物的多少，和观察到的数字比一比。", "concept": "植物与风"},
+    /* v200 */
+    {"id": "obs_glowgrove_plant_biomass", "region": "glowgrove", "title": "荧光菌林的植物多不多？", "predict": {"prompt": "猜一猜：荧光菌林的植物现在有多茂盛？", "opts": ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"]}, "observeKey": "plant.glowgrove.avgBiomass", "observePrompt": "看看树根旁的苔藓、灌木和树，估计一下它们的平均生物量。", "explainPrompt": "菌林里的苔藓和蘑菇为什么喜欢潮湿？", "explainOptions": ["潮湿的环境让它们不容易失去水分", "它们要晒很强烈的太阳才能长大"], "note": "记下菌林里植物的多少，和观察到的数字比一比。", "concept": "菌林与湿度"},
+    /* v200 */
+    {"id": "obs_glowgrove_herd", "region": "glowgrove", "title": "荧光菌林有几只温和草食龙？", "predict": {"prompt": "猜一猜：荧光菌林会有温和的草食龙吗？", "opts": ["会，有1只以上", "不会，一只也没有"]}, "observeKey": "herd.glowgrove.count", "observePrompt": "数一数菌林里现在有几只温和的草食龙。", "explainPrompt": "为什么有些恐龙喜欢在天黑后活动？", "explainOptions": ["夜里安静、凉爽，也能躲开白天太热的阳光", "它们晚上出来只是为了看星星"], "note": "把你在菌林看到的草食龙数量和样子记下来。", "concept": "夜行与节律"},
+    /* v200 */
+    {"id": "obs_wreckcoast_weather", "region": "wreckcoast", "title": "沉船海岸今天的天气", "predict": {"prompt": "猜一猜：今天沉船海岸会是什么天气？", "opts": ["晴朗", "下雨或有雾", "下雪"]}, "observeKey": "weather.wreckcoast.label", "observePrompt": "看看海面和沙滩上的天空，现在是什么天气？", "explainPrompt": "海边的风为什么常常带着湿气？", "explainOptions": ["海水会蒸发成水汽，被风带到岸上", "海风是从沙漠里吹来的"], "note": "记下海岸今天的天气和海风的感觉。", "concept": "海洋与水汽"},
+    /* v200 */
+    {"id": "obs_wreckcoast_herd", "region": "wreckcoast", "title": "沉船海岸有几只温和草食龙？", "predict": {"prompt": "猜一猜：沉船海岸会有温和的草食龙吗？", "opts": ["会，有1只以上", "不会，一只也没有"]}, "observeKey": "herd.wreckcoast.count", "observePrompt": "数一数沙滩边现在有几只温和的草食龙。", "explainPrompt": "海边沙滩对恐龙有什么好处？", "explainOptions": ["沙滩开阔能看到危险，还能找到海藻和植物", "沙滩上没有可以吃的东西"], "note": "把你在海岸看到的草食龙数量和样子记下来。", "concept": "海岸栖息地"},
+    /* v200 */
+    {"id": "obs_hotspring_weather", "region": "hotspring", "title": "热泉台地今天的天气", "predict": {"prompt": "猜一猜：今天热泉台地会是什么天气？", "opts": ["晴朗", "下雨或有雾", "下雪"]}, "observeKey": "weather.hotspring.label", "observePrompt": "看看台地上空的白汽和天空，现在是什么天气？", "explainPrompt": "热泉上空的雾气和天气的雾一样吗？", "explainOptions": ["热泉的雾来自温暖的水汽，遇到凉空气就凝成小水滴", "它们完全一样，都是云掉下来的"], "note": "记下热泉台地今天的天气和蒸汽的样子。", "concept": "地热与水汽"},
+    /* v200 */
+    {"id": "obs_hotspring_plant_biomass", "region": "hotspring", "title": "热泉台地的植物多不多？", "predict": {"prompt": "猜一猜：热泉台地的植物现在有多茂盛？", "opts": ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"]}, "observeKey": "plant.hotspring.avgBiomass", "observePrompt": "看看梯田边的草、灌木和树，估计一下它们的平均生物量。", "explainPrompt": "热泉附近的植物为什么长得很特别？", "explainOptions": ["泉水带来温暖和矿物质，植物要适应这样的环境", "热泉会把所有植物都煮熟"], "note": "记下热泉附近植物的多少，和观察到的数字比一比。", "concept": "植物与地热"},
+    /* v200 */
+    {"id": "obs_saltflats_weather", "region": "saltflats", "title": "盐白戈壁今天的天气", "predict": {"prompt": "猜一猜：今天盐白戈壁会是什么天气？", "opts": ["晴朗", "下雨或有雾", "下雪"]}, "observeKey": "weather.saltflats.label", "observePrompt": "看看戈壁的天空和地面的盐壳，现在是什么天气？", "explainPrompt": "为什么盐白戈壁常常晴朗干燥？", "explainOptions": ["戈壁地势开阔、水汽少，云不容易聚起来", "戈壁四周都是大海，所以从不下雨"], "note": "记下戈壁今天的天气和盐壳的样子。", "concept": "干旱与水汽"},
+    /* v200 */
+    {"id": "obs_saltflats_plant_biomass", "region": "saltflats", "title": "盐白戈壁的植物多不多？", "predict": {"prompt": "猜一猜：盐白戈壁的植物现在有多茂盛？", "opts": ["很少（不到35）", "一般（35到65）", "很茂盛（超过65）"]}, "observeKey": "plant.saltflats.avgBiomass", "observePrompt": "看看石滩上的耐旱灌木和小草，估计一下它们的平均生物量。", "explainPrompt": "戈壁上的植物为什么长得又矮又稀？", "explainOptions": ["缺水和盐碱让植物生长很慢", "戈壁太冷了，植物都被冻住了"], "note": "记下戈壁里植物的多少，和观察到的数字比一比。", "concept": "植物与耐旱"}
   ];
   var OBSERVE_BY_ID = {};
   OBSERVE_TASKS.forEach(function (t, i) { t.order = i + 1; OBSERVE_BY_ID[t.id] = t; OBSERVE_TASKS[t.id] = t; });
@@ -44267,7 +44694,8 @@
     splitEcoGroups(pter, 5).forEach(function (g) { groups.push({ type: "pter", members: g }); });
     splitEcoGroups(spin, 5).forEach(function (g) { groups.push({ type: "spin", members: g }); });
     var outerZones = { snow_peak: 1, obsidian_volcano: 1, star_archipelago: 1 };
-    var v193Zones = { redwood: 1, icefjord: 1 };
+    var v193Zones = {};
+    V193_OUTER_REGION_IDS.forEach(function (rid) { v193Zones[rid] = 1; });
     var inner = sortEcoWilds(land.filter(function (w) { var z0 = zoneOf(w.x, w.z); return !outerZones[z0] && !v193Zones[z0]; }));
     var outer = sortEcoWilds(land.filter(function (w) { return outerZones[zoneOf(w.x, w.z)]; }));
     splitEcoGroups(inner, 5).forEach(function (g) { groups.push({ type: "land", members: g }); });
@@ -45849,6 +46277,13 @@
     /* v193：r>140 外环 2 个 45° 样板区（红杉巨林/冰封峡湾）；其余外环按旧象限兜底 */
     if (a >= 108 && a < 153) return "redwood";
     if (a >= 198 && a < 243) return "icefjord";
+    /* v200：外环剩余 6 个 45° 扇区（迷雾沼泽/风蚀石林/荧光菌林/沉船海岸/热泉台地/盐白戈壁；wreckcoast 跨 0°） */
+    if (a >= 153 && a < 198) return "mistmarsh";
+    if (a >= 243 && a < 288) return "windkarst";
+    if (a >= 288 && a < 333) return "glowgrove";
+    if (a >= 333 || a < 18) return "wreckcoast";
+    if (a >= 18 && a < 63) return "hotspring";
+    if (a >= 63 && a < 108) return "saltflats";
     if (a >= 0 && a < 90) return "star_archipelago";
     if (a < 180) return "lake";
     if (a < 270) return "snow_peak";
@@ -45883,11 +46318,18 @@
       if (r > 84 && inArchipelagoSector(x, z) && !inIsland(x, z)) return true;
       return false;
     }
-    /* v193 外环：140–155 外海；155–270 仅红杉巨林[108°,153°)与冰封峡湾[198°,243°)为陆；其余为海 */
+    /* v193/v200 外环：140–155 外海；155–270 红杉[108,153)+冰湾[198,243)+6 新区 41° 陆弧为陆；其余为海 */
     if (r < OUTER_LAND_MIN_R || r > OUTER_LAND_MAX_R) return true;
     var a = normAngleDeg(x, z);
     if (a >= 108 && a < 153) return false;
     if (a >= 198 && a < 243) return false;
+    /* v200：6 新区陆地弧（每区 41°，邻区间留 2°–4° 海道；旧 108–153/198–243 不变） */
+    if (a >= 155 && a < 196) return false;
+    if (a >= 245 && a < 286) return false;
+    if (a >= 290 && a < 331) return false;
+    if (a >= 335 || a < 16) return false;
+    if (a >= 20 && a < 61) return false;
+    if (a >= 65 && a < 106) return false;
     return true;
   }
   function isLandAt(x, z) {
@@ -45959,12 +46401,15 @@
     MOVE_SPEEDS: MOVE_SPEEDS, FLY_MAX_ALT: FLY_MAX_ALT, SWIM_DEPTH: SWIM_DEPTH,
     WORLD_SEA_LIMIT: WORLD_SEA_LIMIT, FLY_LIMIT: FLY_LIMIT, SWIM_LIMIT: SWIM_LIMIT, WATER_EDGE_R: WATER_EDGE_R, STAR_LAKE: STAR_LAKE,
     WORLD_R: WORLD_R, WORLD_LIMIT: WORLD_LIMIT, WORLD_V: WORLD_V,
+    TOTAL_REGIONS: TOTAL_REGIONS, V200_NEW_REGION_IDS: V200_NEW_REGION_IDS,
     INNER_WORLD_R: INNER_WORLD_R, INNER_WATER_EDGE_R: INNER_WATER_EDGE_R,
     OUTER_LAND_MIN_R: OUTER_LAND_MIN_R, OUTER_LAND_MAX_R: OUTER_LAND_MAX_R,
     OUTER_REGIONS: V193_OUTER_REGIONS, OUTER_REGION_IDS: V193_OUTER_REGION_IDS,
+    FERRY_ROUTES: FERRY_ROUTES, ferryRoutes: FERRY_ROUTES,
     WIND_STONES: WIND_STONES, windStones: WIND_STONES, WIND_STONE_IDS: WIND_STONE_IDS, WIND_STONE_BY_ID: WIND_STONE_BY_ID,
     WIND_STONE_RADIUS: WIND_STONE_RADIUS, WIND_STONE_BY_LANDMARK: WIND_STONE_BY_LANDMARK,
     WIND_CURRENTS: WIND_CURRENTS, windCurrents: WIND_CURRENTS,
+    V200_OUTER_WILDS: V200_OUTER_WILDS, V200_OUTER_NODE_LIST: V200_OUTER_NODE_LIST, V200_PLANT_PLAN: V200_PLANT_PLAN,
     ECO_V: ECO_V, ECO_LIFE_V: ECO_LIFE_V, ECO_LIMITS: ECO_LIMITS, GAME_DAY_MS: GAME_DAY_MS, DAYS_PER_SEASON: DAYS_PER_SEASON,
     SEASONS: SEASONS, SEASON_IDS: SEASON_IDS, WEATHERS: WEATHERS, WEATHER_TYPES: WEATHER_TYPES,
     PLANT_STAGES: PLANT_STAGES, PLANT_KINDS: PLANT_KINDS, OBSERVE_TASKS: OBSERVE_TASKS, OBSERVE_TASK_IDS: OBSERVE_TASK_IDS,
@@ -48907,6 +49352,43 @@
     "冰封峡湾靠近冰川，气温很低，空气里的水汽容易凝成雪花。冰川慢慢流动时还会把山谷磨宽，冰融化成的水流进海湾，就形成了峡湾。");
   E("region_icefjord_whatif", "whatIf", { kind: "region", id: "icefjord" }, ["icefjord", "冰封峡湾"],
     "如果冰封峡湾变得更冷，海面的浮冰会变多，草食恐龙会挤到背风的地方取暖。等天气回暖、冰雪慢慢融化，岸边的植物又会重新长出来。");
+  /* ---------- v200 外环 6 新区（18 条：what / why / whatIf） ---------- */
+  E("region_mistmarsh_what", "what", { kind: "region", id: "mistmarsh" }, ["mistmarsh", "迷雾沼泽"],
+    "迷雾沼泽在岛的西南外环，浅水、芦苇和浮萍藏在薄雾里。那里空气湿润，泥炭地能存住很多雨水，是温和恐龙喜欢散步的地方。");
+  E("region_mistmarsh_why", "why", { kind: "region", id: "mistmarsh" }, ["mistmarsh", "迷雾沼泽"],
+    "沼泽里水面多、植物多，水分不断蒸发到空气里，遇到凉空气就凝成小水滴，看起来就是雾。泥炭像海绵一样吸水，所以地面总是湿湿软软的。");
+  E("region_mistmarsh_whatif", "whatIf", { kind: "region", id: "mistmarsh" }, ["mistmarsh", "迷雾沼泽"],
+    "如果迷雾沼泽很久不下雨，浅水会变少，芦苇和睡莲会慢慢枯萎，草食恐龙就得去别处找水草。等雨季回来，沼泽重新蓄满水，植物和小动物又会回来。");
+  E("region_windkarst_what", "what", { kind: "region", id: "windkarst" }, ["windkarst", "风蚀石林"],
+    "风蚀石林在岛的西北外环，风把岩石吹成一根根石柱、石拱和石蘑菇，石缝里藏着化石和耐风的小树。那里风比较大，天空常常很开阔。");
+  E("region_windkarst_why", "why", { kind: "region", id: "windkarst" }, ["windkarst", "风蚀石林"],
+    "风里夹着细小的沙粒，长年累月地打磨岩石，软的部分被吹走，硬的部分留下来，就形成了石柱和石拱。石缝里积了一点土，耐风的小树就能扎根。");
+  E("region_windkarst_whatif", "whatIf", { kind: "region", id: "windkarst" }, ["windkarst", "风蚀石林"],
+    "如果风蚀石林的风变得更猛、更久，石柱会被吹得更细，石缝里的土也会被吹走，植物会变少。等风小一些、有雨水滋润，种子又会在石缝里发芽。");
+  E("region_glowgrove_what", "what", { kind: "region", id: "glowgrove" }, ["glowgrove", "荧光菌林"],
+    "荧光菌林在岛的东北外环，潮湿的树根和苔藓之间长着会发蓝绿色光的蘑菇。夜里走进林子，就像有许多小夜灯在脚边亮着。");
+  E("region_glowgrove_why", "why", { kind: "region", id: "glowgrove" }, ["glowgrove", "荧光菌林"],
+    "菌林里树冠密、地面潮湿，蘑菇和苔藓不容易失去水分。有些蘑菇体内有能发光的物质，在黑暗里看起来像小灯笼，这也帮助我们看清脚下的路。");
+  E("region_glowgrove_whatif", "whatIf", { kind: "region", id: "glowgrove" }, ["glowgrove", "荧光菌林"],
+    "如果荧光菌林变得又干又亮，蘑菇会失去水分，发光也会变少。等雨水回来、林下重新变得潮湿，蘑菇和苔藓又会慢慢长出来。");
+  E("region_wreckcoast_what", "what", { kind: "region", id: "wreckcoast" }, ["wreckcoast", "沉船海岸"],
+    "沉船海岸在岛的外环东侧，金黄的沙滩上搁浅着一艘古老的木帆船，礁石间的潮池里住着小鱼、贝壳和螃蟹。海风带着咸咸的味道，草食恐龙常在沙滩边散步。");
+  E("region_wreckcoast_why", "why", { kind: "region", id: "wreckcoast" }, ["wreckcoast", "沉船海岸"],
+    "木船在海水里泡久了会吸水变重，被潮水推到沙滩上以后慢慢风干，就留在了岸边。潮水每天一涨一落，在礁石间留下一个个小潮池。");
+  E("region_wreckcoast_whatif", "whatIf", { kind: "region", id: "wreckcoast" }, ["wreckcoast", "沉船海岸"],
+    "如果沉船海岸遇到很大的风浪，沙滩会被冲刷，搁浅的木船也可能慢慢散开。等风浪过去，潮水又会带来新的贝壳和沙子，海鸟重新回到礁石上。");
+  E("region_hotspring_what", "what", { kind: "region", id: "hotspring" }, ["hotspring", "热泉台地"],
+    "热泉台地在岛的东南外环，一层层钙华梯田里盛着温热的泉水，白色的蒸汽像云朵一样往上飘。泉水里带着矿物质，周围的植物要适应温暖潮湿的环境。");
+  E("region_hotspring_why", "why", { kind: "region", id: "hotspring" }, ["hotspring", "热泉台地"],
+    "温泉水在地下被加热，溶解了很多矿物质，流到地面后遇到空气慢慢变凉，矿物质就沉淀成一层层的钙华。温暖的水汽升到空中，遇冷就变成白白的雾。");
+  E("region_hotspring_whatif", "whatIf", { kind: "region", id: "hotspring" }, ["hotspring", "热泉台地"],
+    "如果热泉台地的泉水变凉或变少，梯田里的水会慢慢退去，附近的植物会变得稀少。等地下的热水重新涌上来，泉水又会积满梯田，植物也会重新长起来。");
+  E("region_saltflats_what", "what", { kind: "region", id: "saltflats" }, ["saltflats", "盐白戈壁"],
+    "盐白戈壁在岛的南面外环，白色的盐晶在阳光下闪闪发亮，干燥的石滩上长着顽强的耐旱灌木。那里雨水少、天空开阔，风一吹会有细小的盐粒飞起来。");
+  E("region_saltflats_why", "why", { kind: "region", id: "saltflats" }, ["saltflats", "盐白戈壁"],
+    "戈壁里水汽少、云不容易聚起来，所以常常晴朗干燥。含盐的水蒸发以后，盐分留在泥土表面结成白色的盐壳，就形成了盐白的地面。");
+  E("region_saltflats_whatif", "whatIf", { kind: "region", id: "saltflats" }, ["saltflats", "盐白戈壁"],
+    "如果盐白戈壁下起大雨，盐壳会慢慢融化，地面的白色会变少，耐旱植物会抓住机会生长。等雨水干了，盐分又会回到地面，重新结成白色的盐壳。");
 
   /* ---------- v182 冒险家技能形态（5 条；what 问法覆盖 what/why 回退） ---------- */
   E("skill_wind_what", "what", { kind: "system", id: "skill_wind" },
@@ -48952,7 +49434,9 @@
   var REGION_NAMES = {
     forest: "森林", peak: "云顶", highland: "高地", badlands: "化石谷", grove: "萤火秘境",
     lake: "星光湖", snow_peak: "云顶雪山", obsidian_volcano: "黑曜火山", star_archipelago: "星落群岛",
-    redwood: "红杉巨林", icefjord: "冰封峡湾"
+    redwood: "红杉巨林", icefjord: "冰封峡湾",
+    mistmarsh: "迷雾沼泽", windkarst: "风蚀石林", glowgrove: "荧光菌林",
+    wreckcoast: "沉船海岸", hotspring: "热泉台地", saltflats: "盐白戈壁"
   };
   var WEATHER_WHY = {
     snow: "下雪是因为空气很冷，水汽在冷空气里直接凝成了小雪花",
@@ -48975,7 +49459,13 @@
       lake: "星光湖水面大、水汽多，冷空气来时水汽会凝成雪",
       snow_peak: "云顶雪山海拔高、气温低，水汽容易凝成雪",
       obsidian_volcano: "黑曜火山地势高，冷空气来时水汽也能凝成雪",
-      star_archipelago: "星落群岛海风带来水汽，冷空气够冷时水汽会凝成雪"
+      star_archipelago: "星落群岛海风带来水汽，冷空气够冷时水汽会凝成雪",
+      mistmarsh: "迷雾沼泽水汽足，冷空气来时雾气会变成雪",
+      windkarst: "风蚀石林风大、气温低，冷空气来时水汽容易凝成雪",
+      glowgrove: "荧光菌林潮湿，冷空气来时水汽会凝成雪",
+      wreckcoast: "沉船海岸海风带着水汽，冷空气够冷时会下雪",
+      hotspring: "热泉台地有温暖的水汽，冷空气来时也能见到雪",
+      saltflats: "盐白戈壁干燥少云，很冷的冷空气来时才会飘雪"
     },
     rain: {
       forest: "森林里树多、水汽足，雨水比较常见",
@@ -48986,7 +49476,13 @@
       lake: "星光湖水面大、水汽多，湖边常常下雨",
       snow_peak: "这里的气温偶尔高一些时，水汽就会落成雨",
       obsidian_volcano: "黑曜火山平时很少下雨，暖湿水汽过来时才会下小雨",
-      star_archipelago: "星落群岛被海水包围，空气湿润，很容易下雨"
+      star_archipelago: "星落群岛被海水包围，空气湿润，很容易下雨",
+      mistmarsh: "迷雾沼泽水面多、水汽足，雨水比较常见",
+      windkarst: "风蚀石林平时有雾，暖湿水汽过来时才会下小雨",
+      glowgrove: "荧光菌林树冠密、地面潮湿，常常下小雨",
+      wreckcoast: "沉船海岸被海水包围，海风带来水汽，容易下雨",
+      hotspring: "热泉台地水汽充足，暖湿空气过来时容易下雨",
+      saltflats: "盐白戈壁平时干燥，很少才下一场小雨"
     },
     fog: {
       forest: "森林里树多、落叶保水，空气湿润，容易起雾",
@@ -48997,7 +49493,13 @@
       lake: "星光湖水面大、水汽多，早上容易起雾",
       snow_peak: "云顶雪山又高又冷，水汽遇冷容易变成雾",
       obsidian_volcano: "黑曜火山低处的水汽聚起来时，也会有雾",
-      star_archipelago: "星落群岛被海水包围，海风带来水汽，容易起雾"
+      star_archipelago: "星落群岛被海水包围，海风带来水汽，容易起雾",
+      mistmarsh: "迷雾沼泽水多、空气潮湿，早晚常常起雾",
+      windkarst: "风蚀石林石柱间气流乱，水汽聚起来时容易起雾",
+      glowgrove: "荧光菌林潮湿闷凉，林间常常飘着薄雾",
+      wreckcoast: "沉船海岸海风带着水汽，清早容易起雾",
+      hotspring: "热泉台地蒸汽多，水汽遇冷容易成雾",
+      saltflats: "盐白戈壁昼夜温差大，清晨偶尔会有薄雾"
     },
     sunny: {
       forest: "森林里树多，树荫下比较凉快，阳光从树叶间照下来很亮",
@@ -49008,7 +49510,13 @@
       lake: "星光湖湖面平静时像镜子一样反光",
       snow_peak: "云顶雪山虽然冷，但高处空气透亮，阳光能照得很远",
       obsidian_volcano: "黑曜火山一带空气干爽，地面和岩石容易被晒热",
-      star_archipelago: "星落群岛海面开阔，海风会带来湿润的水汽"
+      star_archipelago: "星落群岛海面开阔，海风会带来湿润的水汽",
+      mistmarsh: "迷雾沼泽晴天时雾散开，水面反光很亮",
+      windkarst: "风蚀石林地势开阔，晴天时阳光照在石柱上很亮",
+      glowgrove: "荧光菌林晴天时阳光从树叶间洒下来",
+      wreckcoast: "沉船海岸晴天时海面和沙滩都被照得亮亮的",
+      hotspring: "热泉台地晴天时蒸汽在阳光下像一层薄纱",
+      saltflats: "盐白戈壁晴天时盐晶闪得更亮，地面也更热"
     }
   };
 
@@ -49688,6 +50196,7 @@
   var worldDecorMesh = null, terrainMesh = null, giantTreeObj = null, decorSeason = -1, lastLookKey = "", lastLookInfo = null, _envSnapR = null;
   /* v193：外环 2 样板区地形块 / 风石 / 风道 */
   var outerTerrainGroup = null, windStoneGroup = null, windStoneMeshes = {}, windCurrentGroup = null, windCurrentMeshes = [], windStonePanelEl = null;
+  var outerBiomeGroup = null, outerBiomeStats = null;
   /* v193c：外环两区视觉加密（红杉巨林/冰封峡湾）——远景合批 + 区域天象层；不改坐标/水陆/玩法数据 */
   var outerFxGroup = null, outerScenicGlow = { redwood: null }, outerScenicStats = null;
   /* v195：全玩法入大世界——7 个世界入口点位（前端沙盒层；不改 sandbox-core 坐标/内容/存档字段） */
@@ -49776,7 +50285,8 @@
   /* v164：生存危机（HP/累瘫/危字/地图 overlay） */
   var fallbackDownUntil = 0, hitShakeT = 0, lastDangerInfo = null;
   var mapOpen = false, mapReturnSheet = false, manualOpen = false;
-  var mapView = { zoom: 1, panX: 0, panY: 0, legendOpen: false, layers: { resources: true, ore: true, wild: true, danger: true, facility: true, landmark: true, event: true, safe: true, explore: true, chest: true, lookout: true, eco: true } };
+  var mapHitIcons = { lm: {}, ferry: {} }; /* v200e：1× 分支里图标就近避让后的实际位置（供点按命中） */
+  var mapView = { zoom: 1, panX: 0, panY: 0, legendOpen: false, selRegion: null, selLandmarkId: null, layers: { resources: true, ore: true, wild: true, danger: true, facility: true, landmark: true, event: true, safe: true, explore: true, chest: true, lookout: true, eco: true } };
   var mapPointers = {}, mapDrag = null, mapPinch = null;
   var safeZoneMeshes = [], safeZoneKey = "", safeLabelEls = [], campMarker = null;
   var CAMP_MARK = { x: -2.2, z: -1.5 };
@@ -49878,7 +50388,14 @@
     { key: "star_archipelago", angle: 45, outer: true, land: 0x369386, land2: 0xca9f52, accent: 0x64923b, map: "#5ab7c9", label: "星落群岛" }, /* 浅海青#7FC8C0/金沙#E6CF9A/浅草#A8C784 */
     /* v193：外环 2 样板区（红杉巨林深绿湿雾 / 冰封峡湾蓝白雪冰） */
     { key: "redwood", angle: 129, outer: true, land: 0x2f6b45, land2: 0x1a4532, accent: 0x8a5a3c, map: "#2f7a4f", label: "红杉巨林" },
-    { key: "icefjord", angle: 220, outer: true, land: 0xd4ebf4, land2: 0x9fcbe0, accent: 0x5fa0bf, map: "#9fc6de", label: "冰封峡湾" }
+    { key: "icefjord", angle: 220, outer: true, land: 0xd4ebf4, land2: 0x9fcbe0, accent: 0x5fa0bf, map: "#9fc6de", label: "冰封峡湾" },
+    /* v200d：外环 6 新区（与 REGIONS/core biome 对应；terrainColor 不再 fallback forest） */
+    { key: "mistmarsh", angle: 175.5, outer: true, land: 0x5b7a48, land2: 0x385238, accent: 0x8c9c68, map: "#5f8f7a", label: "迷雾沼泽" },
+    { key: "windkarst", angle: 265.5, outer: true, land: 0x9a744c, land2: 0x6f5235, accent: 0xc9a87e, map: "#b08a5a", label: "风蚀石林" },
+    { key: "glowgrove", angle: 310.5, outer: true, land: 0x4a5a7a, land2: 0x2c3550, accent: 0x7fd8c8, map: "#8a78b5", label: "荧光菌林" },
+    { key: "wreckcoast", angle: 355.5, outer: true, land: 0xb08e62, land2: 0x8a6b48, accent: 0xd9c2a0, map: "#b5834f", label: "沉船海岸" }, /* v200e：灰蓝平地→暖沙岸（与地图/描述的金黄沙滩一致） */
+    { key: "hotspring", angle: 40.5, outer: true, land: 0xb9a48c, land2: 0x8f7a66, accent: 0x7fd0c8, map: "#d39a6a", label: "热泉台地" },
+    { key: "saltflats", angle: 85.5, outer: true, land: 0xc9c3b2, land2: 0xa39d8c, accent: 0xf2eee2, map: "#d9d2bd", label: "盐白戈壁" }
   ];
   /* v189：九区可见 sRGB 规格色（供 _envLookInfo / 设计/QA 核对） */
   var LOOK_ZONES = {
@@ -49892,7 +50409,14 @@
     obsidian_volcano: { name: "黑曜火山", main: "#5A4B57", second: "#3E353F", accent: "#FF8A4C" },
     star_archipelago: { name: "星落群岛", main: "#E6CF9A", second: "#A8C784", accent: "#7FC8C0" },
     redwood: { name: "红杉巨林", main: "#3C7A54", second: "#28563E", accent: "#8A5A3C" },
-    icefjord: { name: "冰封峡湾", main: "#E0F2F8", second: "#A6D2E4", accent: "#5EA2C0" }
+    icefjord: { name: "冰封峡湾", main: "#E0F2F8", second: "#A6D2E4", accent: "#5EA2C0" },
+    /* v200：外环 6 新区可见色（与 core REGIONS color 协调；3D 地形配色由前端 v200b 后续接入） */
+    mistmarsh: { name: "迷雾沼泽", main: "#86A98C", second: "#5F8570", accent: "#C2D2AE" },
+    windkarst: { name: "风蚀石林", main: "#C2A074", second: "#9C7C55", accent: "#E3CEAA" },
+    glowgrove: { name: "荧光菌林", main: "#8A78B5", second: "#5F5486", accent: "#7FE3D0" },
+    wreckcoast: { name: "沉船海岸", main: "#B5834F", second: "#8F6A46", accent: "#D9C7A4" },
+    hotspring: { name: "热泉台地", main: "#D9A879", second: "#B8835A", accent: "#F2E4CC" },
+    saltflats: { name: "盐白戈壁", main: "#D9D2BD", second: "#BDB7A2", accent: "#F5F1E4" }
   };
   /* v189：sRGB hex → 线性色对象（缓存；天穹/海面/植被/夜雾乘色统一走这里） */
   var _v189LinCache = {};
@@ -50391,6 +50915,12 @@
     for (var i = 0; i < rs.length; i++) if (rs[i].id === key) return rs[i].color || "#4f9c57";
     for (var j = 0; j < BIOME_DEFS.length; j++) if (BIOME_DEFS[j].key === key) return BIOME_DEFS[j].map;
     return "#4f9c57";
+  }
+  /* v200：17 区地图外环高光底色（旧红杉/冰湾保持原值，新 6 区按自然色给淡高光） */
+  function mapOuterHi(rid) {
+    return ({ redwood: "rgba(107,168,108,.30)", icefjord: "rgba(240,250,253,.42)",
+      mistmarsh: "rgba(186,220,196,.26)", windkarst: "rgba(238,208,166,.26)", glowgrove: "rgba(204,190,242,.28)",
+      wreckcoast: "rgba(230,216,188,.30)", hotspring: "rgba(255,226,194,.32)", saltflats: "rgba(255,255,250,.42)" })[rid] || "rgba(255,255,255,.26)";
   }
   /* ----- 探索：迷雾 / 宝箱 / 瞭望点 / 手册（优先用后端 SandboxCore v174 接口，未就绪时前端兜底以便联调） ----- */
   function fbCellKey(x, z) { return Math.floor(x / 20) + "," + Math.floor(z / 20); }
@@ -51423,6 +51953,13 @@
     if (autumn) return { leaf: 0xc79a3e, leaf2: 0xd9b34f, dry: 0xa87a3a, flower: 0xffb347 };
     if (regionId === "obsidian_volcano") return { leaf: 0x4f7a55, leaf2: 0x3f6a48, dry: 0x5a4a3a, flower: 0xff9a4a };
     if (regionId === "star_archipelago") return { leaf: 0x3fa86a, leaf2: 0x57bf7c, dry: 0x9a8a4a, flower: 0xff8fb0 };
+    /* v200d：6 新区植物季相色 */
+    if (regionId === "mistmarsh") return { leaf: 0x4F7A5E, leaf2: 0x6A9670, dry: 0x8A7A52, flower: 0xB9D6A0 };
+    if (regionId === "windkarst") return { leaf: 0x8A7A52, leaf2: 0xA89A6E, dry: 0x9A7A4A, flower: 0xE6D2A8 };
+    if (regionId === "glowgrove") return { leaf: 0x3F6E78, leaf2: 0x5E8E92, dry: 0x4E4A62, flower: 0xC0A8FF };
+    if (regionId === "wreckcoast") return { leaf: 0x6F8A5E, leaf2: 0x8AA474, dry: 0x9A8460, flower: 0xF2C89A };
+    if (regionId === "hotspring") return { leaf: 0x6F8A5C, leaf2: 0x8AA474, dry: 0x9A8468, flower: 0xFFD9A0 };
+    if (regionId === "saltflats") return { leaf: 0x8A8A68, leaf2: 0xA8A886, dry: 0xB2A884, flower: 0xF2EAD0 };
     return { leaf: 0x3f9e55, leaf2: 0x52b667, dry: 0x9a8a4a, flower: stage === 3 ? 0xff8fb0 : 0xffd166 };
   }
   function syncPlantMeshes(force) {
@@ -51790,7 +52327,7 @@
         if (scene.fog.color && scene.fog.color.setHex) scene.fog.color.setHex(fogHex);
         scene.fog.near = near; scene.fog.far = far;
       }
-      if (scene.background && scene.background.isColor && scene.background.setHex) scene.background.setHex(night ? 0x14203a : (dusk ? 0xcf8a6a : (w.type === "rain" ? 0x7f96a6 : (w.type === "snow" ? 0xcfdfe8 : (w.type === "fog" ? 0xc2ced4 : 0x6fbce8)))));
+      if (scene.background && scene.background.isColor && scene.background.setHex) scene.background.setHex(night ? 0x24385c : (dusk ? 0xd39270 : (w.type === "rain" ? 0x7f96a6 : (w.type === "snow" ? 0xcfdfe8 : (w.type === "fog" ? 0xc2ced4 : 0x6fbce8)))));
     }
     applyLookAtmosphere(true);
   }
@@ -52234,6 +52771,18 @@
     return { ready: ready2, remainingMs: ready2 ? 0 : Math.max(0, (Number(node.readyAt) || 0) - now), cooldownUntil: Number(node.readyAt) || 0 };
   }
   function nodeReady(node) { return !!nodeCooldownInfo(node).ready; }
+  /* v200f：资源节点按距玩家 96m 裁剪可见性（485 节点在远景里 ~118 draws；只影响渲染，采集/小地图/存档不变） */
+  var NODE_VIS_R = 96;
+  function cullNodesNear(px, pz) {
+    var r2 = NODE_VIS_R * NODE_VIS_R;
+    Object.keys(nodeMeshes).forEach(function (k) {
+      var m = nodeMeshes[k]; if (!m || !m.userData) return;
+      var nd = m.userData.node; if (!nd) return;
+      var dx = (Number(nd.x) || 0) - px, dz = (Number(nd.z) || 0) - pz;
+      var want = (m.userData._readyVis !== false) && (dx * dx + dz * dz <= r2);
+      if (m.visible !== want) m.visible = want;
+    });
+  }
   function oreWaitInfo(node) {
     var inf = nodeCooldownInfo(node);
     if (inf.ready) return { ready: true, remainingMs: 0, seconds: 0 };
@@ -52323,8 +52872,10 @@
     for (var id in regs) {
       if (!Object.prototype.hasOwnProperty.call(regs, id)) continue;
       var g = regs[id];
-      if (deg >= g.degMin && deg <= g.degMax && r >= g.radMin && r <= g.radMax) {
-        var edgeDeg = Math.min(deg - g.degMin, g.degMax - deg), edgeRad = Math.min(r - g.radMin, g.radMax - r);
+      /* v200b：按 360° 归一处理跨 0° 扇区（wreckcoast 335–376，deg 0–16 落到 rel 25–41） */
+      var span = g.degMax - g.degMin, rel = ((deg - g.degMin) % 360 + 360) % 360;
+      if (rel <= span && r >= g.radMin && r <= g.radMax) {
+        var edgeDeg = Math.min(rel, span - rel), edgeRad = Math.min(r - g.radMin, g.radMax - r);
         var dist = Math.min(edgeDeg * Math.PI / 180 * r, edgeRad);
         var k = clamp(dist / 4.5, 0, 1); k = k * k * (3 - 2 * k);
         var h = 0.42 + 0.20 * Math.sin(x * 0.048 + 1.1) + 0.14 * Math.cos(z * 0.052 - 0.5) + 0.06 * Math.sin((x + z) * 0.09);
@@ -52498,7 +53049,7 @@
   var _vegPalCache = {};
   function vegPal(bio, sIdx) {
     if (bio === "camp") bio = "forest";
-    var lock = (bio === "snow_peak" || bio === "obsidian_volcano" || bio === "star_archipelago" || bio === "redwood" || bio === "icefjord");
+    var lock = (bio === "snow_peak" || bio === "obsidian_volcano" || bio === "star_archipelago" || bio === "redwood" || bio === "icefjord" || bio === "mistmarsh" || bio === "windkarst" || bio === "glowgrove" || bio === "wreckcoast" || bio === "hotspring" || bio === "saltflats");
     var si = lock ? 0 : (((Number(sIdx) || 0) % 4) + 4) % 4;
     var ck = bio + ":" + si;
     if (_vegPalCache[ck]) return _vegPalCache[ck];
@@ -52518,6 +53069,24 @@
     } else if (bio === "icefjord") {
       out = { trunk: "#5F6F78", pine1: "#5A8392", pine2: "#7AA4B2", pine3: "#DCEAF0", b1: "#DCEAF0", b2: "#9ABAC6", b3: "#7A9FAC",
         leaf1: "#8FB3C0", leaf2: "#DCEAF0", grass1: "#9DB8C2", grass2: "#C2D8E0", rock1: "#9FC0CE", rock2: "#DCEAF0", snow: "#E6F2F6", flower1: "#E8F6FA", flower2: "#BFE4F0", palm: "#8FB3C0", nut: "#4E5A60", blossom: null };
+    } else if (bio === "mistmarsh") {
+      out = { trunk: "#5E4A38", pine1: "#3F6B55", pine2: "#4E7A60", pine3: "#5E8A6A", b1: "#4C7A5E", b2: "#6A9670", b3: "#3E6A52",
+        leaf1: "#4E8060", leaf2: "#6C9C74", grass1: "#6F8F5C", grass2: "#8FAA6E", rock1: "#7E8E84", rock2: "#5F6F66", snow: null, flower1: "#D9E6A6", flower2: "#C9D8A0", palm: "#4C7A5E", nut: "#5E4A38", blossom: null };
+    } else if (bio === "windkarst") {
+      out = { trunk: "#7A5C40", pine1: "#6F7A50", pine2: "#7F8A5A", pine3: "#8F9664", b1: "#8A7A52", b2: "#A08E62", b3: "#6F6242",
+        leaf1: "#8A7A52", leaf2: "#A89A6E", grass1: "#A89A6C", grass2: "#C2B487", rock1: "#B08A5A", rock2: "#8F6E48", snow: null, flower1: "#E6D2A8", flower2: "#D9C28E", palm: "#8A7A52", nut: "#7A5C40", blossom: null };
+    } else if (bio === "glowgrove") {
+      out = { trunk: "#3E3550", pine1: "#3F4A6A", pine2: "#4E5A7A", pine3: "#5E6A8A", b1: "#3F5A6E", b2: "#4E6E82", b3: "#334A5E",
+        leaf1: "#3F6E78", leaf2: "#5E8E92", grass1: "#4A6E6A", grass2: "#628A84", rock1: "#6E6A82", rock2: "#4E4A62", snow: null, flower1: "#A88CFF", flower2: "#7FE8D0", palm: "#3F5A6E", nut: "#3E3550", blossom: null };
+    } else if (bio === "wreckcoast") {
+      out = { trunk: "#8A6B4A", pine1: "#6F7A5A", pine2: "#828A68", pine3: "#929A76", b1: "#6F7A56", b2: "#88906A", b3: "#5E684A",
+        leaf1: "#6F8A5E", leaf2: "#8AA474", grass1: "#A69A70", grass2: "#C2B486", rock1: "#7F8A90", rock2: "#5E6A70", snow: null, flower1: "#F2C89A", flower2: "#E8D9B8", palm: "#6F8A5E", nut: "#7A5632", blossom: null };
+    } else if (bio === "hotspring") {
+      out = { trunk: "#7A5A42", pine1: "#5E7A5E", pine2: "#728A6E", pine3: "#869C80", b1: "#6A7A54", b2: "#84946C", b3: "#566648",
+        leaf1: "#6F8A5C", leaf2: "#8AA474", grass1: "#9A946A", grass2: "#B8AE82", rock1: "#A08A78", rock2: "#7E6A5A", snow: null, flower1: "#F2C35B", flower2: "#FFD9A0", palm: "#6F8A5C", nut: "#7A5A42", blossom: null };
+    } else if (bio === "saltflats") {
+      out = { trunk: "#8A7A62", pine1: "#7A7E62", pine2: "#8C906E", pine3: "#9EA080", b1: "#8A8A68", b2: "#A2A080", b3: "#757556",
+        leaf1: "#8A8A68", leaf2: "#A8A886", grass1: "#B2AA88", grass2: "#CFC7A6", rock1: "#C2BCAA", rock2: "#9E9888", snow: null, flower1: "#F2EAD0", flower2: "#E6DDC0", palm: "#8A8A68", nut: "#8A7A62", blossom: null };
     } else {
       var P = [
         { /* 0 spring 春：嫩绿 + 花簇 + 部分阔叶树花冠（零新增三角） */
@@ -54515,6 +55084,21 @@
   }
   function nodeKey(n) { return String(n.id != null ? n.id : (n.type + ":" + n.x + ":" + n.z)); }
   /* v189b：资源点（树/石/莓果/化石）按节点所在区 + 当前季节取色；矿脉保持 envClay 基色 */
+  /* v200f：6 新区"净空点"（6 地标 + 6 风石 + 2 渡口）——周边不放大树/高灌、树节点降为灌木，保证传送/抵达/镜头视野开阔 */
+  var _v200fClearPts = null;
+  function v200fClearPoints() {
+    if (_v200fClearPts) return _v200fClearPts;
+    try {
+      var C = CORE(); if (!C) return [];
+      var pts = [], ids = {};
+      ["mistmarsh_heart", "windkarst_arch", "glowgrove_cap", "wreckcoast_wreck", "hotspring_travertine", "saltflats_crystal"].forEach(function (id) { ids[id] = 1; });
+      try { landmarksList().forEach(function (l) { if (ids[l.id]) pts.push({ x: Number(l.x) || 0, z: Number(l.z) || 0, r: 22 }); }); } catch (eL) {}
+      (C.WIND_STONES || []).forEach(function (w) { if (w && w.id !== "windstone_camp" && w.id !== "windstone_redwood" && w.id !== "windstone_icefjord") pts.push({ x: Number(w.x) || 0, z: Number(w.z) || 0, r: 20 }); });
+      (C.FERRY_ROUTES || []).forEach(function (rt) { [rt.from, rt.to].forEach(function (dk) { if (dk) pts.push({ x: Number(dk.x) || 0, z: Number(dk.z) || 0, r: 18 }); }); });
+      _v200fClearPts = pts;
+      return pts;
+    } catch (e) { return []; }
+  }
   function buildNodeGeometry(node, seasonIdx) {
     var G3D = window.G3D, b = G3D.batch();
     var seed = hashNum(nodeKey(node)) % 1000 + 1;
@@ -54525,7 +55109,13 @@
     var vp = vegPal(bio, sIdx);
     if (type === "tree") {
       var kinds = ["broad", "pine", "palm"];
-      G3D.addTree(b, kinds[seed % 3], 0, 0, 0, 1.02 + (seed % 4) * 0.07, seed, vp);
+      /* v200f：6 新区地标/风石/渡口净空半径内的树节点降为低矮灌木（不再像大树挡镜头/挡传送视野；仍可采集） */
+      var nearClear = false;
+      try { var cps = v200fClearPoints(); for (var ci = 0; ci < cps.length; ci++) { var cdx = nx - cps[ci].x, cdz = nz - cps[ci].z, ccr = cps[ci].r + 2; if (cdx * cdx + cdz * cdz < ccr * ccr) { nearClear = true; break; } } } catch (eCp) {}
+      if (nearClear) G3D.addBush(b, 0, 0, 0, 1.05, seed, 0, vp);
+      /* v200e：盐白戈壁的树节点不用稀疏棕榈（远看像木桩 bug），改耐旱阔叶小树 */
+      else if (bio === "saltflats") G3D.addTree(b, "broad", 0, 0, 0, 0.78 + (seed % 3) * 0.06, seed, vp);
+      else G3D.addTree(b, kinds[seed % 3], 0, 0, 0, 1.02 + (seed % 4) * 0.07, seed, vp);
     } else if (type === "rock") {
       G3D.addRock(b, 0, 0, 0, 1.05, seed, false, { c1: vp.rock1, c2: vp.rock2 });
       G3D.addRock(b, 0.45, 0, 0.3, 0.55, seed + 7, false, { c1: vp.rock1, c2: vp.rock2 });
@@ -54732,12 +55322,40 @@
     mat.__owned = true; mat.__envGlow = true;
     return new T.Mesh(batch.geometry(), mat);
   }
-  function addBeam(group, x, yBase, z, color, height, radius, soft) {
+  function addBeam(group, x, yBase, z, color, height, radius, soft, lite) {
     var G3D = window.G3D, T = window.THREE;
     /* v158b：地标光柱加高加亮并豁免雾效，出生营地首屏也能远远看见一座指路信标
-       v189：可选 soft（0–1）缩小并淡化端头光球（星落群岛用，保留光柱但不抢镜头） */
-    var h = (height || 30) * 1.9 + 8, r = radius || 1.0;
+       v189：可选 soft（0–1）缩小并淡化端头光球（星落群岛用，保留光柱但不抢镜头）
+       v200e：lite=true 为外环 6 新地标专用——光柱收窄到约 55%、降低透明度、核心光改用 biome 染色、端头光球缩小并把顶部白球压小，
+               不再用大白球压住地标主体（旧 11 地标行为逐字节不变）。 */
     var k = soft == null ? 1 : Math.max(0.2, Math.min(1, Number(soft) || 1));
+    if (lite) {
+      var hl = (height || 30) * 0.98 + 3, rl = (radius || 1.0) * 0.56;
+      var matL = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.085, depthWrite: false, fog: false });
+      matL.__owned = true;
+      var beamL = new T.Mesh(G3D.prim.cyl(rl * 0.5, rl * 1.35, hl, 8), matL);
+      beamL.position.set(x, yBase + hl / 2, z);
+      beamL.renderOrder = 1;
+      group.add(beamL);
+      var matCL = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.17, depthWrite: false, fog: false });
+      matCL.__owned = true;
+      var coreL = new T.Mesh(G3D.prim.cyl(rl * 0.16, rl * 0.3, hl * 1.02, 6), matCL);
+      coreL.position.set(x, yBase + hl * 0.51, z);
+      coreL.renderOrder = 1;
+      group.add(coreL);
+      var mat2L = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.34 + 0.28 * k, fog: false });
+      mat2L.__owned = true;
+      var orbL = new T.Mesh(G3D.prim.sph(rl * 0.8 * k, 8, 6), mat2L);
+      orbL.position.set(x, yBase, z);
+      orbL.renderOrder = 1;
+      group.add(orbL);
+      var topL = new T.Mesh(G3D.prim.oct(rl * 0.42 * k), mat2L);
+      topL.position.set(x, yBase + hl - 2.5, z);
+      topL.renderOrder = 1;
+      group.add(topL);
+      return;
+    }
+    var h = (height || 30) * 1.9 + 8, r = radius || 1.0;
     var mat = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.24, depthWrite: false, fog: false });
     mat.__owned = true;
     var beam = new T.Mesh(G3D.prim.cyl(r * 0.55, r * 1.6, h, 8), mat);
@@ -55389,11 +56007,152 @@
       sp(1, 9, 5, IG.rock, 2.9, 0.35, 0.9, [1.1, 0.5, 0.9]);
       sp(0.12, 6, 4, IG.gold, 0, 6.2, -0.4);
       addBeam(group, 0, 9.4, 0, 0xc8f0ff, 26, 1.0);
+    } else if (id === "mistmarsh_heart") {
+      /* v200e：雾沼之心——两瓣心形古树+石拱（藤蔓苔藓）+ 心形发光核 + 浅池睡莲 + 石环芦苇（可辨认的心形，不再是光球+小拱） */
+      var MH = { wood: 0x5C4830, woodD: 0x463522, woodHi: 0x6F5940, stone: 0x8E9A8C, stoneD: 0x6F7A70, moss: 0x5E7E4E, mossHi: 0x86A65E, vine: 0x4F7A3C, leaf: 0x6E9A52, water: 0x5AA6A0, waterHi: 0x93DDD2, pad: 0x4E8A5A, petal: 0xF4A8B8, petalHi: 0xFFD6DE, core: 0x9FE8D8, coreHi: 0xE8FFF6, reeds: 0x8A9A55, reedsD: 0x6F7F4A, brown: 0x8A6B45 };
+      envAO(b, 5.2, 4.6, 0, 0.05, 0.03);
+      /* 两瓣心形古树（左右粗树干扭转成弧 + 苔藓覆层），下方两条树干汇成心尖 */
+      sp(1, 12, 8, MH.woodD, -1.95, 6.1, -0.15, [2.35, 2.15, 1.25], [0.08, 0, 0.22]);
+      sp(1, 12, 8, MH.wood, 1.95, 6.1, -0.15, [2.35, 2.15, 1.25], [0.08, 0, -0.22]);
+      sp(1, 10, 7, MH.woodHi, -2.0, 6.9, 0.35, [1.45, 0.75, 0.85], [0.08, 0, 0.18]);
+      sp(1, 10, 7, MH.woodHi, 2.0, 6.9, 0.35, [1.45, 0.75, 0.85], [0.08, 0, -0.18]);
+      sp(1, 10, 7, MH.woodD, -1.55, 3.3, 0.0, [1.45, 2.75, 1.0], [0, 0, 0.46]);
+      sp(1, 10, 7, MH.wood, 1.55, 3.3, 0.0, [1.45, 2.75, 1.0], [0, 0, -0.46]);
+      sp(1, 9, 6, MH.woodD, 0, 1.55, 0.05, [0.95, 1.25, 0.8]);
+      sp(1, 10, 5, MH.moss, -2.15, 7.75, 0.42, [1.55, 0.5, 0.95], [0, 0, 0.12]);
+      sp(1, 10, 5, MH.mossHi, 2.1, 7.8, 0.42, [1.5, 0.48, 0.9], [0, 0, -0.12]);
+      sp(1, 9, 5, MH.moss, -0.25, 8.1, 0.2, [0.85, 0.45, 0.7]);
+      /* 藤蔓/叶片 */
+      for (var mhv = 0; mhv < 7; mhv++) {
+        var mhva = mhv * 0.9 + 0.25, mhvy = 2.2 + (mhv % 3) * 1.55;
+        cy(0.10, 0.14, 2.0, 5, (mhv % 2 ? MH.vine : MH.leaf), Math.cos(mhva) * (2.6 - (mhv % 2) * 0.5), mhvy, 0.95 + Math.sin(mhva) * 0.25, [0.18, 0, Math.sin(mhva) * 0.35]);
+        sp(0.26, 6, 4, MH.leaf, Math.cos(mhva) * (2.95 - (mhv % 2) * 0.45), mhvy + 0.7, 1.05);
+      }
+      /* 根须 */
+      for (var mhr = 0; mhr < 7; mhr++) { var mhra = mhr * 0.9 + 0.3; sp(1, 8, 5, (mhr % 2 ? MH.woodD : MH.wood), Math.cos(mhra) * 2.3, 0.25, Math.sin(mhra) * 2.3, [1.15, 0.3, 0.42], [0, -mhra, 0]); }
+      /* 心形发光核（前脸 z≈+1.12）：两瓣 + 中段 + 下尖，暖青白 */
+      glow.add(G3D.prim.sph(1, 10, 6), MH.core, [-0.95, 5.55, 1.12], null, [1.18, 1.04, 0.22]);
+      glow.add(G3D.prim.sph(1, 10, 6), MH.core, [0.95, 5.55, 1.12], null, [1.18, 1.04, 0.22]);
+      glow.add(G3D.prim.sph(1, 9, 5), MH.core, [0, 4.9, 1.12], null, [1.5, 0.9, 0.22]);
+      glow.add(G3D.prim.cone(0.95, 1.9, 10), MH.core, [0, 3.3, 1.12], [Math.PI, 0, 0], [1, 1, 0.24]);
+      glow.add(G3D.prim.sph(1, 8, 5), MH.coreHi, [-0.72, 5.65, 1.24], null, [0.52, 0.46, 0.16]);
+      glow.add(G3D.prim.sph(1, 8, 5), MH.coreHi, [0.72, 5.65, 1.24], null, [0.52, 0.46, 0.16]);
+      glow.add(G3D.prim.sph(1, 8, 5), MH.coreHi, [0, 4.72, 1.24], null, [0.58, 0.48, 0.16]);
+      /* 浅池 + 睡莲 + 发光莲花 + 石环 + 香蒲 */
+      sp(1, 14, 6, MH.water, 0, 0.11, 0.6, [5.4, 0.11, 4.2]);
+      sp(1, 12, 5, MH.waterHi, -0.8, 0.15, 1.0, [3.2, 0.09, 2.4]);
+      for (var mhp = 0; mhp < 9; mhp++) { var mhpa = mhp * 0.7 + 0.2, mhpr = 1.4 + (mhp % 3) * 0.95; sp(0.62, 7, 4, (mhp % 2 ? MH.pad : 0x5A9A62), Math.cos(mhpa) * mhpr, 0.21, 1.0 + Math.sin(mhpa) * mhpr * 0.7, [0.95, 0.09, 0.9]); }
+      for (var mhl = 0; mhl < 4; mhl++) { var mhla = mhl * 1.5 + 0.5, mhlx = Math.cos(mhla) * 2.55, mhlz = 1.0 + Math.sin(mhla) * 1.8; cy(0.06, 0.08, 0.45, 5, MH.leaf, mhlx, 0.35, mhlz); sp(0.32, 7, 4, MH.petal, mhlx, 0.66, mhlz, [1, 1.25, 1]); sp(0.2, 6, 4, MH.petalHi, mhlx, 0.86, mhlz, [1, 0.9, 1]); glow.add(G3D.prim.sph(0.1, 5, 4), 0xFFF2B8, [mhlx, 0.92, mhlz]); }
+      for (var mhst = 0; mhst < 11; mhst++) { var mhsa = mhst * 0.571 + 0.15; sp(0.55, 6, 4, (mhst % 2 ? MH.stone : MH.stoneD), Math.cos(mhsa) * 4.5, 0.38, 0.6 + Math.sin(mhsa) * 3.7, [0.95, 1.15, 0.85], [0, -mhsa, 0]); if (mhst % 2 === 0) sp(0.3, 5, 3, MH.moss, Math.cos(mhsa + 0.2) * 4.3, 0.66, 0.6 + Math.sin(mhsa + 0.2) * 3.5); }
+      for (var mhrd = 0; mhrd < 16; mhrd++) { var mhrda = mhrd * 0.4 + 0.2, mhrdr = 4.9 + (mhrd % 3) * 0.5, mhrdx = Math.cos(mhrda) * mhrdr, mhrdz = 0.6 + Math.sin(mhrda) * mhrdr * 0.82, mhrdh = 1.5 + (mhrd % 3) * 0.45; cy(0.04, 0.07, mhrdh, 5, (mhrd % 2 ? MH.reeds : MH.reedsD), mhrdx, 0.75 + mhrdh * 0.2, mhrdz, [0.08, 0, 0.06]); if (mhrd % 2 === 0) sp(0.11, 5, 3, MH.brown, mhrdx, 0.75 + mhrdh * 0.78, mhrdz, [1, 2.1, 1]); }
+      for (var mhfg = 0; mhfg < 10; mhfg++) { var mhfga = mhfg * 0.628 + 0.4; glow.add(G3D.prim.sph(0.10, 5, 4), (mhfg % 2 ? 0xDFFFB8 : 0x9FE8FF), [Math.cos(mhfga) * (2.2 + (mhfg % 3) * 0.9), 1.0 + (mhfg % 3) * 0.6, 1.2 + Math.sin(mhfga) * 1.6]); }
+      addBeam(group, 0, 9.0, 0, 0xBFEFD0, 22, 0.86, 0.44, true);
+    } else if (id === "windkarst_arch") {
+      /* v200e：风蚀石拱——两根粗壮雅丹石柱 + 弧形石梁 + 顶部风蚀穿洞石环 + 顶石/落石/苔藓（不再是杯状叠柱） */
+      var WA = { stone: 0xB08A5A, stoneD: 0x8F6E48, stoneHi: 0xC9A87E, stoneL: 0xD8BE96, moss: 0x7A8A56 };
+      envAO(b, 5.6, 4.8, 0, 0.05, 0.03);
+      for (var was = -1; was <= 1; was += 2) {
+        cy(1.25, 1.95, 2.6, 8, (was < 0 ? WA.stoneD : WA.stone), was * 3.9, 1.3, 0, [0, was * 0.2, was * 0.03]);
+        cy(0.95, 1.3, 2.5, 8, (was < 0 ? WA.stone : WA.stoneHi), was * 3.75, 3.75, 0, [0, was * 0.15, was * 0.04]);
+        cy(0.7, 1.0, 2.2, 7, (was < 0 ? WA.stoneHi : WA.stone), was * 3.6, 5.9, 0, [0, was * 0.1, was * 0.02]);
+        sp(1, 8, 5, WA.stoneD, was * 4.9, 0.5, 0.7, [1.5, 0.8, 1.2]);
+        sp(1, 8, 5, WA.stone, was * 3.0, 0.42, -0.8, [1.2, 0.65, 1.0]);
+      }
+      for (var wab = 0; wab < 5; wab++) { var wabu = wab / 4 * 2 - 1; sp(1, 9, 6, (wab % 2 ? WA.stoneHi : WA.stone), wabu * 3.8, 8.55 + Math.cos(wabu * 1.35) * 1.25, 0, [1.55, 1.05, 1.35], [0, wabu * 0.5, 0]); }
+      tr(2.3, 0.92, 6, 20, WA.stoneHi, 0.2, 9.2, 0.1, [0.06, 0, 0.04]);
+      sp(1, 10, 6, WA.stoneL, -2.0, 10.6, 0.1, [1.6, 0.85, 1.2]);
+      sp(1, 10, 6, WA.stone, 1.9, 10.45, 0.1, [1.5, 0.8, 1.1]);
+      sp(0.6, 7, 4, WA.moss, -1.3, 10.9, 0.5, [1.6, 0.35, 1.1]);
+      sp(0.5, 7, 4, WA.moss, 2.9, 9.9, 0.4, [1.4, 0.32, 1.0]);
+      sp(1, 8, 5, WA.stoneD, -5.6, 0.6, 2.6, [1.3, 1.1, 1.0], [0.1, 0.4, 0.15]);
+      sp(1, 8, 5, WA.stone, 5.4, 0.55, 2.9, [1.2, 1.0, 0.95], [0.1, 0.8, -0.1]);
+      glow.add(G3D.prim.sph(0.22, 6, 4), 0xF6E2B0, [0, 8.0, 1.35]);
+      addBeam(group, 0, 11.6, 0, 0xF2D9A0, 22, 0.86, 0.44, true);
+    } else if (id === "glowgrove_cap") {
+      /* v200e：荧光巨菇——更粗的菌柄 + 更大的蓝紫菌盖 + 发光斑点/小菇环 + 青色浅池 */
+      var GG = { stem: 0xE9E2D2, stemD: 0xD3CABA, cap: 0x8E7CC8, capHi: 0xB49CEE, capD: 0x5E5090, spot: 0x9FF5E0, dot: 0xC9A8FF, water: 0x3F86A8, waterHi: 0x7FE8E0 };
+      envAO(b, 5.0, 4.4, 0, 0.05, 0.03);
+      cy(0.95, 1.5, 4.4, 10, GG.stemD, 0, 2.2, 0); cy(0.7, 1.05, 2.6, 9, GG.stem, 0.15, 5.2, 0.1, [0, 0, 0.05]);
+      sp(3.6, 14, 9, GG.capD, 0, 8.0, 0, [3.6, 1.05, 3.4]); sp(3.15, 14, 8, GG.cap, 0, 8.55, 0, [3.15, 0.95, 2.95]); sp(2.55, 12, 7, GG.capHi, 0.2, 9.15, 0.1, [2.55, 0.62, 2.35]);
+      var ggSpots = [[-2.0, 9.3, 1.0, 0.66], [1.5, 9.75, 1.4, 0.78], [0.5, 9.1, -1.8, 0.58], [-0.9, 9.8, -1.2, 0.5], [2.2, 9.15, -0.4, 0.45], [-0.3, 9.75, 1.2, 0.55], [1.95, 9.4, 0.8, 0.4], [-1.7, 9.2, -0.5, 0.42], [0.9, 9.55, 2.3, 0.4], [-2.5, 8.95, -1.2, 0.35]];
+      ggSpots.forEach(function (s) { glow.add(G3D.prim.sph(s[3], 6, 4), (s[0] > 0 ? GG.spot : GG.dot), [s[0], s[1], s[2]], null, [1, 0.45, 1]); });
+      for (var gmi = 0; gmi < 7; gmi++) { var gma = gmi * 0.9 + 0.3, gmr = 3.0 + (gmi % 2) * 0.6; cy(0.10, 0.16, 0.6 + (gmi % 2) * 0.35, 5, GG.stem, Math.cos(gma) * gmr, 0.42, Math.sin(gma) * gmr); sp(0.5, 7, 4, (gmi % 2 ? GG.capHi : GG.spot), Math.cos(gma) * gmr, 0.86 + (gmi % 2) * 0.25, Math.sin(gma) * gmr, [1, 0.5, 1]); glow.add(G3D.prim.sph(0.13, 5, 3), GG.spot, [Math.cos(gma) * gmr, 1.06 + (gmi % 2) * 0.25, Math.sin(gma) * gmr]); }
+      sp(1, 14, 5, GG.water, 0, 0.10, 0.4, [4.6, 0.10, 3.8]); sp(1, 12, 4, GG.waterHi, 0.4, 0.14, 0.6, [2.8, 0.08, 2.2]);
+      for (var ggr = 0; ggr < 6; ggr++) { var ggra = ggr * 1.05 + 0.5; cy(0.07, 0.10, 0.5, 5, GG.stem, Math.cos(ggra) * 4.0, 0.35, 0.4 + Math.sin(ggra) * 3.2); sp(0.34, 6, 4, (ggr % 2 ? GG.capHi : GG.dot), Math.cos(ggra) * 4.0, 0.68, 0.4 + Math.sin(ggra) * 3.2, [1, 0.5, 1]); }
+      addBeam(group, 0, 9.4, 0, 0xC9A8FF, 22, 0.86, 0.44, true);
+    } else if (id === "wreckcoast_wreck") {
+      /* v200e：搁浅古船——半埋倾斜木船壳（龙骨/船板/甲板/翘起船首）+ 6 组裸露肋骨 + 断桅 + 破帆 + 沙堆礁石暖灯（明显船形，不再是拖鞋） */
+      var WC = { hull: 0x7A5636, hullD: 0x5A3E27, hullHi: 0x93693F, deck: 0x9A7448, deckD: 0x7A5A38, rib: 0x8A6842, mast: 0x6F4E32, sail: 0xE8DFC8, sailD: 0xC9BFA6, sailT: 0xB8AD93, lamp: 0xFFD27A, rock: 0x7E8A90, rockD: 0x66727A, sand: 0xD9C7A4 };
+      envAO(b, 5.6, 4.8, 0, 0.05, 0.03);
+      sp(1, 12, 6, WC.sand, 0, 0.26, 0, [6.0, 0.5, 3.0]);
+      sp(1, 14, 7, WC.hullD, 0, 0.75, 0, [5.2, 1.15, 1.85], [0.05, 0.08, 0.16]);
+      sp(1, 14, 7, WC.hull, 0, 1.35, 0, [4.95, 0.82, 1.62], [0.05, 0.08, 0.16]);
+      sp(1, 12, 6, WC.hullHi, 0, 1.78, 0.02, [4.3, 0.36, 1.42], [0.05, 0.08, 0.16]);
+      bx(8.6, 0.24, 0.28, WC.hullHi, -0.25, 2.05, 1.28, [0.05, 0.08, 0.16]);
+      bx(8.6, 0.24, 0.28, WC.hullHi, -0.25, 2.05, -1.28, [0.05, 0.08, 0.16]);
+      bx(8.0, 0.16, 2.2, WC.deck, -0.25, 2.16, 0, [0.05, 0.08, 0.16]);
+      bx(2.2, 0.85, 2.05, WC.hullD, 3.6, 2.8, 0, [0.05, 0.08, 0.16]);
+      bx(2.4, 0.16, 2.25, WC.deckD, 3.6, 3.28, 0, [0.05, 0.08, 0.16]);
+      bx(1.4, 1.1, 1.9, WC.hull, 4.55, 3.4, 0, [0.22, 0.08, 0.42]);
+      for (var wcr = 0; wcr < 6; wcr++) {
+        var wcx = -3.5 + wcr * 1.3, wch = 1.25 + Math.sin(wcr / 5 * Math.PI) * 0.55;
+        sp(0.14, 6, 5, WC.rib, wcx, 2.55 + wch * 0.5, 0.92, [0.55, wch * 2.2, 0.5], [0.46, 0, 0]);
+        sp(0.14, 6, 5, WC.rib, wcx, 2.55 + wch * 0.5, -0.92, [0.55, wch * 2.2, 0.5], [-0.46, 0, 0]);
+      }
+      cy(0.16, 0.24, 6.2, 7, WC.mast, -0.6, 4.9, 0.05, [0.07, 0, 0.08]);
+      cy(0.12, 0.16, 3.2, 6, WC.mast, 2.2, 4.6, 0.0, [0.05, 0, -0.12]);
+      bx(3.2, 0.14, 0.14, WC.mast, -0.35, 7.25, 0.1, [0.04, 0, 0.2]);
+      cy(0.09, 0.12, 4.4, 6, WC.mast, -1.15, 8.45, 0.35, [0.55, 0.2, 0.55]);
+      bx(2.3, 2.5, 0.08, WC.sail, -1.35, 5.4, 0.28, [0.06, 0.12, 0.10]);
+      bx(1.9, 1.5, 0.08, WC.sailD, 0.35, 6.35, 0.34, [0.06, 0.1, 0.16]);
+      bx(1.0, 1.1, 0.07, WC.sailT, -2.25, 4.3, 0.32, [0.06, 0.1, 0.2]);
+      sp(1, 6, 4, WC.sailD, 1.9, 5.1, 0.18, [0.95, 1.15, 0.09], [0.08, 0.15, 0.18]);
+      bx(1.6, 0.9, 0.07, WC.sailT, 2.5, 3.55, 0.24, [0.06, 0.12, 0.16]);
+      cy(0.11, 0.14, 2.8, 6, WC.mast, -4.8, 0.65, 1.7, [0.2, 0.4, 1.35]);
+      bx(2.0, 0.12, 0.5, WC.deckD, 4.6, 0.5, 1.8, [0.1, 0.5, 0.25]);
+      sp(1, 8, 5, WC.rock, -4.9, 0.55, -1.4, [1.5, 0.95, 1.2]); sp(1, 8, 5, WC.rockD, 4.9, 0.5, -1.6, [1.4, 0.85, 1.1]);
+      sp(1, 8, 5, WC.rock, -2.2, 0.45, 2.0, [1.1, 0.7, 0.85]); sp(1, 8, 5, WC.rockD, 2.4, 0.42, 2.1, [1.0, 0.65, 0.8]);
+      for (var wcl = 0; wcl < 5; wcl++) { var wcla = wcl * 1.25 + 0.2; sp(0.32, 6, 4, WC.rock, Math.cos(wcla) * 5.6, 0.3, Math.sin(wcla) * 3.4 + 0.3, [1.2, 0.7, 0.9]); }
+      glow.add(G3D.prim.sph(0.2, 6, 4), WC.lamp, [-1.5, 2.6, 1.35]); glow.add(G3D.prim.sph(0.16, 6, 4), WC.lamp, [2.6, 3.3, 1.05]); glow.add(G3D.prim.sph(0.14, 6, 4), WC.lamp, [3.9, 4.1, 0.5]);
+      addBeam(group, 0, 7.4, 0, 0xFFE0A0, 22, 0.86, 0.44, true);
+    } else if (id === "hotspring_travertine") {
+      /* v200e：热泉梯田——沿 +z 逐级下降的 5 级弧形钙华池（白色矿物池缘 + 蓝绿池面 + 池间落差）+ 蒸汽 + 暖石（不再是三层喷泉） */
+      var HS = { rim: 0xF2EBDD, cream: 0xE8DCC6, cream2: 0xD8C6A8, creamD: 0xC2AC8C, warm: 0xD9A879, pool: 0x5FC8C0, pool2: 0x45B2B8, poolHi: 0xA8F0E2, steam: 0xFFFFFF, grass: 0x7F9A5A };
+      envAO(b, 5.4, 4.8, 0, 0.05, 0.03);
+      var hsT = [
+        { x: 0.0, y: 2.55, z: -2.6, r: 2.35, h: 0.95 },
+        { x: -0.55, y: 1.95, z: -0.9, r: 2.7, h: 0.95 },
+        { x: 0.45, y: 1.35, z: 0.95, r: 3.05, h: 0.95 },
+        { x: -0.35, y: 0.8, z: 2.85, r: 3.25, h: 0.9 },
+        { x: 0.5, y: 0.34, z: 4.7, r: 2.85, h: 0.72 }
+      ];
+      hsT.forEach(function (t, ti) {
+        cy(t.r + 0.22, t.r + 0.42, t.h, 16, (ti % 2 ? HS.cream : HS.cream2), t.x, t.y - t.h * 0.5, t.z);
+        tr(t.r, 0.18, 5, 22, HS.rim, t.x, t.y + 0.02, t.z, [Math.PI / 2, 0, 0]);
+        sp(1, 14, 5, (ti % 2 ? HS.pool : HS.pool2), t.x, t.y + 0.04, t.z, [t.r * 0.96, 0.07, t.r * 0.92]);
+        sp(1, 10, 4, HS.poolHi, t.x - t.r * 0.22, t.y + 0.09, t.z - t.r * 0.12, [t.r * 0.42, 0.04, t.r * 0.32]);
+        for (var k = 0; k < 5; k++) { var ka = k * 1.256 + ti * 0.5; sp(0.36, 6, 4, (k % 2 ? HS.warm : HS.rim), t.x + Math.cos(ka) * (t.r + 0.25), t.y - 0.12, t.z + Math.sin(ka) * (t.r + 0.25), [1.15, 0.6, 0.85]); }
+        glow.add(G3D.prim.sph(1, 7, 4), 0xF6FFFC, [t.x + 0.3 * (ti % 2 ? 1 : -1), t.y + 0.88 + ti * 0.08, t.z], null, [t.r * 0.24, 0.32, t.r * 0.2]);
+        if (ti % 2 === 0) glow.add(G3D.prim.sph(0.16, 6, 4), HS.steam, [t.x - t.r * 0.4, t.y + 1.32, t.z + 0.2]);
+      });
+      for (var hsr = 0; hsr < 8; hsr++) { var hsa = hsr * 0.785 + 0.35; sp(1, 7, 5, (hsr % 2 ? HS.warm : HS.creamD), Math.cos(hsa) * 4.6, 0.42, 2.2 + Math.sin(hsa) * 4.2, [1.25, 0.8, 1.0]); }
+      for (var hsg = 0; hsg < 10; hsg++) { var hsga = hsg * 0.628 + 0.1, hsgx = Math.cos(hsga) * 5.4, hsgz = 2.2 + Math.sin(hsga) * 4.8; sp(0.3, 6, 4, HS.grass, hsgx, 0.35, hsgz, [1.1, 0.75, 0.9]); }
+      addBeam(group, 0, 3.6, 0, 0xC8F2EA, 22, 0.86, 0.44, true);
+    } else if (id === "saltflats_crystal") {
+      /* v200e：盐晶石林——更高大的盐晶柱群（主晶柱 5.4m）+ 盐丘/龟裂盐壳/反光片 + 闪点 */
+      var SF = { salt: 0xF4F1E6, saltHi: 0xFFFDF5, saltD: 0xDCD6C4, saltSh: 0xC9C2AE, sand: 0xD9D2BD, crack: 0x9C9582 };
+      envAO(b, 5.2, 4.6, 0, 0.05, 0.03);
+      var sfC = [[0, 5.4, 0, 1.25, 0.04], [-1.9, 3.9, 0.6, 0.95, -0.12], [1.8, 4.5, 0.5, 1.05, 0.10], [0.8, 3.1, -1.5, 0.8, -0.08], [-1.3, 2.6, -1.2, 0.7, 0.14], [2.4, 2.4, -1.2, 0.62, -0.1], [-2.7, 2.8, -0.2, 0.72, 0.1], [1.3, 2.2, 2.3, 0.68, -0.06], [-2.1, 2.0, 2.0, 0.6, 0.08], [3.0, 1.8, 1.2, 0.5, -0.12]];
+      sfC.forEach(function (c) { cn(c[3], c[1], 5, (c[3] > 1 ? SF.saltHi : (c[3] > 0.72 ? SF.salt : SF.saltD)), c[0], c[1] * 0.5 + 0.15, c[2], [c[4], c[0], c[4] * 0.6]); sp(0.5, 7, 4, SF.saltHi, c[0], 0.22, c[2], [1.2, 0.6, 1.05]); sp(0.3, 6, 4, SF.sand, c[0] + 0.5, 0.1, c[2] + 0.4, [1.3, 0.35, 1.0]); });
+      for (var sfr = 0; sfr < 9; sfr++) { var sfa = sfr * 0.698 + 0.2; sp(1, 6, 3, (sfr % 2 ? SF.saltSh : SF.sand), Math.cos(sfa) * 4.6, 0.24, Math.sin(sfa) * 4.2, [1.5, 0.4, 1.15]); }
+      for (var sfc = 0; sfc < 8; sfc++) { var sfca = sfc * 0.785 + 0.3; sp(1, 6, 2, (sfc % 2 ? SF.salt : SF.saltD), Math.cos(sfca) * 5.6, 0.06, Math.sin(sfca) * 4.8, [1.4, 0.05, 1.0], [0, sfca, 0]); bx(0.09, 0.04, 1.5, SF.crack, Math.cos(sfca + 0.2) * 5.6, 0.06, Math.sin(sfca + 0.2) * 4.8, [0, sfca + 0.6, 0]); }
+      for (var sfg = 0; sfg < 12; sfg++) { var sfga = sfg * 0.524 + 0.4; glow.add(G3D.prim.sph(0.09, 5, 4), 0xFFFFFF, [Math.cos(sfga) * (2.2 + (sfg % 3) * 1.0), 1.2 + (sfg % 4) * 0.7, Math.sin(sfga) * (2.2 + (sfg % 3) * 0.9)]); }
+      addBeam(group, 0, 5.6, 0, 0xFFF0C8, 22, 0.86, 0.44, true);
     } else {
       b.add(G3D.prim.cyl(1.4, 2.0, 6, 8), 0xa7b2b8, [0, 3, 0]);
       addBeam(group, 0, 6, 0, 0xfff0b0, 26, 0.9);
     }
-    var envLm = (id === "giant_tree" || id === "cloud_peak" || id === "snow_peak" || id === "obsidian_volcano" || id === "star_archipelago" || id === "redwood_giant" || id === "icefjord_glacier");
+    var envLm = (id === "giant_tree" || id === "cloud_peak" || id === "snow_peak" || id === "obsidian_volcano" || id === "star_archipelago" || id === "redwood_giant" || id === "icefjord_glacier" || id === "mistmarsh_heart" || id === "windkarst_arch" || id === "glowgrove_cap" || id === "wreckcoast_wreck" || id === "hotspring_travertine" || id === "saltflats_crystal");
     group.add(new T.Mesh(b.geometry(), envLm ? envClayMat() : sbVcMat()));
     if (glow.parts && glow.parts.length) group.add(makeGlowMesh(glow));
     return group;
@@ -56160,6 +56919,17 @@
     }
     var gadgetPts = [];
     try { advGadgetDefs().forEach(function (g) { if (g && g.x != null && g.z != null) gadgetPts.push({ x: Number(g.x) || 0, z: Number(g.z) || 0 }); }); } catch (eGdP) {}
+    /* v200e：6 新地标周边高树/灌木避让（地标 +z 前视廊是玩家到达/镜头方向，高树会挡镜头；替换 v200d 近景的空地感由 themed 近景簇补） */
+    /* v200f：净空点扩到 6 地标 + 6 风石 + 2 渡口；树 20m 内与 +z 前视廊 40m 不种，灌木 8m/30m 不种 */
+    var clearPtsF = v200fClearPoints();
+    function nearNewLmBlock(x, z, type) {
+      for (var i = 0; i < clearPtsF.length; i++) {
+        var dx = x - clearPtsF[i].x, dz = z - clearPtsF[i].z, dd = Math.sqrt(dx * dx + dz * dz);
+        if (type === "tree") { if (dd < (clearPtsF[i].r || 20)) return true; if (dz > -2 && dd < 40 && Math.abs(Math.atan2(dx, dz)) < 1.25) return true; }
+        else if (type === "bush") { if (dd < 8) return true; if (dz > -2 && dd < 30 && Math.abs(Math.atan2(dx, dz)) < 1.1) return true; }
+      }
+      return false;
+    }
     function farFromGadgets(x, z) {
       for (var i = 0; i < gadgetPts.length; i++) {
         var dx = x - gadgetPts[i].x, dz = z - gadgetPts[i].z;
@@ -56262,7 +57032,7 @@
         var ro = makeRng((((state && state.seed) || 12345) ^ 0x1930a71) >>> 0);
         var wStones = (C0.WIND_STONES || []).concat(C0.WIND_CURRENTS || []);
         wStones.forEach(function (ws) { placed.push({ x: Number(ws.x) || 0, z: Number(ws.z) || 0, r: 6.2 }); });
-        var outerWant = { redwood: 145, icefjord: 105 };
+        var outerWant = { redwood: 145, icefjord: 105, mistmarsh: 84, windkarst: 72, glowgrove: 88, wreckcoast: 78, hotspring: 72, saltflats: 64 };
         Object.keys(OR).forEach(function (rid) {
           var gg = OR[rid]; if (!gg) return;
           var wantR = outerWant[rid] || 90, madeR = 0, triesR = 0;
@@ -56275,11 +57045,34 @@
             if (rid === "redwood") {
               if (roll < 0.48) { type = "tree"; kind = ro() < 0.80 ? "pine" : "broad"; }
               else if (roll < 0.68) type = "bush"; else if (roll < 0.86) type = "grass"; else type = "rock";
+            } else if (rid === "icefjord") {
+              if (roll < 0.34) { type = "tree"; kind = "pine"; }
+              else if (roll < 0.60) type = "rock"; else if (roll < 0.80) type = "bush"; else type = "grass";
+            } else if (rid === "mistmarsh") {
+              if (roll < 0.36) { type = "tree"; kind = "broad"; }
+              else if (roll < 0.64) type = "bush"; else if (roll < 0.90) type = "grass"; else type = "rock";
+            } else if (rid === "windkarst") {
+              if (roll < 0.24) { type = "tree"; kind = "pine"; }
+              else if (roll < 0.66) type = "rock"; else if (roll < 0.84) type = "bush"; else type = "grass";
+            } else if (rid === "glowgrove") {
+              if (roll < 0.40) { type = "tree"; kind = "broad"; }
+              else if (roll < 0.68) type = "bush"; else if (roll < 0.90) type = "grass"; else type = "rock";
+            } else if (rid === "wreckcoast") {
+              if (roll < 0.22) { type = "tree"; kind = "palm"; }
+              else if (roll < 0.50) type = "grass"; else if (roll < 0.78) type = "bush"; else type = "rock";
+            } else if (rid === "hotspring") {
+              if (roll < 0.28) { type = "tree"; kind = "broad"; }
+              else if (roll < 0.56) type = "bush"; else if (roll < 0.82) type = "grass"; else type = "rock";
+            } else if (rid === "saltflats") {
+              /* v200e：盐白戈壁不种高树（此前近景棕色松树干像木桩 bug），改耐盐灌木/草/盐岩 */
+              if (roll < 0.14) { type = "bush"; }
+              else if (roll < 0.50) type = "bush"; else if (roll < 0.80) type = "grass"; else type = "rock";
             } else {
               if (roll < 0.34) { type = "tree"; kind = "pine"; }
               else if (roll < 0.60) type = "rock"; else if (roll < 0.80) type = "bush"; else type = "grass";
             }
             var rad0 = type === "tree" ? 3.2 : (type === "rock" ? 2.4 : (type === "bush" ? 2.2 : 1.0));
+            if ((type === "tree" || type === "bush") && nearNewLmBlock(x, z, type)) continue;
             if (!canPlace(x, z, rad0)) continue;
             var scO = type === "tree" ? (rid === "redwood" ? 1.25 + ro() * 0.95 : 0.85 + ro() * 0.35) : type === "rock" ? (rid === "icefjord" ? 0.52 + ro() * 0.46 : 0.38 + ro() * 0.35) : type === "bush" ? (0.72 + ro() * 0.34) : (0.76 + ro() * 0.34);
             var sdO = 1 + ((ro() * 997) | 0), vpO = vegPal(rid, sIdx);
@@ -56317,6 +57110,577 @@
     try { disposeObj(old); } catch (e2) {}
     return true;
   }
+  /* ================= v200d：外环 6 新区程序化地貌 + 装饰 + 氛围（纯视觉合批，不改 groundY/水陆/坐标/存档） ================= */
+  function buildOuterBiomeGroup(T, G3D) {
+    if (!T || !G3D) return null;
+    var C = CORE(), OR = (C && C.OUTER_REGIONS) || {};
+    var prim = G3D.prim, grp = new T.Group();
+    grp.name = "outerBiomeGroup";
+    var stats = {};
+    var seedBase = ((state && state.seed) || 12345) >>> 0;
+    var lmPts = [], nodePts = [], fixedPts = [];
+    try { landmarksList().forEach(function (l) { lmPts.push({ x: Number(l.x) || 0, z: Number(l.z) || 0, r: Number(l.r) || 5 }); }); } catch (e0) {}
+    try { nodesList().forEach(function (n) { nodePts.push({ x: Number(n.x) || 0, z: Number(n.z) || 0 }); }); } catch (e1) {}
+    try { (C && C.CHESTS || []).forEach(function (c) { fixedPts.push({ x: Number(c.x) || 0, z: Number(c.z) || 0, r: 3.6 }); }); } catch (e2) {}
+    try { (C && C.LOOKOUTS || []).forEach(function (c) { fixedPts.push({ x: Number(c.x) || 0, z: Number(c.z) || 0, r: 4.2 }); }); } catch (e3) {}
+    try { windStonesData().forEach(function (w) { fixedPts.push({ x: Number(w.x) || 0, z: Number(w.z) || 0, r: 5.6 }); }); } catch (e4) {}
+    function clearAt(x, z, rad) {
+      var i, dx, dz;
+      for (i = 0; i < lmPts.length; i++) { dx = x - lmPts[i].x; dz = z - lmPts[i].z; var rr = lmPts[i].r + rad + 2.2; if (dx * dx + dz * dz < rr * rr) return false; }
+      for (i = 0; i < fixedPts.length; i++) { dx = x - fixedPts[i].x; dz = z - fixedPts[i].z; var rf = fixedPts[i].r + rad + 0.8; if (dx * dx + dz * dz < rf * rf) return false; }
+      for (i = 0; i < nodePts.length; i++) { dx = x - nodePts[i].x; dz = z - nodePts[i].z; var rn = rad + 1.7; if (dx * dx + dz * dz < rn * rn) return false; }
+      return true;
+    }
+    function makeSpot(reg, rng) {
+      var taken = [];
+      return function (rad, rMin, rMax, inset) {
+        var di = inset == null ? 2.4 : inset, r0 = rMin == null ? 166 : rMin, r1 = rMax == null ? 260 : rMax;
+        rad = rad || 1.5;
+        for (var t = 0; t < 70; t++) {
+          var deg = reg.degMin + di + rng() * ((reg.degMax - reg.degMin) - 2 * di);
+          var rr = r0 + rng() * (r1 - r0), a = deg * Math.PI / 180;
+          var x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+          if (regionOf(x, z) !== reg.id) continue;
+          if (inWaterNow(x, z)) continue;
+          var gy = groundY(x, z); if (gy < 0.12) continue;
+          if (!clearAt(x, z, rad)) continue;
+          var okT = true;
+          for (var i = 0; i < taken.length; i++) { var dx = x - taken[i].x, dz = z - taken[i].z; var need = taken[i].r + rad; if (dx * dx + dz * dz < need * need) { okT = false; break; } }
+          if (!okT) continue;
+          taken.push({ x: x, z: z, r: rad });
+          return { x: x, z: z, gy: gy };
+        }
+        return null;
+      };
+    }
+    function finishRegion(rid, sb, gb, st) {
+      if (sb && sb.parts && sb.parts.length) {
+        var m = new T.Mesh(sb.geometry(), sbVcMat());
+        m.name = "biome_" + rid; m.userData.outerBiome = rid; grp.add(m);
+      }
+      if (gb && gb.parts && gb.parts.length) {
+        var g = makeGlowMesh(gb); g.name = "biomeGlow_" + rid; g.userData.outerBiome = rid; grp.add(g);
+      }
+      stats[rid] = st || {};
+    }
+    function addGrass(B, x, gy, z, sc, seed, pal) { try { G3D.addGrass(B, x, gy, z, sc, seed, { g1: pal.grass1, g2: pal.grass2 }); } catch (e) {} }
+    function addBushP(B, x, gy, z, sc, seed, pal) { for (var bi = 0; bi < newLmPts.length; bi++) { var bdx = x - newLmPts[bi].x, bdz = z - newLmPts[bi].z, bdd = Math.sqrt(bdx * bdx + bdz * bdz); if (bdd < 8) return; if (bdz > -2 && bdd < 30 && Math.abs(Math.atan2(bdx, bdz)) < 1.1) return; } try { G3D.addBush(B, x, gy, z, sc, seed, 0, pal); } catch (e) {} }
+    /* v200e：6 新地标近景工具——避开地标前/相机视廊不种高树；nearGy 校验陆地/本区/不压固定内容（宝箱/瞭望/风石/节点/其他地标） */
+    var lmMap = {}; try { landmarksList().forEach(function (l) { lmMap[l.id] = l; }); } catch (eLm) {}
+    var newLmPts = v200fClearPoints();
+    function treeBlockedNearLm(x, z) {
+      for (var i = 0; i < newLmPts.length; i++) {
+        var dx = x - newLmPts[i].x, dz = z - newLmPts[i].z, dd = Math.sqrt(dx * dx + dz * dz);
+        if (dd < (newLmPts[i].r || 20)) return true;
+        if (dz > -2 && dd < 40 && Math.abs(Math.atan2(dx, dz)) < 1.25) return true; /* 地标/风石/渡口 +z 前视廊不种高树，避免挡镜头 */
+      }
+      return false;
+    }
+    function nrFree(x, z, rad) {
+      var i, ddx, ddz;
+      for (i = 0; i < newLmPts.length; i++) { ddx = x - newLmPts[i].x; ddz = z - newLmPts[i].z; if (ddx * ddx + ddz * ddz < 6.5 * 6.5) return false; }
+      for (i = 0; i < fixedPts.length; i++) { ddx = x - fixedPts[i].x; ddz = z - fixedPts[i].z; var rf = fixedPts[i].r + (rad || 1) + 0.5; if (ddx * ddx + ddz * ddz < rf * rf) return false; }
+      for (i = 0; i < nodePts.length; i++) { ddx = x - nodePts[i].x; ddz = z - nodePts[i].z; var rn = (rad || 1) + 1.4; if (ddx * ddx + ddz * ddz < rn * rn) return false; }
+      return true;
+    }
+    function nearGy(reg, x, z, rad) {
+      if (regionOf(x, z) !== reg.id) return null;
+      if (inWaterNow(x, z)) return null;
+      var gy = groundY(x, z); if (!(gy > 0.12)) return null;
+      if (!nrFree(x, z, rad || 1.2)) return null;
+      return gy;
+    }
+    function addTreeP(B, kind, x, gy, z, sc, seed, pal) { if (treeBlockedNearLm(x, z)) return; try { G3D.addTree(B, kind, x, gy, z, sc, seed, pal); } catch (e) {} }
+
+    /* ---------- 1) 迷雾沼泽：浅水洼/泥洲 + 芦苇 + 低矮阔叶/灌木/草 + 淡绿萤光 ---------- */
+    if (OR.mistmarsh) {
+      try {
+        var regM = OR.mistmarsh, rngM = makeRng((seedBase ^ 0x200d1011) >>> 0), spM = makeSpot(regM, rngM);
+        var sbM = G3D.batch(), gbM = G3D.batch(), palM = vegPal("mistmarsh", 0);
+        var stM = { pools: 0, reeds: 0, trees: 0, bushes: 0, grass: 0, glow: 0 };
+        for (var m1 = 0; m1 < 11; m1++) {
+          var pM = spM(2.9, 168, 258, 3); if (!pM) continue;
+          var prM = 1.7 + rngM() * 1.5;
+          sbM.add(prim.sph(1, 8, 4), (m1 % 3 === 0 ? 0x3F6E66 : (m1 % 3 === 1 ? 0x4F8278 : 0x5E9082)), [pM.x, pM.gy + 0.035, pM.z], [0, rngM() * 6.28, 0], [prM, 0.055, prM * (0.65 + rngM() * 0.25)]);
+          sbM.add(prim.sph(1, 6, 3), 0x5E7A4E, [pM.x + prM * 0.45, pM.gy + 0.025, pM.z - prM * 0.32], null, [prM * 0.72, 0.075, prM * 0.5]);
+          sbM.add(prim.sph(1, 5, 3), 0x6F9A62, [pM.x - prM * 0.35, pM.gy + 0.05, pM.z + prM * 0.3], null, [prM * 0.36, 0.05, prM * 0.3]);
+          stM.pools++;
+        }
+        for (var m2 = 0; m2 < 22; m2++) {
+          var pM2 = spM(1.35, 166, 260, 2.2); if (!pM2) continue;
+          var nRM = 3 + (m2 % 3);
+          for (var kM = 0; kM < nRM; kM++) {
+            var oxM = (rngM() * 2 - 1) * 0.65, ozM = (rngM() * 2 - 1) * 0.65, hRM = 1.0 + rngM() * 1.15;
+            sbM.add(prim.cyl(0.035, 0.065, hRM, 5), (kM % 2 ? 0x8A9A55 : 0x6F7F4A), [pM2.x + oxM, pM2.gy + hRM * 0.5, pM2.z + ozM], [(rngM() - 0.5) * 0.14, rngM() * 6.28, (rngM() - 0.5) * 0.14]);
+            if (kM === 0) sbM.add(prim.sph(0.11, 5, 3), 0x9A8A5A, [pM2.x + oxM, pM2.gy + hRM + 0.05, pM2.z + ozM], null, [1, 1.9, 1]);
+          }
+          stM.reeds++;
+        }
+        for (var m3 = 0; m3 < 7; m3++) { var pM3 = spM(2.3, 170, 256, 3.5); if (!pM3) continue; addTreeP(sbM, "broad", pM3.x, pM3.gy, pM3.z, 0.68 + rngM() * 0.34, 1 + ((rngM() * 997) | 0), palM); stM.trees++; }
+        for (var m4 = 0; m4 < 16; m4++) { var pM4 = spM(1.3, 166, 260, 2); if (!pM4) continue; addBushP(sbM, pM4.x, pM4.gy, pM4.z, 0.68 + rngM() * 0.34, 1 + ((rngM() * 997) | 0), palM); stM.bushes++; }
+        for (var m5 = 0; m5 < 16; m5++) { var pM5 = spM(0.8, 166, 260, 2); if (!pM5) continue; addGrass(sbM, pM5.x, pM5.gy, pM5.z, 0.82 + rngM() * 0.35, 1 + ((rngM() * 997) | 0), palM); stM.grass++; }
+        for (var m6 = 0; m6 < 12; m6++) { var pM6 = spM(0.9, 166, 260, 2); if (!pM6) continue; gbM.add(prim.sph(0.09 + rngM() * 0.07, 5, 4), (m6 % 2 ? 0xCFFFB8 : 0x9FE8E0), [pM6.x + (rngM() - 0.5) * 1.4, pM6.gy + 0.55 + rngM() * 1.3, pM6.z + (rngM() - 0.5) * 1.4]); stM.glow++; }
+        /* v200e：地标近景——大而明显的浅水塘/泥洲 + 成片高芦苇/香蒲 + 苔石（旁侧/前方低处，不挡视廊） */
+        var rngMN = makeRng((seedBase ^ 0x200e1101) >>> 0), lmM = lmMap.mistmarsh_heart;
+        if (lmM) {
+          var mPools = [[-8.5, 4.5, 6.2, 4.2, 0x62AFA8], [8.0, 6.0, 6.8, 4.4, 0x55A09C], [-7.0, -7.0, 5.2, 3.6, 0x5FA8A4], [8.5, -6.0, 5.8, 4.0, 0x62AFA8], [-14.5, 0.5, 4.6, 3.4, 0x55A09C], [14.0, 1.5, 4.8, 3.4, 0x5FA8A4], [-4.6, 8.6, 4.2, 2.8, 0x62AFA8], [4.8, 9.2, 4.4, 2.9, 0x55A09C]];
+          for (var mn1 = 0; mn1 < mPools.length; mn1++) {
+            var mp1 = mPools[mn1], mp1x = lmM.x + mp1[0], mp1z = lmM.z + mp1[1], mp1gy = nearGy(regM, mp1x, mp1z, 0);
+            if (mp1gy == null) continue;
+            sbM.add(prim.sph(1, 12, 4), mp1[4], [mp1x, mp1gy + 0.06, mp1z], null, [mp1[2], 0.08, mp1[3]]);
+            sbM.add(prim.sph(1, 10, 3), 0x93DDD2, [mp1x - mp1[2] * 0.22, mp1gy + 0.10, mp1z - mp1[3] * 0.15], null, [mp1[2] * 0.45, 0.06, mp1[3] * 0.36]);
+            sbM.add(prim.sph(1, 8, 3), 0x5E7A4E, [mp1x + mp1[2] * 0.42, mp1gy + 0.11, mp1z - mp1[3] * 0.3], null, [mp1[2] * 0.3, 0.1, mp1[3] * 0.34]);
+            sbM.add(prim.sph(1, 8, 3), 0x6F9A62, [mp1x - mp1[2] * 0.5, mp1gy + 0.12, mp1z + mp1[3] * 0.35], null, [mp1[2] * 0.22, 0.09, mp1[3] * 0.25]);
+            gbM.add(prim.sph(1, 8, 3), 0x9FE8E0, [mp1x, mp1gy + 0.14, mp1z], null, [mp1[2] * 0.34, 0.05, mp1[3] * 0.26]);
+            stM.pools++;
+          }
+          for (var mn2 = 0; mn2 < 40; mn2++) {
+            var mn2a = mn2 * 0.52 + 0.25, mn2r = 6.2 + (mn2 % 5) * 3.4;
+            var mn2x = lmM.x + Math.cos(mn2a) * mn2r, mn2z = lmM.z + Math.sin(mn2a) * mn2r * 0.9;
+            if (mn2z > lmM.z + 4 && Math.abs(mn2x - lmM.x) < 4.8) continue;
+            var mn2gy = nearGy(regM, mn2x, mn2z, 1.2); if (mn2gy == null) continue;
+            var mn2n = 5 + (mn2 % 4), mn2h = 1.6 + rngMN() * 1.3;
+            for (var mn2k = 0; mn2k < mn2n; mn2k++) {
+              var rrA = mn2a + mn2k * 1.5, rxM = Math.cos(rrA) * 0.55, rzM = Math.sin(rrA) * 0.55, hM2 = mn2h * (0.75 + rngMN() * 0.5);
+              sbM.add(prim.cyl(0.045, 0.075, hM2, 5), (mn2k % 2 ? 0x8A9A55 : 0x6F7F4A), [mn2x + rxM, mn2gy + hM2 * 0.5, mn2z + rzM], [(rngMN() - 0.5) * 0.16, rngMN() * 6.28, (rngMN() - 0.5) * 0.16]);
+              if (mn2k % 2 === 0) sbM.add(prim.sph(0.12, 5, 3), 0x8A5A3C, [mn2x + rxM, mn2gy + hM2 + 0.08, mn2z + rzM], null, [1, 2.1, 1]);
+            }
+            stM.reeds++;
+          }
+          for (var mn3 = 0; mn3 < 12; mn3++) {
+            var mn3a = mn3 * 0.628 + 0.5, mn3r = 7 + (mn3 % 3) * 2.6, mn3x = lmM.x + Math.cos(mn3a) * mn3r, mn3z = lmM.z + Math.sin(mn3a) * mn3r;
+            if (mn3z > lmM.z + 4 && Math.abs(mn3x - lmM.x) < 4.8) continue;
+            var mn3gy = nearGy(regM, mn3x, mn3z, 1.1); if (mn3gy == null) continue;
+            sbM.add(prim.sph(1, 7, 4), (mn3 % 2 ? 0x7A887A : 0x667468), [mn3x, mn3gy + 0.35, mn3z], [0.1, rngMN() * 6.28, 0.1], [1.2 + rngMN() * 0.6, 0.85, 1.0 + rngMN() * 0.4]);
+            sbM.add(prim.sph(1, 7, 3), 0x5E7E4E, [mn3x + 0.2, mn3gy + 0.72, mn3z], null, [0.8, 0.22, 0.7]);
+          }
+        }
+        finishRegion("mistmarsh", sbM, gbM, stM);
+      } catch (eM) {}
+    }
+
+    /* ---------- 2) 风蚀石林：高矮石柱群/石拱 + 岩块/石板 + 稀疏耐风植被 ---------- */
+    if (OR.windkarst) {
+      try {
+        var regW = OR.windkarst, rngW = makeRng((seedBase ^ 0x200d1022) >>> 0), spW = makeSpot(regW, rngW);
+        var sbW = G3D.batch(), gbW = G3D.batch(), palW = vegPal("windkarst", 0);
+        var stW = { pillars: 0, arches: 0, rocks: 0, bushes: 0, grass: 0 };
+        for (var w1 = 0; w1 < 15; w1++) {
+          var pW = spW(2.9, 168, 258, 3); if (!pW) continue;
+          var phW = 5.2 + rngW() * 7.8, prW = 0.95 + rngW() * 1.15, leanW = (rngW() - 0.5) * 0.14, leanW2 = (rngW() - 0.5) * 0.14;
+          sbW.add(prim.cyl(prW * 1.1, prW * 1.55, 1.3, 7), 0x8F6E48, [pW.x, pW.gy + 0.55, pW.z], [leanW * 0.4, rngW() * 6.28, leanW2 * 0.4]);
+          for (var sW = 0; sW < 3; sW++) {
+            var segW = phW / 3, rTopW = prW * (0.84 - sW * 0.13), rBotW = prW * (1.06 - sW * 0.13);
+            sbW.add(prim.cyl(rTopW, rBotW, segW, 7), (sW % 2 ? 0xB08A5A : 0x9A744C), [pW.x + leanW * (sW + 1) * 1.05, pW.gy + 1.15 + segW * (sW + 0.5), pW.z + leanW2 * (sW + 1) * 1.05], [leanW, rngW() * 6.28, leanW2]);
+          }
+          sbW.add(prim.sph(prW * 0.98, 7, 4), (w1 % 2 ? 0xC9A87E : 0xB89A70), [pW.x + leanW * 3.4, pW.gy + 1.2 + phW, pW.z + leanW2 * 3.4], [0, rngW() * 6.28, 0], [1.12, 0.5, 1.0]);
+          sbW.add(prim.sph(prW * 0.6, 6, 3), 0x7A8A56, [pW.x + leanW * 2.2, pW.gy + 1.55, pW.z + 0.6], null, [1.1, 0.35, 0.9]);
+          stW.pillars++;
+        }
+        for (var w2 = 0; w2 < 2; w2++) {
+          var pW2 = spW(4.4, 170, 252, 4.2); if (!pW2) continue;
+          var archBase = 0x9A744C, archHi = 0xC9A87E;
+          for (var wLeg = -1; wLeg <= 1; wLeg += 2) {
+            for (var wSeg = 0; wSeg < 3; wSeg++) sbW.add(prim.cyl(1.15 - wSeg * 0.14, 1.45 - wSeg * 0.14, 2.0, 8), (wSeg % 2 ? archBase : 0xB08A5A), [pW2.x + wLeg * 2.9, pW2.gy + 1.0 + wSeg * 1.95, pW2.z], [0, wSeg * 0.25 * wLeg, 0.02 * wLeg]);
+          }
+          sbW.add(prim.torus(2.9, 0.62, 6, 14), archBase, [pW2.x, pW2.gy + 6.1, pW2.z], [0, 0, 0], [1, 0.85, 0.9]);
+          sbW.add(prim.sph(0.7, 7, 4), archHi, [pW2.x, pW2.gy + 9.05, pW2.z], null, [1.5, 0.55, 1.0]);
+          stW.arches++;
+        }
+        for (var w3 = 0; w3 < 13; w3++) {
+          var pW3 = spW(2.2, 166, 260, 2.2); if (!pW3) continue;
+          var rockR = 0.7 + rngW() * 0.9;
+          sbW.add(prim.sph(1, 6, 4), (w3 % 3 === 0 ? 0xB89A70 : (w3 % 3 === 1 ? 0x9A744C : 0x8F6E48)), [pW3.x, pW3.gy + rockR * 0.45, pW3.z], [0.15, rngW() * 6.28, 0.1], [rockR * 1.5, rockR * 0.9, rockR * 1.15]);
+          sbW.add(prim.cone(rockR * 0.55, rockR * 1.35, 5), 0xC0A276, [pW3.x + rockR * 0.55, pW3.gy + rockR * 0.72, pW3.z - rockR * 0.2], [0.12, rngW() * 6.28, 0.34]);
+          sbW.add(prim.box(rockR * 1.6, 0.16, rockR * 1.2), 0xA8865C, [pW3.x - rockR * 0.7, pW3.gy + 0.09, pW3.z + rockR * 0.5], [0, rngW() * 6.28, 0.05]);
+          stW.rocks++;
+        }
+        for (var w4 = 0; w4 < 9; w4++) { var pW4 = spW(1.3, 166, 260, 2); if (!pW4) continue; addBushP(sbW, pW4.x, pW4.gy, pW4.z, 0.62 + rngW() * 0.32, 1 + ((rngW() * 997) | 0), palW); stW.bushes++; }
+        for (var w5 = 0; w5 < 9; w5++) { var pW5 = spW(0.8, 166, 260, 2); if (!pW5) continue; addGrass(sbW, pW5.x, pW5.gy, pW5.z, 0.72 + rngW() * 0.35, 1 + ((rngW() * 997) | 0), palW); stW.grass++; }
+        /* v200e：地标近景——成片高矮不一的雅丹石柱/岩塔（两侧前景走廊 + 后方石塔群）+ 风蚀岩墙 + 沙色地斑 + 砾石 */
+        var rngWN = makeRng((seedBase ^ 0x200e1102) >>> 0), lmW = lmMap.windkarst_arch;
+        if (lmW) {
+          var pillarAt = function (px, pz, h, pr) {
+            var pgy = nearGy(regW, px, pz, 1.6); if (pgy == null) return false;
+            var lnx = (rngWN() - 0.5) * 0.16, lnz = (rngWN() - 0.5) * 0.16, baseC = [0x9A744C, 0x8F6E48, 0xB08A5A][(rngWN() * 3) | 0];
+            sbW.add(prim.cyl(pr * 0.72, pr * 1.18, h * 0.42, 6), baseC, [px, pgy + h * 0.21, pz], [lnx * 0.4, rngWN() * 6.28, lnz * 0.4]);
+            sbW.add(prim.cyl(pr * 0.5, pr * 0.82, h * 0.38, 6), 0xA8865C, [px + lnx * h * 0.2, pgy + h * 0.61, pz + lnz * h * 0.2], [lnx, rngWN() * 6.28, lnz]);
+            sbW.add(prim.cyl(pr * 0.32, pr * 0.55, h * 0.24, 5), 0xC2A074, [px + lnx * h * 0.4, pgy + h * 0.92, pz + lnz * h * 0.4], [lnx * 1.5, rngWN() * 6.28, lnz * 1.5]);
+            sbW.add(prim.cone(pr * 0.34, pr * 0.95, 5), 0xCDB086, [px + lnx * h * 0.48 + 0.2, pgy + h + 0.28, pz + lnz * h * 0.48], [0.42 + rngWN() * 0.3, rngWN() * 6.28, 0.3]);
+            sbW.add(prim.cyl(pr * 0.86, pr * 1.25, 0.34, 6), 0x8A6A44, [px, pgy + 0.17, pz], [0, rngWN() * 6.28, 0]);
+            if (h > 9) sbW.add(prim.sph(pr * 0.6, 6, 3), 0x7A8A56, [px + 0.3, pgy + 0.42, pz + 0.3], null, [1.2, 0.35, 0.9]);
+            stW.pillars++;
+            return true;
+          };
+          /* v200e-fix：地标前景两侧留出视廊——z<10 的柱子只放 ±6.4 外框与 ±11+ 侧景；z≥10 改矮桩并移到 ±12 外，避免 21m 镜头被柱群挡死 */
+          var wCor = [[-6.4, 5.8, 7.6, 1.15], [6.6, 5.4, 7.2, 1.1], [-11.0, 8.5, 9.0, 1.25], [11.4, 8.0, 9.5, 1.3], [-13.0, 2.0, 10.5, 1.35], [13.4, 1.5, 10.0, 1.3], [-12.5, -7.0, 9.5, 1.25], [12.8, -7.5, 11.0, 1.35], [-8.0, -9.0, 8.5, 1.15], [8.4, -9.5, 9.0, 1.2], [-5.0, 12.8, 4.6, 0.85], [5.2, 13.0, 4.2, 0.8], [-15.5, 6.0, 7.5, 1.1], [15.8, 6.5, 8.0, 1.15]];
+          for (var wn1 = 0; wn1 < wCor.length; wn1++) { var wc = wCor[wn1]; pillarAt(lmW.x + wc[0], lmW.z + wc[1], wc[2], wc[3]); }
+          var wBack = [[-9.5, -4.5, 10, 1.3], [9.0, -5.5, 11.5, 1.35], [-5.0, -9.0, 8.0, 1.1], [5.5, -8.5, 9.0, 1.2], [0.5, -12.0, 12.5, 1.45], [-12.0, -9.0, 7.5, 1.05], [12.0, -9.5, 8.0, 1.1], [-2.5, -6.5, 6.0, 0.9], [2.6, -6.0, 5.2, 0.85]];
+          for (var wn2 = 0; wn2 < wBack.length; wn2++) { var wb = wBack[wn2]; pillarAt(lmW.x + wb[0], lmW.z + wb[1], wb[2], wb[3]); }
+          for (var wn3 = 0; wn3 < 22; wn3++) {
+            var wn3a = wn3 * 0.32 + 0.2, wn3r = 4.6 + (wn3 % 6) * 1.7, wn3x = lmW.x + Math.cos(wn3a) * wn3r, wn3z = lmW.z + Math.sin(wn3a) * wn3r * 0.95;
+            var wn3gy = nearGy(regW, wn3x, wn3z, 0); if (wn3gy == null) continue;
+            sbW.add(prim.sph(1, 8, 3), (wn3 % 3 === 0 ? 0xC2A074 : (wn3 % 3 === 1 ? 0xB08A5A : 0xD0B48C)), [wn3x, wn3gy + 0.05, wn3z], [0, rngWN() * 6.28, 0], [1.8 + rngWN() * 1.6, 0.06, 1.2 + rngWN() * 1.2]);
+          }
+          for (var wn4 = 0; wn4 < 9; wn4++) {
+            var wn4a = wn4 * 0.75 + 0.4, wn4r = 8 + rngWN() * 10, wn4x = lmW.x + Math.cos(wn4a) * wn4r, wn4z = lmW.z + Math.sin(wn4a) * wn4r * 0.9;
+            if (wn4z > lmW.z + 4 && Math.abs(wn4x - lmW.x) < 4.8) continue;
+            var wn4gy = nearGy(regW, wn4x, wn4z, 1.4); if (wn4gy == null) continue;
+            var wl4 = 3.4 + rngWN() * 3.2, wh4 = 1.1 + rngWN() * 0.9;
+            sbW.add(prim.sph(1, 8, 4), 0xB08A5A, [wn4x, wn4gy + wh4 * 0.35, wn4z], [0.1, rngWN() * 6.28, 0.06], [wl4, wh4, 1.3]);
+            sbW.add(prim.sph(1, 7, 3), 0xC9A87E, [wn4x + 0.5, wn4gy + wh4 * 0.75, wn4z], null, [wl4 * 0.6, wh4 * 0.35, 1.0]);
+            for (var wn4k = 0; wn4k < 4; wn4k++) { var qx4 = wn4x + (rngWN() - 0.5) * 2.8, qz4 = wn4z + (rngWN() - 0.5) * 2.8; sbW.add(prim.sph(0.5, 5, 3), 0x9A744C, [qx4, wn4gy + 0.2, qz4], null, [1.1, 0.55, 0.9]); }
+          }
+        }
+        finishRegion("windkarst", sbW, gbW, stW);
+      } catch (eW) {}
+    }
+
+    /* ---------- 3) 荧光菌林：发光大蘑菇群/幽暗林木/灌木 + 蓝紫荧光 ---------- */
+    if (OR.glowgrove) {
+      try {
+        var regG = OR.glowgrove, rngG = makeRng((seedBase ^ 0x200d1033) >>> 0), spG = makeSpot(regG, rngG);
+        var sbG = G3D.batch(), gbG = G3D.batch(), palG = vegPal("glowgrove", 0);
+        var stG = { mushrooms: 0, trees: 0, bushes: 0, grass: 0, glow: 0 };
+        var capCols = [0x7FD8C8, 0x8A78B5, 0x5FB8E8, 0xC48CF0, 0x9FE6D0];
+        for (var g1 = 0; g1 < 22; g1++) {
+          var pG = spG(1.7, 166, 260, 2.2); if (!pG) continue;
+          var bigG = (g1 % 6 === 0), stH = (bigG ? 2.6 + rngG() * 1.6 : 0.7 + rngG() * 1.5), capR = (bigG ? 1.5 + rngG() * 0.7 : 0.5 + rngG() * 0.75), capC = capCols[g1 % capCols.length];
+          sbG.add(prim.cyl(capR * 0.26, capR * 0.42, stH, 7), (g1 % 2 ? 0xE9E2D2 : 0xD9D0BE), [pG.x, pG.gy + stH * 0.5, pG.z], [0.06 * (rngG() - 0.5), rngG() * 6.28, 0.06 * (rngG() - 0.5)]);
+          sbG.add(prim.sph(1, 8, 5), capC, [pG.x, pG.gy + stH + 0.1, pG.z], [0, rngG() * 6.28, 0], [capR, capR * 0.52, capR * 0.94]);
+          gbG.add(prim.sph(1, 7, 4), (g1 % 2 ? 0x9FF5E0 : 0xC9A8FF), [pG.x, pG.gy + stH + 0.35, pG.z], null, [capR * 0.72, capR * 0.28, capR * 0.68]);
+          if (g1 % 3 === 0) gbG.add(prim.sph(0.09, 5, 4), 0xDFFFF4, [pG.x + capR * 0.55, pG.gy + 0.7, pG.z + capR * 0.4]);
+          stG.mushrooms++;
+        }
+        for (var g2 = 0; g2 < 7; g2++) { var pG2 = spG(2.3, 170, 256, 3.5); if (!pG2) continue; addTreeP(sbG, "broad", pG2.x, pG2.gy, pG2.z, 0.78 + rngG() * 0.4, 1 + ((rngG() * 997) | 0), palG); stG.trees++; }
+        for (var g3 = 0; g3 < 13; g3++) { var pG3 = spG(1.3, 166, 260, 2); if (!pG3) continue; addBushP(sbG, pG3.x, pG3.gy, pG3.z, 0.64 + rngG() * 0.34, 1 + ((rngG() * 997) | 0), palG); stG.bushes++; }
+        for (var g4 = 0; g4 < 9; g4++) { var pG4 = spG(0.8, 166, 260, 2); if (!pG4) continue; addGrass(sbG, pG4.x, pG4.gy, pG4.z, 0.78 + rngG() * 0.32, 1 + ((rngG() * 997) | 0), palG); stG.grass++; }
+        for (var g5 = 0; g5 < 12; g5++) { var pG5 = spG(0.9, 166, 260, 2); if (!pG5) continue; gbG.add(prim.sph(0.08 + rngG() * 0.07, 5, 4), (g5 % 2 ? 0x7FE8D0 : 0xC9A8FF), [pG5.x + (rngG() - 0.5) * 1.5, pG5.gy + 0.6 + rngG() * 1.5, pG5.z + (rngG() - 0.5) * 1.5]); stG.glow++; }
+        /* v200e：地标近景——青蓝浅水坑 + 中大型发光蘑菇 + 12 簇荧光小菇 + 孢子光点 */
+        var rngGN = makeRng((seedBase ^ 0x200e1103) >>> 0), lmG = lmMap.glowgrove_cap;
+        if (lmG) {
+          var gPools = [[-7.5, 5.0, 5.2, 3.8], [7.8, 6.5, 5.8, 4.2], [-8.5, -6.0, 4.6, 3.4], [10.0, -2.0, 3.8, 2.9]];
+          for (var gn0 = 0; gn0 < gPools.length; gn0++) {
+            var gp = gPools[gn0], gpx = lmG.x + gp[0], gpz = lmG.z + gp[1], gpgy = nearGy(regG, gpx, gpz, 0); if (gpgy == null) continue;
+            sbG.add(prim.sph(1, 12, 4), 0x3F86A8, [gpx, gpgy + 0.06, gpz], null, [gp[2], 0.08, gp[3]]);
+            sbG.add(prim.sph(1, 10, 3), 0x6FD8DC, [gpx - gp[2] * 0.2, gpgy + 0.1, gpz - gp[3] * 0.1], null, [gp[2] * 0.5, 0.06, gp[3] * 0.4]);
+            gbG.add(prim.sph(1, 8, 3), 0x5FE8E0, [gpx, gpgy + 0.13, gpz], null, [gp[2] * 0.42, 0.05, gp[3] * 0.3]);
+            stG.pools = (stG.pools || 0) + 1;
+          }
+          for (var gn1 = 0; gn1 < 8; gn1++) {
+            var gn1a = gn1 * 0.8 + 0.35, gn1r = 6.4 + rngGN() * 3.0, gn1x = lmG.x + Math.cos(gn1a) * gn1r, gn1z = lmG.z + Math.sin(gn1a) * gn1r * 0.9;
+            if (gn1z > lmG.z + 4 && Math.abs(gn1x - lmG.x) < 4.8) continue;
+            var gn1gy = nearGy(regG, gn1x, gn1z, 1.5); if (gn1gy == null) continue;
+            var gn1h = 1.9 + rngGN() * 1.5, gn1cap = 0.95 + rngGN() * 0.7, gn1c = capCols[(gn1 + 1) % capCols.length];
+            sbG.add(prim.cyl(gn1cap * 0.22, gn1cap * 0.36, gn1h, 7), 0xE2DAC8, [gn1x, gn1gy + gn1h * 0.5, gn1z], [0.08 * (rngGN() - 0.5), rngGN() * 6.28, 0.08 * (rngGN() - 0.5)]);
+            sbG.add(prim.sph(1, 9, 5), gn1c, [gn1x, gn1gy + gn1h + 0.1, gn1z], [0, rngGN() * 6.28, 0], [gn1cap, gn1cap * 0.5, gn1cap * 0.92]);
+            gbG.add(prim.sph(1, 7, 4), (gn1 % 2 ? 0x9FF5E0 : 0xC9A8FF), [gn1x, gn1gy + gn1h + 0.34, gn1z], null, [gn1cap * 0.68, gn1cap * 0.26, gn1cap * 0.62]);
+            stG.mushrooms++;
+          }
+          for (var gn2 = 0; gn2 < 12; gn2++) {
+            var gn2a = gn2 * 0.55 + 0.15, gn2r = 5.4 + (gn2 % 5) * 2.2, gn2x = lmG.x + Math.cos(gn2a) * gn2r, gn2z = lmG.z + Math.sin(gn2a) * gn2r * 0.92;
+            if (gn2z > lmG.z + 4 && Math.abs(gn2x - lmG.x) < 4.8) continue;
+            var gn2gy = nearGy(regG, gn2x, gn2z, 0.8); if (gn2gy == null) continue;
+            for (var gn2k = 0; gn2k < 6; gn2k++) {
+              var qx = gn2x + (rngGN() - 0.5) * 1.7, qz = gn2z + (rngGN() - 0.5) * 1.7, qh = 0.22 + rngGN() * 0.42, qr = 0.2 + rngGN() * 0.28, qc = capCols[(gn2 + gn2k) % capCols.length];
+              var qgy = groundY(qx, qz); if (qgy < 0.12 || inWaterNow(qx, qz)) continue;
+              sbG.add(prim.cyl(qr * 0.3, qr * 0.42, qh, 5), 0xE2DAC8, [qx, qgy + qh * 0.5, qz]);
+              sbG.add(prim.sph(1, 6, 4), qc, [qx, qgy + qh, qz], null, [qr, qr * 0.55, qr]);
+              gbG.add(prim.sph(0.5, 5, 3), (gn2k % 2 ? 0x9FF5E0 : 0xC9A8FF), [qx, qgy + qh + 0.12, qz], null, [qr * 0.9, qr * 0.35, qr * 0.85]);
+            }
+          }
+          for (var gn3 = 0; gn3 < 28; gn3++) { var gn3a = rngGN() * 6.283, gn3r = 4.8 + rngGN() * 15; var gn3x = lmG.x + Math.cos(gn3a) * gn3r, gn3z = lmG.z + Math.sin(gn3a) * gn3r; var gn3gy = nearGy(regG, gn3x, gn3z, 0.4); if (gn3gy == null) continue; gbG.add(prim.sph(0.07 + rngGN() * 0.06, 5, 4), (gn3 % 2 ? 0x7FE8D0 : 0xC9A8FF), [gn3x, gn3gy + 0.5 + rngGN() * 1.8, gn3z]); stG.glow++; }
+        }
+        finishRegion("glowgrove", sbG, gbG, stG);
+      } catch (eG) {}
+    }
+
+    /* ---------- 4) 沉船海岸：沙岸棕榈/草 + 礁石 + 浮木 + 残骸肋骨/破帆 + 暖灯 ---------- */
+    if (OR.wreckcoast) {
+      try {
+        var regC = OR.wreckcoast, rngC = makeRng((seedBase ^ 0x200d1044) >>> 0), spC = makeSpot(regC, rngC);
+        var sbC = G3D.batch(), gbC = G3D.batch(), palC = vegPal("wreckcoast", 0);
+        var stC = { palms: 0, bushes: 0, grass: 0, reefs: 0, logs: 0, ribs: 0, glow: 0 };
+        for (var c1 = 0; c1 < 6; c1++) { var pC = spC(2.4, 168, 256, 3.5); if (!pC) continue; addTreeP(sbC, "palm", pC.x, pC.gy, pC.z, 0.8 + rngC() * 0.36, 1 + ((rngC() * 997) | 0), palC); stC.palms++; }
+        for (var c2 = 0; c2 < 10; c2++) { var pC2 = spC(1.3, 166, 260, 2); if (!pC2) continue; addBushP(sbC, pC2.x, pC2.gy, pC2.z, 0.62 + rngC() * 0.32, 1 + ((rngC() * 997) | 0), palC); stC.bushes++; }
+        for (var c3 = 0; c3 < 14; c3++) { var pC3 = spC(0.8, 166, 260, 2); if (!pC3) continue; addGrass(sbC, pC3.x, pC3.gy, pC3.z, 0.74 + rngC() * 0.36, 1 + ((rngC() * 997) | 0), palC); stC.grass++; }
+        for (var c4 = 0; c4 < 13; c4++) {
+          var pC4 = spC(2.5, 168, 262, 2.2); if (!pC4) continue;
+          var rrC = 0.8 + rngC() * 1.1;
+          for (var rc = 0; rc < 3; rc++) {
+            sbC.add(prim.sph(1, 6, 4), (rc % 2 ? 0x7E8A90 : 0x6B777E), [pC4.x + (rngC() - 0.5) * rrC * 2.0, pC4.gy + rrC * (0.32 + rc * 0.18), pC4.z + (rngC() - 0.5) * rrC * 1.8], [0.12 * (rngC() - 0.5), rngC() * 6.28, 0.1], [rrC * (1.15 - rc * 0.18), rrC * (0.8 - rc * 0.12), rrC * (0.95 - rc * 0.14)]);
+            if (rc === 0) sbC.add(prim.cone(rrC * 0.5, rrC * 1.5, 5), 0x8C989E, [pC4.x + rrC * 0.6, pC4.gy + rrC * 0.85, pC4.z - rrC * 0.2], [0.1, rngC() * 6.28, 0.24]);
+          }
+          stC.reefs++;
+        }
+        for (var c5 = 0; c5 < 8; c5++) {
+          var pC5 = spC(1.6, 166, 258, 2.2); if (!pC5) continue;
+          var lenC = 2.2 + rngC() * 2.4, logC = (c5 % 2 ? 0x8A6B4A : 0x7A5C3E);
+          sbC.add(prim.cyl(0.16, 0.22, lenC, 6), logC, [pC5.x, pC5.gy + 0.22, pC5.z], [0, rngC() * 6.28, Math.PI / 2 + 0.05]);
+          sbC.add(prim.sph(0.3, 5, 4), 0x9A7A52, [pC5.x + lenC * 0.34, pC5.gy + 0.28, pC5.z + 0.2], null, [0.55, 0.55, 0.5]);
+          stC.logs++;
+        }
+        for (var c6 = 0; c6 < 3; c6++) {
+          var pC6 = spC(4.2, 170, 252, 4.0); if (!pC6) continue;
+          var rotC = rngC() * 6.28;
+          for (var rib = 0; rib < 4; rib++) {
+            var ro = (rib - 1.5) * 1.0;
+            sbC.add(prim.cyl(0.11, 0.16, 1.55, 6), (rib % 2 ? 0x6B4A32 : 0x7C5A3A), [pC6.x + Math.cos(rotC) * ro, pC6.gy + 0.78, pC6.z + Math.sin(rotC) * ro], [Math.cos(rotC) * 0.42, rotC, Math.sin(rotC) * 0.42]);
+          }
+          sbC.add(prim.cyl(0.14, 0.17, 3.8, 6), 0x6B4A32, [pC6.x, pC6.gy + 1.95, pC6.z], [0.14, rotC, 0.18]);
+          sbC.add(prim.box(1.7, 1.25, 0.07), 0xD9CFBC, [pC6.x + 0.7, pC6.gy + 2.6, pC6.z + 0.2], [0.1, rotC, 0.18]);
+          sbC.add(prim.box(1.1, 0.9, 0.06), 0xC2B79E, [pC6.x + 0.35, pC6.gy + 1.9, pC6.z + 0.28], [0.08, rotC, 0.12]);
+          gbC.add(prim.sph(0.16, 6, 4), 0xFFD27A, [pC6.x - 1.1, pC6.gy + 2.15, pC6.z - 0.4]);
+          stC.ribs++;
+        }
+        for (var c7 = 0; c7 < 5; c7++) { var pC7 = spC(1.0, 166, 258, 2); if (!pC7) continue; gbC.add(prim.sph(0.10, 5, 4), (c7 % 2 ? 0xFFD27A : 0xFFE8B0), [pC7.x, pC7.gy + 0.5 + (c7 % 3) * 0.35, pC7.z]); stC.glow++; }
+        /* v200e：地标近景——湿沙水痕 + 贝壳碎石 + 浮木 + 礁石弧 + 残骸肋骨/破帆片 + 暖灯 */
+        var rngCN = makeRng((seedBase ^ 0x200e1104) >>> 0), lmC = lmMap.wreckcoast_wreck;
+        if (lmC) {
+          var cWet = [[-9.0, 4.0, 6.0, 4.0], [9.0, 5.0, 6.5, 4.2], [-4.0, -8.5, 7.0, 3.2], [6.5, -8.0, 5.0, 3.0]];
+          for (var cn1 = 0; cn1 < cWet.length; cn1++) {
+            var cw = cWet[cn1], cwx = lmC.x + cw[0], cwz = lmC.z + cw[1], cwgy = nearGy(regC, cwx, cwz, 0); if (cwgy == null) continue;
+            sbC.add(prim.sph(1, 12, 4), (cn1 % 2 ? 0x8F9AA0 : 0x9FA8A6), [cwx, cwgy + 0.05, cwz], null, [cw[2], 0.06, cw[3]]);
+            sbC.add(prim.sph(1, 10, 3), 0xB8C2C4, [cwx - cw[2] * 0.2, cwgy + 0.09, cwz - cw[3] * 0.2], null, [cw[2] * 0.45, 0.05, cw[3] * 0.35]);
+          }
+          for (var cn2 = 0; cn2 < 40; cn2++) {
+            var cn2a = rngCN() * 6.283, cn2r = 4.8 + rngCN() * 9.5, cn2x = lmC.x + Math.cos(cn2a) * cn2r, cn2z = lmC.z + Math.sin(cn2a) * cn2r * 0.9;
+            var cn2gy = groundY(cn2x, cn2z); if (cn2gy < 0.12 || inWaterNow(cn2x, cn2z)) continue;
+            var shellC = [0xF2E6D2, 0xF4D6C8, 0xE8D8B8, 0xD8DCE0][cn2 % 4];
+            var sh = cn2 % 5 === 0 ? 0.22 : 0.11;
+            sbC.add(prim.sph(1, 5, 3), shellC, [cn2x, cn2gy + 0.06, cn2z], [0, rngCN() * 6.28, 0], [sh * 1.4, 0.05, sh]);
+            if (cn2 % 3 === 0) sbC.add(prim.sph(1, 5, 3), 0x7E8A90, [cn2x + 0.4, cn2gy + 0.08, cn2z + 0.3], null, [0.28, 0.16, 0.22]);
+          }
+          for (var cn3 = 0; cn3 < 8; cn3++) {
+            var cn3a = [0.6, 1.4, 2.3, 2.9, 3.8, 4.9, 5.6, 0.1][cn3], cn3r = 6.8 + (cn3 % 3) * 2.2, cn3x = lmC.x + Math.cos(cn3a) * cn3r, cn3z = lmC.z + Math.sin(cn3a) * cn3r * 0.9;
+            if (cn3z > lmC.z + 4 && Math.abs(cn3x - lmC.x) < 4.8) continue;
+            var cn3gy = nearGy(regC, cn3x, cn3z, 1.5); if (cn3gy == null) continue;
+            var ln3 = 2.4 + rngCN() * 2.0, la3 = rngCN() * 3.14;
+            sbC.add(prim.cyl(0.17, 0.24, ln3, 6), (cn3 % 2 ? 0x8A6B4A : 0x7A5C3E), [cn3x, cn3gy + 0.24, cn3z], [0, rngCN() * 6.28, 1.45]);
+            sbC.add(prim.sph(0.3, 5, 4), 0x9A7A52, [cn3x + Math.cos(la3) * ln3 * 0.45, cn3gy + 0.26, cn3z + Math.sin(la3) * ln3 * 0.45], null, [0.6, 0.5, 0.55]);
+            stC.logs++;
+          }
+          for (var cn4 = 0; cn4 < 9; cn4++) {
+            var cn4x = lmC.x - 11 + cn4 * 2.75 + (rngCN() - 0.5) * 1.2, cn4z = lmC.z - 9 - (cn4 % 3) * 1.6;
+            var cn4gy = nearGy(regC, cn4x, cn4z, 1.8); if (cn4gy == null) continue;
+            var r4 = 1.4 + rngCN() * 1.0;
+            sbC.add(prim.sph(1, 7, 4), (cn4 % 2 ? 0x6F7C84 : 0x7E8A90), [cn4x, cn4gy + r4 * 0.45, cn4z], [0.15, rngCN() * 6.28, 0.1], [r4, r4 * 0.85, r4 * 0.9]);
+            sbC.add(prim.cone(r4 * 0.5, r4 * 1.5, 5), 0x8C989E, [cn4x + r4 * 0.5, cn4gy + r4 * 0.95, cn4z], [0.12, rngCN() * 6.28, 0.26]);
+            stC.reefs++;
+          }
+          for (var cn5 = 0; cn5 < 2; cn5++) {
+            var cn5x = lmC.x + (cn5 === 0 ? -9.5 : 9.8), cn5z = lmC.z - (cn5 === 0 ? 1.5 : 2.0), cn5gy = nearGy(regC, cn5x, cn5z, 2.2); if (cn5gy == null) continue;
+            var rot5 = 0.5 + cn5 * 0.5;
+            for (var cn5r = 0; cn5r < 5; cn5r++) { var o5 = (cn5r - 2) * 0.85; sbC.add(prim.cyl(0.1, 0.15, 1.6 + (cn5r % 3) * 0.25, 5), (cn5r % 2 ? 0x6B4A32 : 0x7C5A3A), [cn5x + Math.cos(rot5) * o5, cn5gy + 0.8, cn5z + Math.sin(rot5) * o5], [0.36 * Math.cos(rot5), rot5, 0.36 * Math.sin(rot5)]); }
+            sbC.add(prim.cyl(0.12, 0.16, 4.2, 6), 0x6B4A32, [cn5x, cn5gy + 0.5, cn5z], [0.08, rot5, 1.36]);
+            sbC.add(prim.box(2.0, 1.4, 0.07), 0xD9CFBC, [cn5x + 1.4, cn5gy + 0.32, cn5z + 0.8], [0.04, rot5 + 0.3, 0.06]);
+            sbC.add(prim.box(1.2, 0.85, 0.06), 0xC2B79E, [cn5x + 2.4, cn5gy + 0.25, cn5z + 1.5], [0.04, rot5 + 0.2, 0.1]);
+          }
+          for (var cn6 = 0; cn6 < 8; cn6++) { var cn6a = cn6 * 0.9 + 0.3, cn6r = 6.0 + rngCN() * 6.0, cn6x = lmC.x + Math.cos(cn6a) * cn6r, cn6z = lmC.z + Math.sin(cn6a) * cn6r; var cn6gy = groundY(cn6x, cn6z); if (cn6gy < 0.12) continue; gbC.add(prim.sph(0.12, 5, 4), (cn6 % 2 ? 0xFFD27A : 0xFFE8B0), [cn6x, cn6gy + 0.55 + (cn6 % 3) * 0.3, cn6z]); stC.glow++; }
+        }
+        finishRegion("wreckcoast", sbC, gbC, stC);
+      } catch (eC) {}
+    }
+
+    /* ---------- 5) 热泉台地：多层钙华梯台 + 蓝绿温泉池 + 岩石/灌木 + 暖白蒸汽光 ---------- */
+    if (OR.hotspring) {
+      try {
+        var regH = OR.hotspring, rngH = makeRng((seedBase ^ 0x200d1055) >>> 0), spH = makeSpot(regH, rngH);
+        var sbH = G3D.batch(), gbH = G3D.batch(), palH = vegPal("hotspring", 0);
+        var stH = { terraces: 0, rocks: 0, bushes: 0, grass: 0, glow: 0 };
+        for (var h1 = 0; h1 < 8; h1++) {
+          var pH = spH(3.5, 168, 258, 3.2); if (!pH) continue;
+          var tiersH = 2 + (h1 % 2), baseRH = 2.3 + rngH() * 1.5, oxH = (rngH() - 0.5) * 0.5, ozH = (rngH() - 0.5) * 0.5;
+          for (var th = 0; th < tiersH; th++) {
+            var rTH = baseRH * (1 - th * 0.27), yTH = pH.gy + 0.24 + th * 0.44, cxH = pH.x + oxH * th, czH = pH.z + ozH * th;
+            sbH.add(prim.cyl(rTH, rTH * 1.08, 0.46, 11), (th % 2 ? 0xEDE5D5 : 0xDDD0BA), [cxH, yTH, czH], [0, rngH() * 6.28, 0]);
+            sbH.add(prim.sph(1, 11, 4), (th % 2 ? 0x5FC9C2 : 0x4FB6BD), [cxH, yTH + 0.25, czH], null, [rTH * 0.74, 0.06, rTH * 0.66]);
+            sbH.add(prim.sph(1, 9, 3), 0x9FE8DC, [cxH - rTH * 0.2, yTH + 0.29, czH - rTH * 0.15], null, [rTH * 0.32, 0.035, rTH * 0.26]);
+            gbH.add(prim.sph(0.34 + rngH() * 0.24, 6, 4), 0xE8FFF8, [cxH, yTH + 0.85 + rngH() * 0.3, czH], null, [1.0, 0.52, 0.9]);
+          }
+          stH.terraces++;
+        }
+        for (var h2 = 0; h2 < 10; h2++) {
+          var pH2 = spH(1.9, 166, 260, 2.2); if (!pH2) continue;
+          var hr2 = 0.55 + rngH() * 0.7;
+          sbH.add(prim.sph(1, 6, 4), (h2 % 2 ? 0xC9A07A : 0xB08A6A), [pH2.x, pH2.gy + hr2 * 0.45, pH2.z], [0.1, rngH() * 6.28, 0.08], [hr2 * 1.5, hr2 * 0.95, hr2 * 1.2]);
+          if (h2 % 3 === 0) { sbH.add(prim.cone(0.42, 0.85, 6), 0xEDE5D5, [pH2.x + 0.8, pH2.gy + 0.4, pH2.z - 0.4]); gbH.add(prim.sph(0.2, 6, 4), 0xFFFFFF, [pH2.x + 0.8, pH2.gy + 1.15, pH2.z - 0.4]); }
+          stH.rocks++;
+        }
+        for (var h3 = 0; h3 < 9; h3++) { var pH3 = spH(1.3, 166, 260, 2); if (!pH3) continue; addBushP(sbH, pH3.x, pH3.gy, pH3.z, 0.62 + rngH() * 0.32, 1 + ((rngH() * 997) | 0), palH); stH.bushes++; }
+        for (var h4 = 0; h4 < 9; h4++) { var pH4 = spH(0.8, 166, 260, 2); if (!pH4) continue; addGrass(sbH, pH4.x, pH4.gy, pH4.z, 0.72 + rngH() * 0.34, 1 + ((rngH() * 997) | 0), palH); stH.grass++; }
+        for (var h5 = 0; h5 < 8; h5++) { var pH5 = spH(1.0, 166, 260, 2); if (!pH5) continue; gbH.add(prim.sph(0.22 + rngH() * 0.18, 6, 4), 0xF4FFFA, [pH5.x, pH5.gy + 1.0 + rngH() * 0.7, pH5.z]); stH.glow++; }
+        /* v200e：地标近景——3 级钙华小池 6 组（旁侧/侧后）+ 白色矿物锥/蒸汽光 + 灌木草 */
+        var rngHN = makeRng((seedBase ^ 0x200e1105) >>> 0), lmH = lmMap.hotspring_travertine;
+        if (lmH) {
+          var hNear = [[-9.8, 3.2, 2.2], [10.2, 4.0, 2.4], [-7.5, -7.0, 2.0], [8.0, -6.0, 2.1], [-13.5, -1.0, 1.9], [13.0, -0.5, 1.8], [-5.0, 9.5, 1.8], [5.6, 10.2, 1.9]];
+          for (var hn1 = 0; hn1 < hNear.length; hn1++) {
+            var hnp = hNear[hn1], hnx = lmH.x + hnp[0], hnz = lmH.z + hnp[1], hngy = nearGy(regH, hnx, hnz, 2.6); if (hngy == null) continue;
+            var hnR = hnp[2];
+            for (var hnt = 0; hnt < 3; hnt++) {
+              var tr2 = hnR * (1 - hnt * 0.26), ty2 = hngy + 0.2 + hnt * 0.4, tx2 = hnx + hnt * 0.35, tz2 = hnz - hnt * 0.3;
+              sbH.add(prim.cyl(tr2 + 0.12, tr2 + 0.3, 0.42, 12), (hnt % 2 ? 0xEDE5D5 : 0xD9C9B0), [tx2, ty2, tz2]);
+              sbH.add(prim.sph(1, 12, 4), (hnt % 2 ? 0x58C8C2 : 0x48B6BC), [tx2, ty2 + 0.22, tz2], null, [tr2 * 0.78, 0.06, tr2 * 0.7]);
+              sbH.add(prim.sph(1, 9, 3), 0xA8F0E2, [tx2 - tr2 * 0.18, ty2 + 0.27, tz2 - tr2 * 0.1], null, [tr2 * 0.32, 0.04, tr2 * 0.26]);
+              gbH.add(prim.sph(0.2 + rngHN() * 0.14, 6, 4), 0xE8FFF8, [tx2, ty2 + 0.8 + hnt * 0.35, tz2], null, [0.8, 0.38, 0.7]);
+            }
+            stH.terraces++;
+          }
+          for (var hn2 = 0; hn2 < 14; hn2++) {
+            var hn2a = hn2 * 0.55 + 0.2, hn2r = 6.2 + rngHN() * 9.0, hn2x = lmH.x + Math.cos(hn2a) * hn2r, hn2z = lmH.z + Math.sin(hn2a) * hn2r;
+            if (hn2z > lmH.z + 4 && Math.abs(hn2x - lmH.x) < 4.8) continue;
+            var hn2gy = nearGy(regH, hn2x, hn2z, 1.2); if (hn2gy == null) continue;
+            var hn2h = 0.7 + rngHN() * 0.9;
+            sbH.add(prim.cone(0.55 + rngHN() * 0.35, hn2h + 0.5, 6), (hn2 % 2 ? 0xF2EBDD : 0xD8C6A8), [hn2x, hn2gy + hn2h * 0.5, hn2z], [0.15, rngHN() * 6.28, 0.12]);
+            sbH.add(prim.sph(0.4, 6, 4), 0xD9A879, [hn2x + 0.6, hn2gy + 0.3, hn2z + 0.3], null, [1.2, 0.7, 1.0]);
+            if (hn2 % 3 === 0) gbH.add(prim.sph(0.2, 6, 4), 0xFFFFFF, [hn2x, hn2gy + hn2h + 0.7, hn2z]);
+          }
+          for (var hn3 = 0; hn3 < 10; hn3++) { var hn3a = hn3 * 0.63 + 0.4, hn3r = 5.5 + rngHN() * 8.5, hn3x = lmH.x + Math.cos(hn3a) * hn3r, hn3z = lmH.z + Math.sin(hn3a) * hn3r; if (hn3z > lmH.z + 4 && Math.abs(hn3x - lmH.x) < 4.8) continue; var hn3gy = nearGy(regH, hn3x, hn3z, 0.9); if (hn3gy == null) continue; addBushP(sbH, hn3x, hn3gy, hn3z, 0.55 + rngHN() * 0.3, 1 + ((rngHN() * 997) | 0), palH); stH.bushes++; }
+          for (var hn4 = 0; hn4 < 7; hn4++) { var hn4a = hn4 * 0.9 + 0.1, hn4r = 6.0 + rngHN() * 7.0, hn4x = lmH.x + Math.cos(hn4a) * hn4r, hn4z = lmH.z + Math.sin(hn4a) * hn4r; if (hn4z > lmH.z + 4 && Math.abs(hn4x - lmH.x) < 4.8) continue; var hn4gy = nearGy(regH, hn4x, hn4z, 0.7); if (hn4gy == null) continue; addGrass(sbH, hn4x, hn4gy, hn4z, 0.7 + rngHN() * 0.3, 1 + ((rngHN() * 997) | 0), palH); stH.grass++; }
+        }
+        finishRegion("hotspring", sbH, gbH, stH);
+      } catch (eH) {}
+    }
+
+    /* ---------- 6) 盐白戈壁：盐晶簇 + 盐丘/盐壳裂地 + 耐旱灌木/草 + 白色闪点 ---------- */
+    if (OR.saltflats) {
+      try {
+        var regS = OR.saltflats, rngS = makeRng((seedBase ^ 0x200d1066) >>> 0), spS = makeSpot(regS, rngS);
+        var sbS = G3D.batch(), gbS = G3D.batch(), palS = vegPal("saltflats", 0);
+        var stS = { crystals: 0, mounds: 0, patches: 0, bushes: 0, grass: 0, glow: 0 };
+        for (var s1 = 0; s1 < 15; s1++) {
+          var pS = spS(2.3, 166, 260, 2.2); if (!pS) continue;
+          var nCr = 2 + (s1 % 3);
+          for (var cr = 0; cr < nCr; cr++) {
+            var chS = 0.9 + rngS() * 2.4, crR = 0.32 + rngS() * 0.36, caS = rngS() * 6.28, oxS = (rngS() - 0.5) * 1.6, ozS = (rngS() - 0.5) * 1.6;
+            sbS.add(prim.cone(crR, chS, 5), (cr % 3 === 0 ? 0xFFFDF5 : (cr % 3 === 1 ? 0xF4F1E6 : 0xDCD6C4)), [pS.x + oxS, pS.gy + chS * 0.5 + 0.12, pS.z + ozS], [(rngS() - 0.5) * 0.24, caS, (rngS() - 0.5) * 0.24]);
+            if (cr === 0) sbS.add(prim.sph(0.4, 6, 4), 0xF7F4EA, [pS.x, pS.gy + 0.2, pS.z], null, [1.25, 0.6, 1.05]);
+          }
+          stS.crystals++;
+        }
+        for (var s2 = 0; s2 < 9; s2++) {
+          var pS2 = spS(2.2, 168, 260, 2.4); if (!pS2) continue;
+          sbS.add(prim.sph(1, 7, 3), (s2 % 2 ? 0xEBE6D6 : 0xF5F1E4), [pS2.x, pS2.gy + 0.35, pS2.z], [0, rngS() * 6.28, 0], [2.2 + rngS() * 2.0, 0.65 + rngS() * 0.5, 1.7 + rngS() * 1.5]);
+          stS.mounds++;
+        }
+        for (var s3 = 0; s3 < 9; s3++) {
+          var pS3 = spS(3.0, 168, 260, 2.6); if (!pS3) continue;
+          sbS.add(prim.cyl(1, 1, 0.05, 10), (s3 % 2 ? 0xF5F1E4 : 0xE8E1CE), [pS3.x, pS3.gy + 0.04, pS3.z], [0, rngS() * 6.28, 0], [2.2 + rngS() * 1.6, 1, 1.7 + rngS() * 1.2]);
+          stS.patches++;
+        }
+        for (var s4 = 0; s4 < 13; s4++) { var pS4 = spS(1.3, 166, 260, 2); if (!pS4) continue; addBushP(sbS, pS4.x, pS4.gy, pS4.z, 0.58 + rngS() * 0.32, 1 + ((rngS() * 997) | 0), palS); stS.bushes++; }
+        for (var s5 = 0; s5 < 11; s5++) { var pS5 = spS(0.8, 166, 260, 2); if (!pS5) continue; addGrass(sbS, pS5.x, pS5.gy, pS5.z, 0.68 + rngS() * 0.32, 1 + ((rngS() * 997) | 0), palS); stS.grass++; }
+        for (var s6 = 0; s6 < 6; s6++) { var pS6 = spS(1.0, 166, 260, 2); if (!pS6) continue; gbS.add(prim.sph(0.07 + rngS() * 0.05, 5, 4), 0xFFFFFF, [pS6.x, pS6.gy + 0.9 + rngS() * 0.8, pS6.z]); stS.glow++; }
+        /* v200e：地标近景——盐晶簇 8 组（两侧/后方，前视廊只放低矮盐壳）+ 盐丘 + 龟裂盐壳/交叉裂缝 + 反光闪点 + 耐盐灌木/石块 */
+        var rngSN = makeRng((seedBase ^ 0x200e1106) >>> 0), lmS = lmMap.saltflats_crystal;
+        if (lmS) {
+          var sNear = [[-8.0, 5.0, 1.35], [8.4, 6.0, 1.45], [-6.5, -7.0, 1.15], [6.8, -6.5, 1.2], [-12.5, 1.0, 1.25], [12.0, 0.0, 1.2], [-10.5, -4.5, 1.1], [10.5, -5.0, 1.15]];
+          for (var sn1 = 0; sn1 < sNear.length; sn1++) {
+            var snp = sNear[sn1], snx = lmS.x + snp[0], snz = lmS.z + snp[1], sngy = nearGy(regS, snx, snz, 2.4); if (sngy == null) continue;
+            var snK = 3 + (sn1 % 3);
+            for (var snk = 0; snk < snK; snk++) {
+              var snch = (1.1 + rngSN() * 2.3) * snp[2], sncr = 0.3 + rngSN() * 0.3, snox = (rngSN() - 0.5) * 2.2, snoz = (rngSN() - 0.5) * 2.2;
+              sbS.add(prim.cone(sncr, snch, 5), (snk % 3 === 0 ? 0xFFFDF5 : (snk % 3 === 1 ? 0xF4F1E6 : 0xDCD6C4)), [snx + snox, sngy + snch * 0.5 + 0.1, snz + snoz], [(rngSN() - 0.5) * 0.3, rngSN() * 6.28, (rngSN() - 0.5) * 0.3]);
+              sbS.add(prim.sph(0.34, 6, 4), 0xF7F4EA, [snx + snox, sngy + 0.16, snz + snoz], null, [1.2, 0.55, 1.0]);
+            }
+            sbS.add(prim.sph(1, 8, 3), (sn1 % 2 ? 0xEBE6D6 : 0xF5F1E4), [snx, sngy + 0.3, snz], [0, rngSN() * 6.28, 0], [2.2 + rngSN() * 1.4, 0.55, 1.8 + rngSN() * 1.0]);
+            stS.crystals++;
+          }
+          for (var sn2 = 0; sn2 < 18; sn2++) {
+            var sn2a = sn2 * 0.36 + 0.15, sn2r = 4.6 + (sn2 % 6) * 1.6, sn2x = lmS.x + Math.cos(sn2a) * sn2r, sn2z = lmS.z + Math.sin(sn2a) * sn2r * 0.9;
+            var sn2gy = nearGy(regS, sn2x, sn2z, 0); if (sn2gy == null) continue;
+            sbS.add(prim.cyl(1, 1, 0.05, 8), (sn2 % 2 ? 0xF5F1E4 : 0xE8E1CE), [sn2x, sn2gy + 0.05, sn2z], [0, rngSN() * 6.28, 0], [1.5 + rngSN() * 1.0, 1, 1.1 + rngSN() * 0.8]);
+            if (sn2 % 2 === 0) { var ckA = rngSN() * 3.14; sbS.add(prim.box(2.0, 0.03, 0.07), 0x9C9582, [sn2x, sn2gy + 0.07, sn2z], [0, ckA, 0]); sbS.add(prim.box(0.07, 0.03, 2.0), 0x9C9582, [sn2x, sn2gy + 0.07, sn2z], [0, ckA + 0.9, 0]); }
+            if (sn2 % 3 === 0) gbS.add(prim.sph(0.07, 5, 4), 0xFFFFFF, [sn2x + 0.4, sn2gy + 0.35, sn2z]);
+            stS.patches++;
+          }
+          for (var sn3 = 0; sn3 < 9; sn3++) { var sn3a = sn3 * 0.785 + 0.4, sn3r = 6.2 + rngSN() * 8.0, sn3x = lmS.x + Math.cos(sn3a) * sn3r, sn3z = lmS.z + Math.sin(sn3a) * sn3r; if (sn3z > lmS.z + 4 && Math.abs(sn3x - lmS.x) < 4.8) continue; var sn3gy = nearGy(regS, sn3x, sn3z, 1.1); if (sn3gy == null) continue; addBushP(sbS, sn3x, sn3gy, sn3z, 0.55 + rngSN() * 0.3, 1 + ((rngSN() * 997) | 0), palS); stS.bushes++; }
+          for (var sn4 = 0; sn4 < 7; sn4++) { var sn4a = sn4 * 0.9 + 0.2, sn4r = 6.0 + rngSN() * 8.0, sn4x = lmS.x + Math.cos(sn4a) * sn4r, sn4z = lmS.z + Math.sin(sn4a) * sn4r; if (sn4z > lmS.z + 4 && Math.abs(sn4x - lmS.x) < 4.8) continue; var sn4gy = nearGy(regS, sn4x, sn4z, 0.9); if (sn4gy == null) continue; var sr4 = 0.6 + rngSN() * 0.6; sbS.add(prim.sph(1, 6, 4), 0xD9D2BD, [sn4x, sn4gy + sr4 * 0.4, sn4z], [0.1, rngSN() * 6.28, 0.1], [sr4 * 1.4, sr4 * 0.8, sr4 * 1.1]); }
+        }
+        finishRegion("saltflats", sbS, gbS, stS);
+      } catch (eS) {}
+    }
+    outerBiomeStats = stats;
+    return grp;
+  }
+
+  /* v200d：6 新区氛围（局部粒子跟随玩家 + 低雾团；由 outerFxGroup 承载，updateOuterFx 按区域显隐/更新） */
+  var _fxSoftDot = null;
+  function softDotTexture() {
+    /* v200e：圆软光点贴图（替代默认方块 Points——之前白色小方块像噪点/未完成） */
+    if (_fxSoftDot) return _fxSoftDot;
+    try {
+      if (typeof document === "undefined" || !document.createElement) return null;
+      var cv = document.createElement("canvas"); cv.width = 64; cv.height = 64;
+      var g = cv.getContext && cv.getContext("2d"); if (!g || !g.createRadialGradient) return null;
+      var gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.42, "rgba(255,255,255,.72)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 32, 0, Math.PI * 2); g.fill();
+      var Tr = window.THREE; if (!Tr || !Tr.CanvasTexture) return null;
+      _fxSoftDot = new Tr.CanvasTexture(cv); _fxSoftDot.__owned = true; _fxSoftDot.needsUpdate = true;
+      return _fxSoftDot;
+    } catch (e) { return null; }
+  }
+  function appendOuterBiomeFx(T, G3D, grp) {
+    if (!T || !G3D || !grp) return;
+    var C = CORE(), OR = (C && C.OUTER_REGIONS) || {};
+    function addPoints(rid, kind, color, size, opacity, count, boxR, boxH, speed, seed) {
+      var pos = new Float32Array(count * 3), rng = makeRng(seed >>> 0);
+      for (var i = 0; i < count; i++) {
+        var px0 = (rng() * 2 - 1) * boxR, pz0 = (rng() * 2 - 1) * boxR, pr0 = Math.sqrt(px0 * px0 + pz0 * pz0);
+        if (pr0 < 3.4) { var pk = pr0 > 0.01 ? 3.4 / pr0 : 1; px0 *= pk; pz0 *= pk; } /* v200f：镜头/玩家周围留 3.4m 净空，减少贴近镜头的大光点 */
+        pos[i * 3] = px0; pos[i * 3 + 1] = rng() * boxH; pos[i * 3 + 2] = pz0;
+      }
+      var geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.__owned = true;
+      if (geo.computeBoundingSphere) geo.computeBoundingSphere();
+      var matOpts = { color: color, size: size, transparent: true, opacity: opacity, depthWrite: false, sizeAttenuation: true, fog: false };
+      var dotTex = softDotTexture();
+      if (dotTex) { matOpts.map = dotTex; matOpts.alphaTest = 0.02; matOpts.blending = (kind === "motes" || kind === "spores" || kind === "dust") ? T.AdditiveBlending : T.NormalBlending; }
+      var mat = new T.PointsMaterial(matOpts);
+      mat.__owned = true;
+      var pts = new T.Points(geo, mat); pts.frustumCulled = false;
+      pts.userData = { fxRegion: rid, fxKind: kind, height: boxH, range: boxR, speed: speed || 1, baseOp: opacity };
+      pts.visible = false; grp.add(pts);
+    }
+    function addMist(rid, color, opacity, count, seed, yBase) {
+      var reg = OR[rid]; if (!reg) return;
+      var parts = [], rng = makeRng(seed >>> 0);
+      for (var i = 0; i < count; i++) {
+        var deg = reg.degMin + 4 + rng() * ((reg.degMax - reg.degMin) - 8);
+        var rr = reg.radMin + 10 + rng() * ((reg.radMax - reg.radMin) - 20), a = deg * Math.PI / 180;
+        var x = Math.cos(a) * rr, z = Math.sin(a) * rr, gy = 0.3;
+        try { gy = groundY(x, z); if (gy < 0.1) gy = 0.3; } catch (e) {}
+        var w = 13 + rng() * 11, h = 2.0 + rng() * 1.7, d = 9 + rng() * 8;
+        parts.push({ g: G3D.prim.sph(1, 7, 4), c: color, p: [x, (yBase || 6.5) + rng() * 3.0, z], s: [w * 0.85, h * 0.6, d * 0.85] });
+      }
+      /* v200e：地标附近再补 2 团低雾（贴近玩家/地标，肉眼可见；still 同一 mesh/1 draw call） */
+      var lmIdMap = { mistmarsh: "mistmarsh_heart", windkarst: "windkarst_arch", glowgrove: "glowgrove_cap", wreckcoast: "wreckcoast_wreck", hotspring: "hotspring_travertine", saltflats: "saltflats_crystal" };
+      var lmMist = null; try { landmarksList().forEach(function (l) { if (l.id === lmIdMap[rid]) lmMist = l; }); } catch (eLmM) {}
+      if (lmMist) {
+        for (var mj = 0; mj < 2; mj++) {
+          var mxm = lmMist.x + (mj === 0 ? -13 : 12) + (rng() - 0.5) * 4, mzm = lmMist.z + (mj === 0 ? 4 : -6) + (rng() - 0.5) * 4;
+          var mgym = 0.4; try { mgym = groundY(mxm, mzm); if (mgym < 0.1) mgym = 0.4; } catch (eMgm) {}
+          var mwm = 15 + rng() * 8, mhm = 2.2 + rng() * 1.4, mdm = 10 + rng() * 6;
+          parts.push({ g: G3D.prim.sph(1, 7, 4), c: color, p: [mxm, mgym + 3.6 + rng() * 1.6, mzm], s: [mwm * 0.85, mhm * 0.6, mdm * 0.85] });
+        }
+      }
+      if (!parts.length) return;
+      var mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: opacity, depthWrite: false, fog: false, side: T.DoubleSide });
+      mat.__owned = true;
+      var mesh = new T.Mesh(G3D.merge(parts), mat); mesh.renderOrder = 1; mesh.frustumCulled = false;
+      mesh.userData = { fxRegion: rid, fxKind: "mist", baseOp: opacity };
+      mesh.visible = false; grp.add(mesh);
+    }
+    /* v200e：粒子全部改用圆软光点贴图（motes/spores/dust 加法发光；steam/haze 普通柔光），并降低数量/体积，不再像白色方块噪点 */
+    /* v200f：粒子再缩到约 1/2、透明度降低、按 biome 染色；数量减 25–35%。萤火黄绿 / 风尘赭 / 孢子青绿紫 / 蒸汽淡白蓝 / 海雾灰蓝 / 盐尘暖白 */
+    if (OR.mistmarsh) { addMist("mistmarsh", 0xD6E6D0, 0.085, 7, 0x200d2001, 6.2); addPoints("mistmarsh", "motes", 0xD8FF9E, 0.19, 0.60, 46, 20, 7, 0.8, 0x200d2002); }
+    if (OR.windkarst) { addMist("windkarst", 0xE8D8B8, 0.042, 4, 0x200d2003, 9); addPoints("windkarst", "dust", 0xC9A66E, 0.11, 0.22, 52, 22, 10, 2.4, 0x200d2004); }
+    if (OR.glowgrove) { addMist("glowgrove", 0x9C90C8, 0.05, 5, 0x200d2005, 7); addPoints("glowgrove", "spores", 0x9FF2DC, 0.18, 0.60, 54, 20, 9, 1.0, 0x200d2006); }
+    if (OR.wreckcoast) { addMist("wreckcoast", 0xCFDCE2, 0.075, 6, 0x200d2007, 5.6); addPoints("wreckcoast", "haze", 0xB6C6CE, 0.32, 0.075, 30, 21, 8, 0.7, 0x200d2008); }
+    if (OR.hotspring) { addMist("hotspring", 0xF2E8DC, 0.05, 6, 0x200d2009, 5.2); addPoints("hotspring", "steam", 0xE6F2FF, 0.38, 0.105, 44, 18, 12, 1.9, 0x200d2010); }
+    if (OR.saltflats) { addMist("saltflats", 0xF4F2E8, 0.032, 4, 0x200d2011, 5.0); addPoints("saltflats", "haze", 0xEADFC6, 0.34, 0.07, 28, 22, 8, 0.9, 0x200d2012); }
+  }
+
   function buildOuterTerrainGroup(T, seasonIdx, mat) {
     var C = CORE();
     var regs = (C && C.OUTER_REGIONS) || { redwood: { degMin: 111, degMax: 150, radMin: 163, radMax: 266 }, icefjord: { degMin: 198, degMax: 243, radMin: 163, radMax: 266 } };
@@ -57365,22 +58729,65 @@
       snowP.userData = { fxRegion: "icefjord", fxKind: "snow", speed: 2.4, height: snowH, range: 22 };
       grp.add(snowP);
     } catch (eIF) {}
+    /* v200d：6 新区基础氛围（低雾团 + 局部粒子），由 updateOuterFx 按所在区域显隐/更新 */
+    try { appendOuterBiomeFx(T, G3D, grp); } catch (eBfx) {}
     return grp;
   }
   function updateOuterFx(dt, t, px, pz) {
     if (!outerFxGroup) return;
     var rid = "forest"; try { rid = regionOf(px, pz); } catch (eR0) {}
-    var inR = rid === "redwood", inI = rid === "icefjord";
     var gy = 0; try { gy = groundY(px, pz); } catch (eG) {}
+    var dtn = dt || 0.016;
     var ch = outerFxGroup.children;
     for (var i = 0; i < ch.length; i++) {
       var o = ch[i], ud = o.userData || {}, reg = ud.fxRegion;
-      var vis = (reg === "redwood" && inR) || (reg === "icefjord" && inI);
+      /* v200d：按所在区域显隐（redwood/icefjord 与旧逻辑等价：reg === rid；6 新区共用同一规则） */
+      var vis = (reg === rid);
       if (o.visible !== vis) o.visible = vis;
       if (!vis) continue;
       if (ud.fxKind === "mist" || ud.fxKind === "shafts") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.3 + ud.baseOp * 60) * 0.012; }
       else if (ud.fxKind === "aurora") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.33) * 0.06; o.rotation.y = Math.sin(t * 0.08) * 0.05; }
       else if (ud.fxKind === "fireflies") { o.rotation.y = t * 0.012; if (o.material) o.material.opacity = 0.64 + 0.2 * Math.sin(t * 1.4); }
+      else if (ud.fxKind === "motes" || ud.fxKind === "dust" || ud.fxKind === "spores" || ud.fxKind === "steam" || ud.fxKind === "haze") {
+        /* v200d：6 新区局部氛围粒子（跟随玩家，在区域内循环飘动/上升） */
+        o.position.set(px, gy, pz);
+        var attrN = o.geometry && o.geometry.attributes && o.geometry.attributes.position; if (!attrN) continue;
+        var arrN = attrN.array, HN = ud.height || 8, RN = ud.range || 20, spN = (ud.speed || 1) * dtn;
+        for (var kk = 0; kk < arrN.length; kk += 3) {
+          var sd = kk / 3;
+          if (ud.fxKind === "steam") {
+            arrN[kk + 1] += spN * (0.8 + (sd % 4) * 0.12);
+            arrN[kk] += Math.sin(t * 0.8 + sd) * 0.10 * dtn;
+            if (arrN[kk + 1] > HN) { arrN[kk + 1] = 0; arrN[kk] = ((sd * 73) % 997) / 997 * RN * 2 - RN; arrN[kk + 2] = ((sd * 37) % 991) / 991 * RN * 2 - RN; }
+          } else if (ud.fxKind === "dust") {
+            arrN[kk] += spN * (0.6 + (sd % 3) * 0.15);
+            arrN[kk + 2] += spN * 0.25 * Math.sin(sd * 1.7 + t * 0.4);
+            arrN[kk + 1] += Math.sin(t * 0.9 + sd * 0.7) * 0.06 * dtn;
+            if (arrN[kk] > RN) { arrN[kk] = -RN; arrN[kk + 2] = ((sd * 53) % 991) / 991 * RN * 2 - RN; }
+          } else if (ud.fxKind === "spores") {
+            arrN[kk + 1] += spN * (0.35 + (sd % 5) * 0.08);
+            arrN[kk] += Math.sin(t * 0.7 + sd * 0.6) * 0.14 * dtn;
+            arrN[kk + 2] += Math.cos(t * 0.6 + sd * 0.4) * 0.14 * dtn;
+            if (arrN[kk + 1] > HN) { arrN[kk + 1] = 0; arrN[kk] = ((sd * 61) % 997) / 997 * RN * 2 - RN; arrN[kk + 2] = ((sd * 43) % 997) / 997 * RN * 2 - RN; }
+          } else if (ud.fxKind === "motes") {
+            arrN[kk] += Math.sin(t * 0.5 + sd * 0.9) * 0.22 * dtn;
+            arrN[kk + 1] += Math.sin(t * 0.8 + sd * 0.5) * 0.16 * dtn;
+            arrN[kk + 2] += Math.cos(t * 0.45 + sd * 0.7) * 0.22 * dtn;
+            arrN[kk + 1] = Math.max(0.3, Math.min(HN, arrN[kk + 1]));
+            if (arrN[kk] > RN) arrN[kk] = -RN; else if (arrN[kk] < -RN) arrN[kk] = RN;
+            if (arrN[kk + 2] > RN) arrN[kk + 2] = -RN; else if (arrN[kk + 2] < -RN) arrN[kk + 2] = RN;
+          } else {
+            arrN[kk] += spN * (0.5 + (sd % 3) * 0.1);
+            arrN[kk + 1] += Math.sin(t * 0.5 + sd) * 0.05 * dtn;
+            if (arrN[kk] > RN) { arrN[kk] = -RN; arrN[kk + 2] = ((sd * 47) % 991) / 991 * RN * 2 - RN; }
+          }
+        }
+        attrN.needsUpdate = true;
+        if (o.material) {
+          var bOp = (ud.baseOp != null) ? ud.baseOp : (o.material.opacity || 0.3);
+          o.material.opacity = (ud.fxKind === "motes" || ud.fxKind === "spores") ? (bOp * 0.88 + 0.10 * Math.sin(t * 1.2 + (ud.fxKind === "spores" ? 1.3 : 0))) : bOp;
+        }
+      }
       else if (ud.fxKind === "rain" || ud.fxKind === "snow") {
         o.position.set(px, gy, pz);
         var attr = o.geometry && o.geometry.attributes && o.geometry.attributes.position; if (!attr) continue;
@@ -57526,6 +58933,7 @@
     if (windStoneGroup) scene.add(windStoneGroup);
     windCurrentGroup = buildWindCurrentGroup();
     if (windCurrentGroup) scene.add(windCurrentGroup);
+    try { outerBiomeGroup = buildOuterBiomeGroup(T, G3D); if (outerBiomeGroup) scene.add(outerBiomeGroup); } catch (eBio0) { outerBiomeGroup = null; }
     try { refreshWindStoneVisuals(); } catch (eWsInit) {}
     worldBuildingGroup = buildWorldBuildings();
     if (worldBuildingGroup) worldDecor.add(worldBuildingGroup);
@@ -57576,6 +58984,8 @@
     _envSnapR = null;
     worldDecorMesh = null; terrainMesh = null; giantTreeObj = null; decorSeason = -1; lastLookKey = ""; lastLookInfo = null; lastEcoAtmoKey = "";
     outerTerrainGroup = null; windStoneGroup = null; windStoneMeshes = {}; windCurrentGroup = null; windCurrentMeshes = [];
+    try { if (outerBiomeGroup) disposeObj(outerBiomeGroup); } catch (eBioD) {}
+    outerBiomeGroup = null; outerBiomeStats = null;
     try { if (outerFxGroup) disposeObj(outerFxGroup); } catch (eFxD) {}
     outerFxGroup = null; outerScenicStats = null;
     try { if (worldSiteGroup) disposeObj(worldSiteGroup); } catch (eWsD) {}
@@ -57726,6 +59136,70 @@
       if (dx * dx + dz * dz <= (Number(c.r) || 26) * (Number(c.r) || 26)) return c;
     }
     return null;
+  }
+  /* ---------- v200：免费渡船（湖岸码头 ⇄ 沉船海岸；数据来自 core FERRY_ROUTES；无消耗/无冷却/不发星） ---------- */
+  function ferryRoutesData() {
+    var C = CORE();
+    if (C && Array.isArray(C.FERRY_ROUTES) && C.FERRY_ROUTES.length) return C.FERRY_ROUTES;
+    return [{ id: "ferry_lake_wreck", name: "湖岸渡船", icon: "⛵",
+      from: { id: "dock_lake", name: "星光湖渡口", region: "lake", x: -11.9, z: 135.9 },
+      to: { id: "dock_wreckcoast", name: "沉船海岸渡口", region: "wreckcoast", x: 174.7, z: 20.1 },
+      cost: 0, cooldownMs: 0, desc: "星光湖渡口到沉船海岸的免费渡船，随叫随到，不花材料、不用等待。" }];
+  }
+  function nearestFerryDock(px, pz, range) {
+    var rr = Number(range) || 4.8, best = null, bd = 1e9;
+    ferryRoutesData().forEach(function (rt) {
+      if (!rt || !rt.from || !rt.to) return;
+      [["from", rt.from], ["to", rt.to]].forEach(function (pair) {
+        var dk = pair[1];
+        var d = Math.hypot((Number(px) || 0) - (Number(dk.x) || 0), (Number(pz) || 0) - (Number(dk.z) || 0));
+        if (d <= rr && d < bd) { bd = d; best = { route: rt, dockKey: pair[0], dock: dk, other: pair[0] === "from" ? rt.to : rt.from, dist: d }; }
+      });
+    });
+    return best;
+  }
+  function ferryTravelTo(targetDockId) {
+    if (!state) return { ok: false, reason: "bad_state" };
+    var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    var near = nearestFerryDock(px, pz, 9.0);
+    var target = null, route = null;
+    ferryRoutesData().forEach(function (rt) {
+      if (!rt) return;
+      if (rt.from && rt.from.id === targetDockId) { target = rt.from; route = rt; }
+      if (rt.to && rt.to.id === targetDockId) { target = rt.to; route = rt; }
+    });
+    if (!target || !route) return { ok: false, reason: "bad_dock" };
+    if (!near || near.route.id !== route.id) return { ok: false, reason: "not_near_dock", message: "要先走到渡口旁才能乘船哦。" };
+    if (near.dock && near.dock.id === target.id) return { ok: false, reason: "same", dock: target, message: "你已经在这个渡口啦～" };
+    var fromDock = near.dock;
+    state.px = Number(target.x) || 0; state.pz = Number(target.z) || 0;
+    avatar.alt = 0; avatar.jumpY = 0; avatar.jumpActive = false; avatar.humanSwim = false;
+    try { var C = CORE(); if (C && typeof C.revealAround === "function") C.revealAround(state, state.px, state.pz); } catch (eR) {}
+    try { save(); } catch (eS) {}
+    try { closeSheet(); } catch (eC) {}
+    try { refreshAll(); } catch (eA) {}
+    try { if (view3d && view3d.rig) view3d.rig.setTarget(state.px, groundY(state.px, state.pz) + 1.2, state.pz); } catch (eCam) {}
+    try { refreshWindStoneVisuals(); } catch (eV) {}
+    msg("⛵ 乘船到了" + (target.name || "对岸渡口") + "（免费、无冷却、不花材料）");
+    return { ok: true, routeId: route.id, from: fromDock && fromDock.id, to: target.id, x: state.px, z: state.pz, cost: 0, cooldownMs: 0, message: "乘船到了" + (target.name || "对岸渡口") };
+  }
+  function openFerryPanel(info) {
+    var rt = (info && info.route) || ferryRoutesData()[0];
+    if (!rt || !rt.from || !rt.to) return false;
+    var px = Number(state && state.px) || 0, pz = Number(state && state.pz) || 0;
+    var here = nearestFerryDock(px, pz, 9.0);
+    var dockKey = (here && here.route.id === rt.id) ? here.dockKey : ((info && info.dockKey) || "from");
+    var curDk = dockKey === "to" ? rt.to : rt.from, toDk = dockKey === "to" ? rt.from : rt.to;
+    openSheetHTML(
+      '<div class="sb-sheet-head"><h3>⛵ ' + esc(rt.name || "湖岸渡船") + '</h3><button id="sbFerryClose">关闭</button></div>' +
+      '<div class="sub" style="text-align:left">' + esc(rt.desc || "免费渡船：不花材料、不用等待、不发星；只送到对岸渡口，进度和世界时间都保留。") + '</div>' +
+      '<div class="sb-ws-row" style="display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px dashed var(--line)"><span style="font-size:24px">⛵</span><div style="flex:1;min-width:0;text-align:left"><b>' + esc(curDk.name || "当前渡口") + ' → ' + esc(toDk.name || "对岸渡口") + '</b><div class="sub" style="margin:2px 0 0">免费 · 无冷却 · 不消耗材料 · 不发星</div></div></div>' +
+      '<div class="sb-sheet-foot"><button class="blue" id="sbFerryGo" data-ferry-go="' + esc(toDk.id || "") + '">乘船去' + esc(toDk.name || "对岸") + '</button><button id="sbFerryClose2">先不坐</button></div>'
+    );
+    bind("sbFerryClose", closeSheet); bind("sbFerryClose2", closeSheet);
+    var go = $("sbFerryGo");
+    if (go && go.addEventListener) go.addEventListener("click", function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); ferryTravelTo(toDk.id); });
+    return true;
   }
   function buildWindStoneGroup() {
     var G3D = window.G3D, T = window.THREE;
@@ -57987,6 +59461,14 @@
         consider("windstone", ws, ws.x, ws.z, 5.2, ws.icon || "🪨", un ? "风石传送" : "点亮风石");
       });
     } catch (eWsT) {}
+    /* v200：渡口（两个码头 4.8 格内出现「乘船」互动；免费/无冷却） */
+    try {
+      var fdT = nearestFerryDock(Number(state.px) || 0, Number(state.pz) || 0, 4.8);
+      if (fdT) {
+        var fTxt = (fdT.route.id === "ferry_lake_wreck") ? "乘船：湖岸码头 ⇄ 沉船海岸" : ("乘船：" + (fdT.route.name || "渡船"));
+        consider("ferry", { id: "ferry_" + fdT.route.id + "_" + fdT.dockKey, route: fdT.route, dockKey: fdT.dockKey }, fdT.dock.x, fdT.dock.z, 4.8, "⛵", fTxt);
+      }
+    } catch (eFdT) {}
     /* v160：靠近牧场里的成年龙可「上马」 */
     if (isMountAllowed()) {
       tamedList().forEach(function (t) {
@@ -58607,6 +60089,11 @@
     view3d.t += dt;
     var t = view3d.t;
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
+    /* v200f：远处野龙裁剪（只影响可见性，不影响生态/追踪/小地图）。当前 6 新区的 calls 大头是 68 只野龙 ~300 draws。 */
+    var trkW = null; try { trkW = trackedNow(); } catch (eTrkW) {}
+    var trkWildId = (trkW && trkW.kind === "wild" && trkW.id != null) ? String(trkW.id) : "";
+    var threatIdV = (typeof crisisThreat !== "undefined" && crisisThreat) ? String(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : "";
+    cullNodesNear(px, pz);
     wildHeroStats.upgraded = 0; wildHeroStats.visible = 0; wildHeroStats.hiddenFar = 0; wildTriStats.upgraded = 0; wildTriStats.visible = 0; wildTriStats.hiddenFar = 0; wildStegoStats.upgraded = 0; wildStegoStats.visible = 0; wildStegoStats.hiddenFar = 0;
     wildAnim.forEach(function (o) {
       var w = wildById(o.wildId);
@@ -58701,6 +60188,14 @@
           if (o.mesh.visible !== false) o.mesh.visible = false;
           wildStegoStats.hiddenFar++;
         }
+      }
+      /* v200f：普通野龙超距裁剪——幼年/一般种 >92m、凶龙 >118m 隐藏；追踪目标 200m、当前威胁 150m 不裁；高模霸王龙/三角龙/剑龙仍由各自 120/140m 规则管理 */
+      if (!isWildTyr && !isWildTri && !isWildStego) {
+        var clx = o.mesh.position.x - px, clz = o.mesh.position.z - pz, cl2 = clx * clx + clz * clz;
+        var widS = String(o.wildId);
+        var cullR = (trkWildId && widS === trkWildId) ? 200 : ((threatIdV && widS === threatIdV) ? 150 : (o.danger ? 118 : 92));
+        var wantVis = cl2 <= cullR * cullR;
+        if (o.mesh.visible !== wantVis) o.mesh.visible = wantVis;
       }
       var wildAnimateSpeed = isWildTri && o.mesh.userData._heroUpgraded ? (moving ? 2.55 : 0.45) : (isWildStego && o.mesh.userData._heroUpgraded ? (moving ? 2.5 : 0.45) : (moving ? 0.9 : 0.45));
       /* v198：极远旧低模野龙（>110m）跳过骨骼动画更新，省 mixer/skinning CPU；高模/近距仍正常 */
@@ -58845,7 +60340,8 @@
           if (uiTick >= 0.4) {
             uiTick = 0;
             var n = nowMs();
-            Object.keys(nodeMeshes).forEach(function (k) { var m = nodeMeshes[k]; if (m && m.userData && m.userData.node) m.visible = (m.userData.type === "ore") ? true : nodeReady(m.userData.node); });
+            Object.keys(nodeMeshes).forEach(function (k) { var m = nodeMeshes[k]; if (m && m.userData && m.userData.node) m.userData._readyVis = (m.userData.type === "ore") ? true : nodeReady(m.userData.node); });
+            cullNodesNear(Number(state.px) || 0, Number(state.pz) || 0);
             Object.keys(buildMeshes).forEach(function (k) { var g = buildMeshes[k]; if (g && g.userData && g.userData.farmId) updateFarmMesh(g); });
           }
           render3D(dt);
@@ -59127,6 +60623,7 @@
     if (t.kind === "event") { openEventPanel(t.obj); return; }
     if (t.kind === "realm") { openRealmPanel(t.obj); return; }
     if (t.kind === "windstone") { openWindStonePanel(t.obj); return; }
+    if (t.kind === "ferry") { openFerryPanel(t.obj); return; }
     if (t.kind === "lookout") { startLookoutFlow(t.obj); return; }
     if (t.kind === "chest") { openChestFlow(t.obj); return; }
     if (t.kind === "node") {
@@ -63809,7 +65306,7 @@
     var regs = (C && C.OUTER_REGIONS) || { redwood: { degMin: 111, degMax: 150, radMin: 163, radMax: 266 }, icefjord: { degMin: 198, degMax: 243, radMin: 163, radMax: 266 } };
     var canClip = typeof ctx.clip === "function";
     if (canClip) { ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, ir, 0, Math.PI * 2); ctx.clip(); }
-    /* v193：外环 2 样板区陆块（红杉巨林/冰封峡湾），其余外环保持海面 */
+    /* v200：外环 8 区陆块（OUTER_REGIONS 数据驱动；wreckcoast 335–376 跨 0° 由 canvas.arc >2π 正常绘制） */
     Object.keys(regs).forEach(function (rid) {
       var g = regs[rid]; if (!g) return;
       var r0 = ir * (g.radMin / full), r1 = ir * (g.radMax / full);
@@ -63820,7 +65317,7 @@
       /* 内层高光：让红杉深绿/冰蓝更易辨 */
       var rm = (r0 + r1) / 2.08;
       ctx.beginPath(); ctx.arc(cx, cy, rm, a0 + 0.08, a1 - 0.08, false); ctx.arc(cx, cy, rm * 0.72, a1 - 0.14, a0 + 0.14, true); ctx.closePath();
-      ctx.fillStyle = rid === "redwood" ? "rgba(107,168,108,.30)" : "rgba(240,250,253,.42)"; ctx.fill();
+      ctx.fillStyle = mapOuterHi(rid); ctx.fill();
     });
     /* 内环外圈 3+1 区（映射到内环 140 半径，旧 9 区比例不变） */
     [[-180, -90, "snow_peak"], [-90, 0, "obsidian_volcano"], [0, 90, "star_archipelago"], [90, 180, "lake"]].forEach(function (o) {
@@ -64068,6 +65565,31 @@
         ctx.fillText(ws.unlocked ? "🪨" : "🔒", wp[0], wp[1] + 1);
       });
     } catch (eWsMini) {}
+    /* v200：风道环与渡口标记（附近才画） */
+    try {
+      windCurrentsData().forEach(function (c) {
+        if (!c || !inSpan(Number(c.x) || 0, Number(c.z) || 0)) return;
+        var cpM = L(Number(c.x) || 0, Number(c.z) || 0), crM = Math.max(7, (Number(c.r) || 26) * sc);
+        ctx.beginPath(); ctx.arc(cpM[0], cpM[1], crM, 0, Math.PI * 2);
+        ctx.lineWidth = 1.3; if (ctx.setLineDash) ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = "rgba(159,232,255,.72)"; ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+        ctx.font = Math.round(W * 0.058) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#1f6e8f"; ctx.fillText("🌀", cpM[0], cpM[1] + 1);
+      });
+    } catch (eCurMini) {}
+    try {
+      ferryRoutesData().forEach(function (rt) {
+        if (!rt) return;
+        [rt.from, rt.to].forEach(function (dk) {
+          if (!dk || !inSpan(Number(dk.x) || 0, Number(dk.z) || 0)) return;
+          var dpM = L(Number(dk.x) || 0, Number(dk.z) || 0);
+          ctx.beginPath(); ctx.arc(dpM[0], dpM[1], W * 0.064, 0, Math.PI * 2); ctx.fillStyle = "rgba(232,246,255,.96)"; ctx.fill();
+          ctx.lineWidth = 1.8; ctx.strokeStyle = "#2f78a8"; ctx.stroke();
+          ctx.font = Math.round(W * 0.070) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("⛵", dpM[0], dpM[1] + 1);
+        });
+      });
+    } catch (eFerryMini) {}
     /* 玩家箭头居中 */
     var yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : 0;
     var sz = W * 0.07;
@@ -64128,7 +65650,7 @@
     var chs = visibleChestsNow().filter(function (c) { return !(state.seen.chests && state.seen.chests[c.id] && state.seen.chests[c.id].opened); });
     var lks = lookoutsList().map(function (l) { return { id: l.id, name: l.name, x: l.x, z: l.z, used: !!(state.seen.lookouts && state.seen.lookouts[l.id] && state.seen.lookouts[l.id].used) }; });
     return {
-      open: !!mapOpen, zoom: mapView.zoom, panX: Math.round(mapView.panX * 10) / 10, panY: Math.round(mapView.panY * 10) / 10,
+      open: !!mapOpen, zoom: mapView.zoom, panX: Math.round(mapView.panX * 10) / 10, panY: Math.round(mapView.panY * 10) / 10, selectedRegion: mapView.selRegion || null, selectedLandmark: mapView.selLandmarkId || null,
       layers: copyMapLayers(), markers: mapMarkersInfo(),
       canvas: cv ? { width: cv.width || 640, height: cv.height || 640 } : null,
       hasOverlay: !!$("sbMapOverlay"), hasWebGL: !!view3d,
@@ -64154,16 +65676,15 @@
       chests: { visible: chs.map(function (c) { return c.id; }), opened: sm.chestsOpened || 0, total: chestsList().length },
       lookouts: lks,
       tracked: tr ? { kind: tr.kind, id: tr.id, name: tr.name, x: tr.x, z: tr.z } : null,
-      summary: { found: sm.found || 0, total: sm.total || 0, pct: sm.pct || 0, discovered: sm.discovered || 0, landmarksFound: sm.landmarksFound || 0, landmarksTotal: sm.landmarksTotal || landmarksList().length, zonesDone: sm.zonesDone || 0, zonesStamped: sm.zonesStamped || 0, zonesTotal: sm.zonesTotal || 9, chestsOpened: sm.chestsOpened || 0, lookoutsUsed: sm.lookoutsUsed || 0, hintedCount: hintedCountNow(sm) },
+      summary: { found: sm.found || 0, total: sm.total || 0, pct: sm.pct || 0, discovered: sm.discovered || 0, landmarksFound: sm.landmarksFound || 0, landmarksTotal: sm.landmarksTotal || landmarksList().length, zonesDone: sm.zonesDone || 0, zonesStamped: sm.zonesStamped || 0, zonesTotal: sm.zonesTotal || regionsList().length, chestsOpened: sm.chestsOpened || 0, lookoutsUsed: sm.lookoutsUsed || 0, hintedCount: hintedCountNow(sm) },
       manual: { open: !!$("sbManualOverlay"), zones: regs.length, summary: sm },
       hasManualBtn: !!$("sbManualBtn"), hasLocateBtn: !!$("sbMapLocate"), hasZoomBtns: !!$("sbMapZoomIn") && !!$("sbMapZoomOut"),
       manualBtn: !!$("sbManualBtn"), locateBtn: !!$("sbMapLocate")
     };
   }
   function mapPanLimits() {
-    var cv = $("sbBigMap");
-    var W = (cv && cv.width) || 640, H = (cv && cv.height) || 640;
-    return { x: W * 0.5 * mapView.zoom, y: H * 0.5 * mapView.zoom };
+    /* v200e：画布 1280（2×）但绘制仍用 640 设计坐标，平移边界按设计坐标 */
+    return { x: 320 * mapView.zoom, y: 320 * mapView.zoom };
   }
   function clampMapPan() {
     var l = mapPanLimits();
@@ -64182,7 +65703,21 @@
           ecoInfoTxt = " · 今日捕猎 " + (Number(tdM.hunts) || 0) + " · 出生 " + (Number(tdM.births) || 0) + " · 遗骸 " + rmN;
         } catch (eMi) {}
       }
-      info.textContent = "已发现 " + (sm.landmarksFound || 0) + "/" + (sm.landmarksTotal || landmarksList().length || 9) + " · 探索 " + (sm.pct || 0) + "% · 当前 " + (curRg ? ((curRg.icon || "") + curRg.name) : "") + " · 缩放 " + (Math.round(mapView.zoom * 10) / 10) + "×" + ecoInfoTxt;
+      if (mapView.selRegion || mapView.selLandmarkId) {
+        var selTxt = "";
+        if (mapView.selLandmarkId) {
+          var slm = null; try { landmarksList().forEach(function (l) { if (l.id === mapView.selLandmarkId) slm = l; }); } catch (eSelL) {}
+          if (slm) selTxt = "已选地标 " + (slm.icon || "") + (slm.name || slm.id) + " · 点地图其他区取消";
+        }
+        if (!selTxt && mapView.selRegion) {
+          var sRg = regionById(mapView.selRegion), sZone = null;
+          try { (sm.regions || []).forEach(function (z) { if (z.id === mapView.selRegion) sZone = z; }); } catch (eSelZ) {}
+          selTxt = "已选 " + ((sRg && sRg.icon) || "") + ((sRg && sRg.name) || mapView.selRegion) + " · 手册 " + ((sZone && sZone.found) || 0) + "/" + ((sZone && sZone.total) || 0) + " · 再点取消";
+        }
+        info.textContent = (selTxt || "已选区域") + " · 缩放 " + (Math.round(mapView.zoom * 10) / 10) + "×";
+      } else {
+        info.textContent = "已发现 " + (sm.landmarksFound || 0) + "/" + (sm.landmarksTotal || landmarksList().length || 9) + " · 探索 " + (sm.pct || 0) + "% · 当前 " + (curRg ? ((curRg.icon || "") + curRg.name) : "") + " · 缩放 " + (Math.round(mapView.zoom * 10) / 10) + "×" + ecoInfoTxt;
+      }
     }
     var zin = $("sbMapZoomIn"), zout = $("sbMapZoomOut");
     if (zin) zin.disabled = mapView.zoom >= 2.79;
@@ -64211,9 +65746,13 @@
     });
   }
   function drawBigMapView(ctx, cv) {
-    var W = cv.width || 640, H = cv.height || 640, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 16;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = "#dff0fb"; ctx.fillRect(0, 0, W, H);
+    /* v200e：2× 画布分辨率（1280 → 仍按 640 设计坐标绘制），标签文字更清晰；
+       1× 只画 17 区名 + 小图标；地标名只在当前区/点选/已放大的 1.8×/2.8× 显示，且所有文字做避让，不再叠字。 */
+    var DPR = Math.max(1, Math.min(3, Math.round(((cv && cv.width) || 640) / 640)));
+    var W = 640, H = 640, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 16;
+    ctx.clearRect(0, 0, W * DPR, H * DPR);
+    ctx.fillStyle = "#dff0fb"; ctx.fillRect(0, 0, W * DPR, H * DPR);
+    ctx.save(); ctx.scale(DPR, DPR);
     var layers = mapView.layers;
     var detailOn = mapView.zoom >= 1.5;
     var exMap = (state && state.seen && state.seen.explored) || {};
@@ -64230,6 +65769,347 @@
     var pr = R * 0.94 / (worldR || 140);
     function P(x, z) { return mapPoint(x, z, cx, cy, R * 0.94); }
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
+
+    /* ---------- v200e：文字/图标避让工具（按设计坐标计算；文字互相不重叠） ---------- */
+    var labelRects = [], iconRects = [], seedRects = [];
+    var curRid = ""; try { curRid = regionOf(Number(state && state.px) || 0, Number(state && state.pz) || 0); } catch (eCurR) {}
+    var selRegion = mapView.selRegion || null, selLmId = mapView.selLandmarkId || null;
+    function textW(text, fontPx, weight) {
+      ctx.font = (weight || "bold") + " " + fontPx + "px sans-serif";
+      var s = String(text == null ? "" : text), tw = 0, est = 0, i;
+      try { var mt = ctx.measureText(s); if (mt && mt.width) tw = Number(mt.width) || 0; } catch (eMT) {}
+      for (i = 0; i < s.length; i++) { var cc = s.charCodeAt(i); est += cc > 255 ? fontPx : fontPx * 0.62; }
+      if (tw < est * 0.45) tw = est;
+      return tw;
+    }
+    function rectsCross(a, b, pad) {
+      pad = pad || 0;
+      return !(a.x + a.w + pad <= b.x || b.x + b.w + pad <= a.x || a.y + a.h + pad <= b.y || b.y + b.h + pad <= a.y);
+    }
+    function circleCrossRect(c, rc, pad) {
+      var nx = Math.max(rc.x, Math.min(c.x, rc.x + rc.w)), ny = Math.max(rc.y, Math.min(c.y, rc.y + rc.h));
+      var dx = c.x - nx, dy = c.y - ny, rr = (c.r || 0) + (pad || 0);
+      return dx * dx + dy * dy < rr * rr;
+    }
+    function rectFree(x, y, w, h, pad, avoidIcons) {
+      var rc = { x: x - w / 2, y: y - h / 2, w: w, h: h }, i;
+      for (i = 0; i < labelRects.length; i++) if (rectsCross(rc, labelRects[i], pad == null ? 3 : pad)) return false;
+      if (avoidIcons) { for (i = 0; i < iconRects.length; i++) if (circleCrossRect(iconRects[i], rc, 3)) return false; for (i = 0; i < seedRects.length; i++) if (circleCrossRect(seedRects[i], rc, 3)) return false; }
+      return true;
+    }
+    function takeRect(x, y, w, h) { labelRects.push({ x: x - w / 2, y: y - h / 2, w: w, h: h }); }
+    function markIcon(x, y, r) { iconRects.push({ x: x, y: y, r: r }); }
+    function markSeed(x, y, r, key) { seedRects.push({ x: x, y: y, r: r, key: key || "" }); }
+    function paintText(text, x, y, fontPx, fill, o) {
+      o = o || {};
+      ctx.font = (o.weight || "bold") + " " + fontPx + "px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (o.bg) {
+        var bx = x - o.bw / 2, by = y - o.bh / 2;
+        ctx.fillStyle = o.bg;
+        if (o.radius && typeof ctx.roundRect === "function") { try { ctx.beginPath(); ctx.roundRect(bx, by, o.bw, o.bh, o.radius); ctx.fill(); } catch (eRR) { ctx.fillRect(bx, by, o.bw, o.bh); } }
+        else ctx.fillRect(bx, by, o.bw, o.bh);
+      }
+      if (o.stroke) { ctx.lineWidth = o.strokeW || 4; ctx.strokeStyle = o.stroke; ctx.strokeText(text, x, y); }
+      ctx.fillStyle = fill; ctx.fillText(text, x, y);
+    }
+    /* 带避让的文字标签：cand 为相对锚点的候选偏移 [dx, dy]（按优先级）；找不到空位返回 false（宁可不画也不叠字） */
+    function labelAt(text, x, y, fontPx, fill, o) {
+      o = o || {};
+      var tw = textW(text, fontPx, o.weight || "bold");
+      var padX = o.padX == null ? 7 : o.padX, padY = o.padY == null ? 2 : o.padY;
+      var w = tw + padX * 2, h = fontPx * 1.22 + padY * 2;
+      var cand = o.cand || [[0, h + 8], [0, -h - 8], [w * 0.55 + 12, 0], [-(w * 0.55 + 12), 0], [w * 0.5 + 10, h + 6], [-(w * 0.5 + 10), h + 6], [w * 0.5 + 10, -h - 6], [-(w * 0.5 + 10), -h - 6]];
+      var avoid = o.avoidIcons !== false, i;
+      var chosen = null;
+      for (i = 0; i < cand.length; i++) {
+        var px = x + cand[i][0], py = y + cand[i][1];
+        if (px - w / 2 < 8 || px + w / 2 > W - 8 || py - h / 2 < 8 || py + h / 2 > H - 8) continue;
+        if (o.insideR && Math.hypot(Math.abs(px - cx) + w / 2, Math.abs(py - cy) + h / 2) > o.insideR) continue;
+        if (rectFree(px, py, w, h, 3, avoid)) { chosen = [px, py]; break; }
+      }
+      if (!chosen) return false;
+      if (o.anchor && Math.hypot(chosen[0] - x, chosen[1] - y) > 10) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(chosen[0], chosen[1]);
+        ctx.lineWidth = 1.6; ctx.strokeStyle = o.line || "rgba(255,250,238,.82)"; ctx.stroke();
+      }
+      paintText(text, chosen[0], chosen[1], fontPx, fill, { weight: o.weight || "bold", bg: o.bg, bw: w, bh: h, stroke: o.stroke, strokeW: o.strokeW, radius: o.radius });
+      takeRect(chosen[0], chosen[1], w + 2, h + 2);
+      return { x: chosen[0], y: chosen[1], w: w, h: h };
+    }
+
+    /* ================= v200e：1× 总览专用分支 =================
+       先放 17 区名（只在文字之间避让，区名始终落在本区扇区附近），再放地标/风石/宝箱/渡口图标，
+       图标若压到区名或别的图标就就近挪开（≤72 设计px，仍在本区附近）；之后再用 labelAt 放「渡口」/当前区地标名/追踪标签。
+       这样保证：17 区名互相不重叠、文字不压图标、图标不互相重叠；地标名只在当前区/点选时显示，不画 ×n/逃跑徽标。 */
+    if (!detailOn) {
+      var dmO = (state && state.seen && state.seen.landmarks) || {};
+      var nearO = nearestUndiscoveredFn();
+      mapHitIcons.lm = {}; mapHitIcons.ferry = {};
+      var CmapO = CORE(), outRegsO = (CmapO && CmapO.OUTER_REGIONS) || {};
+      /* 背景：迷雾 + 安全区 + 风道虚线圈（1× 只画圈不画 🌀） */
+      if (layers.explore) {
+        var cwO = 20 * pr, fogNO = Math.ceil((worldR || 140) / 20);
+        for (var gxO = -fogNO; gxO <= fogNO - 1; gxO++) for (var gzO = -fogNO; gzO <= fogNO - 1; gzO++) {
+          if (exMap[gxO + "," + gzO]) continue;
+          var fpO = P(gxO * 20, gzO * 20);
+          ctx.fillStyle = "rgba(18,28,42,.48)";
+          ctx.fillRect(fpO[0], fpO[1], Math.ceil(cwO) + 1, Math.ceil(cwO) + 1);
+        }
+      }
+      if (layers.safe) {
+        safeZonesList().forEach(function (z) {
+          var zpO = P(z.x, z.z), zrO = Math.max(8, (Number(z.r) || 4) * pr);
+          ctx.beginPath(); ctx.arc(zpO[0], zpO[1], zrO, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,236,168,.22)"; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = "rgba(232,178,64,.88)"; ctx.stroke();
+        });
+      }
+      try {
+        windCurrentsData().forEach(function (c) {
+          if (!c) return;
+          var cpO = P(c.x, c.z), crO = Math.max(16, (Number(c.r) || 26) * pr);
+          ctx.beginPath(); ctx.arc(cpO[0], cpO[1], crO, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(159,232,255,.05)"; ctx.fill();
+          ctx.lineWidth = 2.2; if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = "rgba(120,210,240,.5)"; ctx.stroke();
+          if (ctx.setLineDash) ctx.setLineDash([]);
+        });
+      } catch (eCurO) {}
+      /* 中心营地/玩家 + 将要画出的 1× 图标（外环 8 地标 31、小图标 10/11/21）先作为占位，让 17 区名绕开它们 */
+      markSeed(cx, cy, 23, "camp");
+      try { if (state) { var ppO = mapPoint(Number(state.px) || 0, Number(state.pz) || 0, cx, cy, R * 0.94); markSeed(ppO[0], ppO[1], 13, "player"); } } catch (ePpO) {}
+      var seedLmIds = {}, seedLmQ = {};
+      try {
+        var out8ids = {};
+        regionsList().forEach(function (rg) { if (outRegsO[rg.id]) out8ids[rg.id] = 1; });
+        var curLmRidNow = curRid;
+        landmarksList().forEach(function (lm) {
+          var ridL = ""; regionsList().forEach(function (rg) { if (rg.biome === lm.biome) ridL = rg.id; });
+          var visL = !!out8ids[ridL] || ridL === selRegion || ridL === curLmRidNow;
+          if (dmO[lm.id]) { if (visL) { var pS = P(lm.x, lm.z); markSeed(pS[0], pS[1], 31, "lm:" + lm.id); seedLmIds[lm.id] = 31; } }
+          else {
+            var isH2 = !!hintSet[lm.id], isN2 = nearO && nearO.id === lm.id;
+            if ((isH2 || isN2) && out8ids[ridL]) { var pQ = P(lm.x, lm.z); markSeed(pQ[0], pQ[1], 17, "lmq:" + lm.id); seedLmQ[lm.id] = 17; }
+          }
+        });
+      } catch (eSeedLm) {}
+      try { windStoneSnapshotNow().stones.forEach(function (ws) { var pW = P(ws.x, ws.z); markSeed(pW[0], pW[1], 10, "ws:" + ws.id); }); } catch (eSeedWs) {}
+      try { ferryRoutesData().forEach(function (rt) { [rt.from, rt.to].forEach(function (dk) { if (!dk) return; var pF = P(dk.x, dk.z); markSeed(pF[0], pF[1], 21, "ferry:" + dk.id); }); }); } catch (eSeedF) {}
+      try { visibleChestsNow().forEach(function (ch) { if (state && state.seen && state.seen.chests && state.seen.chests[ch.id] && state.seen.chests[ch.id].opened) return; var pC = P(ch.x, ch.z); markSeed(pC[0], pC[1], 10.5, "chest:" + ch.id); }); } catch (eSeedC) {}
+
+      /* 1) 17 区名：先外环 8，再内环外 3，最后内环 6（中心最挤）；只在文字之间避让 */
+      var angO = { forest: -135, peak: -90, highland: -45, badlands: 45, grove: 90, lake: 135, snow_peak: -135, obsidian_volcano: -45, star_archipelago: 45 };
+      var regsO = [];
+      regionsList().forEach(function (rg) {
+        var isON = !!outRegsO[rg.id], isOR = rg.id === "snow_peak" || rg.id === "obsidian_volcano" || rg.id === "star_archipelago";
+        var aDegO = angO[rg.id] != null ? angO[rg.id] : 0, rrO = R * 0.36, wideO = false, rankO = 2;
+        if (isON) {
+          var ogO = outRegsO[rg.id]; aDegO = (Number(ogO.degMin) + Number(ogO.degMax)) / 2; wideO = true; rankO = 0;
+          /* 图标靠内的 3 区（风蚀/荧光/热泉）区名放到外缘 0.77R，给地标徽章留出完整口袋；其余 0.70R */
+          rrO = (rg.id === "windkarst" || rg.id === "glowgrove" || rg.id === "hotspring") ? R * 0.77 : R * 0.70;
+        }
+        else if (isOR) { aDegO = angO[rg.id] + 27; rrO = R * 0.45; wideO = true; rankO = 1; }
+        regsO.push({ rg: rg, a: aDegO * Math.PI / 180, x: cx + Math.cos(aDegO * Math.PI / 180) * rrO, y: cy + Math.sin(aDegO * Math.PI / 180) * rrO, wide: wideO, rank: rankO });
+      });
+      regsO.sort(function (p, q) { return p.rank - q.rank; });
+      var regPlacedO = {};
+      regsO.forEach(function (o) {
+        var rg = o.rg, a = o.a, isSel = selRegion === rg.id, isCur = curRid === rg.id;
+        var txt = rg.name || rg.id, tx = -Math.sin(a), ty = Math.cos(a), rx = Math.cos(a), ry = Math.sin(a);
+        var tMax = o.wide ? 150 : 96;
+        var tangs = [0, 26, -26, 52, -52, 78, -78, 104, -104, 130, -130].filter(function (v) { return Math.abs(v) <= tMax; });
+        var rads = [0, 22, -22, 44, -44, 66, -66, 90, -90];
+        var offs = [];
+        for (var riO = 0; riO < rads.length; riO++) for (var tiO = 0; tiO < tangs.length; tiO++) {
+          if (riO === 0 && tiO === 0) continue;
+          offs.push({ t: tangs[tiO], d: rads[riO], w: Math.abs(tangs[tiO]) * 0.9 + Math.abs(rads[riO]) });
+        }
+        offs.sort(function (p, q) { return p.w - q.w; });
+        offs.unshift({ t: 0, d: 0, w: 0 });
+        var candO = offs.map(function (q) { return [tx * q.t + rx * q.d, ty * q.t + ry * q.d]; });
+        var bgO = isSel ? "rgba(255,222,120,.97)" : "rgba(12,24,36,.78)";
+        var fillO = isSel ? "#2a2006" : "#ffffff";
+        var optO = { bg: bgO, padX: 8, padY: 3, radius: 6, anchor: true, line: "rgba(255,250,238,.5)", cand: candO, insideR: R - 4 };
+        var plO = labelAt(txt, o.x, o.y, 25, fillO, optO);
+        if (!plO) { optO.avoidIcons = false; plO = labelAt(txt, o.x, o.y, 25, fillO, optO); }
+        if (!plO) {
+          var fwO = textW(txt, 25, "bold") + 16, fhO = 25 * 1.24 + 6;
+          paintText(txt, o.x, o.y, 25, fillO, { bg: bgO, bw: fwO, bh: fhO, radius: 6 });
+          takeRect(o.x, o.y, fwO, fhO);
+          plO = { x: o.x, y: o.y, w: fwO, h: fhO };
+        }
+        regPlacedO[rg.id] = plO;
+        if (plO && (isSel || isCur)) {
+          ctx.lineWidth = isSel ? 3 : 2; ctx.strokeStyle = isSel ? "#9a5a08" : "#ffd247";
+          var sxO = plO.x - plO.w / 2 + 1, syO = plO.y - plO.h / 2 + 1, swO = plO.w - 2, shO = plO.h - 2;
+          if (typeof ctx.roundRect === "function") { try { ctx.beginPath(); ctx.roundRect(sxO, syO, swO, shO, 6); ctx.stroke(); } catch (eRSO) { ctx.strokeRect(sxO, syO, swO, shO); } }
+          else ctx.strokeRect(sxO, syO, swO, shO);
+        }
+      });
+
+      /* 2) 图标就近避让放置：先占位区名，再图标互避（steps ≤72 设计px） */
+      function placeIconO(x0, y0, rad, key) {
+        var dirsO = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]];
+        var stepsO = [0, 12, 24, 38, 54, 72];
+        for (var si = 0; si < stepsO.length; si++) for (var di = 0; di < dirsO.length; di++) {
+          if (si === 0 && di > 0) break;
+          var pxO = x0 + dirsO[di][0] * stepsO[si], pyO = y0 + dirsO[di][1] * stepsO[si];
+          if (Math.hypot(pxO - cx, pyO - cy) > R - rad - 6) continue;
+          if (pxO - rad < 6 || pxO + rad > W - 6 || pyO - rad < 6 || pyO + rad > H - 6) continue;
+          var rcO = { x: pxO - rad, y: pyO - rad, w: rad * 2, h: rad * 2 }, okO = true, ii;
+          for (ii = 0; ii < labelRects.length; ii++) if (rectsCross(rcO, labelRects[ii], 4)) { okO = false; break; }
+          if (okO) for (ii = 0; ii < iconRects.length; ii++) {
+            var ddxO = pxO - iconRects[ii].x, ddyO = pyO - iconRects[ii].y, rrO2 = rad + iconRects[ii].r + 4;
+            if (ddxO * ddxO + ddyO * ddyO < rrO2 * rrO2) { okO = false; break; }
+          }
+          if (okO) for (ii = 0; ii < seedRects.length; ii++) {
+            if (key && seedRects[ii].key === key) continue;
+            var ddxS = pxO - seedRects[ii].x, ddyS = pyO - seedRects[ii].y, rrS = rad + seedRects[ii].r + 4;
+            if (ddxS * ddxS + ddyS * ddyS < rrS * rrS) { okO = false; break; }
+          }
+          if (okO) { iconRects.push({ x: pxO, y: pyO, r: rad }); return { x: pxO, y: pyO, r: rad, moved: si > 0 }; }
+        }
+        iconRects.push({ x: x0, y: y0, r: rad });
+        return { x: x0, y: y0, r: rad, moved: true };
+      }
+      var regsO2 = regionsList();
+      function lmRidO(lm) { for (var ii = 0; ii < regsO2.length; ii++) if (regsO2[ii].biome === lm.biome) return regsO2[ii].id; return ""; }
+      var lmPlacedO = {};
+      /* 已发现地标 */
+      if (layers.landmark) {
+        landmarksList().forEach(function (lm) {
+          var found = !!dmO[lm.id];
+          var lmRid = lmRidO(lm);
+          if (!found) return;
+          var isSel = selLmId === lm.id || selRegion === lmRid, isCur = curRid === lmRid;
+          var isO8 = !!outRegsO[lmRid], isR3 = lmRid === "snow_peak" || lmRid === "obsidian_volcano" || lmRid === "star_archipelago";
+          /* v200e：1× 只画外环 8 区大地标徽章（内环 9 个在 1.8×/2.8× 与选中/当前时显示），中心留给 17 区名，避免文字压图标 */
+          if (!isO8 && !isSel) return;
+          var lrO = isO8 ? 31 : (isR3 ? 24 : 21);
+          var p0 = P(lm.x, lm.z), ip = placeIconO(p0[0], p0[1], lrO, "lm:" + lm.id);
+          lmPlacedO[lm.id] = { x: ip.x, y: ip.y, r: lrO, lm: lm, isSel: isSel, isCur: isCur };
+          mapHitIcons.lm[lm.id] = { x: ip.x, y: ip.y, r: lrO };
+          ctx.beginPath(); ctx.arc(ip.x, ip.y, lrO, 0, Math.PI * 2);
+          ctx.fillStyle = isSel ? "rgba(255,240,190,.98)" : "rgba(255,250,238,.96)"; ctx.fill();
+          ctx.lineWidth = isSel ? 5 : 3.4; ctx.strokeStyle = isSel ? "#e08a1e" : (isCur ? "#3f8a6a" : "#e0ae55"); ctx.stroke();
+          ctx.font = Math.round(lrO * 1.14) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(lm.icon || "✨", ip.x, ip.y + 1.5);
+          if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
+            var rbrO = Math.max(8, lrO * 0.32);
+            ctx.beginPath(); ctx.arc(ip.x + lrO * 0.66, ip.y - lrO * 0.66, rbrO, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = "#fffaf0"; ctx.stroke();
+            ctx.font = Math.max(9, Math.round(lrO * 0.34)) + "px sans-serif"; ctx.fillText("🖋️", ip.x + lrO * 0.66, ip.y - lrO * 0.66 + 1);
+          }
+        });
+        /* 未发现：只显示最近一个 ? 与望远镜提示 ? */
+        landmarksList().forEach(function (lm) {
+          if (dmO[lm.id]) return;
+          var isHint = !!hintSet[lm.id], isNear = nearO && nearO.id === lm.id;
+          if (!isHint && !isNear) return;
+          var ridQ = lmRidO(lm); if (!outRegsO[ridQ]) return;
+          var p0 = P(lm.x, lm.z), ip = placeIconO(p0[0], p0[1], 17, "lmq:" + lm.id);
+          mapHitIcons.lm[lm.id] = { x: ip.x, y: ip.y, r: 17 };
+          ctx.beginPath(); ctx.arc(ip.x, ip.y, 17, 0, Math.PI * 2);
+          ctx.fillStyle = isHint ? "rgba(255,236,170,.97)" : "rgba(255,246,214,.94)"; ctx.fill();
+          ctx.lineWidth = 3; ctx.strokeStyle = isHint ? "#e08a1e" : "#b99a4a"; ctx.stroke();
+          ctx.fillStyle = "#8a5a12"; ctx.font = "bold 19px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("?", ip.x, ip.y + 1);
+        });
+        /* 风石 */
+        try {
+          windStoneSnapshotNow().stones.forEach(function (ws) {
+            var p0 = P(ws.x, ws.z), ip = placeIconO(p0[0], p0[1], 10, "ws:" + ws.id);
+            ctx.beginPath(); ctx.arc(ip.x, ip.y, 10, 0, Math.PI * 2);
+            ctx.fillStyle = ws.unlocked ? "rgba(214,246,255,.96)" : "rgba(236,236,230,.88)"; ctx.fill();
+            ctx.lineWidth = 2; ctx.strokeStyle = ws.unlocked ? "#2f9ac2" : "#8a9498"; ctx.stroke();
+            ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(ws.unlocked ? "🪨" : "🔒", ip.x, ip.y + 1);
+          });
+        } catch (eWsO) {}
+      }
+      /* 宝箱（1× 可见的：附近/提示） */
+      if (layers.chest) {
+        visibleChestsNow().forEach(function (ch) {
+          if (state && state.seen && state.seen.chests && state.seen.chests[ch.id] && state.seen.chests[ch.id].opened) return;
+          var isHint = !!hintSet[ch.id] && !cellSeenAt(ch.x, ch.z);
+          var p0 = P(ch.x, ch.z), ip = placeIconO(p0[0], p0[1], 10.5, "chest:" + ch.id);
+          ctx.beginPath(); ctx.arc(ip.x, ip.y, 10.5, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,246,214,.96)"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = isHint ? "#e08a1e" : "#c98a2a"; ctx.stroke();
+          ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🎁", ip.x, ip.y + 1);
+          if (isHint) { ctx.beginPath(); ctx.arc(ip.x + 8, ip.y - 8, 6, 0, Math.PI * 2); ctx.fillStyle = "#fff2c8"; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#e08a1e"; ctx.stroke(); ctx.font = "9px sans-serif"; ctx.fillText("🔭", ip.x + 8, ip.y - 7); }
+        });
+      }
+      /* 渡口（⛵ 图标 + 统一「渡口」标签） */
+      var ferryPlacedO = [];
+      try {
+        ferryRoutesData().forEach(function (rt) {
+          if (!rt) return;
+          [rt.from, rt.to].forEach(function (dk) {
+            if (!dk) return;
+            var p0 = P(dk.x, dk.z), ip = placeIconO(p0[0], p0[1], 21, "ferry:" + dk.id);
+            mapHitIcons.ferry[dk.id] = { x: ip.x, y: ip.y, r: 21 };
+            ctx.beginPath(); ctx.arc(ip.x, ip.y, 21, 0, Math.PI * 2); ctx.fillStyle = "rgba(232,246,255,.97)"; ctx.fill();
+            ctx.lineWidth = 2.5; ctx.strokeStyle = "#2f78a8"; ctx.stroke();
+            ctx.font = "21px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("⛵", ip.x, ip.y + 1);
+            ferryPlacedO.push({ x: ip.x, y: ip.y, r: 21, name: dk.name || "渡口" });
+          });
+        });
+      } catch (eFerryO) {}
+      /* 中心营地徽标（图标之下、玩家之上） */
+      ctx.beginPath(); ctx.arc(cx, cy, 19, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#c98a2a"; ctx.stroke();
+      ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🏕️", cx, cy + 1);
+
+      /* 3) 依赖图标位置的文字（全部走 labelAt：避让所有区名/图标/其他文字） */
+      ferryPlacedO.forEach(function (fp2) {
+        var fopt = {
+          bg: "rgba(255,250,238,.9)", stroke: "rgba(255,250,238,.96)", strokeW: 4, padX: 5, padY: 1, radius: 5,
+          cand: [[0, 32], [0, -32], [fp2.r + 34, 0], [-(fp2.r + 34), 0], [0, 58], [0, -58], [fp2.r + 30, 30], [-(fp2.r + 30), 30]], insideR: R - 4
+        };
+        if (!labelAt("渡口", fp2.x, fp2.y, 25, "#1f4d6e", fopt)) { fopt.avoidIcons = false; labelAt("渡口", fp2.x, fp2.y, 25, "#1f4d6e", fopt); }
+      });
+      /* 当前区 / 点选地标名称 */
+      Object.keys(lmPlacedO).forEach(function (lid) {
+        var info = lmPlacedO[lid];
+        if (!(info.isSel || info.isCur)) return;
+        var nm = info.lm.name || info.lm.id, hw = textW(nm, 25, "bold") / 2;
+        var lmc = [[0, info.r + 26], [0, -(info.r + 26)]];
+        for (var la = 0; la < 12; la++) { var laa = la * Math.PI / 6; for (var ld = info.r + 26; ld <= info.r + 78; ld += 22) lmc.push([Math.cos(laa) * ld, Math.sin(laa) * ld]); }
+        var lmopt = {
+          bg: info.isSel ? "rgba(255,232,150,.96)" : "rgba(16,28,24,.82)", padX: 8, padY: 2, radius: 5,
+          cand: lmc, anchor: false, insideR: R - 4
+        };
+        if (!labelAt(nm, info.x, info.y, 25, info.isSel ? "#3a2500" : "#ffffff", lmopt)) { lmopt.avoidIcons = false; labelAt(nm, info.x, info.y, 25, info.isSel ? "#3a2500" : "#ffffff", lmopt); }
+      });
+      /* 追踪目标 */
+      var trO = trackedNow();
+      if (trO) {
+        var tpO = P(trO.x, trO.z), ppO2 = mapPoint(Number(state && state.px) || 0, Number(state && state.pz) || 0, cx, cy, R * 0.94);
+        ctx.beginPath(); ctx.moveTo(ppO2[0], ppO2[1]); ctx.lineTo(tpO[0], tpO[1]);
+        ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,210,70,.95)";
+        if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+        ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(tpO[0], tpO[1], 27, 0, Math.PI * 2); ctx.lineWidth = 3.5; ctx.strokeStyle = "#ffd247"; ctx.stroke();
+        var ddxO2 = trO.x - (Number(state && state.px) || 0), ddzO2 = trO.z - (Number(state && state.pz) || 0);
+        var distO = Math.round(Math.sqrt(ddxO2 * ddxO2 + ddzO2 * ddzO2));
+        labelAt("🎯 " + (trO.name || trO.id) + " · " + distO + "m", tpO[0], tpO[1] - 34, 25, "#fff2a8", {
+          stroke: "rgba(40,30,10,.88)", strokeW: 4, padX: 4, padY: 1,
+          cand: [[0, 0], [0, -34], [0, 34], [0, -64], [0, 64]]
+        });
+      }
+      drawPlayerMarker(ctx, cx, cy, R * 0.94, W, false);
+      if (canClip) ctx.restore();
+      ctx.restore();
+      /* 外圈固定边框 */
+      ctx.beginPath(); ctx.arc(cx, cy, R - 4, 0, Math.PI * 2);
+      ctx.lineWidth = 8; ctx.strokeStyle = "rgba(195,225,240,.92)"; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R - 8, 0, Math.PI * 2);
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,248,230,.94)"; ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     /* 迷雾：未探明 20 格区块用半透明暗雾遮住（地形仍可见） */
     if (layers.explore) {
       var cw = 20 * pr;
@@ -64251,21 +66131,30 @@
         ctx.lineWidth = 3; ctx.strokeStyle = "rgba(232,178,64,.88)"; ctx.stroke();
       });
     }
-    /* 营地 5 建筑（始终显示，帮助分辨方向） */
-    worldBuildingsList().forEach(function (b) {
-      var bp = mapBuildingPoint(b, cx, cy, R, false);
-      ctx.beginPath(); ctx.arc(bp[0], bp[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = BLD_COLOR[b.id] || "#e0ae55"; ctx.stroke();
-      ctx.font = "20px sans-serif"; ctx.fillText(b.icon || "🏠", bp[0], bp[1] + 1);
-    });
-    worldSitesList().forEach(function (s) {
-      var sp = mapPoint(s.x, s.z, cx, cy, R * 0.94);
-      ctx.beginPath(); ctx.arc(sp[0], sp[1], 19, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
-      ctx.lineWidth = 3; ctx.strokeStyle = s.color || "#e0ae55"; ctx.stroke();
-      ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(s.icon || "✨", sp[0], sp[1] + 1);
-      if (worldSiteVisited[s.id]) { ctx.fillStyle = "#3f8a4f"; ctx.font = "bold 15px sans-serif"; ctx.fillText("✓", sp[0] + 14, sp[1] - 14); }
-    });
+    /* 营地 5 建筑 + 7 点位：1× 只留中心营地徽标，1.8×/2.8× 才展开（中心区不再挤成一团） */
+    if (detailOn) {
+      worldBuildingsList().forEach(function (b) {
+        var bp = mapBuildingPoint(b, cx, cy, R, false);
+        ctx.beginPath(); ctx.arc(bp[0], bp[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = BLD_COLOR[b.id] || "#e0ae55"; ctx.stroke();
+        ctx.font = "20px sans-serif"; ctx.fillText(b.icon || "🏠", bp[0], bp[1] + 1);
+        markIcon(bp[0], bp[1], 18);
+      });
+      worldSitesList().forEach(function (s) {
+        var sp = mapPoint(s.x, s.z, cx, cy, R * 0.94);
+        ctx.beginPath(); ctx.arc(sp[0], sp[1], 19, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = s.color || "#e0ae55"; ctx.stroke();
+        ctx.font = "22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(s.icon || "✨", sp[0], sp[1] + 1);
+        if (worldSiteVisited[s.id]) { ctx.fillStyle = "#3f8a4f"; ctx.font = "bold 15px sans-serif"; ctx.fillText("✓", sp[0] + 14, sp[1] - 14); }
+        markIcon(sp[0], sp[1], 20);
+      });
+    } else {
+      ctx.beginPath(); ctx.arc(cx, cy, 19, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.94)"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#c98a2a"; ctx.stroke();
+      ctx.font = "20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("🏕️", cx, cy + 1);
+    }
     /* 资源点：1.8×/2.8× 且已探明格才显示（1× 默认隐藏细节，保持首屏清爽） */
     if (layers.resources && detailOn) {
       var rcols = { tree: "#2f9e4f", rock: "#8c96a0", berry: "#7c4fc0", fossil: "#c79a52" };
@@ -64321,9 +66210,10 @@
         ctx.lineWidth = 2.5; ctx.strokeStyle = pid === "trap_snare" ? "#b87a2e" : (pid === "repel_lamp" ? "#3f9ac9" : "#8a6a3a"); ctx.stroke();
         ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(pid === "trap_snare" ? "🪤" : (pid === "repel_lamp" ? "🏮" : (pid === "farm" ? "🌱" : (pid === "nest" ? "🪺" : "🛠️"))), bp[0], bp[1] + 1);
+        markIcon(bp[0], bp[1], 15);
       });
     }
-    /* 随机事件：1.8×/2.8× 且已探明格（或事件已在附近触发？仅探明） */
+    /* 随机事件：1.8×/2.8× 且已探明格 */
     if (detailOn) {
       activeEventsList().forEach(function (ev) {
         if (!cellSeenAt(ev.x, ev.z)) return;
@@ -64333,121 +66223,171 @@
         ctx.lineWidth = 2.5; ctx.strokeStyle = def.domain === "math" ? "#e0ae55" : "#62b8e8"; ctx.stroke();
         ctx.font = "19px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(def.icon || "✨", ep[0], ep[1] + 1);
+        markIcon(ep[0], ep[1], 18);
       });
     }
-    /* 瞭望点：已使用或所在格已探明才显示 */
-    if (layers.lookout) {
+    /* 瞭望点：1× 只留小图标，1.8×+ 才显示名称（并避让） */
+    if (layers.lookout && detailOn) {
       lookoutsList().forEach(function (lk) {
         var used = !!(state && state.seen && state.seen.lookouts && state.seen.lookouts[lk.id] && state.seen.lookouts[lk.id].used);
         if (!used && !cellSeenAt(lk.x, lk.z)) return;
-        var lp = P(lk.x, lk.z);
-        ctx.beginPath(); ctx.arc(lp[0], lp[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(232,246,255,.95)"; ctx.fill();
-        ctx.lineWidth = 2.5; ctx.strokeStyle = "#3f78a8"; ctx.stroke();
-        ctx.font = "18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        var lp = P(lk.x, lk.z), lr = detailOn ? 17 : 12;
+        ctx.beginPath(); ctx.arc(lp[0], lp[1], lr, 0, Math.PI * 2); ctx.fillStyle = "rgba(232,246,255,.95)"; ctx.fill();
+        ctx.lineWidth = detailOn ? 2.5 : 2; ctx.strokeStyle = "#3f78a8"; ctx.stroke();
+        ctx.font = (detailOn ? 18 : 13) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("🔭", lp[0], lp[1] + 1);
+        markIcon(lp[0], lp[1], lr + 1);
         if (used) {
-          ctx.beginPath(); ctx.arc(lp[0] + 14, lp[1] - 14, 9, 0, Math.PI * 2); ctx.fillStyle = "#2a8a59"; ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif"; ctx.fillText("✓", lp[0] + 14, lp[1] - 13);
+          var ur = detailOn ? 9 : 6;
+          ctx.beginPath(); ctx.arc(lp[0] + lr * 0.72, lp[1] - lr * 0.72, ur, 0, Math.PI * 2); ctx.fillStyle = "#2a8a59"; ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.font = "bold " + (detailOn ? 12 : 9) + "px sans-serif"; ctx.fillText("✓", lp[0] + lr * 0.72, lp[1] - lr * 0.72 + 1);
         }
-        ctx.font = "bold 14px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-        ctx.strokeText(lk.name || "瞭望点", lp[0], lp[1] + 30); ctx.fillStyle = "#22456a"; ctx.fillText(lk.name || "瞭望点", lp[0], lp[1] + 30);
+        if (detailOn) labelAt(lk.name || "瞭望点", lp[0], lp[1] + 30, 14, "#22456a", { stroke: "rgba(255,250,238,.95)", strokeW: 4, padX: 4, padY: 1 });
       });
     }
-    /* 宝箱：仅已发现 / 望远镜提示 / 走近可见；提示目标加 🔭 线索标记 */
+    /* 宝箱：1× 小图标，1.8×+ 名称（并避让） */
     if (layers.chest) {
       visibleChestsNow().forEach(function (ch) {
         if (state && state.seen && state.seen.chests && state.seen.chests[ch.id] && state.seen.chests[ch.id].opened) return;
         var cp = P(ch.x, ch.z), isHint = !!hintSet[ch.id] && !cellSeenAt(ch.x, ch.z);
-        ctx.beginPath(); ctx.arc(cp[0], cp[1], 16, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,246,214,.96)"; ctx.fill();
-        ctx.lineWidth = 2.5; ctx.strokeStyle = isHint ? "#e08a1e" : "#c98a2a"; ctx.stroke();
-        ctx.font = "17px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        var cr = detailOn ? 16 : 10.5;
+        ctx.beginPath(); ctx.arc(cp[0], cp[1], cr, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,246,214,.96)"; ctx.fill();
+        ctx.lineWidth = detailOn ? 2.5 : 2; ctx.strokeStyle = isHint ? "#e08a1e" : "#c98a2a"; ctx.stroke();
+        ctx.font = (detailOn ? 17 : 12) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("🎁", cp[0], cp[1] + 1);
+        markIcon(cp[0], cp[1], cr + 1);
         if (isHint) {
-          ctx.beginPath(); ctx.arc(cp[0] + 13, cp[1] - 13, 9, 0, Math.PI * 2); ctx.fillStyle = "#fff2c8"; ctx.fill();
+          var hr = detailOn ? 9 : 6;
+          ctx.beginPath(); ctx.arc(cp[0] + cr * 0.8, cp[1] - cr * 0.8, hr, 0, Math.PI * 2); ctx.fillStyle = "#fff2c8"; ctx.fill();
           ctx.lineWidth = 1.5; ctx.strokeStyle = "#e08a1e"; ctx.stroke();
-          ctx.font = "11px sans-serif"; ctx.fillText("🔭", cp[0] + 13, cp[1] - 12);
+          ctx.font = (detailOn ? 11 : 9) + "px sans-serif"; ctx.fillText("🔭", cp[0] + cr * 0.8, cp[1] - cr * 0.8 + 1);
         }
-        ctx.font = "bold 14px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-        var cLabel = (isHint ? "🔭 " : "") + (ch.name || "宝箱");
-        ctx.strokeText(cLabel, cp[0], cp[1] + 30); ctx.fillStyle = isHint ? "#7a4a0b" : "#6a4210"; ctx.fillText(cLabel, cp[0], cp[1] + 30);
+        if (detailOn) {
+          var cLabel = (isHint ? "🔭 " : "") + (ch.name || "宝箱");
+          labelAt(cLabel, cp[0], cp[1] + 30, 14, isHint ? "#7a4a0b" : "#6a4210", { stroke: "rgba(255,250,238,.95)", strokeW: 4, padX: 4, padY: 1 });
+        }
       });
     }
-    /* 地标：已发现显示图标+名称+秘境章；未发现只显示最近一个 ? 或望远镜提示过的 ?（提示显示 🔭 线索） */
+    /* 地标：已发现→图标（1× 大图标，内环 9 个略小防互碰）；未发现只显示最近一个 ? 或望远镜提示过的 ?；
+       名称只在「当前区 / 点选 / 1.8×+」显示并避让，点选时金圈高亮。 */
     var dm = (state && state.seen && state.seen.landmarks) || {};
     var near = nearestUndiscoveredFn();
+    var regsNow = regionsList();
+    var lmNameJobs = [];
+    function lmRegionId(lm) {
+      for (var i = 0; i < regsNow.length; i++) if (regsNow[i].biome === lm.biome) return regsNow[i].id;
+      return "";
+    }
     if (layers.landmark) {
       landmarksList().forEach(function (lm) {
         var found = !!dm[lm.id];
+        var lmRid = lmRegionId(lm);
         if (!found) {
           var isHint = !!hintSet[lm.id];
           var isNear = near && near.id === lm.id;
           if (!isHint && !isNear) return;
-          var up = P(lm.x, lm.z);
-          ctx.beginPath(); ctx.arc(up[0], up[1], 19, 0, Math.PI * 2);
-          ctx.fillStyle = isHint ? "rgba(255,236,170,.97)" : "rgba(255,246,214,.85)"; ctx.fill();
+          var up = P(lm.x, lm.z), uplr = detailOn ? 19 : 18;
+          ctx.beginPath(); ctx.arc(up[0], up[1], uplr, 0, Math.PI * 2);
+          ctx.fillStyle = isHint ? "rgba(255,236,170,.97)" : "rgba(255,246,214,.92)"; ctx.fill();
           ctx.lineWidth = 3; ctx.strokeStyle = isHint ? "#e08a1e" : "#b99a4a"; ctx.stroke();
-          ctx.fillStyle = "#8a5a12"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillStyle = "#8a5a12"; ctx.font = "bold " + (detailOn ? 22 : 19) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText("?", up[0], up[1] + 1);
-          if (isHint) {
-            ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-            ctx.strokeText("🔭 线索", up[0], up[1] + 33); ctx.fillStyle = "#7a4a0b"; ctx.fillText("🔭 线索", up[0], up[1] + 33);
-          }
+          markIcon(up[0], up[1], uplr + 1);
+          if (detailOn && isHint) labelAt("🔭 线索", up[0], up[1] + 33, 14, "#7a4a0b", { stroke: "rgba(255,250,238,.95)", strokeW: 4, padX: 4, padY: 1 });
           return;
         }
         var p = P(lm.x, lm.z);
-        ctx.beginPath(); ctx.arc(p[0], p[1], 22, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,250,238,.95)"; ctx.fill();
-        ctx.lineWidth = 3; ctx.strokeStyle = "#e0ae55"; ctx.stroke();
-        ctx.font = "24px sans-serif"; ctx.fillText(lm.icon || "✨", p[0], p[1] + 2);
-        ctx.font = "bold 17px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-        ctx.strokeText(lm.name || lm.id, p[0], p[1] + 38); ctx.fillStyle = "#3a3022"; ctx.fillText(lm.name || lm.id, p[0], p[1] + 38);
+        var isSel = selLmId === lm.id || selRegion === lmRid;
+        var isCur = curRid === lmRid;
+        /* v200e：1× 徽章尺寸分环——外环 8 区地标半径 31 设计px（375 屏 ≈32 CSS px 关键图标），内环外 3 区 24，
+           内环 6 区 21（中心 9 个真实位置半径 63/125 设计px 较密，缩小以给 17 区名让位）；全部在真实坐标上不挪位 */
+        var isOuter8 = lmRid === "redwood" || lmRid === "icefjord" || lmRid === "mistmarsh" || lmRid === "windkarst" || lmRid === "glowgrove" || lmRid === "wreckcoast" || lmRid === "hotspring" || lmRid === "saltflats";
+        var isRing3 = lmRid === "snow_peak" || lmRid === "obsidian_volcano" || lmRid === "star_archipelago";
+        var lr = detailOn ? 20 : (isOuter8 ? 31 : (isRing3 ? 24 : 21));
+        ctx.beginPath(); ctx.arc(p[0], p[1], lr, 0, Math.PI * 2);
+        ctx.fillStyle = isSel ? "rgba(255,240,190,.98)" : "rgba(255,250,238,.95)"; ctx.fill();
+        ctx.lineWidth = isSel ? 5 : 3.4; ctx.strokeStyle = isSel ? "#e08a1e" : (isCur ? "#3f8a6a" : "#e0ae55"); ctx.stroke();
+        ctx.font = Math.round(lr * 1.14) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(lm.icon || "✨", p[0], p[1] + 1.5);
+        markIcon(p[0], p[1], lr + 1);
         if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
-          ctx.beginPath(); ctx.arc(p[0] + 20, p[1] - 19, 11, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
+          var rbr = Math.max(8, lr * 0.32);
+          ctx.beginPath(); ctx.arc(p[0] + lr * 0.66, p[1] - lr * 0.66, rbr, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
           ctx.lineWidth = 2; ctx.strokeStyle = "#fffaf0"; ctx.stroke();
-          ctx.font = "11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("🖋️", p[0] + 20, p[1] - 18);
+          ctx.font = Math.max(9, Math.round(lr * 0.34)) + "px sans-serif"; ctx.fillText("🖋️", p[0] + lr * 0.66, p[1] - lr * 0.66 + 1);
         }
+        var wantName = detailOn || isSel || isCur;
+        if (wantName) lmNameJobs.push({ lm: lm, x: p[0], y: p[1], lr: lr, isSel: isSel });
       });
     }
-    /* v182c：已解锁形态的未解机关标记（1× 只显示带色 ?；放大到 1.5× 或追踪中显示名称） */
+    /* v182c：已解锁形态的未解机关标记（1× 不显示、不剧透；1.8×+ 显示「?」与名称） */
     try {
       var stGMB = advStoreState(false);
-      if (stGMB) {
+      if (stGMB && detailOn) {
         advEnsureAll(stGMB);
         var skGMB = stGMB.skills || {}, solGMB = skGMB.gadgets || {};
-        var trGB = trackedNow();
         advGadgetDefs().forEach(function (g) {
           if (!g || g.x == null || g.z == null) return;
           var needGB = g.skill || g.needSkill;
           if (!(skGMB.unlocked && skGMB.unlocked[needGB])) return;
           var recGB = solGMB[g.id];
           if (recGB === true || (recGB && recGB.solved)) return;
-          if (!detailOn) return;
           var gpB = P(Number(g.x), Number(g.z));
           var metaB = advSkillMapMeta(needGB);
           ctx.beginPath(); ctx.arc(gpB[0], gpB[1], 17, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,252,242,.96)"; ctx.fill();
           ctx.lineWidth = 3; ctx.strokeStyle = metaB.color; ctx.stroke();
           ctx.fillStyle = "#3a2a12"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText("?", gpB[0], gpB[1] + 1);
-          {
-            var gLabel = metaB.icon + " " + (g.name || "机关");
-            ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-            ctx.strokeText(gLabel, gpB[0], gpB[1] + 31); ctx.fillStyle = "#3a2a12"; ctx.fillText(gLabel, gpB[0], gpB[1] + 31);
-          }
+          markIcon(gpB[0], gpB[1], 18);
+          labelAt(metaB.icon + " " + (g.name || "机关"), gpB[0], gpB[1] + 31, 13, "#3a2a12", { stroke: "rgba(255,250,238,.95)", strokeW: 4, padX: 4, padY: 1 });
         });
       }
     } catch (eGMap) {}
-    /* v193：风石标记（已解锁青金/未解锁灰，带名） */
+    /* v193：风石标记（已解锁青金/未解锁灰） */
     try {
       var wsSnap2 = windStoneSnapshotNow();
       (wsSnap2.stones || []).forEach(function (ws) {
-        var wsp = P(ws.x, ws.z);
-        ctx.beginPath(); ctx.arc(wsp[0], wsp[1], Math.max(11, R * 0.026), 0, Math.PI * 2);
+        var wsp = P(ws.x, ws.z), wsr = detailOn ? Math.max(11, R * 0.026) : 10;
+        ctx.beginPath(); ctx.arc(wsp[0], wsp[1], wsr, 0, Math.PI * 2);
         ctx.fillStyle = ws.unlocked ? "rgba(214,246,255,.96)" : "rgba(236,236,230,.86)"; ctx.fill();
-        ctx.lineWidth = 3; ctx.strokeStyle = ws.unlocked ? "#2f9ac2" : "#8a9498"; ctx.stroke();
-        ctx.font = Math.round(Math.max(14, R * 0.032)) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineWidth = detailOn ? 3 : 2; ctx.strokeStyle = ws.unlocked ? "#2f9ac2" : "#8a9498"; ctx.stroke();
+        ctx.font = Math.round(wsr * (detailOn ? 1.28 : 1.15)) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(ws.unlocked ? "🪨" : "🔒", wsp[0], wsp[1] + 1);
+        markIcon(wsp[0], wsp[1], wsr + 1);
       });
     } catch (eWsBig) {}
-    /* 追踪目标：金圈 + 从玩家到目标的虚线 + 目标名（指向真实坐标，不传送） */
+    /* v200：8 条风道（虚线环 + 🌀） */
+    try {
+      windCurrentsData().forEach(function (c) {
+        if (!c) return;
+        var cpC = P(c.x, c.z), crC = Math.max(16, (Number(c.r) || 26) * pr);
+        ctx.beginPath(); ctx.arc(cpC[0], cpC[1], crC, 0, Math.PI * 2);
+        ctx.fillStyle = detailOn ? "rgba(159,232,255,.09)" : "rgba(159,232,255,.05)"; ctx.fill();
+        ctx.lineWidth = 2.2; if (ctx.setLineDash) ctx.setLineDash([8, 6]);
+        ctx.strokeStyle = detailOn ? "rgba(120,210,240,.72)" : "rgba(120,210,240,.5)"; ctx.stroke();
+        if (ctx.setLineDash) ctx.setLineDash([]);
+        if (detailOn) { ctx.font = "18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#1f6e8f"; ctx.fillText("🌀", cpC[0], cpC[1] + 1); }
+      });
+    } catch (eCurBig) {}
+    /* 渡船渡口：统一 ⛵ + 「渡口」（不重复写两岸全名；两岸都在本州岛上，短标签更清楚） */
+    try {
+      ferryRoutesData().forEach(function (rt) {
+        if (!rt) return;
+        [rt.from, rt.to].forEach(function (dk) {
+          if (!dk) return;
+          var dpF = P(dk.x, dk.z), fr = detailOn ? 17 : 21;
+          ctx.beginPath(); ctx.arc(dpF[0], dpF[1], fr, 0, Math.PI * 2); ctx.fillStyle = "rgba(232,246,255,.96)"; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.strokeStyle = "#2f78a8"; ctx.stroke();
+          ctx.font = (detailOn ? 18 : 21) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("⛵", dpF[0], dpF[1] + 1);
+          markIcon(dpF[0], dpF[1], fr + 1);
+          labelAt("渡口", dpF[0], dpF[1] + (detailOn ? 30 : 34), detailOn ? 15 : 24, "#1f4d6e", {
+            bg: detailOn ? null : "rgba(255,250,238,.9)", stroke: "rgba(255,250,238,.96)", strokeW: 4, padX: 5, padY: 1, radius: 5,
+            cand: [[0, 0], [0, 30], [fr + 30, 0], [-(fr + 30), 0], [0, -30]]
+          });
+        });
+      });
+    } catch (eFerryBig) {}
+    /* 追踪目标：金圈 + 从玩家到目标的虚线 + 目标名（避让，不压其他文字） */
     var tr = trackedNow();
     if (tr) {
       var tp = P(tr.x, tr.z);
@@ -64459,61 +66399,63 @@
       ctx.beginPath(); ctx.arc(tp[0], tp[1], 27, 0, Math.PI * 2); ctx.lineWidth = 3.5; ctx.strokeStyle = "#ffd247"; ctx.stroke();
       var ddx = tr.x - (Number(state && state.px) || 0), ddz = tr.z - (Number(state && state.pz) || 0);
       var dist = Math.round(Math.sqrt(ddx * ddx + ddz * ddz));
-      ctx.font = "bold 15px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(40,30,10,.85)"; ctx.textAlign = "center";
-      ctx.strokeText("🎯 " + (tr.name || tr.id) + " · " + dist + "m", tp[0], tp[1] - 32);
-      ctx.fillStyle = "#fff2a8"; ctx.fillText("🎯 " + (tr.name || tr.id) + " · " + dist + "m", tp[0], tp[1] - 32);
+      var trTxt = "🎯 " + (tr.name || tr.id) + " · " + dist + "m";
+      var trFs = detailOn ? 15 : 24;
+      labelAt(trTxt, tp[0], tp[1] - 34, trFs, "#fff2a8", {
+        stroke: "rgba(40,30,10,.88)", strokeW: 4, padX: 4, padY: 1,
+        cand: [[0, 0], [0, -34], [0, 34], [0, -64], [0, 64]]
+      });
     }
-    /* v176：生态层——植物阶段、草食群（取食/迁徙/逃跑/护幼/幼崽）、遗骸、受伤、凶龙、近期事件 */
-    if (layers.eco) {
+    /* v176：生态层——植物阶段、草食群、遗骸、受伤、凶龙、近期事件；1× 不画任何生态徽标/文字（避免 ×2 逃跑 叠字），1.8×+ 才显示 */
+    if (layers.eco && detailOn) {
       var clM = ecoClockView(), sIdxM = clM.seasonIndex;
-      if (detailOn) {
-        var pStageCol = ["#9fe0a8", "#57b86a", "#1f7a47", "#ff8fb0", sIdxM === 3 ? "#eef7fc" : "#b08a56"];
-        plantsNow().forEach(function (p) {
-          if (!cellSeenAt(p.x, p.z)) return;
-          var pp = P(p.x, p.z);
-          ctx.beginPath(); ctx.arc(pp[0], pp[1], 5.2, 0, Math.PI * 2);
-          ctx.fillStyle = (p.region === "snow_peak" && p.stage < 4) ? "#e8f3fa" : pStageCol[p.stage] || "#57b86a";
-          ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(20,45,30,.55)"; ctx.stroke();
+      var pStageCol = ["#9fe0a8", "#57b86a", "#1f7a47", "#ff8fb0", sIdxM === 3 ? "#eef7fc" : "#b08a56"];
+      plantsNow().forEach(function (p) {
+        if (!cellSeenAt(p.x, p.z)) return;
+        var pp2 = P(p.x, p.z);
+        ctx.beginPath(); ctx.arc(pp2[0], pp2[1], 5.2, 0, Math.PI * 2);
+        ctx.fillStyle = (p.region === "snow_peak" && p.stage < 4) ? "#e8f3fa" : pStageCol[p.stage] || "#57b86a";
+        ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = "rgba(20,45,30,.55)"; ctx.stroke();
+      });
+      /* 遗骸 */
+      try {
+        ecoRemainsList().forEach(function (rem) {
+          if (!cellSeenAt(rem.x, rem.z)) return;
+          var rp = P(rem.x, rem.z);
+          ctx.beginPath(); ctx.arc(rp[0], rp[1], 11, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,247,230,.96)"; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = "#8A5A00"; ctx.stroke();
+          ctx.font = "13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
+          ctx.fillText("🦴", rp[0], rp[1] + 1);
+          markIcon(rp[0], rp[1], 12);
+          labelAt("遗骸", rp[0], rp[1] + 24, 13, "#7A4A0B", { stroke: "rgba(255,250,238,.95)", strokeW: 3, padX: 3, padY: 0 });
         });
-        /* 遗骸 */
-        try {
-          ecoRemainsList().forEach(function (rem) {
-            if (!cellSeenAt(rem.x, rem.z)) return;
-            var rp = P(rem.x, rem.z);
-            ctx.beginPath(); ctx.arc(rp[0], rp[1], 11, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,247,230,.96)"; ctx.fill();
-            ctx.lineWidth = 2; ctx.strokeStyle = "#8A5A00"; ctx.stroke();
-            ctx.font = "13px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
-            ctx.fillText("🦴", rp[0], rp[1] + 1);
-            ctx.font = "bold 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,250,238,.95)";
-            ctx.strokeText("遗骸", rp[0], rp[1] + 24); ctx.fillStyle = "#7A4A0B"; ctx.fillText("遗骸", rp[0], rp[1] + 24);
-          });
-        } catch (eRem) {}
-        /* 受伤/重伤 标记 */
+      } catch (eRem) {}
+      /* 受伤/重伤 标记 */
+      wildsList().forEach(function (w) {
+        if (!w || !w.condition || w.condition === "healthy") return;
+        if (!cellSeenAt(w.x, w.z)) return;
+        var wp2 = P(w.x, w.z);
+        ctx.beginPath(); ctx.arc(wp2[0], wp2[1], 9, 0, Math.PI * 2);
+        ctx.fillStyle = w.condition === "critical" ? "rgba(255,230,230,.96)" : "rgba(255,244,232,.96)"; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = w.condition === "critical" ? "#B83A3A" : "#C25A26"; ctx.stroke();
+        ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
+        ctx.fillText("🩹", wp2[0], wp2[1] + 1);
+        markIcon(wp2[0], wp2[1], 10);
+        labelAt(w.condition === "critical" ? "重伤" : "受伤", wp2[0], wp2[1] + 21, 12, "#8F2B2B", { stroke: "rgba(255,250,238,.95)", strokeW: 3, padX: 3, padY: 0 });
+      });
+      /* 凶龙（危险层关时补暗红菱形） */
+      if (!layers.danger) {
         wildsList().forEach(function (w) {
-          if (!w || !w.condition || w.condition === "healthy") return;
+          if (!isDangerWild(w)) return;
           if (!cellSeenAt(w.x, w.z)) return;
-          var wp = P(w.x, w.z);
-          ctx.beginPath(); ctx.arc(wp[0], wp[1], 9, 0, Math.PI * 2);
-          ctx.fillStyle = w.condition === "critical" ? "rgba(255,230,230,.96)" : "rgba(255,244,232,.96)"; ctx.fill();
-          ctx.lineWidth = 2; ctx.strokeStyle = w.condition === "critical" ? "#B83A3A" : "#C25A26"; ctx.stroke();
-          ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
-          ctx.fillText("🩹", wp[0], wp[1] + 1);
-          var wlbl = w.condition === "critical" ? "重伤" : "受伤";
-          ctx.font = "bold 12px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,250,238,.95)";
-          ctx.strokeText(wlbl, wp[0], wp[1] + 21); ctx.fillStyle = "#8F2B2B"; ctx.fillText(wlbl, wp[0], wp[1] + 21);
+          var pp3 = P(w.x, w.z), r0 = 11;
+          ctx.beginPath(); ctx.moveTo(pp3[0], pp3[1] - r0); ctx.lineTo(pp3[0] + r0, pp3[1]); ctx.lineTo(pp3[0], pp3[1] + r0); ctx.lineTo(pp3[0] - r0, pp3[1]); ctx.closePath();
+          ctx.fillStyle = w.huntState === "feeding" ? "#C25A26" : "#8F2B2B"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
+          ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff"; ctx.fillText("🦖", pp3[0], pp3[1] + 1);
+          markIcon(pp3[0], pp3[1], 12);
         });
-        /* 凶龙（独立暗红菱形；危险层也开时沿用危险层圆点，避免重叠双标） */
-        if (!layers.danger) {
-          wildsList().forEach(function (w) {
-            if (!isDangerWild(w)) return;
-            if (!cellSeenAt(w.x, w.z)) return;
-            var pp2 = P(w.x, w.z), r0 = 11;
-            ctx.beginPath(); ctx.moveTo(pp2[0], pp2[1] - r0); ctx.lineTo(pp2[0] + r0, pp2[1]); ctx.lineTo(pp2[0], pp2[1] + r0); ctx.lineTo(pp2[0] - r0, pp2[1]); ctx.closePath();
-            ctx.fillStyle = w.huntState === "feeding" ? "#C25A26" : "#8F2B2B"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,250,238,.95)"; ctx.stroke();
-            ctx.font = "12px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff"; ctx.fillText("🦖", pp2[0], pp2[1] + 1);
-          });
-        }
       }
+      /* 草食群：只显示图标 + ×数量（不再写 逃跑/护幼 徽标；状态由图标/箭头表达） */
       herdsNow().forEach(function (h) {
         if (!cellSeenAt(h.x, h.z)) return;
         var hp = P(h.x, h.z);
@@ -64534,9 +66476,9 @@
         ctx.lineWidth = 2.5; ctx.strokeStyle = hst === "flee" ? "#C25A26" : (hst === "defend" ? "#2F6FC9" : (migrating ? "#3f8fd0" : "#2f8a58")); ctx.stroke();
         ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
         ctx.fillText(hst === "flee" ? "🏃" : (hst === "defend" ? "🛡️" : "🦕"), hp[0], hp[1] + 1);
-        var hLabel = "×" + (h.count || 0) + (h.juveniles ? " 🐣" + h.juveniles : "") + (hst === "flee" ? " 逃跑" : (hst === "defend" ? " 护幼" : ""));
-        ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,238,.95)";
-        ctx.strokeText(hLabel, hp[0], hp[1] + 27); ctx.fillStyle = hst === "flee" ? "#8A3D12" : (hst === "defend" ? "#1F55A3" : (migrating ? "#1f5a8f" : "#1e5a3a")); ctx.fillText(hLabel, hp[0], hp[1] + 27);
+        markIcon(hp[0], hp[1], 16);
+        var hLabel = "×" + (h.count || 0) + (h.juveniles ? " 🐣" + h.juveniles : "");
+        labelAt(hLabel, hp[0], hp[1] + 27, 13, hst === "flee" ? "#8A3D12" : (hst === "defend" ? "#1F55A3" : (migrating ? "#1f5a8f" : "#1e5a3a")), { stroke: "rgba(255,250,238,.95)", strokeW: 4, padX: 2, padY: 0, cand: [[0, 0], [0, 28], [0, -28]] });
       });
       try {
         var evs = ecoEventsNow().slice(0, 12);
@@ -64555,60 +66497,124 @@
           ctx.lineWidth = 2; ctx.strokeStyle = "#e0ae55"; ctx.stroke();
           ctx.font = "15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#22313e";
           ctx.fillText(ev.icon || "✨", epv[0], epv[1] + 1);
+          markIcon(epv[0], epv[1], 15);
         });
       } catch (eEv) {}
     }
-    /* 9 区名称置顶：加半透明底片（两行：区名 + 季节/天气/植物粗略），不被图标/迷雾遮住 */
+    /* v200e：地标名（当前区/点选/1.8×+）在所有图标之后统一放置，确保避开后面才画的图标 */
+    lmNameJobs.forEach(function (jb) {
+      var lm = jb.lm, lr = jb.lr, isSel = jb.isSel, nf = detailOn ? 15 : 24;
+      var nm = lm.name || lm.id;
+      var hw = textW(nm, nf, "bold") / 2;
+      var nameCand = detailOn
+        ? [[0, lr + 14], [0, -(lr + 14)], [lr + hw + 20, 0], [-(lr + hw + 20), 0], [lr + hw + 16, lr + 12], [-(lr + hw + 16), lr + 12]]
+        : [[0, lr + 26], [0, -(lr + 26)], [lr + hw + 30, 0], [-(lr + hw + 30), 0], [0, lr + 60], [0, -(lr + 60)], [lr + hw + 26, lr + 34], [-(lr + hw + 26), lr + 34]];
+      labelAt(nm, jb.x, jb.y, nf, isSel ? "#3a2500" : (detailOn ? "#2e2418" : "#ffffff"), {
+        bg: isSel ? "rgba(255,232,150,.96)" : (detailOn ? "rgba(255,250,238,.86)" : "rgba(16,28,24,.80)"),
+        stroke: detailOn ? "rgba(255,250,238,.95)" : null, strokeW: 4, padX: detailOn ? 4 : 8, padY: detailOn ? 1 : 2, radius: 5,
+        cand: nameCand, anchor: false
+      });
+    });
+    /* ---------- v200e：17 区名称（1× 仅 17 区名 + 图标；2× 画布；避让 + 细引线；当前区/点选高亮） ---------- */
     var angMap = { forest: -135, peak: -90, highland: -45, badlands: 45, grove: 90, lake: 135, snow_peak: -135, obsidian_volcano: -45, star_archipelago: 45 };
-    var clLbl = ecoClockView();
-    var fullMapR = Math.max(worldR || 140, 140), mapScale = 140 / fullMapR;
     var Cmap = CORE(), outRegs = (Cmap && Cmap.OUTER_REGIONS) || {};
+    var regList = [];
+    /* v200e：已发现地标时，区名贴在自己地标徽章旁（径向朝扇区中心一侧，带避让）——区名与图标成组，中心不再堆两套标记；
+       未发现地标时区名仍放在扇区惯常位置 */
+    var lmByRid = {};
+    try { landmarksList().forEach(function (lm) { lmByRid[lm.biome] = lm; }); } catch (eLbR) {}
     regionsList().forEach(function (rg) {
       var isOuterNew = !!outRegs[rg.id];
       var isOuterRing = rg.id === "snow_peak" || rg.id === "obsidian_volcano" || rg.id === "star_archipelago";
-      var aDeg = angMap[rg.id] != null ? angMap[rg.id] : null;
-      var rr;
-      if (isOuterNew) {
-        var og = outRegs[rg.id];
-        aDeg = (Number(og.degMin) + Number(og.degMax)) / 2;
-        rr = R * 0.90 * (((Number(og.radMin) + Number(og.radMax)) / 2) / fullMapR);
-      } else if (rg.id === "lake") { rr = R * 0.80 * mapScale; }
-      else if (isOuterRing) { rr = R * 0.80 * mapScale; }
-      else { rr = R * 0.37 * mapScale * 1.15; }
-      var a = (aDeg || 0) * Math.PI / 180;
-      var fs = isOuterNew ? 15 : (isOuterRing ? 13 : (rg.id === "lake" ? 10 : 12));
-      ctx.font = "bold " + fs + "px sans-serif";
-      var label = rg.name || rg.id;
-      var tw = fs * label.length + 8;
-      if (typeof ctx.measureText === "function") { try { var mt = ctx.measureText(label); if (mt && mt.width) tw = mt.width + 8; } catch (eMT) {} }
-      var ecoLine = "";
-      var showEco = layers.eco && (isOuterNew || (mapView && Number(mapView.zoom) >= 1.35));
-      if (showEco) {
-        var wL = regionWeatherNow(rg.id), pL = regionPlantSummaryNow(rg.id);
-        var pIco = clLbl.seasonIndex === 3 ? "❄️" : ((pL.stages && pL.stages[4] > (pL.total || 0) / 2) ? "🍂" : ((pL.avgBiomass || 0) >= 55 ? "🌿" : "🌱"));
-        ecoLine = clLbl.seasonName + " " + wL.icon + " " + pIco;
-        var tw2 = 10 * ecoLine.length + 8;
-        if (tw2 > tw) tw = tw2;
+      var aDeg = angMap[rg.id] != null ? angMap[rg.id] : 0, rr = R * 0.34, wide = false, rank = 2;
+      if (isOuterNew) { var og = outRegs[rg.id]; aDeg = (Number(og.degMin) + Number(og.degMax)) / 2; rr = R * 0.70; rank = 0; wide = true; }
+      else if (isOuterRing) { aDeg = angMap[rg.id] + 27; rr = R * 0.45; wide = true; rank = 1; }
+      var a = aDeg * Math.PI / 180;
+      var lmo = lmByRid[rg.biome] || null, lmFound = !!(lmo && dm[lmo.id]), lp = null, llr = 21, lrad = 0;
+      if (lmFound) {
+        lp = P(lmo.x, lmo.z);
+        var isOuter8b = !!outRegs[rg.id];
+        var isRing3b = isOuterRing;
+        llr = detailOn ? 20 : (isOuter8b ? 31 : (isRing3b ? 24 : 21));
+        lrad = Math.hypot(lp[0] - cx, lp[1] - cy);
       }
-      var lx = cx + Math.cos(a) * rr, ly = cy + Math.sin(a) * rr;
-      var bh = ecoLine ? fs * 1.32 + 13 : fs * 1.38;
-      ctx.fillStyle = "rgba(14,26,40,.64)";
-      ctx.fillRect(lx - tw / 2, ly - bh / 2, tw, bh);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold " + fs + "px sans-serif";
-      ctx.fillText(label, lx, ly - (ecoLine ? 6 : -1));
-      if (ecoLine) {
-        ctx.font = "bold 10px sans-serif"; ctx.fillStyle = "#e8f4ff";
-        ctx.fillText(ecoLine, lx, ly + fs * 0.60 + 3);
+      regList.push({ rg: rg, a: a, x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr, wide: wide, rank: rank, lmFound: lmFound, lp: lp, llr: llr, lrad: lrad });
+    });
+    regList.sort(function (p, q) { return p.rank - q.rank; });
+    var regFont = detailOn ? 17 : 24;
+    regList.forEach(function (o) {
+      var rg = o.rg, a = o.a;
+      var isSel = selRegion === rg.id, isCur = curRid === rg.id;
+      var txt = rg.name || rg.id;
+      var tx = -Math.sin(a), ty = Math.cos(a), rx = Math.cos(a), ry = Math.sin(a);
+      var bg = isSel ? "rgba(255,222,120,.97)" : "rgba(12,24,36,.76)";
+      var fill = isSel ? "#2a2006" : "#ffffff";
+      var padXr = detailOn ? 6 : 8, padYr = detailOn ? 1 : 3;
+      var rtw = textW(txt, regFont, "bold"), rh = regFont * 1.22 + padYr * 2, rw = rtw + padXr * 2;
+      var pl = null, ax = o.x, ay = o.y;
+      if (o.lmFound && o.lp) {
+        /* 区名贴地标徽章：优先径向朝扇区中间一侧（外环图标靠外→向内；靠内→向外），再切向/斜向，均带 3px 避让 */
+        ax = o.lp[0]; ay = o.lp[1];
+        var ia = Math.atan2(ay - cy, ax - cx), irx = Math.cos(ia), iry = Math.sin(ia), itx = -iry, ity = irx;
+        /* 标签矩形在径向/切向投影宽度（横放时径向占 rw/2，竖放时占 rh/2）——避免把徽章边缘压住 */
+        var extR = Math.abs(irx) * rw / 2 + Math.abs(iry) * rh / 2;
+        var extT = Math.abs(itx) * rw / 2 + Math.abs(ity) * rh / 2;
+        var dRad = o.llr + extR + 10, dTan = o.llr + extT + 12;
+        var outFirst = o.lrad < R * 0.70;
+        var sgns = outFirst ? [1, -1] : [-1, 1];
+        var c1 = [];
+        sgns.forEach(function (sg, si) {
+          var base = dRad + si * 30;
+          c1.push([irx * base * sg, iry * base * sg]);
+          c1.push([itx * dTan + irx * base * sg * 0.55, ity * dTan + iry * base * sg * 0.55]);
+          c1.push([-itx * dTan + irx * base * sg * 0.55, -ity * dTan + iry * base * sg * 0.55]);
+          c1.push([irx * (base + 30) * sg, iry * (base + 30) * sg]);
+          c1.push([itx * dTan, ity * dTan]);
+          c1.push([-itx * dTan, -ity * dTan]);
+        });
+        var opts1 = { bg: bg, padX: padXr, padY: padYr, radius: 6, anchor: true, line: "rgba(255,250,238,.5)", cand: c1, insideR: R - 4 };
+        pl = labelAt(txt, ax, ay, regFont, fill, opts1);
+        if (!pl) { opts1.avoidIcons = false; pl = labelAt(txt, ax, ay, regFont, fill, opts1); }
+      }
+      if (!pl) {
+        var tMax = o.wide ? 168 : 104;
+        var tangs = [0, 26, -26, 52, -52, 78, -78, 104, -104, 130, -130, 156, -156].filter(function (v) { return Math.abs(v) <= tMax; });
+        var rads = [0, 22, -22, 44, -44, 66, -66, 90, -90, 114, -114];
+        var offs = [];
+        for (var ri = 0; ri < rads.length; ri++) for (var ti = 0; ti < tangs.length; ti++) {
+          if (ri === 0 && ti === 0) continue;
+          offs.push({ t: tangs[ti], d: rads[ri], w: Math.abs(tangs[ti]) * 0.9 + Math.abs(rads[ri]) });
+        }
+        offs.sort(function (p, q) { return p.w - q.w; });
+        offs.unshift({ t: 0, d: 0, w: 0 });
+        var cand = offs.map(function (q) { return [tx * q.t + rx * q.d, ty * q.t + ry * q.d]; });
+        var opts = { bg: bg, padX: padXr, padY: padYr, radius: 6, anchor: true, line: "rgba(255,250,238,.5)", cand: cand, insideR: R - 4 };
+        pl = labelAt(txt, o.x, o.y, regFont, fill, opts);
+        if (!pl) { opts.avoidIcons = false; pl = labelAt(txt, o.x, o.y, regFont, fill, opts); }
+      }
+      if (!pl) {
+        var fw2 = rw + 2, fh2 = rh + 2;
+        paintText(txt, o.x, o.y, regFont, fill, { bg: bg, bw: fw2, bh: fh2, radius: 6 });
+        takeRect(o.x, o.y, fw2, fh2);
+        pl = { x: o.x, y: o.y, w: fw2, h: fh2 };
+      }
+      if (pl && (isSel || isCur)) {
+        ctx.lineWidth = isSel ? 3 : 2;
+        ctx.strokeStyle = isSel ? "#9a5a08" : "#ffd247";
+        var sx = pl.x - pl.w / 2 + 1, sy = pl.y - pl.h / 2 + 1, sw2 = pl.w - 2, sh2 = pl.h - 2;
+        if (typeof ctx.roundRect === "function") { try { ctx.beginPath(); ctx.roundRect(sx, sy, sw2, sh2, 6); ctx.stroke(); } catch (eRS) { ctx.strokeRect(sx, sy, sw2, sh2); } }
+        else ctx.strokeRect(sx, sy, sw2, sh2);
       }
     });
     drawPlayerMarker(ctx, cx, cy, R * 0.94, W, false);
     if (canClip) ctx.restore();
-    /* 外圈 */
+    ctx.restore();
+    /* 外圈（固定边框，不随缩放/拖动移动） */
     ctx.beginPath(); ctx.arc(cx, cy, R - 4, 0, Math.PI * 2);
     ctx.lineWidth = 8; ctx.strokeStyle = "rgba(195,225,240,.9)"; ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, R - 8, 0, Math.PI * 2);
     ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,248,230,.92)"; ctx.stroke();
+    ctx.restore();
   }
   function drawBigMapOverlay() {
     if (!mapOpen) return;
@@ -64632,7 +66638,7 @@
   }
   function locateMeOnMap() {
     if (!state) return mapStateNow();
-    var cv = $("sbBigMap"), W = (cv && cv.width) || 640, H = (cv && cv.height) || 640, pf = W / 640;
+    var W = 640, H = 640;
     var sc = (Math.min(W, H) / 2 - 16) * 0.94 / (worldR || 140);
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     mapView.panX = -mapView.zoom * px * sc;
@@ -64680,7 +66686,7 @@
         "</div>" +
         '<div class="sb-map-track" id="sbMapTrackInfo" hidden></div>' +
         '<div class="sb-map-canvas-wrap" id="sbMapWrap">' +
-          '<canvas id="sbBigMap" width="640" height="640" aria-label="恐龙大世界全屏地图，可拖动、双指或按钮缩放"></canvas>' +
+          '<canvas id="sbBigMap" width="1280" height="1280" aria-label="恐龙大世界全屏地图，可拖动、双指或按钮缩放、点区域查看"></canvas>' +
           '<div class="sb-map-zoombox">' +
             '<button type="button" id="sbMapZoomOut" aria-label="缩小地图">−</button>' +
             '<button type="button" id="sbMapZoomIn" aria-label="放大地图">＋</button>' +
@@ -64690,7 +66696,7 @@
         '<div class="sb-map-legend-wrap">' +
           '<div class="sb-map-legend" id="sbMapLegend" aria-label="地图图层">' + legend + "</div>" +
         "</div>" +
-        '<div class="sb-map-note">拖动查看 · 双指或 ± 三档缩放（1× 看全岛地形/区名，放大到 1.8× / 2.8× 看已探明细节）· 可追踪目标但不传送<br>🌀 探索机关：风羽/暖灯解锁后，放大地图到 1.8× / 2.8× 才显示未解机关「?」与名称（1× 不显示、不剧透）；已解后自动隐藏；可在技能形态面板点「🎯 追踪」</div>' +
+        '<div class="sb-map-note">拖动查看 · 双指或 ± 三档缩放（1× 看 17 区名与小图标，放大到 1.8× / 2.8× 看已探明细节与名称）· 点区域/地标可看名称与手册进度 · 可追踪目标但不传送<br>🌀 探索机关：风羽/暖灯解锁后，放大地图到 1.8× / 2.8× 才显示未解机关「?」与名称（1× 不显示、不剧透）；已解后自动隐藏；可在技能形态面板点「🎯 追踪」</div>' +
       "</div>";
     document.body.appendChild(el);
     var closeB = el.querySelector("#sbMapClose");
@@ -64711,9 +66717,58 @@
     bindMapGestures(el.querySelector("#sbMapWrap"));
     return el;
   }
+  /* v200e：点按地图（非拖动）——点地标选中并显示名称；点区域在顶部信息栏显示该区地标/手册进度 */
+  function mapTapDesign(ux, uy) {
+    if (!state) return false;
+    var cx = 320, cy = 320, R = 304;
+    var dx = (ux - cx - mapView.panX) / mapView.zoom + cx;
+    var dy = (uy - cy - mapView.panY) / mapView.zoom + cy;
+    var pr = R * 0.94 / (worldR || 140);
+    var hitLm = null, bestD = 1e9, near = null;
+    try { near = nearestUndiscoveredFn(); } catch (eN) {}
+    var dm = (state && state.seen && state.seen.landmarks) || {};
+    landmarksList().forEach(function (lm) {
+      var lx = cx + (Number(lm.x) || 0) * pr, ly = cy + (Number(lm.z) || 0) * pr, hr = 34;
+      var hp = mapView.zoom < 1.5 ? mapHitIcons.lm[lm.id] : null;
+      if (hp) { lx = hp.x; ly = hp.y; hr = hp.r + 8; }
+      var d = Math.hypot(dx - lx, dy - ly);
+      var vis = !!dm[lm.id] || (near && near.id === lm.id);
+      if (vis && d <= hr && d < bestD) { bestD = d; hitLm = lm; }
+    });
+    if (hitLm) {
+      if (mapView.selLandmarkId === hitLm.id) mapView.selLandmarkId = null;
+      else {
+        mapView.selLandmarkId = hitLm.id;
+        var rid = "";
+        try { regionsList().forEach(function (r) { if (r.biome === hitLm.biome) rid = r.id; }); } catch (eRg) {}
+        mapView.selRegion = rid || mapView.selRegion;
+      }
+      drawBigMapOverlay();
+      return true;
+    }
+    /* 渡口图标命中（浅层反馈：靠近渡口信息由区域/地标显示；仅避免点船锚误判为外层扇区） */
+    var wx = (dx - cx) / pr, wz = (dy - cy) / pr, rid2 = null;
+    try { rid2 = regionOf(wx, wz); } catch (eRo) {}
+    var valid = false;
+    try { regionsList().forEach(function (r) { if (r.id === rid2) valid = true; }); } catch (eV2) {}
+    if (valid) {
+      if (mapView.selRegion === rid2 && !mapView.selLandmarkId) mapView.selRegion = null;
+      else mapView.selRegion = rid2;
+    } else mapView.selRegion = null;
+    mapView.selLandmarkId = null;
+    drawBigMapOverlay();
+    return true;
+  }
+  function mapTapAt(clientX, clientY) {
+    var cv = $("sbBigMap");
+    if (!cv || typeof cv.getBoundingClientRect !== "function") return false;
+    var rc = cv.getBoundingClientRect();
+    if (!rc || !rc.width || !rc.height) return false;
+    return mapTapDesign((Number(clientX) - rc.left) / rc.width * 640, (Number(clientY) - rc.top) / rc.height * 640);
+  }
   function bindMapGestures(wrap) {
     if (!wrap || !wrap.addEventListener) return;
-    mapPointers = {}; mapDrag = null; mapPinch = null;
+    mapPointers = {}; mapDrag = null; mapPinch = null; var mapTap = null;
     function ids() { return Object.keys(mapPointers); }
     function down(e) {
       if (!mapOpen || !e) return;
@@ -64724,10 +66779,11 @@
         if (wrap.setPointerCapture && e.pointerId != null) { try { wrap.setPointerCapture(e.pointerId); } catch (eC) {} }
         mapPinch = null;
         mapDrag = { id: id, x: mapPointers[id].x, y: mapPointers[id].y, panX: mapView.panX, panY: mapView.panY };
+        mapTap = { id: id, x: mapPointers[id].x, y: mapPointers[id].y, t: Date.now(), moved: false };
       } else if (ks.length >= 2) {
         var a = mapPointers[ks[0]], b = mapPointers[ks[1]];
         mapPinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: mapView.zoom, panX: mapView.panX, panY: mapView.panY };
-        mapDrag = null;
+        mapDrag = null; mapTap = null;
       }
       if (e.preventDefault) e.preventDefault();
     }
@@ -64744,6 +66800,7 @@
         var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         clampMapPan(); drawBigMapOverlay();
       } else if (mapDrag && mapDrag.id === id) {
+        if (mapTap && mapTap.id === id && !mapTap.moved && Math.hypot(mapPointers[id].x - mapTap.x, mapPointers[id].y - mapTap.y) > 9) mapTap.moved = true;
         mapView.panX = mapDrag.panX + (mapPointers[id].x - mapDrag.x);
         mapView.panY = mapDrag.panY + (mapPointers[id].y - mapDrag.y);
         clampMapPan(); drawBigMapOverlay();
@@ -64753,13 +66810,16 @@
     function up(e) {
       if (!e) return;
       var id = e.pointerId != null ? e.pointerId : "p";
+      var wasTap = !!(mapTap && mapTap.id === id && !mapTap.moved && Date.now() - mapTap.t < 700 && mapPointers[id]);
+      var tapX = mapPointers[id] ? mapPointers[id].x : 0, tapY = mapPointers[id] ? mapPointers[id].y : 0;
       delete mapPointers[id];
+      if (wasTap) { mapTap = null; try { mapTapAt(tapX, tapY); } catch (eTap) {} }
       var ks = ids();
       if (ks.length === 1) {
         var k = ks[0];
         mapDrag = { id: k, x: mapPointers[k].x, y: mapPointers[k].y, panX: mapView.panX, panY: mapView.panY };
         mapPinch = null;
-      } else if (!ks.length) { mapDrag = null; mapPinch = null; }
+      } else if (!ks.length) { mapDrag = null; mapPinch = null; mapTap = null; }
       else if (ks.length >= 2) {
         var a = mapPointers[ks[0]], b = mapPointers[ks[1]];
         mapPinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: mapView.zoom, panX: mapView.panX, panY: mapView.panY };
@@ -64917,6 +66977,7 @@
     if (!mapOpen && !$("sbMapOverlay")) return;
     if (sheetTab === "map") sheetTab = "items";
     mapOpen = false;
+    mapView.selRegion = null; mapView.selLandmarkId = null;
     closeManualOverlay();
     var ov = $("sbMapOverlay"); if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
     mapPointers = {}; mapDrag = null; mapPinch = null;
@@ -65023,7 +67084,7 @@
     }).join("");
     return '<div class="sb-map-head"><b>🗺️ 探索地图</b><span class="sb-map-count">已发现 ' + count + "/" + (lms.length || 6) + " · 🖋️ " + stamps + "/" + (lms.length || 6) + "</span></div>" +
       '<canvas id="sbBigMap" class="sb-bigmap" width="640" height="640" aria-label="恐龙大世界探索地图"></canvas>' +
-      '<div class="sb-map-regions">🌲森林 · ⛰️云顶 · 🗿高地 · 🦴化石谷 · 🌿萤火秘境 · ✨星光湖 · 🏔️云顶雪山 · 🌋黑曜火山 · 🏝️星落群岛 · 🌲红杉巨林 · 🧊冰封峡湾（11 区）</div>' +
+      '<div class="sb-map-regions">🌲森林 · ⛰️云顶 · 🗿高地 · 🦴化石谷 · 🌿萤火秘境 · ✨星光湖 · 🏔️云顶雪山 · 🌋黑曜火山 · 🏝️星落群岛 · 🌲红杉巨林 · 🧊冰封峡湾 · 🌫️迷雾沼泽 · 🪨风蚀石林 · 🍄荧光菌林 · ⛵沉船海岸 · ♨️热泉台地 · 🏜️盐白戈壁（17 区）</div>' +
       '<div class="sb-map-regions">🏫 学院屋 · ⚔️ 训练场 · 🥚 孵化园 · 🎭 故事剧场 · 🎪 玩法广场（营地周围）</div>' +
       '<div class="sb-list sb-map-list">' + rows + "</div>" +
       '<div class="sb3d-tip" style="margin-top:8px">走近小地图上的「?」发现神秘地标（首次 +1⭐）；已发现地标可进「🌀 秘境」得印章；随机事件可做可不做，都不发星。</div>';
@@ -65034,11 +67095,11 @@
     ["🌍", "恐龙大世界：营地 5 建筑 + 世界 7 点位", "营地的学院屋、训练场、孵化园、故事剧场、玩法广场，加上世界里的神兽阁、地下城、化石工坊、生态站、远航码头、森林猎场、游园车，通向全部学习/玩法/养成/冒险；所有子游戏左上「← 回大世界」回原地。看小地图或 🎒 → 🗺️ 地图找方向；家长设置/存档在「我的」页。"],
     ["🕹️", "散步 / 奔跑 / 冲刺 / 跳跃 / 视角", "左下摇杆轻推=散步、中推=行走、推满=奔跑，推满 1.2 秒自动冲刺（镜头拉远+风线）；点 🦘 或按空格跳；拖屏转视角（拖动屏幕转动视角）；键盘 WASD + Shift 冲刺。"],
     ["🐎", "恐龙坐骑与飞行 / 游水", "点右上「🐎 坐骑」或去牧场，直接骑上成年龙 / 已唤醒的神兽；翼龙按「🪽 起飞」/「🛬 降落」，会游的龙走进水里自动游；神兽陆行点「🪽 起飞」，飞到水面上方点「🌊 变身游水」，游水点「🛟 上岸」。飞行时会收起腿、扇动翅膀/带气流、身体前倾和转弯侧倾，起飞/降落约 0.6 秒；飞行不能直接点亮地面或岛上的发现，要落地或游水去发现。右上「🐎」随时下马。新号先驯服营地附近的温顺翼龙/激龙当坐骑，去外环新区会快很多。"],
-    ["🌀", "11 个地标与秘境", "大世界半径 280：内环 9 区 + 外环红杉巨林、冰封峡湾（共 11 区）。走近 11 个地标听故事、首次发现得 1⭐ 并盖章；卡片小问选做只加经验；已发现地标再靠近点「🌀 进入秘境」，首次通关得经验和材料（不发星）。外环有红杉巨木、冰封冰川两大奇观，以及 3 块风石免费互传（营地↔红杉↔冰封）和 2 条风道加速（奔跑/飞行 +25%）。"],
+    ["🌀", "17 个地标与秘境", "大世界半径 280：内环 9 区 + 外环 8 区（红杉巨林、冰封峡湾、迷雾沼泽、风蚀石林、荧光菌林、沉船海岸、热泉台地、盐白戈壁，共 17 区）。走近 17 个地标听故事、首次发现得 1⭐ 并盖章；卡片小问选做只加经验；已发现地标再靠近点「🌀 进入秘境」，首次通关得经验和材料（不发星）。外环有红杉巨木、冰封冰川、雾沼之心、风蚀石拱、荧光巨菇、搁浅古船、热泉梯田、盐晶石林等奇观，以及 9 块风石免费互传、8 条风道加速（奔跑/飞行 +25%）；星光湖渡口 ⇄ 沉船海岸渡口还有免费湖岸渡船。"],
     ["🏫", "随机事件与采集建造", "岛上偶尔出现随机事件，可做可不做，答对得经验和材料不发星；砍树采石采莓挖化石，工坊首次答题，建造小屋/农田，驯服野龙与牧场孵蛋。"],
     ["❤️", "安心圈、血条与勇气题", "人物有 100 生命；被凶龙抓 −20（皮甲/铁盔各减 4，最低 12），3 秒无敌并掉 1 个材料。血条在左上小地图下方，头顶出现暖橙「危」字时快跑回淡金安心圈；圈里每 2 秒 +5，背包点莓果 +15。生命归零只是累瘫 3 秒后回营地恢复到 60，不掉装备和星。没有倒计时、不会失败。"],
     ["⛏️", "矿脉 · 工作台 · 陷阱", "矿脉要拿石镐挖（石镐/铁盔/陷阱/驱龙灯在工坊「⭐高级配方」；先在右上「🏗️ 建造 → 🧰 设施」放工作台：木板2+石2，站在它 4 格内才能做）。设施里还能放绊索陷阱/萤光驱龙灯（场上合计最多 2 个）。"],
-    ["🗺️", "迷雾 · 瞭望 · 宝箱 · 探索手册 · 追踪", "小地图是附近 52 格局部图；走路约每 20 格揭开一片迷雾。5 个瞭望点「🔭 望远镜」看 2 秒（可跳过）会标出附近 2 个「?」；14 个隐藏宝箱走近 12 格或望远镜提示后才出现，打开得 XP+材料（不发星、不重复）。点小地图打开全屏地图：三档缩放 1×/1.8×/2.8×、拖动/双指、± 和「回到我」，图例可折叠；地图里打开「📖 探索手册」，11 区 52 项全部集齐可「盖章领取」，也可点「🎯 追踪」让罗盘指路（不传送）。"],
+    ["🗺️", "迷雾 · 瞭望 · 宝箱 · 探索手册 · 追踪", "小地图是附近 52 格局部图；走路约每 20 格揭开一片迷雾。11 个瞭望点「🔭 望远镜」看 2 秒（可跳过）会标出附近 2 个「?」；32 个隐藏宝箱走近 12 格或望远镜提示后才出现，打开得 XP+材料（不发星、不重复）。点小地图打开全屏地图：三档缩放 1×/1.8×/2.8×、拖动/双指、± 和「回到我」，图例可折叠；地图里打开「📖 探索手册」，17 区 106 项全部集齐可「盖章领取」，也可点「🎯 追踪」让罗盘指路（不传送）。"],
     ["🕰️", "四季 · 植物 · 草食群", "大世界按真实时间走：1 游戏日约 8 分钟，5 日一季，四季和晴雨雪雾按区域变化。点左上生态时间条打开「🌿 生态观察」：看当前区植物阶段、草食龙群取食/迁徙，切换 1×/2×/4×/暂停；可做森林试点观察任务（先猜→观察→记录：预测、解释或发现至少填一项才能记录，不刷星、可跳过；人在别的区域时不会把森林题当本地题，可点开查看）。"],
     ["❓", "问一问：是什么 / 为什么 / 会怎样", "大世界左上「❓ 问一问」按当前区域、天气、附近恐龙或植物给 2–3 句儿童语言小知识；点「🔊 听一听」才朗读（不自动播、不录音、不联网），没学会会诚实说还没学会。"]
   ];
@@ -67280,17 +69341,22 @@
     _useWindStone: function (id) { return teleportWindStone(id || "windstone_camp"); },
     _windCurrents: function () { return windCurrentsData(); },
     _windCurrentAt: function (x, z) { return windCurrentAt(x == null ? (Number(state && state.px) || 0) : Number(x), z == null ? (Number(state && state.pz) || 0) : Number(z)); },
+    _ferryRoutes: function () { return ferryRoutesData(); },
+    _ferryNearest: function () { return state ? nearestFerryDock(Number(state.px) || 0, Number(state.pz) || 0, 9.0) : null; },
+    _ferryTravel: function (dockId) { return ferryTravelTo(dockId); },
     _outerInfo: function () {
       var C = CORE(), rr = state ? Math.hypot(Number(state.px) || 0, Number(state.pz) || 0) : 0;
       var oTris = 0; try { if (outerTerrainGroup) outerTerrainGroup.children.forEach(function (m) { if (m.geometry && m.geometry.index) oTris += m.geometry.index.count / 3; else if (m.geometry && m.geometry.attributes.position) oTris += m.geometry.attributes.position.count / 3; }); } catch (eOT) {}
       var info = null; try { var vv = view3d && view3d.view, rr0 = vv && vv.renderer && vv.renderer.info && vv.renderer.info.render; if (rr0) info = { drawCalls: rr0.calls || 0, triangles: rr0.triangles || 0 }; } catch (eRI) {}
       var fxInfo = null; try { fxInfo = outerScenicStats ? JSON.parse(JSON.stringify(outerScenicStats)) : null; } catch (eFxI) {}
       var fxVis = 0; try { if (outerFxGroup) outerFxGroup.children.forEach(function (o) { if (o.visible) fxVis++; }); } catch (eFxV) {}
-      return { worldR: worldR, outerRegions: C && C.OUTER_REGIONS ? Object.keys(C.OUTER_REGIONS) : [], regionNow: state ? regionOf(state.px, state.pz) : null, rNow: Math.round(rr), outerTerrain: !!outerTerrainGroup, outerTerrainTris: Math.round(oTris), windStoneMeshes: Object.keys(windStoneMeshes).length, windCurrents: windCurrentMeshes.length, windStones: windStoneSnapshotNow(), landmarks: landmarksList().length, regions: regionsList().map(function (r) { return r.id + ":" + r.name; }), fogNear: (view3d && view3d.scene && view3d.scene.fog) ? Math.round(view3d.scene.fog.near) : 100, fogFar: (view3d && view3d.scene && view3d.scene.fog) ? Math.round(view3d.scene.fog.far) : 560, fxGroup: !!outerFxGroup, fxVisible: fxVis, fx: fxInfo, render: info };
+      var biomeInfo = null; try { biomeInfo = outerBiomeStats ? JSON.parse(JSON.stringify(outerBiomeStats)) : null; } catch (eBioI) {}
+      return { worldR: worldR, outerRegions: C && C.OUTER_REGIONS ? Object.keys(C.OUTER_REGIONS) : [], regionNow: state ? regionOf(state.px, state.pz) : null, rNow: Math.round(rr), outerTerrain: !!outerTerrainGroup, outerTerrainTris: Math.round(oTris), windStoneMeshes: Object.keys(windStoneMeshes).length, windCurrents: windCurrentMeshes.length, windStones: windStoneSnapshotNow(), landmarks: landmarksList().length, regions: regionsList().map(function (r) { return r.id + ":" + r.name; }), fogNear: (view3d && view3d.scene && view3d.scene.fog) ? Math.round(view3d.scene.fog.near) : 100, fogFar: (view3d && view3d.scene && view3d.scene.fog) ? Math.round(view3d.scene.fog.far) : 560, fxGroup: !!outerFxGroup, fxVisible: fxVis, fx: fxInfo, biomeMeshes: outerBiomeGroup ? outerBiomeGroup.children.length : 0, biomeScenic: biomeInfo, render: info };
     },
     _openMap: function () { if (!state) return { open: false }; openMapOverlay(false); return mapStateNow(); },
     _closeMap: function () { closeMapOverlay(); return mapStateNow(); },
     _mapZoom: function (n) { return setMapZoom(n); },
+    _mapTap: function (x, y) { return mapTapDesign(Number(x) || 0, Number(y) || 0); },
     _setMapZoom: function (n) { return setMapZoom(n); },
     _mapZoomStep: function (dir) { return stepMapZoom(dir); },
     _mapLocate: function () { return locateMeOnMap(); },
