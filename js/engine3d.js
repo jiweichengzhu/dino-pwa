@@ -1150,6 +1150,8 @@
         var oc = rootObj.children[oi];
         if (!oc || oc === wrap) continue;
         if (oc.isMesh && oc.material === blobMat) continue;
+        /* v199 P0：高模异步就绪时 humanObj（小探险家）已挂在 mountObj 下，绝不能被旧底座隐藏循环一起隐藏！ */
+        if (oc.userData && oc.userData.clay && oc.userData.rig) { oc.visible = true; continue; }
         oc.visible = false;
       }
     } catch (eHideOld) {}
@@ -1159,7 +1161,7 @@
     var backLocalZ = -1.05 / Math.max(0.01, kZ * baseSc);
     var saddleWorldY = heroBackSampleY(posA, backLocalZ, 0.26, 0.16) * kY * baseSc + 0.05;
     var seat = { y: saddleWorldY / baseSc, z: -1.05 / baseSc };
-    var riderSeat = { y: 3.15 / baseSc, z: -1.05 / baseSc };
+    var riderSeat = { y: seat.y + 0.35 / Math.max(0.01, baseSc), z: -1.05 / baseSc }; /* 小鞍座 0.35m（非高塔）+ 骑手放大 1.65，露出颈盾上方躯干/手臂/头 */
     var rig = {
       model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
       current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
@@ -1348,6 +1350,8 @@
         var oc = rootObj.children[oi];
         if (!oc || oc === wrap) continue;
         if (oc.isMesh && oc.material === blobMat) continue;
+        /* v199 P0：保留已挂载的小探险家 humanObj，不被旧底座隐藏 */
+        if (oc.userData && oc.userData.clay && oc.userData.rig) { oc.visible = true; continue; }
         oc.visible = false;
       }
     } catch (eHideOld2) {}
@@ -1357,7 +1361,7 @@
     var backLocalZs = 2.65 / Math.max(0.01, kZ * baseSc);
     var saddleWorldYs = heroBackSampleY(posA, backLocalZs, 0.26, 0.16) * kY * baseSc + 0.05;
     var seat = { y: saddleWorldYs / baseSc, z: 2.65 / baseSc };
-    var riderSeat = { y: 3.12 / baseSc, z: 2.65 / baseSc };
+    var riderSeat = { y: seat.y + 0.55 / Math.max(0.01, baseSc), z: 2.65 / baseSc }; /* 小鞍座 0.55m + 骑手放大 1.75，露出背板顶上方躯干/手臂/头 */
     var rig = {
       model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
       current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,

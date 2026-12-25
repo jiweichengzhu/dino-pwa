@@ -26642,6 +26642,8 @@
         var oc = rootObj.children[oi];
         if (!oc || oc === wrap) continue;
         if (oc.isMesh && oc.material === blobMat) continue;
+        /* v199 P0：高模异步就绪时 humanObj（小探险家）已挂在 mountObj 下，绝不能被旧底座隐藏循环一起隐藏！ */
+        if (oc.userData && oc.userData.clay && oc.userData.rig) { oc.visible = true; continue; }
         oc.visible = false;
       }
     } catch (eHideOld) {}
@@ -26651,7 +26653,7 @@
     var backLocalZ = -1.05 / Math.max(0.01, kZ * baseSc);
     var saddleWorldY = heroBackSampleY(posA, backLocalZ, 0.26, 0.16) * kY * baseSc + 0.05;
     var seat = { y: saddleWorldY / baseSc, z: -1.05 / baseSc };
-    var riderSeat = { y: 3.15 / baseSc, z: -1.05 / baseSc };
+    var riderSeat = { y: seat.y + 0.35 / Math.max(0.01, baseSc), z: -1.05 / baseSc }; /* 小鞍座 0.35m（非高塔）+ 骑手放大 1.65，露出颈盾上方躯干/手臂/头 */
     var rig = {
       model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
       current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
@@ -26840,6 +26842,8 @@
         var oc = rootObj.children[oi];
         if (!oc || oc === wrap) continue;
         if (oc.isMesh && oc.material === blobMat) continue;
+        /* v199 P0：保留已挂载的小探险家 humanObj，不被旧底座隐藏 */
+        if (oc.userData && oc.userData.clay && oc.userData.rig) { oc.visible = true; continue; }
         oc.visible = false;
       }
     } catch (eHideOld2) {}
@@ -26849,7 +26853,7 @@
     var backLocalZs = 2.65 / Math.max(0.01, kZ * baseSc);
     var saddleWorldYs = heroBackSampleY(posA, backLocalZs, 0.26, 0.16) * kY * baseSc + 0.05;
     var seat = { y: saddleWorldYs / baseSc, z: 2.65 / baseSc };
-    var riderSeat = { y: 3.12 / baseSc, z: 2.65 / baseSc };
+    var riderSeat = { y: seat.y + 0.55 / Math.max(0.01, baseSc), z: 2.65 / baseSc }; /* 小鞍座 0.55m + 骑手放大 1.75，露出背板顶上方躯干/手臂/头 */
     var rig = {
       model: mesh, holder: null, wrap: wrap, mesh: sm, skeleton: skel, bones: bones, mixer: null, actions: {},
       current: "idle", currentAction: null, animTime: 0, lastT: null, oneShot: null, tiredAnim: null,
@@ -53784,9 +53788,9 @@
     var plan = avatar.plan || sp.plan || "rapt";
     var myth = !!avatar.caps.myth;
     /* v160b：神兽坐骑不再用 stage 4 究极形态（晶冠/晶刺/能量翼围住骑手），统一用干净的成年 stage2 真骨骼模型 */
-    /* v198 PM 兜底：玩家骑乘三角龙/剑龙暂走旧模型/旧 rig（骑手与鞍具可见、无厚鞍垫塔）；野生/已驯养仍高模+LOD，留 v199 重做高模骑乘 */
-    var _rideFallback = (String(avatar.speciesId) === "tricera" || String(avatar.speciesId) === "stego");
-    avatar._rideFallback = _rideFallback;
+    /* v199 用户纠正：保留写实高模三角龙/剑龙骑乘，不再回退旧模；用放大的骑乘人物 + 薄鞍垫贴背适配 */
+    var _rideFallback = false;
+    avatar._rideFallback = false;
     var _mountOpts = {
       scale: 0.96, stage: 2, seed: avatar.speciesId, clay: DINO_CLAY_DEFAULT,
       hue: sp.hue, p: sp.p, flags: sp.flags, model: dinoModelReady(plan), heroModel: true,
@@ -53856,7 +53860,7 @@
         try { buildMountVisual(); } catch (eHeroRef3) {}
       }, function () { avatar._heroRefreshPending = false; });
     }
-    var rideSc = (heroTricera || heroStego) ? 1.0 : RIDE_SCALE; /* v198：三角龙/剑龙骑手放大到 1.0，配合高鞍垫可见 */
+    var rideSc = heroTricera ? 1.65 : (heroStego ? 1.75 : RIDE_SCALE); /* v199：三角龙 1.65× / 剑龙 1.75× 骑手放大，适配 3m 级高模恐龙；霸王龙 0.86 不变 */
     avatar.seat = { y: seatY, z: seatZ, riderSeat: { y: riderY, z: riderZ } };
     try {
       var sadMesh = makeSaddleMesh(mountObj, avatar.seat);
