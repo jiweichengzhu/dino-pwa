@@ -52783,6 +52783,43 @@
       if (m.visible !== want) m.visible = want;
     });
   }
+  /* v201f：外环远景距离裁剪（只影响 3D 可见性，不改坐标/生态/地图/传送）——营地与邻区视角里不再出现"紫盘 UFO/石柱天际线"，
+     靠近后自动出现；同时让营地 calls/tris 更低。 */
+  var FAR_LM_HIDE = { mistmarsh_heart: 140, windkarst_arch: 140, glowgrove_cap: 140, wreckcoast_wreck: 140, hotspring_travertine: 140, saltflats_crystal: 140, redwood_giant: 140, icefjord_glacier: 140, snow_peak: 112, obsidian_volcano: 112, star_archipelago: 112 };
+  var FAR_REGION_HIDE_R = 118;
+  var _farRegionCenters = null;
+  function farRegionCenters() {
+    if (_farRegionCenters) return _farRegionCenters;
+    var m = {}, C = CORE(), OR = (C && C.OUTER_REGIONS) || {};
+    Object.keys(OR).forEach(function (rid) {
+      var g = OR[rid]; if (!g) return;
+      var am = ((Number(g.degMin) || 0) + (Number(g.degMax) || 0)) / 2 * Math.PI / 180, rm = ((Number(g.radMin) || 0) + (Number(g.radMax) || 0)) / 2;
+      m[rid] = { x: Math.cos(am) * rm, z: Math.sin(am) * rm };
+    });
+    _farRegionCenters = m; return m;
+  }
+  function cullFarOuter(px, pz) {
+    if (!window.THREE) return;
+    try {
+      if (outerBiomeGroup) {
+        var rc = farRegionCenters();
+        outerBiomeGroup.children.forEach(function (m) {
+          var rid = m && m.userData && m.userData.outerBiome; if (!rid) return;
+          var c = rc[rid]; if (!c) { if (!m.visible) m.visible = true; return; }
+          var dx = c.x - px, dz = c.z - pz, want = dx * dx + dz * dz <= FAR_REGION_HIDE_R * FAR_REGION_HIDE_R;
+          if (m.visible !== want) m.visible = want;
+        });
+      }
+      if (landmarkGroup) {
+        landmarkGroup.children.forEach(function (g) {
+          var lid = g && g.userData && g.userData.landmarkId; if (!lid) return;
+          var lim = FAR_LM_HIDE[lid]; if (!lim) { if (!g.visible) g.visible = true; return; }
+          var dx = g.position.x - px, dz = g.position.z - pz, want = dx * dx + dz * dz <= lim * lim;
+          if (g.visible !== want) g.visible = want;
+        });
+      }
+    } catch (e) {}
+  }
   function oreWaitInfo(node) {
     var inf = nodeCooldownInfo(node);
     if (inf.ready) return { ready: true, remainingMs: 0, seconds: 0 };
@@ -55112,7 +55149,20 @@
       /* v200f：6 新区地标/风石/渡口净空半径内的树节点降为低矮灌木（不再像大树挡镜头/挡传送视野；仍可采集） */
       var nearClear = false;
       try { var cps = v200fClearPoints(); for (var ci = 0; ci < cps.length; ci++) { var cdx = nx - cps[ci].x, cdz = nz - cps[ci].z, ccr = cps[ci].r + 2; if (cdx * cdx + cdz * cdz < ccr * ccr) { nearClear = true; break; } } } catch (eCp) {}
-      if (nearClear) G3D.addBush(b, 0, 0, 0, 1.05, seed, 0, vp);
+      /* v201f：营地建筑正门轴线（正前 1~13m、横向 2m 内）的树节点降为低矮灌木——如剧场正前的 tree_1(3.2,1.8) 不再挡舞台/入口（节点坐标/采集/存档不变） */
+      var nearCampDoor = false;
+      try {
+        var bls0 = worldBuildingsList();
+        for (var bdi = 0; bdi < bls0.length && !nearCampDoor; bdi++) {
+          var b0 = bls0[bdi], b0x = Number(b0.x) || 0, b0z = Number(b0.z) || 0;
+          var ddx0 = nx - b0x, ddz0 = nz - b0z, dist0 = Math.sqrt(ddx0 * ddx0 + ddz0 * ddz0);
+          if (dist0 < 1.2 || dist0 > 13) continue;
+          var ax0 = -b0x, az0 = -b0z, al0 = Math.sqrt(ax0 * ax0 + az0 * az0) || 1; ax0 /= al0; az0 /= al0;
+          var along0 = ddx0 * ax0 + ddz0 * az0, side0 = Math.abs(ddx0 * az0 - ddz0 * ax0);
+          if (along0 > 1.2 && side0 < 2.0) nearCampDoor = true;
+        }
+      } catch (eCd) {}
+      if (nearClear || nearCampDoor) G3D.addBush(b, 0, 0, 0, 1.05, seed, 0, vp);
       /* v200e：盐白戈壁的树节点不用稀疏棕榈（远看像木桩 bug），改耐旱阔叶小树 */
       else if (bio === "saltflats") G3D.addTree(b, "broad", 0, 0, 0, 0.78 + (seed % 3) * 0.06, seed, vp);
       else G3D.addTree(b, kinds[seed % 3], 0, 0, 0, 1.02 + (seed % 4) * 0.07, seed, vp);
@@ -55581,21 +55631,23 @@
       }
       addBeam(group, 0, 5.2, 0, 0xffd27a, 28, 1.0);
     } else if (id === "star_lake") {
-      /* v160c：湖水改用更深的青蓝并提高不透明度，白沫/涟漪/小鱼才看得清 */
-      var w1 = new T.Mesh(G3D.prim.circle(8.6, 30), new T.MeshBasicMaterial({ color: 0x0c6a90, transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide }));
+      /* v160c：湖水改用更深的青蓝并提高不透明度，白沫/涟漪/小鱼才看得清
+         v201f：池面 8.6→5.0、晶簇环 6.8–7.9→3.7–4.25、光点与信标收小压暗——原池/光柱/冰晶把 15m 外的远航码头栈桥和小船压住；
+         位置/数据/发现/奖励不变 */
+      var w1 = new T.Mesh(G3D.prim.circle(5.0, 24), new T.MeshBasicMaterial({ color: 0x0c6a90, transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide }));
       w1.material.__owned = true; w1.rotation.x = -Math.PI / 2; w1.position.y = 0.5; w1.renderOrder = 1; group.add(w1);
-      var w2 = new T.Mesh(G3D.prim.circle(5.0, 24), new T.MeshBasicMaterial({ color: 0x1f8fb8, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
+      var w2 = new T.Mesh(G3D.prim.circle(3.0, 20), new T.MeshBasicMaterial({ color: 0x1f8fb8, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
       w2.material.__owned = true; w2.rotation.x = -Math.PI / 2; w2.position.y = 0.56; w2.renderOrder = 2; group.add(w2);
       for (var ci = 0; ci < 7; ci++) {
-        var ca = ci * Math.PI * 2 / 7 + 0.4, cr2 = 6.8 + (ci % 2) * 1.1;
-        glow.add(G3D.prim.oct(0.75), ci % 2 ? 0xbdf6ff : 0x8fe8ff, [Math.cos(ca) * cr2, 0.95 + (ci % 3) * 0.15, Math.sin(ca) * cr2], [0, ca, 0.1], [0.7, 1.7 + (ci % 2) * 0.4, 0.7]);
+        var ca = ci * Math.PI * 2 / 7 + 0.4, cr2 = 3.7 + (ci % 2) * 0.55;
+        glow.add(G3D.prim.oct(0.55), ci % 2 ? 0xbdf6ff : 0x8fe8ff, [Math.cos(ca) * cr2, 0.86 + (ci % 3) * 0.12, Math.sin(ca) * cr2], [0, ca, 0.1], [0.6, 1.35 + (ci % 2) * 0.3, 0.6]);
       }
       for (var pi2 = 0; pi2 < 9; pi2++) {
-        var pa = pi2 * 0.83, pr = 2 + (pi2 % 4) * 1.3;
-        glow.add(G3D.prim.sph(0.11, 5, 4), pi2 % 2 ? 0xfff2a8 : 0xe8fdff, [Math.cos(pa) * pr, 1.5 + (pi2 % 3) * 0.7, Math.sin(pa) * pr]);
+        var pa = pi2 * 0.83, pr = 1.2 + (pi2 % 4) * 0.75;
+        glow.add(G3D.prim.sph(0.085, 5, 4), pi2 % 2 ? 0xfff2a8 : 0xe8fdff, [Math.cos(pa) * pr, 1.25 + (pi2 % 3) * 0.5, Math.sin(pa) * pr]);
       }
-      /* v160c：信标光球抬到游泳者头顶上方，湖心游泳时不再被大光球盖住 */
-      addBeam(group, 0, 3.2, 0, 0x9fefff, 30, 1.05);
+      /* v160c：信标光球抬到游泳者头顶上方；v201f：height 30→20、radius 1.05→0.72、soft 0.5 收小光球不再压码头 */
+      addBeam(group, 0, 2.4, 0, 0x9fefff, 20, 0.72, 0.5);
     } else if (id === "snow_peak") {
       /* v188b：云顶雪峰——不对称圆润岩体山脊（主峰+右前副峰+左前小峰+岩棱/岩刺），雪帽只盖山脊上坡并贴岩（非锥帽/层叠蛋糕），去顶金球，保留天青冰晶/冰川舌/浮冰/小旗 */
       var SN = { rock: 0x6E8392, rockDark: 0x596E7E, rockWarm: 0x837973, rockLight: 0x869BA8, snow: 0xC6D9E1, snowHi: 0xD8E6EA, snowShade: 0xA8C3D1, cream: 0xF1E5CD, creamShade: 0xE3D1B3, ice: 0x5FB7DA, iceDeep: 0x469BC4, iceLight: 0x94D4EA, wood: 0xA47446 };
@@ -56069,17 +56121,29 @@
       glow.add(G3D.prim.sph(0.22, 6, 4), 0xF6E2B0, [0, 8.0, 1.35]);
       addBeam(group, 0, 11.6, 0, 0xF2D9A0, 22, 0.86, 0.44, true);
     } else if (id === "glowgrove_cap") {
-      /* v200e：荧光巨菇——更粗的菌柄 + 更大的蓝紫菌盖 + 发光斑点/小菇环 + 青色浅池 */
+      /* v200e：荧光巨菇——更粗的菌柄 + 更大的蓝紫菌盖 + 发光斑点/小菇环 + 青色浅池
+         v201f：菌盖缩到 72% 并抬高/略偏置（不再像巨伞压住镜头、远处像 UFO）；发光斑改贴盖底可见；浅池缩小后移，+z 落点是深色地面 */
       var GG = { stem: 0xE9E2D2, stemD: 0xD3CABA, cap: 0x8E7CC8, capHi: 0xB49CEE, capD: 0x5E5090, spot: 0x9FF5E0, dot: 0xC9A8FF, water: 0x3F86A8, waterHi: 0x7FE8E0 };
       envAO(b, 5.0, 4.4, 0, 0.05, 0.03);
-      cy(0.95, 1.5, 4.4, 10, GG.stemD, 0, 2.2, 0); cy(0.7, 1.05, 2.6, 9, GG.stem, 0.15, 5.2, 0.1, [0, 0, 0.05]);
-      sp(3.6, 14, 9, GG.capD, 0, 8.0, 0, [3.6, 1.05, 3.4]); sp(3.15, 14, 8, GG.cap, 0, 8.55, 0, [3.15, 0.95, 2.95]); sp(2.55, 12, 7, GG.capHi, 0.2, 9.15, 0.1, [2.55, 0.62, 2.35]);
-      var ggSpots = [[-2.0, 9.3, 1.0, 0.66], [1.5, 9.75, 1.4, 0.78], [0.5, 9.1, -1.8, 0.58], [-0.9, 9.8, -1.2, 0.5], [2.2, 9.15, -0.4, 0.45], [-0.3, 9.75, 1.2, 0.55], [1.95, 9.4, 0.8, 0.4], [-1.7, 9.2, -0.5, 0.42], [0.9, 9.55, 2.3, 0.4], [-2.5, 8.95, -1.2, 0.35]];
-      ggSpots.forEach(function (s) { glow.add(G3D.prim.sph(s[3], 6, 4), (s[0] > 0 ? GG.spot : GG.dot), [s[0], s[1], s[2]], null, [1, 0.45, 1]); });
-      for (var gmi = 0; gmi < 7; gmi++) { var gma = gmi * 0.9 + 0.3, gmr = 3.0 + (gmi % 2) * 0.6; cy(0.10, 0.16, 0.6 + (gmi % 2) * 0.35, 5, GG.stem, Math.cos(gma) * gmr, 0.42, Math.sin(gma) * gmr); sp(0.5, 7, 4, (gmi % 2 ? GG.capHi : GG.spot), Math.cos(gma) * gmr, 0.86 + (gmi % 2) * 0.25, Math.sin(gma) * gmr, [1, 0.5, 1]); glow.add(G3D.prim.sph(0.13, 5, 3), GG.spot, [Math.cos(gma) * gmr, 1.06 + (gmi % 2) * 0.25, Math.sin(gma) * gmr]); }
-      sp(1, 14, 5, GG.water, 0, 0.10, 0.4, [4.6, 0.10, 3.8]); sp(1, 12, 4, GG.waterHi, 0.4, 0.14, 0.6, [2.8, 0.08, 2.2]);
-      for (var ggr = 0; ggr < 6; ggr++) { var ggra = ggr * 1.05 + 0.5; cy(0.07, 0.10, 0.5, 5, GG.stem, Math.cos(ggra) * 4.0, 0.35, 0.4 + Math.sin(ggra) * 3.2); sp(0.34, 6, 4, (ggr % 2 ? GG.capHi : GG.dot), Math.cos(ggra) * 4.0, 0.68, 0.4 + Math.sin(ggra) * 3.2, [1, 0.5, 1]); }
-      addBeam(group, 0, 9.4, 0, 0xC9A8FF, 22, 0.86, 0.44, true);
+      cy(0.95, 1.5, 4.4, 10, GG.stemD, 0, 2.2, 0); cy(0.7, 1.05, 2.9, 9, GG.stem, 0.26, 5.3, 0.1, [0.03, 0, 0.07]);
+      var gcx = 0.55, gcz = -0.25, gcy = 8.78;
+      sp(3.6, 14, 9, GG.capD, gcx, gcy, gcz, [2.59, 0.76, 2.45]);
+      sp(3.15, 14, 8, GG.cap, gcx + 0.14, gcy + 0.46, gcz - 0.08, [2.27, 0.68, 2.12]);
+      sp(2.55, 12, 7, GG.capHi, gcx + 0.34, gcy + 0.94, gcz - 0.12, [1.84, 0.45, 1.69]);
+      /* 发光斑贴在菌盖底面（地面仰视/镜头都能看到），不再埋在盖体内部 */
+      function ggCapBot(dx, dz) {
+        var y = 1e9, e;
+        e = 1 - (dx * dx) / (9.32 * 9.32) - (dz * dz) / (8.82 * 8.82); if (e > 0) y = Math.min(y, gcy - 2.736 * Math.sqrt(e));
+        e = 1 - ((dx - 0.14) * (dx - 0.14)) / (7.15 * 7.15) - ((dz + 0.08) * (dz + 0.08)) / (6.68 * 6.68); if (e > 0) y = Math.min(y, gcy + 0.46 - 2.142 * Math.sqrt(e));
+        e = 1 - ((dx - 0.34) * (dx - 0.34)) / (4.69 * 4.69) - ((dz + 0.12) * (dz + 0.12)) / (4.31 * 4.31); if (e > 0) y = Math.min(y, gcy + 0.94 - 1.148 * Math.sqrt(e));
+        return y;
+      }
+      var ggSpots = [[-6.4, 1.2, 0.62], [5.9, 1.8, 0.58], [6.7, -1.8, 0.5], [-5.4, -3.4, 0.55], [-2.6, 5.3, 0.5], [2.4, 5.5, 0.52], [1.6, -5.9, 0.5], [-3.0, -5.6, 0.46], [4.2, -4.4, 0.44], [-1.2, 3.6, 0.46]];
+      ggSpots.forEach(function (s) { var sy = ggCapBot(s[0], s[1]); if (sy > 1e8) return; glow.add(G3D.prim.sph(s[2], 6, 4), (s[0] > 0 ? GG.spot : GG.dot), [gcx + s[0], sy - 0.02, gcz + s[1]], null, [1, 0.30, 1]); });
+      for (var gmi = 0; gmi < 7; gmi++) { var gma = gmi * 0.9 + 0.3, gmr = 2.8 + (gmi % 2) * 0.55; cy(0.10, 0.16, 0.6 + (gmi % 2) * 0.35, 5, GG.stem, Math.cos(gma) * gmr, 0.42, -0.5 + Math.sin(gma) * gmr); sp(0.5, 7, 4, (gmi % 2 ? GG.capHi : GG.spot), Math.cos(gma) * gmr, 0.86 + (gmi % 2) * 0.25, -0.5 + Math.sin(gma) * gmr, [1, 0.5, 1]); glow.add(G3D.prim.sph(0.13, 5, 3), GG.spot, [Math.cos(gma) * gmr, 1.06 + (gmi % 2) * 0.25, -0.5 + Math.sin(gma) * gmr]); }
+      sp(1, 14, 5, GG.water, 0, 0.10, -0.7, [3.5, 0.09, 2.8]); sp(1, 12, 4, GG.waterHi, 0.3, 0.14, -0.5, [2.0, 0.07, 1.5]);
+      for (var ggr = 0; ggr < 6; ggr++) { var ggra = ggr * 1.05 + 0.5; cy(0.07, 0.10, 0.5, 5, GG.stem, Math.cos(ggra) * 3.9, 0.35, -0.6 + Math.sin(ggra) * 3.0); sp(0.34, 6, 4, (ggr % 2 ? GG.capHi : GG.dot), Math.cos(ggra) * 3.9, 0.68, -0.6 + Math.sin(ggra) * 3.0, [1, 0.5, 1]); }
+      addBeam(group, 0, 11.8, 0, 0xC9A8FF, 22, 0.86, 0.44, true);
     } else if (id === "wreckcoast_wreck") {
       /* v200e：搁浅古船——半埋倾斜木船壳（龙骨/船板/甲板/翘起船首）+ 6 组裸露肋骨 + 断桅 + 破帆 + 沙堆礁石暖灯（明显船形，不再是拖鞋） */
       var WC = { hull: 0x7A5636, hullD: 0x5A3E27, hullHi: 0x93693F, deck: 0x9A7448, deckD: 0x7A5A38, rib: 0x8A6842, mast: 0x6F4E32, sail: 0xE8DFC8, sailD: 0xC9BFA6, sailT: 0xB8AD93, lamp: 0xFFD27A, rock: 0x7E8A90, rockD: 0x66727A, sand: 0xD9C7A4 };
@@ -56113,11 +56177,16 @@
       sp(1, 8, 5, WC.rock, -4.9, 0.55, -1.4, [1.5, 0.95, 1.2]); sp(1, 8, 5, WC.rockD, 4.9, 0.5, -1.6, [1.4, 0.85, 1.1]);
       sp(1, 8, 5, WC.rock, -2.2, 0.45, 2.0, [1.1, 0.7, 0.85]); sp(1, 8, 5, WC.rockD, 2.4, 0.42, 2.1, [1.0, 0.65, 0.8]);
       for (var wcl = 0; wcl < 5; wcl++) { var wcla = wcl * 1.25 + 0.2; sp(0.32, 6, 4, WC.rock, Math.cos(wcla) * 5.6, 0.3, Math.sin(wcla) * 3.4 + 0.3, [1.2, 0.7, 0.9]); }
+      /* v201a：破损船板/缺口/散落甲板（船体更自然：板缝错位 + 两处深色破洞 + 一块掉落船板） */
+      for (var wcpl = 0; wcpl < 6; wcpl++) { var wcpx = -3.6 + wcpl * 1.35, wcpz = (wcpl % 2 ? 1.34 : -1.34), wcph = 0.5 + (wcpl % 3) * 0.22; bx(1.05, wcph, 0.11, (wcpl % 2 ? 0x5A3E27 : 0x6B4A32), wcpx, 1.95 + (wcpl % 2) * 0.2, wcpz, [0.05, 0.08, 0.16 + (wcpl % 2 ? -0.12 : 0.12)]); }
+      bx(1.15, 0.55, 0.09, 0x3A281A, 1.9, 2.15, 1.42, [0.05, 0.08, 0.22]);
+      bx(0.85, 0.42, 0.09, 0x3A281A, -2.3, 2.05, -1.42, [0.05, 0.08, -0.16]);
+      bx(1.5, 0.12, 0.4, WC.deckD, -4.8, 1.35, -0.6, [0.1, 0.3, 0.5]);
       glow.add(G3D.prim.sph(0.2, 6, 4), WC.lamp, [-1.5, 2.6, 1.35]); glow.add(G3D.prim.sph(0.16, 6, 4), WC.lamp, [2.6, 3.3, 1.05]); glow.add(G3D.prim.sph(0.14, 6, 4), WC.lamp, [3.9, 4.1, 0.5]);
       addBeam(group, 0, 7.4, 0, 0xFFE0A0, 22, 0.86, 0.44, true);
     } else if (id === "hotspring_travertine") {
       /* v200e：热泉梯田——沿 +z 逐级下降的 5 级弧形钙华池（白色矿物池缘 + 蓝绿池面 + 池间落差）+ 蒸汽 + 暖石（不再是三层喷泉） */
-      var HS = { rim: 0xF2EBDD, cream: 0xE8DCC6, cream2: 0xD8C6A8, creamD: 0xC2AC8C, warm: 0xD9A879, pool: 0x5FC8C0, pool2: 0x45B2B8, poolHi: 0xA8F0E2, steam: 0xFFFFFF, grass: 0x7F9A5A };
+      var HS = { rim: 0xF2EBDD, cream: 0xE8DCC6, cream2: 0xD8C6A8, creamD: 0xC2AC8C, warm: 0xD9A879, pool: 0x58D8CE, pool2: 0x45C4C6, poolHi: 0xC8FFF4, steam: 0xFFFFFF, grass: 0x7F9A5A };
       envAO(b, 5.4, 4.8, 0, 0.05, 0.03);
       var hsT = [
         { x: 0.0, y: 2.55, z: -2.6, r: 2.35, h: 0.95 },
@@ -56132,17 +56201,29 @@
         sp(1, 14, 5, (ti % 2 ? HS.pool : HS.pool2), t.x, t.y + 0.04, t.z, [t.r * 0.96, 0.07, t.r * 0.92]);
         sp(1, 10, 4, HS.poolHi, t.x - t.r * 0.22, t.y + 0.09, t.z - t.r * 0.12, [t.r * 0.42, 0.04, t.r * 0.32]);
         for (var k = 0; k < 5; k++) { var ka = k * 1.256 + ti * 0.5; sp(0.36, 6, 4, (k % 2 ? HS.warm : HS.rim), t.x + Math.cos(ka) * (t.r + 0.25), t.y - 0.12, t.z + Math.sin(ka) * (t.r + 0.25), [1.15, 0.6, 0.85]); }
-        glow.add(G3D.prim.sph(1, 7, 4), 0xF6FFFC, [t.x + 0.3 * (ti % 2 ? 1 : -1), t.y + 0.88 + ti * 0.08, t.z], null, [t.r * 0.24, 0.32, t.r * 0.2]);
-        if (ti % 2 === 0) glow.add(G3D.prim.sph(0.16, 6, 4), HS.steam, [t.x - t.r * 0.4, t.y + 1.32, t.z + 0.2]);
+        /* v201a：不再给池面加白色发光球（像"白蛋"）——蒸汽改用下方一组合并的半透明薄汽柱 + 低平柔雾 */
       });
       for (var hsr = 0; hsr < 8; hsr++) { var hsa = hsr * 0.785 + 0.35; sp(1, 7, 5, (hsr % 2 ? HS.warm : HS.creamD), Math.cos(hsa) * 4.6, 0.42, 2.2 + Math.sin(hsa) * 4.2, [1.25, 0.8, 1.0]); }
       for (var hsg = 0; hsg < 10; hsg++) { var hsga = hsg * 0.628 + 0.1, hsgx = Math.cos(hsga) * 5.4, hsgz = 2.2 + Math.sin(hsga) * 4.8; sp(0.3, 6, 4, HS.grass, hsgx, 0.35, hsgz, [1.1, 0.75, 0.9]); }
+      /* v201a：薄汽柱 + 贴地低平柔雾（1 个合并 mesh、透明低不透明度；不再用白色发光球/大圆点） */
+      try {
+        var steamParts = [];
+        [[0.0, 2.55, -2.6, 2.1], [0.45, 1.35, 0.95, 2.7], [-0.35, 0.8, 2.85, 2.9], [0.5, 0.34, 4.7, 2.5]].forEach(function (p) {
+          steamParts.push({ g: G3D.prim.cyl(0.42, 1.05, 2.3, 8), c: 0xEAF4FF, p: [p[0], p[1] + 1.2, p[2]] });
+          steamParts.push({ g: G3D.prim.sph(1, 8, 4), c: 0xF2FAFF, p: [p[0] + 0.7, p[1] + 0.38, p[2] + 0.5], s: [p[3] * 0.42, 0.26, p[3] * 0.32] });
+          steamParts.push({ g: G3D.prim.sph(1, 8, 4), c: 0xF2FAFF, p: [p[0] - 0.8, p[1] + 0.32, p[2] - 0.35], s: [p[3] * 0.34, 0.22, p[3] * 0.28] });
+        });
+        var steamMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.085, depthWrite: false, fog: false, side: T.DoubleSide });
+        steamMat.__owned = true;
+        var steamMesh = new T.Mesh(G3D.merge(steamParts), steamMat); steamMesh.renderOrder = 1; steamMesh.userData.steamLite = true;
+        group.add(steamMesh);
+      } catch (eHSt) {}
       addBeam(group, 0, 3.6, 0, 0xC8F2EA, 22, 0.86, 0.44, true);
     } else if (id === "saltflats_crystal") {
       /* v200e：盐晶石林——更高大的盐晶柱群（主晶柱 5.4m）+ 盐丘/龟裂盐壳/反光片 + 闪点 */
       var SF = { salt: 0xF4F1E6, saltHi: 0xFFFDF5, saltD: 0xDCD6C4, saltSh: 0xC9C2AE, sand: 0xD9D2BD, crack: 0x9C9582 };
       envAO(b, 5.2, 4.6, 0, 0.05, 0.03);
-      var sfC = [[0, 5.4, 0, 1.25, 0.04], [-1.9, 3.9, 0.6, 0.95, -0.12], [1.8, 4.5, 0.5, 1.05, 0.10], [0.8, 3.1, -1.5, 0.8, -0.08], [-1.3, 2.6, -1.2, 0.7, 0.14], [2.4, 2.4, -1.2, 0.62, -0.1], [-2.7, 2.8, -0.2, 0.72, 0.1], [1.3, 2.2, 2.3, 0.68, -0.06], [-2.1, 2.0, 2.0, 0.6, 0.08], [3.0, 1.8, 1.2, 0.5, -0.12]];
+      var sfC = [[0, 5.4, 0, 1.25, 0.04], [-1.9, 3.9, 0.6, 0.95, -0.12], [1.8, 4.5, 0.5, 1.05, 0.10], [0.8, 3.1, -1.5, 0.8, -0.08], [-1.3, 2.6, -1.2, 0.7, 0.14], [2.4, 2.4, -1.2, 0.62, -0.1], [-2.7, 2.8, -0.2, 0.72, 0.1], [1.3, 2.2, 2.3, 0.68, -0.06], [-2.1, 2.0, 2.0, 0.6, 0.08], [3.0, 1.8, 1.2, 0.5, -0.12], [-3.0, 4.2, 1.5, 0.86, 0.17], [2.7, 3.3, 1.9, 0.72, -0.18], [0.2, 1.9, 2.7, 0.56, 0.05], [3.6, 1.3, -0.4, 0.42, -0.08], [-1.0, 1.2, 2.9, 0.38, 0.11]];
       sfC.forEach(function (c) { cn(c[3], c[1], 5, (c[3] > 1 ? SF.saltHi : (c[3] > 0.72 ? SF.salt : SF.saltD)), c[0], c[1] * 0.5 + 0.15, c[2], [c[4], c[0], c[4] * 0.6]); sp(0.5, 7, 4, SF.saltHi, c[0], 0.22, c[2], [1.2, 0.6, 1.05]); sp(0.3, 6, 4, SF.sand, c[0] + 0.5, 0.1, c[2] + 0.4, [1.3, 0.35, 1.0]); });
       for (var sfr = 0; sfr < 9; sfr++) { var sfa = sfr * 0.698 + 0.2; sp(1, 6, 3, (sfr % 2 ? SF.saltSh : SF.sand), Math.cos(sfa) * 4.6, 0.24, Math.sin(sfa) * 4.2, [1.5, 0.4, 1.15]); }
       for (var sfc = 0; sfc < 8; sfc++) { var sfca = sfc * 0.785 + 0.3; sp(1, 6, 2, (sfc % 2 ? SF.salt : SF.saltD), Math.cos(sfca) * 5.6, 0.06, Math.sin(sfca) * 4.8, [1.4, 0.05, 1.0], [0, sfca, 0]); bx(0.09, 0.04, 1.5, SF.crack, Math.cos(sfca + 0.2) * 5.6, 0.06, Math.sin(sfca + 0.2) * 4.8, [0, sfca + 0.6, 0]); }
@@ -56186,6 +56267,55 @@
     function sp(r, ws, hs, c, x, y, z, s, rot) { m.add(P.sph(r, ws || 8, hs || 6), c, [x || 0, y || 0, z || 0], rot || null, s || null); }
     function cn(r, h, seg, c, x, y, z, rot, s) { m.add(P.cone(r, h, seg || 8), c, [x || 0, y || 0, z || 0], rot || null, s || null); }
     function tr(r, tube, rs, ts, c, x, y, z, rot) { m.add(P.torus(r, tube, rs || 5, ts || 14), c, [x || 0, y || 0, z || 0], rot || null, null); }
+    /* v201b：木招牌（木柱 + 横臂 + 木框奶油面板 + 识别图形；全部合批；朝向建筑正面 +z） */
+    function signBoard(kind, sx, sz, col) {
+      var yTop = 2.42;
+      cy(0.052, 0.066, 2.36, 6, ENV_C.woodDark, sx, 1.18, sz);
+      bx(0.78, 0.08, 0.09, ENV_C.wood, sx, yTop - 0.02, sz);
+      cy(0.020, 0.024, 0.20, 5, ENV_C.woodDark, sx - 0.33, yTop - 0.14, sz);
+      cy(0.020, 0.024, 0.20, 5, ENV_C.woodDark, sx + 0.33, yTop - 0.14, sz);
+      bx(0.88, 0.60, 0.075, ENV_C.woodDark, sx, yTop - 0.44, sz + 0.03);
+      bx(0.76, 0.48, 0.055, ENV_C.creamLight, sx, yTop - 0.44, sz + 0.075);
+      bx(0.80, 0.055, 0.065, col || ENV_C.gold, sx, yTop - 0.68, sz + 0.082);
+      bx(0.80, 0.055, 0.065, col || ENV_C.gold, sx, yTop - 0.20, sz + 0.082);
+      var iy = yTop - 0.44, iz = sz + 0.115;
+      if (kind === "book") {
+        bx(0.24, 0.28, 0.035, ENV_C.sky, sx - 0.14, iy, iz, [0, 0.18, 0.06]);
+        bx(0.24, 0.28, 0.035, ENV_C.skyDeep, sx + 0.14, iy, iz, [0, -0.18, -0.06]);
+        bx(0.05, 0.30, 0.045, ENV_C.gold, sx, iy, iz + 0.01);
+        bx(0.18, 0.035, 0.04, ENV_C.cream, sx - 0.14, iy + 0.03, iz + 0.022);
+        bx(0.18, 0.035, 0.04, ENV_C.cream, sx + 0.14, iy + 0.03, iz + 0.022);
+      } else if (kind === "masks") {
+        sp(0.125, 8, 6, ENV_C.gold, sx - 0.16, iy + 0.02, iz, [1, 1.18, 0.30]);
+        sp(0.125, 8, 6, ENV_C.sky, sx + 0.16, iy + 0.02, iz, [1, 1.18, 0.30]);
+        sp(0.030, 5, 4, 0x2A1A12, sx - 0.19, iy + 0.06, iz + 0.04);
+        sp(0.030, 5, 4, 0x2A1A12, sx - 0.12, iy + 0.06, iz + 0.04);
+        sp(0.030, 5, 4, 0x2A1A12, sx + 0.13, iy + 0.06, iz + 0.04);
+        sp(0.030, 5, 4, 0x2A1A12, sx + 0.20, iy + 0.06, iz + 0.04);
+        sp(0.060, 5, 4, ENV_C.coral, sx - 0.16, iy - 0.09, iz + 0.04, [1, 0.42, 0.5]);
+        sp(0.060, 5, 4, ENV_C.coral, sx + 0.16, iy - 0.09, iz + 0.04, [1, 0.42, 0.5]);
+      } else if (kind === "egg") {
+        sp(1, 10, 7, ENV_C.cream, sx, iy, iz, [0.17, 0.23, 0.07]);
+        bx(0.30, 0.055, 0.05, ENV_C.coral, sx, iy - 0.07, iz + 0.03);
+        sp(0.045, 6, 4, ENV_C.gold, sx - 0.07, iy + 0.08, iz + 0.035);
+        sp(0.038, 6, 4, ENV_C.gold, sx + 0.08, iy - 0.02, iz + 0.035);
+        sp(0.10, 6, 4, ENV_C.hay, sx - 0.20, iy - 0.17, iz, [1.4, 0.4, 0.5]);
+        sp(0.10, 6, 4, ENV_C.hay, sx + 0.20, iy - 0.17, iz, [1.4, 0.4, 0.5]);
+      } else if (kind === "target") {
+        cy(0.22, 0.22, 0.05, 12, ENV_C.creamLight, sx, iy, iz, [Math.PI / 2, 0, 0]);
+        tr(0.175, 0.038, 5, 14, ENV_C.coral, sx, iy, iz + 0.035);
+        tr(0.095, 0.030, 5, 12, ENV_C.creamLight, sx, iy, iz + 0.04);
+        sp(0.055, 6, 4, ENV_C.gold, sx, iy, iz + 0.055, [1, 1, 0.5]);
+        envRibbon(G3D, m, sx + 0.02, iy + 0.02, iz + 0.06, sx + 0.24, iy + 0.20, iz + 0.07, 0.016, ENV_C.woodDark);
+        sp(0.045, 5, 4, ENV_C.creamLight, sx + 0.27, iy + 0.22, iz + 0.07, [1.5, 0.5, 1]);
+      } else if (kind === "tent") {
+        cn(0.20, 0.34, 6, ENV_C.roofTeal, sx, iy + 0.01, iz, [0, 0, 0]);
+        bx(0.055, 0.34, 0.055, ENV_C.gold, sx, iy + 0.20, iz + 0.015);
+        sp(0.055, 6, 4, ENV_C.gold, sx, iy + 0.37, iz + 0.02, [1, 1, 0.5]);
+        bx(0.16, 0.05, 0.04, ENV_C.coral, sx + 0.10, iy - 0.04, iz + 0.03);
+        sp(0.09, 6, 4, ENV_C.creamShade, sx - 0.17, iy - 0.14, iz, [1.2, 0.45, 0.5]);
+      }
+    }
     if (id === "academy") {
       /* 学院：奶油墙 + 暖木梁柱/门廊 + 圆润天青瓦顶 + 高塔小旗 + 暖窗/灯笼 + 花箱 */
       envAO(m, 2.75, 2.15, 0, 0.08);
@@ -56200,21 +56330,44 @@
       bx(4.18, 0.20, 3.38, ENV_C.wood, 0, 2.63, 0);
       bx(4.10, 0.16, 3.30, ENV_C.creamShade, 0, 0.34, 0);
       bx(4.22, 0.06, 3.42, ENV_C.goldDeep, 0, 2.77, 0);
-      sp(1, 12, 7, ENV_C.roofBlueDeep, 0, 2.82, 0, [2.62, 0.20, 2.02]);
-      sp(1, 12, 7, ENV_C.roofBlue, 0, 3.02, 0, [2.34, 0.96, 1.82]);
-      sp(0.17, 8, 6, ENV_C.gold, 0, 4.00, 0, [1, 0.9, 1]);
-      /* 屋顶圆瓦层次：浅色瓦脊带 */
-      sp(1, 12, 4, ENV_C.roofBlueDeep, 0, 3.05, 0, [2.18, 0.26, 1.68]);
-      /* 高塔 */
-      bx(1.08, 1.18, 1.08, ENV_C.cream, 0, 4.55, -0.70);
-      bx(1.26, 0.16, 1.26, ENV_C.wood, 0, 3.97, -0.70);
-      bx(1.16, 0.10, 1.16, ENV_C.goldDeep, 0, 4.92, -0.70);
-      sp(1, 10, 6, ENV_C.roofBlue, 0, 5.22, -0.70, [0.86, 0.56, 0.86]);
-      tr(0.80, 0.055, 5, 16, ENV_C.creamLight, 0, 5.04, -0.70, [Math.PI / 2, 0, 0]);
-      sp(0.11, 8, 6, ENV_C.gold, 0, 5.84, -0.70, [1, 0.9, 1]);
-      cy(0.026, 0.030, 0.72, 6, ENV_C.wood, 0, 6.25, -0.70);
-      bx(0.44, 0.26, 0.045, ENV_C.coral, 0.22, 6.48, -0.70);
-      bx(0.17, 0.26, 0.050, ENV_C.creamLight, 0.10, 6.48, -0.698);
+      /* v201f：去掉双层灰蓝圆顶——改单层暖木瓦坡顶 + 暖檐/屋脊 + 阶梯山墙 + 小钟塔（书本/钟/旗标识保留；石基木柱/暖窗/石阶/书牌不变） */
+      var AR = { tile: 0xA9754E, tileD: 0x8A5E3E, tileHi: 0xC08A5C, ridge: 0x6F4C33, eave: ENV_C.woodDark };
+      bx(5.02, 0.15, 2.44, AR.tile, 0, 3.46, 1.03, [0.542, 0, 0]);
+      bx(5.02, 0.15, 2.44, AR.tile, 0, 3.46, -1.03, [-0.542, 0, 0]);
+      /* 木瓦横条（前后坡各 2 条深色 + 靠脊 1 条亮色，合批） */
+      bx(4.96, 0.055, 0.14, AR.tileD, 0, 2.98, 1.55, [0.542, 0, 0]); bx(4.96, 0.055, 0.14, AR.tileD, 0, 3.04, -1.55, [-0.542, 0, 0]);
+      bx(4.96, 0.055, 0.14, AR.tileD, 0, 3.56, 0.62, [0.542, 0, 0]); bx(4.96, 0.055, 0.14, AR.tileD, 0, 3.62, -0.62, [-0.542, 0, 0]);
+      bx(4.90, 0.05, 0.12, AR.tileHi, 0, 4.05, 0.25, [0.542, 0, 0]); bx(4.90, 0.05, 0.12, AR.tileHi, 0, 4.11, -0.25, [-0.542, 0, 0]);
+      /* 屋脊 + 暖檐板 + 金边 */
+      cy(0.135, 0.135, 5.08, 6, AR.ridge, 0, 4.13, 0, [0, 0, Math.PI / 2]);
+      for (var aev = -1; aev <= 1; aev += 2) {
+        bx(5.08, 0.11, 0.16, AR.eave, 0, 2.82, aev * 2.05);
+        bx(4.86, 0.085, 0.12, ENV_C.goldDeep, 0, 2.73, aev * 2.09);
+      }
+      for (var arc = -1; arc <= 1; arc += 2) bx(0.22, 0.22, 0.26, ENV_C.wood, arc * 2.55, 4.13, 0);
+      /* 阶梯山墙（左右 x=±2.02，奶油墙色，补双坡两端空档） */
+      [[2.82, 3.4], [3.10, 2.5], [3.38, 1.6], [3.62, 0.8], [3.78, 0.3]].forEach(function (gs) {
+        for (var ags = -1; ags <= 1; ags += 2) bx(0.14, 0.32, gs[1], ENV_C.creamShade, ags * 2.02, gs[0], 0);
+      });
+      /* 前坡书本徽标（摊开的书：两页 + 金书脊 + 金夹） */
+      bx(0.34, 0.06, 0.30, ENV_C.creamLight, -0.18, 3.34, 1.42, [0.542, 0, 0.24]);
+      bx(0.34, 0.06, 0.30, ENV_C.sky, 0.18, 3.34, 1.42, [0.542, 0, -0.24]);
+      bx(0.06, 0.075, 0.32, ENV_C.gold, 0, 3.30, 1.42, [0.542, 0, 0]);
+      bx(0.20, 0.025, 0.02, ENV_C.goldDeep, -0.17, 3.375, 1.49, [0.542, 0, 0.24]);
+      bx(0.20, 0.025, 0.02, ENV_C.goldDeep, 0.17, 3.375, 1.49, [0.542, 0, -0.24]);
+      /* 小钟塔（坡顶后侧，去掉蓝穹顶改木瓦四坡小尖顶 + 金钟 + 金球小旗） */
+      bx(1.22, 0.14, 1.22, ENV_C.wood, 0, 3.66, -0.70);
+      bx(1.04, 1.06, 1.04, ENV_C.cream, 0, 4.22, -0.70);
+      bx(1.18, 0.10, 1.18, ENV_C.goldDeep, 0, 4.78, -0.70);
+      bx(0.46, 0.50, 0.05, 0x3A3550, 0, 4.42, -0.176);
+      sp(0.155, 8, 6, ENV_C.gold, 0, 4.36, -0.15, [1, 1.06, 0.45]);
+      sp(0.042, 6, 4, ENV_C.goldDeep, 0, 4.22, -0.14);
+      cn(1, 1, 4, AR.tile, 0, 5.31, -0.70, [0, Math.PI / 4, 0], [0.82, 0.9, 0.82]);
+      cy(0.07, 0.085, 0.14, 6, AR.ridge, 0, 4.88, -0.70, [0, 0, 0]);
+      sp(0.10, 8, 6, ENV_C.gold, 0, 5.80, -0.70, [1, 0.9, 1]);
+      cy(0.024, 0.028, 0.58, 6, ENV_C.wood, 0, 6.12, -0.70);
+      bx(0.40, 0.24, 0.045, ENV_C.coral, 0.20, 6.30, -0.70);
+      bx(0.15, 0.24, 0.050, ENV_C.creamLight, 0.09, 6.30, -0.698);
       /* 门 + 拱顶 + 门廊 */
       bx(0.94, 1.42, 0.14, ENV_C.wood, 0, 0.86, 1.62);
       cy(0.47, 0.47, 0.15, 12, ENV_C.wood, 0, 1.56, 1.62, [Math.PI / 2, 0, 0]);
@@ -56243,6 +56396,21 @@
         sp(0.10, 7, 5, ENV_C.lamp, ali * 1.0, 2.03, 1.86, [1, 1.1, 1]);
         glow.add(P.sph(0.092, 6, 4), 0xFFE7A6, [ali * 1.0, 2.03, 1.88]);
       }
+      /* v201b：石烟囱/屋脊/檐口/墙腰木梁/门侧石阶/木招牌 */
+      bx(0.42, 1.24, 0.42, ENV_C.stone, 1.42, 3.48, -0.82);
+      bx(0.54, 0.10, 0.54, ENV_C.stoneDark, 1.42, 4.15, -0.82);
+      bx(0.50, 0.07, 0.50, ENV_C.creamShade, 1.42, 4.25, -0.82);
+      bx(0.16, 0.10, 3.10, ENV_C.roofBlueDeep, 0, 4.02, 0);
+      bx(4.34, 0.085, 0.13, ENV_C.woodDark, 0, 2.78, 1.74);
+      bx(4.34, 0.085, 0.13, ENV_C.woodDark, 0, 2.78, -1.74);
+      bx(0.13, 0.085, 3.12, ENV_C.woodDark, 2.16, 2.78, 0);
+      bx(0.13, 0.085, 3.12, ENV_C.woodDark, -2.16, 2.78, 0);
+      bx(4.04, 0.09, 0.07, ENV_C.wood, 0, 1.36, 1.63);
+      bx(0.07, 0.09, 3.24, ENV_C.wood, 2.02, 1.36, 0);
+      bx(0.07, 0.09, 3.24, ENV_C.wood, -2.02, 1.36, 0);
+      bx(0.38, 0.10, 0.30, ENV_C.stone, -0.95, 0.10, 2.18);
+      bx(0.38, 0.10, 0.30, ENV_C.stone, 0.95, 0.10, 2.18);
+      signBoard("book", -2.42, 2.34, ENV_C.sky);
     } else if (id === "training") {
       /* 训练场：奶油沙地 + 暖木围栏/小亭 + 圆润草靶/木桩 + 珊瑚小旗 */
       envAO(m, 3.22, 3.02, 0, 0);
@@ -56323,6 +56491,22 @@
       envRibbon(G3D, m, 1.55, 1.62, 0.42, 1.72, 1.62, 0.46, 0.022, ENV_C.woodDark);
       envRibbon(G3D, m, 1.72, 1.62, 0.46, 1.86, 1.62, 0.50, 0.030, ENV_C.coral);
       envRibbon(G3D, m, 1.86, 1.62, 0.50, 1.94, 1.62, 0.52, 0.030, ENV_C.creamLight);
+      /* v201b：入口旗柱+麻绳/长凳/木箱木桶/木招牌 */
+      for (var tgi = -1; tgi <= 1; tgi += 2) {
+        cy(0.06, 0.075, 1.9, 6, ENV_C.woodDark, tgi * 1.12, 1.02, 2.82);
+        sp(0.075, 7, 5, ENV_C.gold, tgi * 1.12, 1.98, 2.82);
+        bx(0.52, 0.28, 0.045, (tgi < 0 ? ENV_C.coral : ENV_C.sky), tgi * 1.12 + (tgi < 0 ? 0.26 : -0.26), 1.78, 2.82);
+        bx(0.13, 0.28, 0.048, ENV_C.creamLight, tgi * 1.12 + (tgi < 0 ? 0.08 : -0.08), 1.78, 2.824);
+      }
+      envRibbon(G3D, m, -1.12, 1.55, 2.82, 0, 1.38, 2.82, 0.022, ENV_C.hay);
+      envRibbon(G3D, m, 0, 1.38, 2.82, 1.12, 1.55, 2.82, 0.022, ENV_C.hay);
+      bx(1.18, 0.11, 0.38, ENV_C.wood, 2.95, 0.55, 1.25, [0, -0.2, 0]);
+      for (var tbl = -1; tbl <= 1; tbl += 2) bx(0.12, 0.46, 0.34, ENV_C.woodDark, 2.95 + tbl * 0.45, 0.25, 1.22, [0, -0.2, 0]);
+      bx(0.46, 0.42, 0.46, ENV_C.woodMid, -2.75, 0.24, 1.55, [0, 0.3, 0]);
+      bx(0.50, 0.07, 0.50, ENV_C.woodDark, -2.75, 0.48, 1.55, [0, 0.3, 0]);
+      cy(0.20, 0.23, 0.42, 8, ENV_C.woodMid, -2.15, 0.22, 1.85);
+      cy(0.21, 0.21, 0.05, 10, ENV_C.woodDark, -2.15, 0.44, 1.85);
+      signBoard("target", -3.05, 2.18, ENV_C.coral);
     } else if (id === "hatchery") {
       /* 孵化园：奶油圆孵化屋 + 暖陶圆顶瓦/奶油瓦带 + 拱门圆窗 + 大草窝彩蛋 + 顶灯 */
       envAO(m, 2.78, 2.66, 0.15, 0.55);
@@ -56373,6 +56557,30 @@
       cy(0.18, 0.22, 0.28, 8, ENV_C.terracotta, -1.62, 0.14, 2.02);
       sp(0.24, 8, 6, ENV_C.leaf, -1.62, 0.38, 2.02, [1, 0.8, 1]);
       sp(0.08, 6, 4, ENV_C.coral, -1.62, 0.48, 2.06);
+      /* v201b：半环木栅栏/装饰蛋/门柱顶饰/木招牌 */
+      var hfPts = [];
+      for (var hfi = 0; hfi < 11; hfi++) {
+        var hfa = 2.25 + hfi * 0.235, hfx = Math.cos(hfa) * 2.88, hfz = Math.sin(hfa) * 2.88;
+        if (Math.hypot(hfx + 1.86, hfz - 2.2) < 0.9) continue;
+        cy(0.055, 0.07, 0.78, 6, (hfi % 2 ? ENV_C.wood : ENV_C.woodMid), hfx, 0.39, hfz);
+        sp(0.08, 7, 5, ENV_C.creamShade, hfx, 0.82, hfz, [1, 0.9, 1]);
+        hfPts.push([hfa, hfx, hfz]);
+      }
+      for (var hfj = 0; hfj < hfPts.length - 1; hfj++) {
+        if (hfPts[hfj + 1][0] - hfPts[hfj][0] > 0.4) continue;
+        envRibbon(G3D, m, hfPts[hfj][1], 0.52, hfPts[hfj][2], hfPts[hfj + 1][1], 0.52, hfPts[hfj + 1][2], 0.034, ENV_C.woodMid);
+        envRibbon(G3D, m, hfPts[hfj][1], 0.28, hfPts[hfj][2], hfPts[hfj + 1][1], 0.28, hfPts[hfj + 1][2], 0.030, ENV_C.creamShade);
+      }
+      sp(1, 10, 7, ENV_C.creamLight, -1.22, 0.34, 2.28, [0.20, 0.28, 0.20]);
+      sp(0.05, 6, 4, ENV_C.coral, -1.20, 0.42, 2.45, [1, 1, 0.5]);
+      sp(0.04, 6, 4, ENV_C.gold, -1.27, 0.30, 2.44, [1, 1, 0.5]);
+      sp(1, 10, 7, ENV_C.cream, -1.60, 0.26, 1.96, [0.16, 0.22, 0.16]);
+      sp(0.04, 6, 4, ENV_C.gold, -1.62, 0.32, 2.08, [1, 1, 0.5]);
+      for (var hui = -1; hui <= 1; hui += 2) {
+        cy(0.045, 0.055, 0.30, 5, ENV_C.wood, hui * 0.95, 0.18, 2.62);
+        sp(0.07, 6, 4, ENV_C.gold, hui * 0.95, 0.36, 2.62);
+      }
+      signBoard("egg", -2.02, 2.58, ENV_C.terracotta);
     } else if (id === "theater") {
       /* v187b：故事剧场幕布重做——深靛蓝夜空幕布 + 大金色月牙/清晰星星 + 放大双面具 + 整片圆润紫侧幕/紫垂幔（不遮入口）；舞台/坐标/尺寸/交互不变 */
       var TP = { indigo: 0x241B4A, night: 0x2C2058, purple: 0x58408F, purpleHi: 0x7258AE, purpleDeep: 0x3F2C70, gold: 0xE8A01C, goldHi: 0xFFBE2E, goldLo: 0xC07C14, cream: 0xFFF3DE, moon: 0xFFD24A, coral: 0xF04A20, dark: 0x26160A };
@@ -56467,7 +56675,22 @@
       glow.add(P.sph(0.055, 5, 4), 0xFFF0B8, [-0.08, 2.64, -0.99]);
       glow.add(P.sph(0.050, 5, 4), 0xFFF0B8, [0.85, 2.10, -0.99]);
       glow.add(P.sph(0.050, 5, 4), 0xFFF0B8, [0.22, 2.16, -0.99]);
-    } else if (id === "plaza") {    } else if (id === "plaza") {
+      /* v201b：条纹布篷顶棚（分段拱形布）/垂边/立柱斜撑/侧阶/木招牌 */
+      for (var tcp = -2; tcp <= 2; tcp++) {
+        var tcc = (tcp % 2 === 0 ? TP.purpleDeep : TP.cream);
+        bx(0.96, 0.07, 2.55, tcc, tcp * 0.97, 4.56 - Math.abs(tcp) * 0.055, -0.05, [0.05, 0, 0]);
+        sp(1, 8, 4, (tcp % 2 === 0 ? TP.purple : TP.creamShade), tcp * 0.97, 4.48 - Math.abs(tcp) * 0.055, 1.18, [0.42, 0.11, 0.10]);
+        sp(0.05, 5, 4, TP.goldHi, tcp * 0.97, 4.36 - Math.abs(tcp) * 0.055, 1.24);
+      }
+      bx(5.08, 0.10, 0.14, ENV_C.woodDark, 0, 4.62, -1.30);
+      for (var tcr = -1; tcr <= 1; tcr += 2) {
+        envRibbon(G3D, m, tcr * 2.12, 3.95, 1.22, tcr * 1.86, 4.50, -0.55, 0.055, ENV_C.wood);
+        envRibbon(G3D, m, tcr * 2.12, 2.55, 1.22, tcr * 2.12, 3.85, 1.22, 0.05, ENV_C.woodMid);
+        bx(0.72, 0.14, 0.46, ENV_C.woodMid, tcr * 2.40, 0.07, 1.78);
+        bx(0.54, 0.12, 0.30, ENV_C.creamShade, tcr * 2.40, 0.18, 1.62);
+      }
+      signBoard("masks", -2.72, 2.02, TP.purple);
+    } else if (id === "plaza") {
       /* 玩法广场：奶油圆亭 + 天青绿圆瓦 + 金饰 + 暖木门 + 双小摊 + 三面小旗 + 灯笼 */
       envAO(m, 3.22, 3.0, 0, 0.34);
       cy(2.56, 2.84, 0.40, 16, ENV_C.stone, 0, 0.20, 0);
@@ -56556,6 +56779,25 @@
         sp(0.075, 6, 4, ENV_C.lamp, pgx - 0.44, 1.92, pgz + 0.20, [1, 1.1, 1]);
         glow.add(P.sph(0.07, 6, 4), 0xFFE7A6, [pgx - 0.44, 1.92, pgz + 0.21]);
       }
+      /* v201b：圆形石板铺地/红毯引道/门楣彩旗/木桶木箱/木招牌 */
+      cy(2.94, 3.02, 0.05, 20, ENV_C.stone, 0, 0.025, 0);
+      cy(2.72, 2.80, 0.045, 20, ENV_C.creamShade, 0, 0.055, 0);
+      tr(2.10, 0.045, 4, 22, ENV_C.stoneDark, 0, 0.085, 0, [Math.PI / 2, 0, 0]);
+      bx(1.06, 0.035, 1.20, ENV_C.coral, 0, 0.085, 2.82);
+      bx(0.10, 0.04, 1.20, ENV_C.gold, -0.58, 0.09, 2.82);
+      bx(0.10, 0.04, 1.20, ENV_C.gold, 0.58, 0.09, 2.82);
+      for (var pbi = -2; pbi <= 2; pbi++) {
+        var pbc = [ENV_C.coral, ENV_C.gold, ENV_C.sky, ENV_C.grass, ENV_C.coral][pbi + 2];
+        sp(0.10, 6, 4, pbc, pbi * 0.56, 2.62 - Math.abs(pbi) * 0.035, 2.34, [1, 1.15, 0.45]);
+      }
+      envRibbon(G3D, m, -1.42, 2.86, 2.30, 0, 2.66, 2.34, 0.018, ENV_C.woodDark);
+      envRibbon(G3D, m, 0, 2.66, 2.34, 1.42, 2.86, 2.30, 0.018, ENV_C.woodDark);
+      cy(0.26, 0.29, 0.62, 9, ENV_C.wood, -3.18, 0.31, 1.38);
+      cy(0.27, 0.27, 0.06, 10, ENV_C.woodDark, -3.18, 0.64, 1.38);
+      cy(0.23, 0.26, 0.54, 9, ENV_C.woodMid, -3.62, 0.27, 1.05);
+      bx(0.52, 0.42, 0.52, ENV_C.woodMid, 3.20, 0.22, 1.20, [0, 0.4, 0]);
+      bx(0.56, 0.07, 0.56, ENV_C.woodDark, 3.20, 0.45, 1.20, [0, 0.4, 0]);
+      signBoard("tent", -3.08, 2.52, ENV_C.roofTeal);
     } else {
       /* 兜底小屋（未识别建筑 id）：奶油墙 + 暖陶圆顶 + 木门 */
       envAO(m, 2.0, 1.85, 0, 0);
@@ -56891,6 +57133,133 @@
     outerScenicStats = stats;
   }
 
+  /* v201b：营地地面——土路/石板/草石/3 棵苔木多层枝叶招牌树（全部合批进 worldDecorMesh，零额外 draw call；不改 groundY/碰撞/交互） */
+  function v201bCampGround(batch, sIdx, placed) {
+    var G3D = window.G3D, prim = G3D && G3D.prim; if (!G3D || !batch || !prim) return;
+    var pal = vegPal("forest", sIdx);
+    var rng = makeRng(0x201bca11);
+    function hx(v, fb) { var t = String(v == null ? "" : v).replace("#", ""); var n = parseInt(t, 16); return isFinite(n) ? n : fb; }
+    var leafA = hx(pal.leaf1, 0x4F7E48), leafB = hx(pal.leaf2, 0x7FAE5C);
+    var flowerA = hx(pal.flower1, 0xF2A0B0), flowerB = hx(pal.flower2, 0xFFD166);
+    var blist = [];
+    try { worldBuildingsList().forEach(function (b) { blist.push({ x: Number(b.x) || 0, z: Number(b.z) || 0, r: Number(b.r) || 3.4 }); }); } catch (eB) {}
+    var siteClear = [{ x: 3, z: -4.5, r: 2.35 }];
+    var paths = [];
+    [[-7.5, -2, 3.4], [7.5, -2, 3.4], [-7.5, 4.5, 3.4], [7.5, 4.5, 3.4]].forEach(function (c) {
+      var d = Math.hypot(c[0], c[1]) || 1, rr = c[2] - 0.45;
+      paths.push({ x0: 0, z0: 0, x1: c[0] * (1 - rr / d), z1: c[1] * (1 - rr / d) });
+    });
+    paths.push({ x0: 0, z0: 0, x1: 0, z1: -5.30 });
+    paths.push({ x0: 0, z0: 0, x1: 1.10, z1: -1.65 });
+    function distSeg(px, pz, seg) {
+      var dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, L2 = dx * dx + dz * dz || 1;
+      var t = ((px - seg.x0) * dx + (pz - seg.z0) * dz) / L2; t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (seg.x0 + dx * t), pz - (seg.z0 + dz * t));
+    }
+    function nearPath(x, z, r) { for (var i = 0; i < paths.length; i++) if (distSeg(x, z, paths[i]) < r) return true; return false; }
+    function nearBld(x, z, extra) {
+      for (var i = 0; i < blist.length; i++) if (Math.hypot(x - blist[i].x, z - blist[i].z) < blist[i].r + extra) return true;
+      for (var j = 0; j < siteClear.length; j++) if (Math.hypot(x - siteClear[j].x, z - siteClear[j].z) < siteClear[j].r + extra * 0.5) return true;
+      return false;
+    }
+    /* 1) 营地中心小广场：夯土 + 环形石板 */
+    batch.add(prim.sph(1, 14, 4), 0xA9855E, [0.2, groundY(0.2, -0.4) + 0.02, -0.4], null, [3.7, 0.02, 3.2]);
+    batch.add(prim.sph(1, 12, 4), 0xBC9A70, [0.0, groundY(0, 0) + 0.03, 0.0], null, [2.2, 0.02, 2.0]);
+    for (var ps = 0; ps < 12; ps++) {
+      var psa = ps * 0.524 + 0.15, psr = 2.2 + (ps % 2) * 0.42;
+      var psx = 0.2 + Math.cos(psa) * psr, psz = -0.4 + Math.sin(psa) * psr * 0.85;
+      if (nearBld(psx, psz, 0.3)) continue;
+      batch.add(prim.cyl(0.38 + (ps % 3) * 0.08, 0.42 + (ps % 2) * 0.08, 0.06, 7), (ps % 3 === 0 ? ENV_C.stone : (ps % 3 === 1 ? ENV_C.creamShade : ENV_C.sandDark)), [psx, groundY(psx, psz) + 0.05, psz], [0, rng() * 6.28, 0], [1, 1, 0.82]);
+    }
+    /* 2) 土路（贴地扁平色片 + 路缘石 + 踏步石板） */
+    paths.forEach(function (seg) {
+      var dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+      var n = Math.max(2, Math.round(len / 0.85));
+      for (var i = 0; i <= n; i++) {
+        var t = i / n, cx = seg.x0 + dx * t + (rng() - 0.5) * 0.26, cz = seg.z0 + dz * t + (rng() - 0.5) * 0.26;
+        if (nearBld(cx, cz, 0.15)) continue;
+        var gy = groundY(cx, cz), rot = Math.atan2(ux, uz) + (rng() - 0.5) * 0.35;
+        batch.add(prim.sph(1, 8, 3), (i % 3 === 0 ? 0xB58A60 : (i % 3 === 1 ? 0xA9855E : 0xC3A278)), [cx, gy + 0.035, cz], [0, rot, 0], [0.58 + rng() * 0.12, 0.035, 0.48 + rng() * 0.1]);
+        if (i % 2 === 0) {
+          var side = (i % 4 === 0 ? 1 : -1);
+          var ex = cx + (-uz) * (0.7 + rng() * 0.1) * side, ez = cz + ux * (0.7 + rng() * 0.1) * side;
+          if (!nearBld(ex, ez, 0.2)) batch.add(prim.cyl(0.12 + rng() * 0.06, 0.15 + rng() * 0.05, 0.09, 6), (rng() < 0.5 ? ENV_C.stone : ENV_C.stoneDark), [ex, groundY(ex, ez) + 0.05, ez], [0, rng() * 6.28, 0]);
+        }
+        if (i === Math.round(n * 0.55) || i === Math.round(n * 0.82)) {
+          var stx = cx + (rng() - 0.5) * 0.25, stz = cz + (rng() - 0.5) * 0.25;
+          if (!nearBld(stx, stz, 0.2)) batch.add(prim.box(0.64 + rng() * 0.14, 0.07, 0.46 + rng() * 0.08), (rng() < 0.5 ? ENV_C.creamShade : ENV_C.stone), [stx, groundY(stx, stz) + 0.055, stz], [0, rot + (rng() - 0.5) * 0.4, 0]);
+        }
+      }
+    });
+    /* 3) 三棵苔木招牌树（v201f：矮化到约 4.3m + 低层枝叶垂到 1.4m 不再像光杆、树干 2.0m 处挂木牌、3 号树从广场正后 (0.4,-15.6) 挪到西北侧，
+       不再从营地/广场正面遮住学院蓝顶；四季换叶色） */
+    var treePts = [[-6.6, 9.6, 1.0], [12.6, 1.5, 0.96], [-13.2, -7.2, 1.04]];
+    var treeSignCols = [ENV_C.sky, ENV_C.coral, ENV_C.gold];
+    treePts.forEach(function (tp, ti) {
+      var tx = tp[0], tz = tp[1], sc = tp[2], gy = groundY(tx, tz);
+      var tr = makeRng(0x201b7000 + ti * 77);
+      for (var r = 0; r < 5; r++) {
+        var ra = r * 1.257 + ti * 0.5;
+        batch.add(prim.sph(1, 6, 4), (r % 2 ? 0x5A3D29 : 0x6B4A32), [tx + Math.cos(ra) * 0.62 * sc, gy + 0.16, tz + Math.sin(ra) * 0.62 * sc], [0, -ra, 0], [0.95 * sc, 0.30, 0.40 * sc]);
+      }
+      var lx = (tr() - 0.5) * 0.2, lz = (tr() - 0.5) * 0.2;
+      batch.add(prim.cyl(0.44 * sc, 0.60 * sc, 1.10, 7), 0x6B4A32, [tx, gy + 0.55, tz], [0.03, 0, 0.03]);
+      batch.add(prim.cyl(0.36 * sc, 0.44 * sc, 0.95, 7), 0x5E4029, [tx + lx * 0.5, gy + 1.52, tz + lz * 0.5], [lz * 0.2, 0, -lx * 0.2]);
+      batch.add(prim.cyl(0.27 * sc, 0.36 * sc, 0.82, 6), 0x6B4A32, [tx + lx, gy + 2.36, tz + lz], [lz * 0.3, 0, -lx * 0.3]);
+      batch.add(prim.sph(1, 7, 4), 0x5E7E4E, [tx - 0.34 * sc, gy + 0.92, tz + 0.2 * sc], [0.2, 0.5, 0.15], [0.36 * sc, 0.46, 0.28]);
+      batch.add(prim.sph(1, 7, 4), 0x77975A, [tx + 0.28 * sc, gy + 1.48, tz - 0.22 * sc], [0.1, -0.4, 0.2], [0.30 * sc, 0.40, 0.24]);
+      batch.add(prim.sph(1, 6, 4), 0x5E7E4E, [tx + 0.12 * sc, gy + 0.30, tz - 0.38 * sc], [0, 0, 0.2], [0.42 * sc, 0.22, 0.36 * sc]);
+      for (var bi = 0; bi < 4; bi++) {
+        var ba = bi * 1.571 + 0.55 + ti * 0.4;
+        batch.add(prim.cyl(0.11 * sc, 0.18 * sc, 1.45, 6), 0x5E4029, [tx + Math.cos(ba) * 0.62 * sc, gy + 2.10, tz + Math.sin(ba) * 0.62 * sc], [Math.sin(ba) * 0.72, 0, -Math.cos(ba) * 0.72]);
+      }
+      var leafCols = [leafA, leafB, 0x7FAE5C, 0x8FBF6A, 0x5E8C4A];
+      var blobs = [[0, 3.05, 0, 2.15, 0.95, 1.95, 0], [-1.35, 2.65, 0.5, 1.5, 0.8, 1.4, 1], [1.3, 2.72, 0.35, 1.55, 0.8, 1.45, 2], [0.3, 2.55, -1.25, 1.45, 0.75, 1.35, 3], [-0.55, 3.45, 0.2, 1.55, 0.72, 1.4, 4], [0.65, 3.35, -0.4, 1.3, 0.62, 1.2, 1], [-0.9, 2.05, -0.55, 1.15, 0.62, 1.05, 2], [0.95, 1.95, 0.35, 1.05, 0.60, 0.95, 3], [-1.55, 2.0, -0.3, 1.0, 0.60, 0.9, 4], [1.55, 2.05, -0.2, 1.05, 0.62, 0.95, 0]];
+      blobs.forEach(function (bl) {
+        batch.add(prim.sph(1, 9, 6), leafCols[(bl[6] + ti) % leafCols.length], [tx + bl[0] * sc, gy + bl[1] * sc, tz + bl[2] * sc], [0, bl[6] * 0.8, 0], [bl[3] * sc, bl[4] * sc, bl[5] * sc]);
+      });
+      for (var hi = 0; hi < 4; hi++) {
+        var ha = hi * 1.571 + 0.4;
+        batch.add(prim.sph(1, 6, 4), (hi % 2 ? 0x9BC97C : leafB), [tx + Math.cos(ha) * 1.15 * sc, gy + (3.45 + (hi % 2) * 0.22) * sc, tz + Math.sin(ha) * 1.0 * sc], null, [0.8 * sc, 0.40 * sc, 0.7 * sc]);
+      }
+      for (var fi = 0; fi < 6; fi++) {
+        var fa = fi * 1.047 + ti;
+        batch.add(prim.sph(0.075, 5, 4), (fi % 2 ? flowerA : flowerB), [tx + Math.cos(fa) * 1.5 * sc, gy + 2.95 * sc + (fi % 3) * 0.2, tz + Math.sin(fa) * 1.35 * sc]);
+      }
+      /* 树干 2.0m 处的木牌（牌心 1.95m：1.8–2.2m 区间；横臂 + 吊链 + 木框 + 奶油面板 + 识别色圆徽） */
+      batch.add(prim.box(0.05, 0.05, 0.46, ENV_C.woodDark, tx, gy + 2.22, tz + 0.40));
+      for (var chs = -1; chs <= 1; chs += 2) batch.add(prim.box(0.022, 0.20, 0.022, ENV_C.woodDeep, tx + chs * 0.24, gy + 2.12, tz + 0.58));
+      batch.add(prim.box(0.66, 0.44, 0.06, ENV_C.woodDark, tx, gy + 1.95, tz + 0.60));
+      batch.add(prim.box(0.54, 0.32, 0.05, ENV_C.creamLight, tx, gy + 1.95, tz + 0.635));
+      batch.add(prim.sph(0.10, 7, 5), treeSignCols[ti], [tx, gy + 1.96, tz + 0.70], null, [1, 1, 0.42]);
+      batch.add(prim.box(0.10, 0.035, 0.03, ENV_C.gold, tx, gy + 1.80, tz + 0.665));
+      for (var gi = 0; gi < 4; gi++) {
+        var ga = gi * 1.57 + 0.6;
+        try { G3D.addGrass(batch, tx + Math.cos(ga) * 1.15 * sc, gy, tz + Math.sin(ga) * 1.15 * sc, 0.9, 1 + ((tr() * 997) | 0), { g1: pal.grass1, g2: pal.grass2 }); } catch (eGr) {}
+      }
+      batch.add(prim.sph(1, 7, 4), ENV_C.stone, [tx - 1.25 * sc, gy + 0.16, tz + 0.55 * sc], [0.1, tr() * 3, 0.1], [0.45, 0.28, 0.36]);
+      try { if (placed) placed.push({ x: tx, z: tz, r: 3.1 }); } catch (eP) {}
+    });
+    /* 4) 营地草簇/小石/花丛（避让建筑/小径/3 棵招牌树/广场） */
+    var made = 0, tries = 0;
+    while (made < 32 && tries < 300) {
+      tries++;
+      var ga2 = rng() * 6.283, gr2 = 3.2 + Math.sqrt(rng()) * 11.0;
+      var gx = Math.cos(ga2) * gr2, gz = Math.sin(ga2) * gr2;
+      if (nearBld(gx, gz, 0.7) || nearPath(gx, gz, 1.25)) continue;
+      var nearTree = false; for (var ti2 = 0; ti2 < treePts.length; ti2++) if (Math.hypot(gx - treePts[ti2][0], gz - treePts[ti2][1]) < 1.5) nearTree = true;
+      if (nearTree) continue;
+      if (gz < -7 && Math.hypot(gx, gz + 9) < 4.5) continue;
+      var gy2 = groundY(gx, gz); if (!(gy2 > -0.2) || inWaterNow(gx, gz)) continue;
+      var roll = rng();
+      try {
+        if (roll < 0.68) G3D.addGrass(batch, gx, gy2, gz, 0.75 + rng() * 0.4, 1 + ((rng() * 997) | 0), { g1: pal.grass1, g2: pal.grass2 });
+        else if (roll < 0.86) G3D.addRock(batch, gx, gy2, gz, 0.24 + rng() * 0.2, 1 + ((rng() * 997) | 0), false, { c1: pal.rock1, c2: pal.rock2 });
+        else G3D.addBush(batch, gx, gy2, gz, 0.34 + rng() * 0.16, 1 + ((rng() * 997) | 0), 1, pal);
+      } catch (eProp) {}
+      made++;
+    }
+  }
   function buildDecorations(batch, seasonIdx) {
     var G3D = window.G3D;
     if (!G3D) return;
@@ -56966,6 +57335,8 @@
       placed.push({ x: x0, z: z0, r: 1.2 });
       cg++;
     }
+    /* v201b：营地地面/小径/石板/招牌树/草石（合批进 worldDecorMesh；不改 groundY/碰撞/交互） */
+    try { v201bCampGround(batch, sIdx, placed); } catch (eCampV) {}
     var want = coreV174() ? 330 : 300, made = 0, tries = 0;
     while (made < want && tries < 9000) {
       tries++;
@@ -57190,6 +57561,14 @@
       if (!nrFree(x, z, rad || 1.2)) return null;
       return gy;
     }
+    /* v201a：地标/风石/渡口净空点判定（新增的高件避开净空半径；低矮贴地色块不受限） */
+    function nearAnyClear(x, z, extra) {
+      for (var i = 0; i < newLmPts.length; i++) {
+        var dx = x - newLmPts[i].x, dz = z - newLmPts[i].z, rr = (newLmPts[i].r || 20) + (extra || 0);
+        if (dx * dx + dz * dz < rr * rr) return true;
+      }
+      return false;
+    }
     function addTreeP(B, kind, x, gy, z, sc, seed, pal) { if (treeBlockedNearLm(x, z)) return; try { G3D.addTree(B, kind, x, gy, z, sc, seed, pal); } catch (e) {} }
 
     /* ---------- 1) 迷雾沼泽：浅水洼/泥洲 + 芦苇 + 低矮阔叶/灌木/草 + 淡绿萤光 ---------- */
@@ -57254,6 +57633,42 @@
             sbM.add(prim.sph(1, 7, 4), (mn3 % 2 ? 0x7A887A : 0x667468), [mn3x, mn3gy + 0.35, mn3z], [0.1, rngMN() * 6.28, 0.1], [1.2 + rngMN() * 0.6, 0.85, 1.0 + rngMN() * 0.4]);
             sbM.add(prim.sph(1, 7, 3), 0x5E7E4E, [mn3x + 0.2, mn3gy + 0.72, mn3z], null, [0.8, 0.22, 0.7]);
           }
+        }
+        /* v201a：地标外水塘/湿暗地表色块/浮萍/芦苇/苔石（同一 sbM/gbM 批次，不增 draw call） */
+        var vA_rng = makeRng((seedBase ^ 0x201a1001) >>> 0), vA_sp = makeSpot(regM, vA_rng);
+        for (var vA_w = 0; vA_w < 24; vA_w++) {
+          var vA_wp = vA_sp(2.6, 168, 262, 2); if (!vA_wp) continue;
+          sbM.add(prim.sph(1, 8, 3), (vA_w % 3 === 0 ? 0x3F5B3A : (vA_w % 3 === 1 ? 0x4A6A42 : 0x55784A)), [vA_wp.x, vA_wp.gy + 0.035, vA_wp.z], [0, vA_rng() * 6.28, 0], [2.8 + vA_rng() * 2.2, 0.03, 2.0 + vA_rng() * 1.6]);
+        }
+        for (var vA_p = 0; vA_p < 13; vA_p++) {
+          var vA_pp = vA_sp(3.2, 168, 262, 2.4); if (!vA_pp) continue;
+          var vA_pr = 2.6 + vA_rng() * 1.8;
+          sbM.add(prim.sph(1, 10, 4), (vA_p % 2 ? 0x62AFA8 : 0x559E9A), [vA_pp.x, vA_pp.gy + 0.06, vA_pp.z], null, [vA_pr, 0.07, vA_pr * (0.62 + vA_rng() * 0.25)]);
+          sbM.add(prim.sph(1, 8, 3), 0x93DDD2, [vA_pp.x - vA_pr * 0.2, vA_pp.gy + 0.1, vA_pp.z - vA_pr * 0.12], null, [vA_pr * 0.42, 0.05, vA_pr * 0.34]);
+          sbM.add(prim.sph(1, 7, 3), 0x5E7A4E, [vA_pp.x + vA_pr * 0.4, vA_pp.gy + 0.1, vA_pp.z - vA_pr * 0.25], null, [vA_pr * 0.28, 0.09, vA_pr * 0.3]);
+          gbM.add(prim.sph(1, 7, 3), 0x9FE8E0, [vA_pp.x, vA_pp.gy + 0.13, vA_pp.z], null, [vA_pr * 0.3, 0.035, vA_pr * 0.22]);
+          stM.pools++;
+        }
+        for (var vA_f = 0; vA_f < 18; vA_f++) {
+          var vA_fp = vA_sp(1.4, 168, 262, 2); if (!vA_fp) continue;
+          var vA_fr = 0.7 + vA_rng() * 0.9;
+          sbM.add(prim.sph(1, 7, 2), (vA_f % 2 ? 0x6FA95C : 0x86B86A), [vA_fp.x, vA_fp.gy + 0.08, vA_fp.z], null, [vA_fr, 0.04, vA_fr * 0.8]);
+          if (vA_f % 4 === 0) sbM.add(prim.sph(0.12, 5, 3), 0xFFF2F6, [vA_fp.x + 0.2, vA_fp.gy + 0.16, vA_fp.z], null, [1, 0.6, 1]);
+        }
+        for (var vA_r = 0; vA_r < 24; vA_r++) {
+          var vA_rp = vA_sp(1.3, 168, 262, 2); if (!vA_rp) continue;
+          var vA_rn = 4 + (vA_r % 3), vA_rh = 1.4 + vA_rng() * 1.2;
+          for (var vA_rk = 0; vA_rk < vA_rn; vA_rk++) {
+            var vA_ra = vA_rk * 1.5 + vA_r, vA_rx = Math.cos(vA_ra) * 0.5, vA_rz = Math.sin(vA_ra) * 0.5;
+            sbM.add(prim.cyl(0.045, 0.075, vA_rh, 5), (vA_rk % 2 ? 0x8A9A55 : 0x6F7F4A), [vA_rp.x + vA_rx, vA_rp.gy + vA_rh * 0.5, vA_rp.z + vA_rz]);
+            if (vA_rk % 2 === 0) sbM.add(prim.sph(0.12, 5, 3), 0x8A5A3C, [vA_rp.x + vA_rx, vA_rp.gy + vA_rh + 0.08, vA_rp.z + vA_rz], null, [1, 2.0, 1]);
+          }
+          stM.reeds++;
+        }
+        for (var vA_m = 0; vA_m < 10; vA_m++) {
+          var vA_mp = vA_sp(1.3, 168, 262, 2); if (!vA_mp) continue;
+          sbM.add(prim.sph(1, 7, 4), (vA_m % 2 ? 0x7A887A : 0x667468), [vA_mp.x, vA_mp.gy + 0.32, vA_mp.z], [0.1, vA_rng() * 6.28, 0.1], [1.2 + vA_rng() * 0.5, 0.8, 1.0 + vA_rng() * 0.35]);
+          sbM.add(prim.sph(1, 6, 3), 0x5E7E4E, [vA_mp.x + 0.2, vA_mp.gy + 0.68, vA_mp.z], null, [0.8, 0.22, 0.7]);
         }
         finishRegion("mistmarsh", sbM, gbM, stM);
       } catch (eM) {}
@@ -57332,6 +57747,54 @@
             for (var wn4k = 0; wn4k < 4; wn4k++) { var qx4 = wn4x + (rngWN() - 0.5) * 2.8, qz4 = wn4z + (rngWN() - 0.5) * 2.8; sbW.add(prim.sph(0.5, 5, 3), 0x9A744C, [qx4, wn4gy + 0.2, qz4], null, [1.1, 0.55, 0.9]); }
           }
         }
+        /* v201a：地标外石林走廊（高矮/粗细/倾斜错落，20–60m 也有柱群）+ 岩墙/残拱/沙砾地斑（sbW 同批） */
+        var vB_rng = makeRng((seedBase ^ 0x201a1002) >>> 0), vB_sp = makeSpot(regW, vB_rng);
+        function vB_pillar(px, pz, h, pr) {
+          var pgy = groundY(px, pz); if (!(pgy > 0.12) || inWaterNow(px, pz) || regionOf(px, pz) !== regW.id) return;
+          var lnx = (vB_rng() - 0.5) * 0.22, lnz = (vB_rng() - 0.5) * 0.22, baseC = [0x9A744C, 0x8F6E48, 0xB08A5A, 0xC2A074][(vB_rng() * 4) | 0];
+          sbW.add(prim.cyl(pr * 0.7, pr * 1.2, h * 0.4, 6), baseC, [px, pgy + h * 0.2, pz], [lnx * 0.4, vB_rng() * 6.28, lnz * 0.4]);
+          sbW.add(prim.cyl(pr * 0.48, pr * 0.84, h * 0.38, 6), (vB_rng() < 0.5 ? 0xA8865C : 0xB08A5A), [px + lnx * h * 0.2, pgy + h * 0.59, pz + lnz * h * 0.2], [lnx, vB_rng() * 6.28, lnz]);
+          sbW.add(prim.cyl(pr * 0.3, pr * 0.52, h * 0.24, 5), 0xC2A074, [px + lnx * h * 0.4, pgy + h * 0.9, pz + lnz * h * 0.4], [lnx * 1.5, vB_rng() * 6.28, lnz * 1.5]);
+          sbW.add(prim.cone(pr * 0.34, pr * 0.9, 5), 0xCDB086, [px + lnx * h * 0.48 + 0.15, pgy + h + 0.22, pz + lnz * h * 0.48], [0.35 + vB_rng() * 0.4, vB_rng() * 6.28, 0.3]);
+          sbW.add(prim.cyl(pr * 0.86, pr * 1.28, 0.32, 6), 0x8A6A44, [px, pgy + 0.16, pz], [0, vB_rng() * 6.28, 0]);
+          if (h > 9.5) sbW.add(prim.sph(pr * 0.55, 6, 3), 0x7A8A56, [px + 0.3, pgy + 0.42, pz + 0.3], null, [1.2, 0.32, 0.9]);
+          stW.pillars++;
+        }
+        for (var vB_c = 0; vB_c < 18; vB_c++) {
+          var vB_cp = vB_sp(3.6, 168, 262, 2.4); if (!vB_cp) continue;
+          if (nearAnyClear(vB_cp.x, vB_cp.z, 0)) continue;
+          var vB_cn = 1 + (vB_rng() < 0.55 ? 1 : 0) + (vB_rng() < 0.28 ? 1 : 0), vB_ch = 5.2 + vB_rng() * 7.2, vB_cr = 0.85 + vB_rng() * 1.2;
+          vB_pillar(vB_cp.x, vB_cp.z, vB_ch, vB_cr);
+          for (var vB_ck = 1; vB_ck < vB_cn; vB_ck++) {
+            var vB_ca = vB_rng() * 6.283, vB_cd = 1.8 + vB_rng() * 2.2;
+            vB_pillar(vB_cp.x + Math.cos(vB_ca) * vB_cd, vB_cp.z + Math.sin(vB_ca) * vB_cd, vB_ch * (0.45 + vB_rng() * 0.42), vB_cr * (0.62 + vB_rng() * 0.35));
+          }
+        }
+        for (var vB_w = 0; vB_w < 9; vB_w++) {
+          var vB_wp = vB_sp(3.2, 168, 262, 2.4); if (!vB_wp) continue;
+          if (nearAnyClear(vB_wp.x, vB_wp.z, 2)) continue;
+          var vB_wl = 4.0 + vB_rng() * 4.5, vB_wh = 1.3 + vB_rng() * 1.4, vB_wr = vB_rng() * 6.283;
+          for (var vB_ws = 0; vB_ws < 3; vB_ws++) {
+            var vB_wo = (vB_ws - 1) * vB_wl * 0.42;
+            sbW.add(prim.sph(1, 8, 4), (vB_ws % 2 ? 0xB08A5A : 0xA07E54), [vB_wp.x + Math.cos(vB_wr) * vB_wo, vB_wp.gy + vB_wh * 0.35, vB_wp.z + Math.sin(vB_wr) * vB_wo], [0.08, vB_wr, 0.05], [vB_wl * 0.5, vB_wh * (0.8 + vB_ws * 0.15), 1.35]);
+          }
+        }
+        for (var vB_a = 0; vB_a < 2; vB_a++) {
+          var vB_ap = vB_sp(4.6, 170, 258, 3); if (!vB_ap) continue;
+          if (nearAnyClear(vB_ap.x, vB_ap.z, 2)) continue;
+          var vB_ar = vB_rng() * 6.283;
+          sbW.add(prim.torus(2.4 + vB_rng() * 0.7, 0.55, 5, 12), 0xB08A5A, [vB_ap.x, vB_ap.gy + 1.1, vB_ap.z], [0.2, vB_ar, 1.15]);
+          sbW.add(prim.cyl(1.0, 1.4, 3.0, 6), 0x9A744C, [vB_ap.x - 2.4, vB_ap.gy + 1.1, vB_ap.z], [0.1, vB_ar, 0.2]);
+        }
+        for (var vB_d = 0; vB_d < 24; vB_d++) {
+          var vB_dp = vB_sp(2.0, 168, 262, 1.5); if (!vB_dp) continue;
+          sbW.add(prim.sph(1, 8, 3), (vB_d % 4 === 0 ? 0xC2A074 : (vB_d % 4 === 1 ? 0xB08A5A : (vB_d % 4 === 2 ? 0xD0B48C : 0x9A744C))), [vB_dp.x, vB_dp.gy + 0.04, vB_dp.z], [0, vB_rng() * 6.28, 0], [1.6 + vB_rng() * 1.8, 0.05, 1.1 + vB_rng() * 1.3]);
+        }
+        for (var vB_g = 0; vB_g < 14; vB_g++) {
+          var vB_gp = vB_sp(0.9, 168, 262, 1.2); if (!vB_gp) continue;
+          for (var vB_gk = 0; vB_gk < 3; vB_gk++) sbW.add(prim.sph(0.35, 5, 3), (vB_gk % 2 ? 0x9A744C : 0xB89A70), [vB_gp.x + (vB_rng() - 0.5) * 1.6, vB_gp.gy + 0.18, vB_gp.z + (vB_rng() - 0.5) * 1.6], null, [1.2, 0.6, 0.95]);
+        }
+        for (var vB_b = 0; vB_b < 9; vB_b++) { var vB_bp = vB_sp(1.2, 168, 262, 1.5); if (!vB_bp) continue; addBushP(sbW, vB_bp.x, vB_bp.gy, vB_bp.z, 0.55 + vB_rng() * 0.3, 1 + ((vB_rng() * 997) | 0), palW); stW.bushes++; }
         finishRegion("windkarst", sbW, gbW, stW);
       } catch (eW) {}
     }
@@ -57359,7 +57822,8 @@
         /* v200e：地标近景——青蓝浅水坑 + 中大型发光蘑菇 + 12 簇荧光小菇 + 孢子光点 */
         var rngGN = makeRng((seedBase ^ 0x200e1103) >>> 0), lmG = lmMap.glowgrove_cap;
         if (lmG) {
-          var gPools = [[-7.5, 5.0, 5.2, 3.8], [7.8, 6.5, 5.8, 4.2], [-8.5, -6.0, 4.6, 3.4], [10.0, -2.0, 3.8, 2.9]];
+          /* v201f：+z 默认落点/前端视廊留出 5m 宽深色地面——前两池外移到两侧（原 -7.5/7.8 太靠中线，落点像泡在池里） */
+          var gPools = [[-12.4, 1.4, 4.2, 3.0], [12.8, 2.0, 4.4, 3.2], [-9.2, -6.8, 4.4, 3.2], [10.8, -2.8, 3.8, 2.9]];
           for (var gn0 = 0; gn0 < gPools.length; gn0++) {
             var gp = gPools[gn0], gpx = lmG.x + gp[0], gpz = lmG.z + gp[1], gpgy = nearGy(regG, gpx, gpz, 0); if (gpgy == null) continue;
             sbG.add(prim.sph(1, 12, 4), 0x3F86A8, [gpx, gpgy + 0.06, gpz], null, [gp[2], 0.08, gp[3]]);
@@ -57390,6 +57854,47 @@
             }
           }
           for (var gn3 = 0; gn3 < 28; gn3++) { var gn3a = rngGN() * 6.283, gn3r = 4.8 + rngGN() * 15; var gn3x = lmG.x + Math.cos(gn3a) * gn3r, gn3z = lmG.z + Math.sin(gn3a) * gn3r; var gn3gy = nearGy(regG, gn3x, gn3z, 0.4); if (gn3gy == null) continue; gbG.add(prim.sph(0.07 + rngGN() * 0.06, 5, 4), (gn3 % 2 ? 0x7FE8D0 : 0xC9A8FF), [gn3x, gn3gy + 0.5 + rngGN() * 1.8, gn3z]); stG.glow++; }
+        }
+        /* v201a：地标外小菇群/中等发光菇/蓝绿浅水/暗青紫地表色块/孢子点（sbG/gbG 同批） */
+        var vC_rng = makeRng((seedBase ^ 0x201a1003) >>> 0), vC_sp = makeSpot(regG, vC_rng);
+        for (var vC_c = 0; vC_c < 18; vC_c++) {
+          var vC_cp = vC_sp(1.2, 168, 262, 1.5); if (!vC_cp) continue;
+          for (var vC_k = 0; vC_k < 5; vC_k++) {
+            var vC_x = vC_cp.x + (vC_rng() - 0.5) * 2.0, vC_z = vC_cp.z + (vC_rng() - 0.5) * 2.0, vC_gy = groundY(vC_x, vC_z);
+            if (!(vC_gy > 0.12) || inWaterNow(vC_x, vC_z)) continue;
+            var vC_h = 0.25 + vC_rng() * 0.45, vC_r = 0.2 + vC_rng() * 0.3, vC_cc = capCols[(vC_c + vC_k) % capCols.length];
+            sbG.add(prim.cyl(vC_r * 0.3, vC_r * 0.42, vC_h, 5), 0xE2DAC8, [vC_x, vC_gy + vC_h * 0.5, vC_z]);
+            sbG.add(prim.sph(1, 6, 4), vC_cc, [vC_x, vC_gy + vC_h, vC_z], null, [vC_r, vC_r * 0.55, vC_r]);
+            gbG.add(prim.sph(0.5, 5, 3), (vC_k % 2 ? 0x9FF5E0 : 0xC9A8FF), [vC_x, vC_gy + vC_h + 0.12, vC_z], null, [vC_r * 0.9, vC_r * 0.35, vC_r * 0.85]);
+            stG.glow++;
+          }
+        }
+        for (var vC_m = 0; vC_m < 12; vC_m++) {
+          var vC_mp = vC_sp(2.3, 168, 262, 2); if (!vC_mp) continue;
+          if (nearAnyClear(vC_mp.x, vC_mp.z, 2)) continue;
+          var vC_mh = 1.5 + vC_rng() * 1.8, vC_mr = 0.85 + vC_rng() * 0.8, vC_mc = capCols[(vC_m + 2) % capCols.length];
+          sbG.add(prim.cyl(vC_mr * 0.24, vC_mr * 0.4, vC_mh, 7), 0xE2DAC8, [vC_mp.x, vC_mp.gy + vC_mh * 0.5, vC_mp.z], [0.07 * (vC_rng() - 0.5), vC_rng() * 6.28, 0.07 * (vC_rng() - 0.5)]);
+          sbG.add(prim.sph(1, 9, 5), vC_mc, [vC_mp.x, vC_mp.gy + vC_mh + 0.1, vC_mp.z], [0, vC_rng() * 6.28, 0], [vC_mr, vC_mr * 0.5, vC_mr * 0.92]);
+          gbG.add(prim.sph(1, 7, 4), (vC_m % 2 ? 0x9FF5E0 : 0xC9A8FF), [vC_mp.x, vC_mp.gy + vC_mh + 0.34, vC_mp.z], null, [vC_mr * 0.68, vC_mr * 0.26, vC_mr * 0.62]);
+          stG.mushrooms++;
+        }
+        for (var vC_w = 0; vC_w < 5; vC_w++) {
+          var vC_wp = vC_sp(3.0, 170, 260, 2); if (!vC_wp) continue;
+          if (nearAnyClear(vC_wp.x, vC_wp.z, 0)) continue;
+          var vC_wr = 2.2 + vC_rng() * 1.6;
+          sbG.add(prim.sph(1, 12, 4), 0x3F86A8, [vC_wp.x, vC_wp.gy + 0.06, vC_wp.z], null, [vC_wr, 0.08, vC_wr * 0.72]);
+          sbG.add(prim.sph(1, 10, 3), 0x6FD8DC, [vC_wp.x - vC_wr * 0.2, vC_wp.gy + 0.1, vC_wp.z - vC_wr * 0.1], null, [vC_wr * 0.45, 0.06, vC_wr * 0.32]);
+          gbG.add(prim.sph(1, 8, 3), 0x5FE8E0, [vC_wp.x, vC_wp.gy + 0.13, vC_wp.z], null, [vC_wr * 0.4, 0.05, vC_wr * 0.28]);
+          stG.pools = (stG.pools || 0) + 1;
+        }
+        for (var vC_t = 0; vC_t < 20; vC_t++) {
+          var vC_tp = vC_sp(2.4, 168, 262, 1.5); if (!vC_tp) continue;
+          sbG.add(prim.sph(1, 8, 3), (vC_t % 3 === 0 ? 0x2C3550 : (vC_t % 3 === 1 ? 0x3E4B6B : 0x3A5A6E)), [vC_tp.x, vC_tp.gy + 0.035, vC_tp.z], [0, vC_rng() * 6.28, 0], [2.2 + vC_rng() * 1.8, 0.03, 1.6 + vC_rng() * 1.4]);
+        }
+        for (var vC_l = 0; vC_l < 28; vC_l++) {
+          var vC_lp = vC_sp(0.8, 168, 262, 1); if (!vC_lp) continue;
+          gbG.add(prim.sph(0.06 + vC_rng() * 0.06, 5, 4), (vC_l % 2 ? 0x7FE8D0 : 0xC9A8FF), [vC_lp.x, vC_lp.gy + 0.5 + vC_rng() * 1.8, vC_lp.z]);
+          stG.glow++;
         }
         finishRegion("glowgrove", sbG, gbG, stG);
       } catch (eG) {}
@@ -57478,6 +57983,52 @@
           }
           for (var cn6 = 0; cn6 < 8; cn6++) { var cn6a = cn6 * 0.9 + 0.3, cn6r = 6.0 + rngCN() * 6.0, cn6x = lmC.x + Math.cos(cn6a) * cn6r, cn6z = lmC.z + Math.sin(cn6a) * cn6r; var cn6gy = groundY(cn6x, cn6z); if (cn6gy < 0.12) continue; gbC.add(prim.sph(0.12, 5, 4), (cn6 % 2 ? 0xFFD27A : 0xFFE8B0), [cn6x, cn6gy + 0.55 + (cn6 % 3) * 0.3, cn6z]); stC.glow++; }
         }
+        /* v201a：地标外残骸骨架/破木板/断桅/浮木/湿沙浅滩/礁石群/贝壳（sbC 同批） */
+        var vD_rng = makeRng((seedBase ^ 0x201a1004) >>> 0), vD_sp = makeSpot(regC, vD_rng);
+        for (var vD_r = 0; vD_r < 8; vD_r++) {
+          var vD_rp = vD_sp(3.2, 168, 262, 2.4); if (!vD_rp) continue;
+          if (nearAnyClear(vD_rp.x, vD_rp.z, 2)) continue;
+          var vD_rot = vD_rng() * 6.283, vD_n = 3 + (vD_r % 2);
+          for (var vD_k = 0; vD_k < vD_n; vD_k++) {
+            var vD_o = (vD_k - (vD_n - 1) / 2) * 0.8;
+            sbC.add(prim.cyl(0.1, 0.15, 1.3 + (vD_k % 3) * 0.22, 5), (vD_k % 2 ? 0x6B4A32 : 0x7C5A3A), [vD_rp.x + Math.cos(vD_rot) * vD_o, vD_rp.gy + 0.65, vD_rp.z + Math.sin(vD_rot) * vD_o], [0.34 * Math.cos(vD_rot), vD_rot, 0.34 * Math.sin(vD_rot)]);
+          }
+          sbC.add(prim.cyl(0.11, 0.15, 3.2, 6), 0x6B4A32, [vD_rp.x, vD_rp.gy + 0.3, vD_rp.z], [0.06, vD_rot, 1.36]);
+          stC.ribs++;
+        }
+        for (var vD_p = 0; vD_p < 9; vD_p++) {
+          var vD_pp = vD_sp(1.6, 168, 262, 1.6); if (!vD_pp) continue;
+          var vD_pa = vD_rng() * 6.283;
+          for (var vD_pk = 0; vD_pk < 4; vD_pk++) {
+            var vD_po = (vD_pk - 1.5) * 0.35;
+            sbC.add(prim.box(1.5 + vD_rng() * 0.8, 0.12, 0.42), (vD_pk % 2 ? 0x8A6B4A : 0x7A5C3E), [vD_pp.x + Math.cos(vD_pa) * vD_po, vD_pp.gy + 0.12 + vD_pk * 0.07, vD_pp.z + Math.sin(vD_pa) * vD_po], [0.02, vD_pa + (vD_pk % 2 ? 0.25 : -0.2), 0.06]);
+          }
+        }
+        for (var vD_m = 0; vD_m < 5; vD_m++) {
+          var vD_mp = vD_sp(2.4, 168, 262, 2.2); if (!vD_mp) continue;
+          if (nearAnyClear(vD_mp.x, vD_mp.z, 2)) continue;
+          var vD_ml = 3.4 + vD_rng() * 2.4;
+          sbC.add(prim.cyl(0.12, 0.18, vD_ml, 6), 0x6F4E32, [vD_mp.x, vD_mp.gy + vD_ml * 0.38, vD_mp.z], [0.45 + vD_rng() * 0.4, vD_rng() * 6.28, 0.35 + vD_rng() * 0.4]);
+          sbC.add(prim.box(1.4 + vD_rng() * 0.6, 0.12, 0.12), 0x7A5636, [vD_mp.x + 0.4, vD_mp.gy + vD_ml * 0.55, vD_mp.z + 0.25], [0.3, vD_rng() * 6.28, 0.5]);
+        }
+        for (var vD_w = 0; vD_w < 16; vD_w++) {
+          var vD_wp = vD_sp(2.6, 168, 262, 1.8); if (!vD_wp) continue;
+          sbC.add(prim.sph(1, 10, 3), (vD_w % 3 === 0 ? 0x8F9AA0 : (vD_w % 3 === 1 ? 0x9FA8A6 : 0xA9B4B2)), [vD_wp.x, vD_wp.gy + 0.05, vD_wp.z], [0, vD_rng() * 6.28, 0], [3.0 + vD_rng() * 2.2, 0.05, 2.0 + vD_rng() * 1.6]);
+          sbC.add(prim.sph(1, 8, 3), 0xC2CCCA, [vD_wp.x - 0.4, vD_wp.gy + 0.09, vD_wp.z - 0.2], null, [1.3 + vD_rng() * 0.8, 0.04, 0.9]);
+        }
+        for (var vD_k2 = 0; vD_k2 < 12; vD_k2++) {
+          var vD_kp = vD_sp(2.0, 168, 262, 1.6); if (!vD_kp) continue;
+          var vD_kr = 1.2 + vD_rng() * 1.1;
+          sbC.add(prim.sph(1, 7, 4), (vD_k2 % 2 ? 0x6F7C84 : 0x7E8A90), [vD_kp.x, vD_kp.gy + vD_kr * 0.42, vD_kp.z], [0.12, vD_rng() * 6.28, 0.08], [vD_kr, vD_kr * 0.82, vD_kr * 0.9]);
+          if (vD_k2 % 3 === 0) sbC.add(prim.cone(vD_kr * 0.48, vD_kr * 1.4, 5), 0x8C989E, [vD_kp.x + vD_kr * 0.5, vD_kp.gy + vD_kr * 0.85, vD_kp.z], [0.12, vD_rng() * 6.28, 0.24]);
+          stC.reefs++;
+        }
+        for (var vD_sh = 0; vD_sh < 18; vD_sh++) {
+          var vD_shp = vD_sp(1.0, 168, 262, 1); if (!vD_shp) continue;
+          var vD_sc = [0xF2E6D2, 0xF4D6C8, 0xE8D8B8, 0xD8DCE0][vD_sh % 4], vD_ss = vD_sh % 4 === 0 ? 0.22 : 0.11;
+          sbC.add(prim.sph(1, 5, 3), vD_sc, [vD_shp.x, vD_shp.gy + 0.06, vD_shp.z], [0, vD_rng() * 6.28, 0], [vD_ss * 1.4, 0.05, vD_ss]);
+        }
+        for (var vD_b = 0; vD_b < 8; vD_b++) { var vD_bp = vD_sp(1.2, 168, 262, 1.5); if (!vD_bp) continue; addBushP(sbC, vD_bp.x, vD_bp.gy, vD_bp.z, 0.55 + vD_rng() * 0.3, 1 + ((vD_rng() * 997) | 0), palC); stC.bushes++; }
         finishRegion("wreckcoast", sbC, gbC, stC);
       } catch (eC) {}
     }
@@ -57496,7 +58047,7 @@
             sbH.add(prim.cyl(rTH, rTH * 1.08, 0.46, 11), (th % 2 ? 0xEDE5D5 : 0xDDD0BA), [cxH, yTH, czH], [0, rngH() * 6.28, 0]);
             sbH.add(prim.sph(1, 11, 4), (th % 2 ? 0x5FC9C2 : 0x4FB6BD), [cxH, yTH + 0.25, czH], null, [rTH * 0.74, 0.06, rTH * 0.66]);
             sbH.add(prim.sph(1, 9, 3), 0x9FE8DC, [cxH - rTH * 0.2, yTH + 0.29, czH - rTH * 0.15], null, [rTH * 0.32, 0.035, rTH * 0.26]);
-            gbH.add(prim.sph(0.34 + rngH() * 0.24, 6, 4), 0xE8FFF8, [cxH, yTH + 0.85 + rngH() * 0.3, czH], null, [1.0, 0.52, 0.9]);
+            /* v201a：去掉白色发光汽团（低平柔雾由 addLowMist 统一负责） */
           }
           stH.terraces++;
         }
@@ -57504,12 +58055,12 @@
           var pH2 = spH(1.9, 166, 260, 2.2); if (!pH2) continue;
           var hr2 = 0.55 + rngH() * 0.7;
           sbH.add(prim.sph(1, 6, 4), (h2 % 2 ? 0xC9A07A : 0xB08A6A), [pH2.x, pH2.gy + hr2 * 0.45, pH2.z], [0.1, rngH() * 6.28, 0.08], [hr2 * 1.5, hr2 * 0.95, hr2 * 1.2]);
-          if (h2 % 3 === 0) { sbH.add(prim.cone(0.42, 0.85, 6), 0xEDE5D5, [pH2.x + 0.8, pH2.gy + 0.4, pH2.z - 0.4]); gbH.add(prim.sph(0.2, 6, 4), 0xFFFFFF, [pH2.x + 0.8, pH2.gy + 1.15, pH2.z - 0.4]); }
+          if (h2 % 3 === 0) { sbH.add(prim.cone(0.42, 0.85, 6), 0xEDE5D5, [pH2.x + 0.8, pH2.gy + 0.4, pH2.z - 0.4]); }
           stH.rocks++;
         }
         for (var h3 = 0; h3 < 9; h3++) { var pH3 = spH(1.3, 166, 260, 2); if (!pH3) continue; addBushP(sbH, pH3.x, pH3.gy, pH3.z, 0.62 + rngH() * 0.32, 1 + ((rngH() * 997) | 0), palH); stH.bushes++; }
         for (var h4 = 0; h4 < 9; h4++) { var pH4 = spH(0.8, 166, 260, 2); if (!pH4) continue; addGrass(sbH, pH4.x, pH4.gy, pH4.z, 0.72 + rngH() * 0.34, 1 + ((rngH() * 997) | 0), palH); stH.grass++; }
-        for (var h5 = 0; h5 < 8; h5++) { var pH5 = spH(1.0, 166, 260, 2); if (!pH5) continue; gbH.add(prim.sph(0.22 + rngH() * 0.18, 6, 4), 0xF4FFFA, [pH5.x, pH5.gy + 1.0 + rngH() * 0.7, pH5.z]); stH.glow++; }
+        for (var h5 = 0; h5 < 8; h5++) { var pH5 = spH(1.0, 166, 260, 2); if (!pH5) continue; gbH.add(prim.sph(0.07 + rngH() * 0.05, 5, 4), 0xA8F0E8, [pH5.x, pH5.gy + 0.28, pH5.z]); stH.glow++; }
         /* v200e：地标近景——3 级钙华小池 6 组（旁侧/侧后）+ 白色矿物锥/蒸汽光 + 灌木草 */
         var rngHN = makeRng((seedBase ^ 0x200e1105) >>> 0), lmH = lmMap.hotspring_travertine;
         if (lmH) {
@@ -57522,7 +58073,7 @@
               sbH.add(prim.cyl(tr2 + 0.12, tr2 + 0.3, 0.42, 12), (hnt % 2 ? 0xEDE5D5 : 0xD9C9B0), [tx2, ty2, tz2]);
               sbH.add(prim.sph(1, 12, 4), (hnt % 2 ? 0x58C8C2 : 0x48B6BC), [tx2, ty2 + 0.22, tz2], null, [tr2 * 0.78, 0.06, tr2 * 0.7]);
               sbH.add(prim.sph(1, 9, 3), 0xA8F0E2, [tx2 - tr2 * 0.18, ty2 + 0.27, tz2 - tr2 * 0.1], null, [tr2 * 0.32, 0.04, tr2 * 0.26]);
-              gbH.add(prim.sph(0.2 + rngHN() * 0.14, 6, 4), 0xE8FFF8, [tx2, ty2 + 0.8 + hnt * 0.35, tz2], null, [0.8, 0.38, 0.7]);
+              /* v201a：近景小钙华池不再冒白色球状蒸汽 */
             }
             stH.terraces++;
           }
@@ -57533,10 +58084,39 @@
             var hn2h = 0.7 + rngHN() * 0.9;
             sbH.add(prim.cone(0.55 + rngHN() * 0.35, hn2h + 0.5, 6), (hn2 % 2 ? 0xF2EBDD : 0xD8C6A8), [hn2x, hn2gy + hn2h * 0.5, hn2z], [0.15, rngHN() * 6.28, 0.12]);
             sbH.add(prim.sph(0.4, 6, 4), 0xD9A879, [hn2x + 0.6, hn2gy + 0.3, hn2z + 0.3], null, [1.2, 0.7, 1.0]);
-            if (hn2 % 3 === 0) gbH.add(prim.sph(0.2, 6, 4), 0xFFFFFF, [hn2x, hn2gy + hn2h + 0.7, hn2z]);
+            /* v201a：矿物锥顶不再加白球 */
           }
           for (var hn3 = 0; hn3 < 10; hn3++) { var hn3a = hn3 * 0.63 + 0.4, hn3r = 5.5 + rngHN() * 8.5, hn3x = lmH.x + Math.cos(hn3a) * hn3r, hn3z = lmH.z + Math.sin(hn3a) * hn3r; if (hn3z > lmH.z + 4 && Math.abs(hn3x - lmH.x) < 4.8) continue; var hn3gy = nearGy(regH, hn3x, hn3z, 0.9); if (hn3gy == null) continue; addBushP(sbH, hn3x, hn3gy, hn3z, 0.55 + rngHN() * 0.3, 1 + ((rngHN() * 997) | 0), palH); stH.bushes++; }
           for (var hn4 = 0; hn4 < 7; hn4++) { var hn4a = hn4 * 0.9 + 0.1, hn4r = 6.0 + rngHN() * 7.0, hn4x = lmH.x + Math.cos(hn4a) * hn4r, hn4z = lmH.z + Math.sin(hn4a) * hn4r; if (hn4z > lmH.z + 4 && Math.abs(hn4x - lmH.x) < 4.8) continue; var hn4gy = nearGy(regH, hn4x, hn4z, 0.7); if (hn4gy == null) continue; addGrass(sbH, hn4x, hn4gy, hn4z, 0.7 + rngHN() * 0.3, 1 + ((rngHN() * 997) | 0), palH); stH.grass++; }
+        }
+        /* v201a：地标外小钙华池群/矿物台/白灰-赭橙地斑/岩草点缀（sbH 同批） */
+        var vE_rng = makeRng((seedBase ^ 0x201a1005) >>> 0), vE_sp = makeSpot(regH, vE_rng);
+        for (var vE_t = 0; vE_t < 7; vE_t++) {
+          var vE_tp = vE_sp(3.6, 170, 260, 2.6); if (!vE_tp) continue;
+          if (nearAnyClear(vE_tp.x, vE_tp.z, 0)) continue;
+          var vE_tr = 1.9 + vE_rng() * 1.0;
+          for (var vE_k = 0; vE_k < 2; vE_k++) {
+            var vE_r2 = vE_tr * (1 - vE_k * 0.28), vE_y = vE_tp.gy + 0.22 + vE_k * 0.4, vE_x = vE_tp.x + vE_k * 0.35, vE_z = vE_tp.z - vE_k * 0.3;
+            sbH.add(prim.cyl(vE_r2 + 0.14, vE_r2 + 0.32, 0.42, 12), (vE_k % 2 ? 0xEDE5D5 : 0xD9C9B0), [vE_x, vE_y, vE_z]);
+            sbH.add(prim.sph(1, 12, 4), (vE_k % 2 ? 0x56D6CC : 0x48C2C2), [vE_x, vE_y + 0.22, vE_z], null, [vE_r2 * 0.78, 0.06, vE_r2 * 0.7]);
+            sbH.add(prim.sph(1, 9, 3), 0xC8FFF4, [vE_x - vE_r2 * 0.18, vE_y + 0.27, vE_z - vE_r2 * 0.1], null, [vE_r2 * 0.32, 0.04, vE_r2 * 0.26]);
+          }
+          stH.terraces++;
+        }
+        for (var vE_m = 0; vE_m < 15; vE_m++) {
+          var vE_mp = vE_sp(2.2, 168, 262, 2); if (!vE_mp) continue;
+          var vE_s = 0.6 + vE_rng() * 0.9;
+          sbH.add(prim.cone(0.5 + vE_rng() * 0.4, vE_s + 0.6, 6), (vE_m % 3 === 0 ? 0xF2EBDD : (vE_m % 3 === 1 ? 0xD8C6A8 : 0xD9A879)), [vE_mp.x, vE_mp.gy + vE_s * 0.5, vE_mp.z], [0.15, vE_rng() * 6.28, 0.12]);
+          sbH.add(prim.sph(1, 7, 4), (vE_m % 2 ? 0xC9A07A : 0xB08A6A), [vE_mp.x + 0.7, vE_mp.gy + 0.3, vE_mp.z - 0.3], null, [1.1, 0.65, 0.95]);
+        }
+        for (var vE_g = 0; vE_g < 26; vE_g++) {
+          var vE_gp = vE_sp(2.4, 168, 262, 1.5); if (!vE_gp) continue;
+          sbH.add(prim.sph(1, 8, 3), (vE_g % 3 === 0 ? 0xD8C6A8 : (vE_g % 3 === 1 ? 0xC9BBA2 : 0xB9A48C)), [vE_gp.x, vE_gp.gy + 0.035, vE_gp.z], [0, vE_rng() * 6.28, 0], [2.2 + vE_rng() * 2.0, 0.03, 1.6 + vE_rng() * 1.4]);
+        }
+        for (var vE_b = 0; vE_b < 12; vE_b++) {
+          var vE_bp = vE_sp(1.3, 168, 262, 1.6); if (!vE_bp) continue;
+          if (vE_b % 2 === 0) addBushP(sbH, vE_bp.x, vE_bp.gy, vE_bp.z, 0.55 + vE_rng() * 0.3, 1 + ((vE_rng() * 997) | 0), palH);
+          else addGrass(sbH, vE_bp.x, vE_bp.gy, vE_bp.z, 0.7 + vE_rng() * 0.3, 1 + ((vE_rng() * 997) | 0), palH);
         }
         finishRegion("hotspring", sbH, gbH, stH);
       } catch (eH) {}
@@ -57597,6 +58177,42 @@
           for (var sn3 = 0; sn3 < 9; sn3++) { var sn3a = sn3 * 0.785 + 0.4, sn3r = 6.2 + rngSN() * 8.0, sn3x = lmS.x + Math.cos(sn3a) * sn3r, sn3z = lmS.z + Math.sin(sn3a) * sn3r; if (sn3z > lmS.z + 4 && Math.abs(sn3x - lmS.x) < 4.8) continue; var sn3gy = nearGy(regS, sn3x, sn3z, 1.1); if (sn3gy == null) continue; addBushP(sbS, sn3x, sn3gy, sn3z, 0.55 + rngSN() * 0.3, 1 + ((rngSN() * 997) | 0), palS); stS.bushes++; }
           for (var sn4 = 0; sn4 < 7; sn4++) { var sn4a = sn4 * 0.9 + 0.2, sn4r = 6.0 + rngSN() * 8.0, sn4x = lmS.x + Math.cos(sn4a) * sn4r, sn4z = lmS.z + Math.sin(sn4a) * sn4r; if (sn4z > lmS.z + 4 && Math.abs(sn4x - lmS.x) < 4.8) continue; var sn4gy = nearGy(regS, sn4x, sn4z, 0.9); if (sn4gy == null) continue; var sr4 = 0.6 + rngSN() * 0.6; sbS.add(prim.sph(1, 6, 4), 0xD9D2BD, [sn4x, sn4gy + sr4 * 0.4, sn4z], [0.1, rngSN() * 6.28, 0.1], [sr4 * 1.4, sr4 * 0.8, sr4 * 1.1]); }
         }
+        /* v201a：地标外盐晶簇/盐丘/龟裂盐壳反光/耐盐灌木/风蚀岩铺开（sbS/gbS 同批） */
+        var vF_rng = makeRng((seedBase ^ 0x201a1006) >>> 0), vF_sp = makeSpot(regS, vF_rng);
+        for (var vF_c = 0; vF_c < 14; vF_c++) {
+          var vF_cp = vF_sp(2.4, 168, 262, 2); if (!vF_cp) continue;
+          if (nearAnyClear(vF_cp.x, vF_cp.z, 2)) continue;
+          var vF_cn = 2 + (vF_c % 3);
+          for (var vF_k = 0; vF_k < vF_cn; vF_k++) {
+            var vF_h = 1.0 + vF_rng() * 2.6, vF_r = 0.3 + vF_rng() * 0.32, vF_ox = (vF_rng() - 0.5) * 2.0, vF_oz = (vF_rng() - 0.5) * 2.0;
+            sbS.add(prim.cone(vF_r, vF_h, 5), (vF_k % 3 === 0 ? 0xFFFDF5 : (vF_k % 3 === 1 ? 0xF4F1E6 : 0xDCD6C4)), [vF_cp.x + vF_ox, vF_cp.gy + vF_h * 0.5 + 0.1, vF_cp.z + vF_oz], [(vF_rng() - 0.5) * 0.28, vF_rng() * 6.28, (vF_rng() - 0.5) * 0.28]);
+            sbS.add(prim.sph(0.34, 6, 4), 0xF7F4EA, [vF_cp.x + vF_ox, vF_cp.gy + 0.15, vF_cp.z + vF_oz], null, [1.2, 0.55, 1.0]);
+          }
+          stS.crystals++;
+        }
+        for (var vF_m = 0; vF_m < 11; vF_m++) {
+          var vF_mp = vF_sp(2.6, 168, 262, 2); if (!vF_mp) continue;
+          if (nearAnyClear(vF_mp.x, vF_mp.z, 2)) continue;
+          sbS.add(prim.sph(1, 7, 3), (vF_m % 2 ? 0xEBE6D6 : 0xF5F1E4), [vF_mp.x, vF_mp.gy + 0.32, vF_mp.z], [0, vF_rng() * 6.28, 0], [2.0 + vF_rng() * 2.0, 0.6 + vF_rng() * 0.45, 1.6 + vF_rng() * 1.4]);
+          stS.mounds++;
+        }
+        for (var vF_p = 0; vF_p < 20; vF_p++) {
+          var vF_pp = vF_sp(2.4, 168, 262, 1.5); if (!vF_pp) continue;
+          sbS.add(prim.cyl(1, 1, 0.05, 8), (vF_p % 3 === 0 ? 0xFBF8EE : (vF_p % 3 === 1 ? 0xF0EBDD : 0xE8E1CE)), [vF_pp.x, vF_pp.gy + 0.045, vF_pp.z], [0, vF_rng() * 6.28, 0], [1.4 + vF_rng() * 1.3, 1, 1.0 + vF_rng() * 1.0]);
+          if (vF_p % 2 === 0) {
+            var vF_ck = vF_rng() * 3.14;
+            sbS.add(prim.box(1.9, 0.03, 0.07), 0x9C9582, [vF_pp.x, vF_pp.gy + 0.065, vF_pp.z], [0, vF_ck, 0]);
+            sbS.add(prim.box(0.07, 0.03, 1.9), 0x9C9582, [vF_pp.x, vF_pp.gy + 0.065, vF_pp.z], [0, vF_ck + 0.9, 0]);
+          }
+          if (vF_p % 3 === 0) gbS.add(prim.sph(0.07, 5, 4), 0xFFFFFF, [vF_pp.x + 0.4, vF_pp.gy + 0.4, vF_pp.z]);
+          stS.patches++;
+        }
+        for (var vF_b = 0; vF_b < 11; vF_b++) { var vF_bp = vF_sp(1.2, 168, 262, 1.5); if (!vF_bp) continue; addBushP(sbS, vF_bp.x, vF_bp.gy, vF_bp.z, 0.5 + vF_rng() * 0.3, 1 + ((vF_rng() * 997) | 0), palS); stS.bushes++; }
+        for (var vF_r = 0; vF_r < 9; vF_r++) {
+          var vF_rp = vF_sp(1.7, 168, 262, 1.8); if (!vF_rp) continue;
+          var vF_rr = 0.6 + vF_rng() * 0.8;
+          sbS.add(prim.sph(1, 6, 4), (vF_r % 2 ? 0xD9D2BD : 0xC9C2AE), [vF_rp.x, vF_rp.gy + vF_rr * 0.42, vF_rp.z], [0.1, vF_rng() * 6.28, 0.08], [vF_rr * 1.7, vF_rr * 0.9, vF_rr * 1.2]);
+        }
         finishRegion("saltflats", sbS, gbS, stS);
       } catch (eS) {}
     }
@@ -57642,6 +58258,42 @@
       pts.userData = { fxRegion: rid, fxKind: kind, height: boxH, range: boxR, speed: speed || 1, baseOp: opacity };
       pts.visible = false; grp.add(pts);
     }
+    /* v201a：贴地低平柔雾（sph 压扁、半透明、缓慢呼吸）——替代热泉/雾沼高处大白椭圆雾团；按区 1 个合并 mesh */
+    function addLowMist(rid, color, opacity, count, seed) {
+      var reg = OR[rid]; if (!reg) return;
+      var parts = [], rng = makeRng(seed >>> 0), i;
+      function pushPuff(x, z, w, h, d) {
+        var gy = 0.3; try { gy = groundY(x, z); if (gy < 0.1) gy = 0.3; } catch (e) {}
+        parts.push({ g: G3D.prim.sph(1, 8, 4), c: color, p: [x, gy + 0.75 + rng() * 0.85, z], s: [w, h, d] });
+      }
+      for (i = 0; i < count; i++) {
+        var deg = reg.degMin + 4 + rng() * ((reg.degMax - reg.degMin) - 8), rr = reg.radMin + 10 + rng() * ((reg.radMax - reg.radMin) - 20), a = deg * Math.PI / 180;
+        var x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+        if (inWaterNow(x, z)) continue;
+        pushPuff(x, z, 8 + rng() * 7, 0.5 + rng() * 0.5, 6 + rng() * 5);
+      }
+      var lmIdMap = { mistmarsh: "mistmarsh_heart", hotspring: "hotspring_travertine" };
+      var lmMist = null; try { landmarksList().forEach(function (l) { if (l.id === lmIdMap[rid]) lmMist = l; }); } catch (eLmM) {}
+      if (lmMist) {
+        for (i = 0; i < 5; i++) {
+          var ma = i * 1.256 + 0.4, mx = lmMist.x + Math.cos(ma) * (10 + (i % 2) * 5), mz = lmMist.z + Math.sin(ma) * (9 + (i % 2) * 4);
+          if (inWaterNow(mx, mz)) continue;
+          if (mz > lmMist.z + 3 && Math.abs(mx - lmMist.x) < 3.5) continue;
+          pushPuff(mx, mz, 6.5 + rng() * 4, 0.45 + rng() * 0.4, 5 + rng() * 3);
+        }
+      }
+      var wsInfo = null;
+      try { var Cw = CORE(); var wsid = rid === "mistmarsh" ? "windstone_mistmarsh" : "windstone_hotspring"; (Cw.WIND_STONES || []).forEach(function (w) { if (w.id === wsid) wsInfo = w; }); } catch (eWsM) {}
+      if (wsInfo) {
+        for (i = 0; i < 3; i++) { var wa = i * 2.094 + 1.0, wx = wsInfo.x + Math.cos(wa) * 8, wz = wsInfo.z + Math.sin(wa) * 8; if (inWaterNow(wx, wz)) continue; pushPuff(wx, wz, 6 + rng() * 3, 0.4 + rng() * 0.35, 4.5 + rng() * 2.5); }
+      }
+      if (!parts.length) return;
+      var mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: opacity, depthWrite: false, fog: false, side: T.DoubleSide });
+      mat.__owned = true;
+      var mesh = new T.Mesh(G3D.merge(parts), mat); mesh.renderOrder = 1; mesh.frustumCulled = false;
+      mesh.userData = { fxRegion: rid, fxKind: "mistlow", baseOp: opacity };
+      mesh.visible = false; grp.add(mesh);
+    }
     function addMist(rid, color, opacity, count, seed, yBase) {
       var reg = OR[rid]; if (!reg) return;
       var parts = [], rng = makeRng(seed >>> 0);
@@ -57673,11 +58325,13 @@
     }
     /* v200e：粒子全部改用圆软光点贴图（motes/spores/dust 加法发光；steam/haze 普通柔光），并降低数量/体积，不再像白色方块噪点 */
     /* v200f：粒子再缩到约 1/2、透明度降低、按 biome 染色；数量减 25–35%。萤火黄绿 / 风尘赭 / 孢子青绿紫 / 蒸汽淡白蓝 / 海雾灰蓝 / 盐尘暖白 */
-    if (OR.mistmarsh) { addMist("mistmarsh", 0xD6E6D0, 0.085, 7, 0x200d2001, 6.2); addPoints("mistmarsh", "motes", 0xD8FF9E, 0.19, 0.60, 46, 20, 7, 0.8, 0x200d2002); }
+    /* v201a：雾沼/热泉改用贴地低平柔雾（低透明度、平铺贴地、同一 mesh）；不再用高处大椭圆雾团/大白圆点蒸汽；
+       雾沼保留小颗粒黄绿萤火；热泉移除 steam Points（视觉由 hotspring 地标薄汽柱 + addLowMist 低雾承担） */
+    if (OR.mistmarsh) { addLowMist("mistmarsh", 0xDCEBD4, 0.105, 10, 0x200d2001); addPoints("mistmarsh", "motes", 0xD8FF9E, 0.16, 0.55, 40, 20, 7, 0.8, 0x200d2002); }
     if (OR.windkarst) { addMist("windkarst", 0xE8D8B8, 0.042, 4, 0x200d2003, 9); addPoints("windkarst", "dust", 0xC9A66E, 0.11, 0.22, 52, 22, 10, 2.4, 0x200d2004); }
     if (OR.glowgrove) { addMist("glowgrove", 0x9C90C8, 0.05, 5, 0x200d2005, 7); addPoints("glowgrove", "spores", 0x9FF2DC, 0.18, 0.60, 54, 20, 9, 1.0, 0x200d2006); }
     if (OR.wreckcoast) { addMist("wreckcoast", 0xCFDCE2, 0.075, 6, 0x200d2007, 5.6); addPoints("wreckcoast", "haze", 0xB6C6CE, 0.32, 0.075, 30, 21, 8, 0.7, 0x200d2008); }
-    if (OR.hotspring) { addMist("hotspring", 0xF2E8DC, 0.05, 6, 0x200d2009, 5.2); addPoints("hotspring", "steam", 0xE6F2FF, 0.38, 0.105, 44, 18, 12, 1.9, 0x200d2010); }
+    if (OR.hotspring) { addLowMist("hotspring", 0xECF4FF, 0.12, 11, 0x200d2009); }
     if (OR.saltflats) { addMist("saltflats", 0xF4F2E8, 0.032, 4, 0x200d2011, 5.0); addPoints("saltflats", "haze", 0xEADFC6, 0.34, 0.07, 28, 22, 8, 0.9, 0x200d2012); }
   }
 
@@ -58745,7 +59399,7 @@
       var vis = (reg === rid);
       if (o.visible !== vis) o.visible = vis;
       if (!vis) continue;
-      if (ud.fxKind === "mist" || ud.fxKind === "shafts") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.3 + ud.baseOp * 60) * 0.012; }
+      if (ud.fxKind === "mist" || ud.fxKind === "mistlow" || ud.fxKind === "shafts") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.3 + ud.baseOp * 60) * 0.012; }
       else if (ud.fxKind === "aurora") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.33) * 0.06; o.rotation.y = Math.sin(t * 0.08) * 0.05; }
       else if (ud.fxKind === "fireflies") { o.rotation.y = t * 0.012; if (o.material) o.material.opacity = 0.64 + 0.2 * Math.sin(t * 1.4); }
       else if (ud.fxKind === "motes" || ud.fxKind === "dust" || ud.fxKind === "spores" || ud.fxKind === "steam" || ud.fxKind === "haze") {
@@ -58806,9 +59460,169 @@
   function buildWorldSiteGroup() {
     var G3D = window.G3D, T = window.THREE; if (!G3D || !T) return null;
     var grp = new T.Group(), b = G3D.batch(), glow = G3D.batch(), prim = G3D.prim;
+    /* v201b：点位合批小工具 + 通用木招牌（木柱/横臂/木框奶油面板/识别图形；可朝向 yaw） */
+    function sbx(w, h, d, c, x, y, z, r, sc) { b.add(prim.box(w, h, d), c, [x, y, z], r || null, sc || null); }
+    function scy(rt, rb, h, seg, c, x, y, z, r, sc) { b.add(prim.cyl(rt, rb, h, seg || 8), c, [x, y, z], r || null, sc || null); }
+    function ssp(r, ws, hs, c, x, y, z, sc, r2) { b.add(prim.sph(r, ws || 8, hs || 6), c, [x, y, z], r2 || null, sc || null); }
+    function str2(rad, tube, c, x, y, z, r) { b.add(prim.torus(rad, tube, 6, 14), c, [x, y, z], r || null); }
+    function ropeBetween(x0, y0, z0, x1, y1, z1, r, c) {
+      var dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.01;
+      b.add(prim.cyl(r, r, len, 5), c, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.atan2(dz, dy), 0, Math.atan2(-dx, Math.sqrt(dy * dy + dz * dz))]);
+    }
+    function siteSign(kind, sx, sz, gy0, col, yaw, sc) {
+      yaw = yaw || 0; sc = sc || 1;
+      function W(lx, lz) { var c = Math.cos(yaw), sn = Math.sin(yaw); return [sx + lx * sc * c + lz * sc * sn, sz - lx * sc * sn + lz * sc * c]; }
+      function PB(w, h, d, c, lx, ly, lz) { var q = W(lx, lz); sbx(w * sc, h * sc, d * sc, c, q[0], gy0 + ly * sc, q[1], [0, yaw, 0]); }
+      function PC(rt, rb, h, seg, c, lx, ly, lz) { var q = W(lx, lz); scy(rt * sc, rb * sc, h * sc, seg, c, q[0], gy0 + ly * sc, q[1], [0, yaw, 0]); }
+      function PS(r, ws, hs, c, lx, ly, lz, s2) { var q = W(lx, lz); ssp(r * sc, ws, hs, c, q[0], gy0 + ly * sc, q[1], s2 || null, [0, yaw, 0]); }
+      function PT(R, tube, c, lx, ly, lz) { var q = W(lx, lz); str2(R * sc, tube * sc, c, q[0], gy0 + ly * sc, q[1], [0, yaw, 0]); }
+      PC(0.075, 0.095, 2.55, 7, 0x6B4E34, 0, 1.28, 0);
+      PB(0.98, 0.09, 0.10, 0x8B6C48, 0, 2.48, 0);
+      PC(0.024, 0.028, 0.22, 5, 0x735739, -0.40, 2.36, 0);
+      PC(0.024, 0.028, 0.22, 5, 0x735739, 0.40, 2.36, 0);
+      PB(1.30, 0.86, 0.09, 0x735739, 0, 1.78, 0.035);
+      PB(1.14, 0.70, 0.06, 0xF1E8D6, 0, 1.78, 0.085);
+      PB(1.20, 0.09, 0.075, col, 0, 1.42, 0.10);
+      PB(1.20, 0.09, 0.075, col, 0, 2.14, 0.10);
+      PB(0.88, 0.07, 0.10, 0x735739, 0, 2.62, 0.01);
+      var iz = 0.125;
+      if (kind === "dock") {
+        PB(0.76, 0.085, 0.04, 0x9A7B55, -0.06, 1.66, iz);
+        PB(0.06, 0.54, 0.04, 0x735739, -0.30, 1.84, iz + 0.005);
+        PB(0.34, 0.26, 0.035, col, -0.10, 1.94, iz + 0.01);
+        PB(0.10, 0.06, 0.035, 0xF1E8D6, -0.16, 1.90, iz + 0.02);
+        PB(0.56, 0.13, 0.045, 0x8A5A36, 0.18, 1.58, iz + 0.015);
+        PS(0.10, 6, 4, 0xE6DAC2, 0.18, 1.69, iz + 0.03, [1.7, 0.55, 0.5]);
+        PB(0.05, 0.24, 0.035, 0x8A5A36, 0.44, 1.62, iz + 0.015);
+      } else if (kind === "tour") {
+        PT(0.20, 0.055, 0xD9773A, 0, 2.02, iz + 0.01);
+        PB(0.06, 0.34, 0.035, 0x735739, 0, 1.84, iz + 0.02);
+        PB(0.20, 0.26, 0.035, 0xD9B25E, 0.20, 2.18, iz + 0.03);
+        PB(0.10, 0.10, 0.035, 0x6FA7C4, 0.20, 2.20, iz + 0.045);
+        PB(0.50, 0.10, 0.035, 0x8B6C48, -0.20, 1.50, iz + 0.01);
+        PS(0.065, 6, 4, 0xE8A01C, -0.38, 1.60, iz + 0.035, [1, 1, 0.5]);
+        PS(0.065, 6, 4, 0xB8653F, -0.20, 1.60, iz + 0.035, [1, 1, 0.5]);
+        PS(0.065, 6, 4, 0x6FA7C4, -0.02, 1.60, iz + 0.035, [1, 1, 0.5]);
+      }
+    }
     worldSitesList().forEach(function (s) {
       var gy = 0; try { gy = groundY(s.x, s.z); } catch (eG) {}
       var col = parseInt(String(s.color || "#e0ae55").replace("#", ""), 16) || 0xe0ae55;
+      if (s.id === "dock") {
+        /* v201b：远航码头正式 3D——石岸台基 + 木栈桥（木板/纵梁/桩/缆桩/缆绳/救生圈/木箱）+ 小船（船壳/船板/座位/桅/收帆/船灯）+ 栈桥灯 + 岸灯柱 + 木招牌
+           v201f：栈桥 16 板（约 10m，2m 探入湖水）+ 小船放大 1.22 倍系在栈桥右舷水面上（不再被星光湖池面/晶簇吞掉；位置/半径/提示不变） */
+        var dux = -0.866, duz = -0.5, dpx = 0.5, dpz = -0.866, drot = Math.atan2(dux, duz), deckY = gy + 0.36;
+        var DL = function (d, l) { return [s.x + dux * d + dpx * l, s.z + duz * d + dpz * l]; };
+        scy(1.45, 1.68, 0.18, 12, 0xE0D2B6, s.x, gy + 0.09, s.z);
+        scy(1.28, 1.42, 0.10, 12, 0xCBB996, s.x, gy + 0.21, s.z);
+        for (var di = 0; di < 16; di++) {
+          var dd = 1.9 + di * 0.52, dpo = DL(dd, 0);
+          sbx(1.55 + (di % 2) * 0.08, 0.11, 0.40, (di % 3 === 0 ? 0x9A7B55 : (di % 3 === 1 ? 0x8B6C48 : 0xA5855F)), dpo[0], deckY, dpo[1], [0.01 * ((di % 3) - 1), drot, 0]);
+        }
+        for (var dsj = -1; dsj <= 1; dsj += 2) { var dsp = DL(5.8, dsj * 0.70); sbx(0.14, 0.14, 8.4, 0x6E5438, dsp[0], deckY - 0.12, dsp[1], [0, drot, 0]); }
+        [2.2, 4.4, 6.6, 8.8, 9.6].forEach(function (pd) {
+          for (var side = -1; side <= 1; side += 2) {
+            var pp = DL(pd, side * 0.74);
+            scy(0.095, 0.12, 1.65, 6, 0x6B4E34, pp[0], deckY - 0.62, pp[1]);
+            scy(0.13, 0.13, 0.10, 8, 0xD8C9A8, pp[0], deckY + 0.05, pp[1]);
+            ssp(0.13, 7, 4, 0x7C5E3E, pp[0], deckY + 0.13, pp[1], [1, 0.8, 1]);
+          }
+        });
+        [[1.2, 1.15], [1.6, -1.15], [9.4, 1.0], [9.4, -1.0]].forEach(function (mp) {
+          var p = DL(mp[0], mp[1]);
+          scy(0.11, 0.14, 0.85, 7, 0x5E4329, p[0], deckY + 0.12, p[1]);
+          ssp(0.15, 7, 4, 0x8B6C48, p[0], deckY + 0.58, p[1], [1, 0.8, 1]);
+        });
+        var rpA = DL(1.6, -1.15), rpB = DL(2.2, -0.74);
+        ropeBetween(rpA[0], deckY + 0.45, rpA[1], rpB[0], deckY + 0.62, rpB[1], 0.024, 0xE0D2AA);
+        var bp = DL(8.5, -2.45), by = deckY - 0.36, bk = 1.22;
+        var rqA = DL(9.4, 1.0), rqB = [bp[0] - dux * 0.3 * bk + dpx * (0.84 * bk), bp[1] - duz * 0.3 * bk + dpz * (0.84 * bk)];
+        ropeBetween(rqA[0], deckY + 0.45, rqA[1], rqB[0], by + 0.46 * bk, rqB[1], 0.024, 0xE0D2AA);
+        [[3.4, -0.86], [7.8, -0.86]].forEach(function (lp) {
+          var p = DL(lp[0], lp[1]);
+          scy(0.045, 0.055, 1.55, 6, 0x5A432C, p[0], deckY + 0.78, p[1]);
+          sbx(0.26, 0.06, 0.26, 0x5A432C, p[0], deckY + 1.56, p[1]);
+          sbx(0.20, 0.24, 0.20, 0xFFE2A0, p[0], deckY + 1.42, p[1]);
+          glow.add(prim.sph(0.105, 7, 5), 0xFFE2A0, [p[0], deckY + 1.42, p[1]]);
+        });
+        /* 小船（整体 ×1.22） */
+        ssp(1, 10, 6, 0x6B4A32, bp[0], by - 0.02 * bk, bp[1], [0.82 * bk, 0.40 * bk, 1.95 * bk], [0, drot, 0]);
+        ssp(1, 10, 6, 0x8A6844, bp[0], by + 0.18 * bk, bp[1], [0.70 * bk, 0.30 * bk, 1.80 * bk], [0, drot, 0]);
+        ssp(1, 10, 5, 0xC9A16A, bp[0], by + 0.30 * bk, bp[1], [0.54 * bk, 0.14 * bk, 1.60 * bk], [0, drot, 0]);
+        for (var gs = -1; gs <= 1; gs += 2) sbx(0.10 * bk, 0.16 * bk, 3.3 * bk, 0x7A5636, bp[0] + dpx * gs * 0.66 * bk, by + 0.34 * bk, bp[1] + dpz * gs * 0.66 * bk, [0, drot, 0]);
+        [-0.9, 0.35, 1.2].forEach(function (sd) { sbx(0.94 * bk, 0.09 * bk, 0.30 * bk, 0xC9A16A, bp[0] + dux * sd * bk, by + 0.36 * bk, bp[1] + duz * sd * bk, [0, drot, 0]); });
+        str2(0.17 * bk, 0.05 * bk, 0xE0D2AA, bp[0] + dux * 0.85 * bk + dpx * 0.18 * bk, by + 0.455 * bk, bp[1] + duz * 0.85 * bk + dpz * 0.18 * bk, [Math.PI / 2, 0, 0]);
+        var mp2 = [bp[0] - dux * 0.2 * bk, bp[1] - duz * 0.2 * bk];
+        scy(0.045 * bk, 0.06 * bk, 2.0 * bk, 6, 0x6B4A32, mp2[0], by + 1.10 * bk, mp2[1]);
+        scy(0.10 * bk, 0.13 * bk, 1.25 * bk, 6, 0xE8DCC2, mp2[0] + dpx * 0.18 * bk, by + 1.42 * bk, mp2[1] + dpz * 0.18 * bk, [0, drot, 0]);
+        sbx(0.40 * bk, 0.24 * bk, 0.045, 0x6FA7C4, mp2[0] + dux * 0.26 * bk, by + 2.12 * bk, mp2[1] + duz * 0.26 * bk, [0, drot, 0]);
+        var blp = [bp[0] + dux * 1.55 * bk, bp[1] + duz * 1.55 * bk];
+        scy(0.02 * bk, 0.025 * bk, 0.42 * bk, 5, 0x5A432C, blp[0], by + 0.58 * bk, blp[1]);
+        sbx(0.16 * bk, 0.18 * bk, 0.16 * bk, 0xFFE2A0, blp[0], by + 0.36 * bk, blp[1]);
+        glow.add(prim.sph(0.085 * bk, 6, 4), 0xFFD27A, [blp[0], by + 0.36 * bk, blp[1]]);
+        var lbp = DL(5.0, 0.74);
+        str2(0.22, 0.06, 0xE8DCC0, lbp[0], deckY + 0.42, lbp[1], [0, drot + 0.2, 0]);
+        var crp = DL(2.6, 0.92);
+        sbx(0.48, 0.42, 0.48, 0x9A7B55, crp[0], deckY + 0.22, crp[1], [0, drot + 0.25, 0]);
+        sbx(0.52, 0.07, 0.52, 0x735739, crp[0], deckY + 0.45, crp[1], [0, drot + 0.25, 0]);
+        var lampP = [s.x + 0.75, s.z - 0.55];
+        scy(0.05, 0.065, 2.9, 6, 0x6B4E34, lampP[0], gy + 1.45, lampP[1]);
+        sbx(0.28, 0.07, 0.28, 0x5A432C, lampP[0], gy + 2.95, lampP[1]);
+        sbx(0.20, 0.24, 0.20, 0xFFE2A0, lampP[0], gy + 2.80, lampP[1]);
+        var sgp = DL(0.9, -2.05);
+        siteSign("dock", sgp[0], sgp[1], gy, 0x2F78A8, 0.55, 1.08);
+        glow.add(prim.sph(0.22, 6, 4), col, [s.x + 0.75, gy + 3.12, s.z - 0.55]);
+        return;
+      }
+      if (s.id === "tour_cart") {
+        /* v201b：游园车正式 3D——木推车（车厢板/底盘/四轮+辐条/把手）+ 条纹布棚 + 小旗 + 挂灯 + 货物 + 中央旗杆灯 + 木招牌 */
+        var cx = s.x, cz = s.z;
+        scy(1.70, 1.90, 0.10, 14, 0xE0D2B6, cx, gy + 0.05, cz, [0, 0.2, 0], [1, 1, 0.82]);
+        sbx(2.10, 0.16, 1.10, 0x6B4A32, cx, gy + 0.72, cz);
+        sbx(2.00, 0.62, 1.02, 0xD07A3E, cx, gy + 1.10, cz);
+        sbx(2.04, 0.10, 1.06, 0xF0D9A8, cx, gy + 1.44, cz);
+        sbx(2.04, 0.08, 1.06, 0x9A5A2E, cx, gy + 0.82, cz);
+        for (var pi2 = -1; pi2 <= 1; pi2++) sbx(0.06, 0.54, 1.04, 0xA86234, cx + pi2 * 0.68, gy + 1.12, cz);
+        for (var wx = -1; wx <= 1; wx += 2) for (var wz = -1; wz <= 1; wz += 2) {
+          var wxp = cx + wx * 0.78, wzp = cz + wz * 0.60, wy = gy + 0.46;
+          scy(0.44, 0.44, 0.12, 12, 0x8A5A36, wxp, wy, wzp, [Math.PI / 2, 0, 0]);
+          str2(0.44, 0.055, 0x6B4326, wxp, wy, wzp, [0, 0, 0]);
+          scy(0.14, 0.14, 0.14, 8, 0xE8D8B8, wxp, wy, wzp, [Math.PI / 2, 0, 0]);
+          for (var sk = 0; sk < 4; sk++) sbx(0.07, 0.80, 0.05, 0x735739, wxp, wy, wzp + (wz > 0 ? 0.03 : -0.03), [0, 0, sk * Math.PI / 4 + 0.3]);
+        }
+        for (var hi2 = -1; hi2 <= 1; hi2 += 2) {
+          scy(0.045, 0.055, 1.25, 6, 0x735739, cx + 1.55, gy + 0.88, cz + hi2 * 0.38, [0, 0, Math.PI / 2 - 0.22]);
+          ssp(0.07, 7, 5, 0xE8D8B8, cx + 1.98, gy + 0.76, cz + hi2 * 0.38, [1, 1.1, 1]);
+        }
+        for (var ax = -1; ax <= 1; ax += 2) for (var az = -1; az <= 1; az += 2) scy(0.045, 0.055, 1.55, 6, 0x735739, cx + ax * 0.88, gy + 1.80, cz + az * 0.48);
+        var awnCols = [0xD9793A, 0xF1E8D6, 0xD9B25E, 0x6FA7C4];
+        for (var ai = -2; ai <= 2; ai++) {
+          var acol = awnCols[(ai + 2) % awnCols.length];
+          sbx(0.44, 0.07, 1.24, acol, cx + ai * 0.42, gy + 2.60 + (0.06 - Math.abs(ai) * 0.035), cz, [0.10, 0, 0]);
+          ssp(1, 7, 4, acol, cx + ai * 0.42, gy + 2.50 - Math.abs(ai) * 0.035, cz + 0.64, [0.26, 0.13, 0.10]);
+        }
+        sbx(2.18, 0.06, 0.10, 0x735739, cx, gy + 2.64, cz - 0.60);
+        for (var fi2 = -1; fi2 <= 1; fi2 += 2) {
+          scy(0.028, 0.034, 0.72, 5, 0x735739, cx + fi2 * 0.88, gy + 2.98, cz + 0.48);
+          sbx(0.34, 0.20, 0.04, (fi2 < 0 ? 0xE8A01C : 0xB8653F), cx + fi2 * 0.88 + (fi2 < 0 ? 0.18 : -0.18), gy + 3.20, cz + 0.48);
+        }
+        for (var li2 = -1; li2 <= 1; li2 += 2) {
+          scy(0.018, 0.022, 0.28, 5, 0x5A432C, cx + li2 * 0.72, gy + 2.34, cz + 0.66);
+          ssp(0.11, 7, 5, 0xFFE2A0, cx + li2 * 0.72, gy + 2.16, cz + 0.66, [1, 1.1, 1]);
+          glow.add(prim.sph(0.10, 6, 4), 0xFFE7A6, [cx + li2 * 0.72, gy + 2.16, cz + 0.67]);
+        }
+        sbx(0.44, 0.34, 0.40, 0x9A7B55, cx - 0.55, gy + 1.66, cz + 0.05, [0, 0.25, 0]);
+        sbx(0.36, 0.28, 0.34, 0x8B6C48, cx - 0.10, gy + 1.62, cz - 0.15, [0, -0.2, 0]);
+        ssp(0.13, 7, 5, 0xB8653F, cx + 0.35, gy + 1.62, cz + 0.18);
+        ssp(0.12, 7, 5, 0x6FA7C4, cx + 0.58, gy + 1.60, cz - 0.10);
+        ssp(0.11, 7, 5, 0xE8A01C, cx + 0.16, gy + 1.61, cz - 0.25);
+        siteSign("tour", cx - 1.55, cz + 0.95, gy, 0xE08A3A, 0.25, 1.0);
+        for (var bi2 = -2; bi2 <= 2; bi2++) ssp(0.055, 6, 4, [0xE8A01C, 0xB8653F, 0x6FA7C4, 0x7FA65C, 0xE8A01C][bi2 + 2], cx + 0.38 + bi2 * 0.36, gy + 2.30, cz + 0.64, [1, 1.25, 0.5]);
+        scy(0.032, 0.04, 2.55, 6, 0x735739, cx + 0.38, gy + 2.48, cz + 0.66);
+        ssp(0.07, 7, 5, 0xE8A01C, cx + 0.38, gy + 3.82, cz + 0.66);
+        glow.add(prim.sph(0.20, 6, 4), col, [cx + 0.38, gy + 3.88, cz + 0.66]);
+        return;
+      }
       b.add(prim.cyl(1.05, 1.28, 0.24, 10), 0xE8DCC0, [s.x, gy + 0.12, s.z]);
       b.add(prim.cyl(0.82, 0.92, 0.13, 10), col, [s.x, gy + 0.29, s.z], null, [1, 1, 1], 0.9);
       b.add(prim.cyl(0.085, 0.105, 2.2, 6), 0x7A5636, [s.x, gy + 1.38, s.z]);
@@ -58828,23 +59642,6 @@
         for (var bi = 0; bi < 3; bi++) b.add(prim.cyl(0.085, 0.085, 0.9, 5), 0xEFE4C8, [s.x - 0.55 + bi * 0.55, gy + 3.0, s.z], [0, 0, bi % 2 ? 0.5 : -0.4]);
       } else if (s.id === "foodweb_station") {
         b.add(prim.torus(0.52, 0.12, 6, 14), 0x7FD6A8, [s.x, gy + 3.0, s.z], [Math.PI / 2, 0, 0]);
-      } else if (s.id === "dock") {
-        b.add(prim.box(0.34, 1.55, 0.34), 0x8A5A36, [s.x - 1.05, gy + 0.92, s.z - 0.45]);
-        b.add(prim.box(0.34, 1.55, 0.34), 0x8A5A36, [s.x + 1.05, gy + 0.92, s.z - 0.45]);
-        b.add(prim.box(2.7, 0.22, 0.85), 0xC99A63, [s.x, gy + 1.64, s.z - 0.45]);
-        b.add(prim.sph(1, 7, 4), 0xF2E4C4, [s.x, gy + 1.92, s.z + 0.35], [0, 0, 0], [1.15, 0.28, 0.46]);
-        glow.add(prim.oct(0.28), 0x9FE6FF, [s.x + 1.15, gy + 2.28, s.z - 0.45]);
-      } else if (s.id === "hunt") {
-        b.add(prim.cone(0.24, 1.15, 5), 0xF1E4C8, [s.x - 0.42, gy + 3.05, s.z], [0, 0, 0.45]);
-        b.add(prim.cone(0.24, 1.15, 5), 0xF1E4C8, [s.x + 0.42, gy + 3.05, s.z], [0, 0, -0.45]);
-      } else if (s.id === "tour_cart") {
-        b.add(prim.box(1.7, 0.78, 1.0), 0xD9793A, [s.x, gy + 1.08, s.z]);
-        b.add(prim.box(1.9, 0.16, 1.15), 0xF5E3B8, [s.x, gy + 1.56, s.z]);
-        for (var wi = 0; wi < 2; wi++) {
-          b.add(prim.cyl(0.42, 0.42, 0.16, 10), 0x8A5A36, [s.x - 0.62 + wi * 1.24, gy + 0.46, s.z + 0.5], [Math.PI / 2, 0, 0]);
-          b.add(prim.cyl(0.42, 0.42, 0.16, 10), 0x8A5A36, [s.x - 0.62 + wi * 1.24, gy + 0.46, s.z - 0.5], [Math.PI / 2, 0, 0]);
-        }
-        glow.add(prim.cone(0.16, 1.25, 5), 0xFFE08A, [s.x + 0.82, gy + 2.05, s.z]);
       }
       glow.add(prim.sph(0.22, 6, 4), col, [s.x, gy + 2.98, s.z]);
     });
@@ -60094,6 +60891,7 @@
     var trkWildId = (trkW && trkW.kind === "wild" && trkW.id != null) ? String(trkW.id) : "";
     var threatIdV = (typeof crisisThreat !== "undefined" && crisisThreat) ? String(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : "";
     cullNodesNear(px, pz);
+    cullFarOuter(px, pz);
     wildHeroStats.upgraded = 0; wildHeroStats.visible = 0; wildHeroStats.hiddenFar = 0; wildTriStats.upgraded = 0; wildTriStats.visible = 0; wildTriStats.hiddenFar = 0; wildStegoStats.upgraded = 0; wildStegoStats.visible = 0; wildStegoStats.hiddenFar = 0;
     wildAnim.forEach(function (o) {
       var w = wildById(o.wildId);
@@ -65277,6 +66075,45 @@
     for (var i = 0; i < need.length; i++) if (typeof ctx[need[i]] !== "function") return null;
     return ctx;
   }
+  /* v201a：沉船海岸地标图标——倾斜半沉船壳 + 裸露肋骨 + 折断桅杆 + 撕裂破帆（替代与渡口混淆的完好帆船 ⛵） */
+  function drawWreckIcon(ctx, x, y, r) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.16);
+    /* 船壳（弯月形半沉船体） */
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.82, -r * 0.08);
+    ctx.quadraticCurveTo(-r * 0.55, r * 0.66, 0, r * 0.74);
+    ctx.quadraticCurveTo(r * 0.58, r * 0.62, r * 0.85, -r * 0.22);
+    ctx.quadraticCurveTo(r * 0.44, r * 0.18, 0, r * 0.20);
+    ctx.quadraticCurveTo(-r * 0.44, r * 0.12, -r * 0.82, -r * 0.08);
+    ctx.closePath();
+    ctx.fillStyle = "#6B4A32"; ctx.fill();
+    ctx.lineWidth = Math.max(1.6, r * 0.09); ctx.strokeStyle = "#3F2A1A"; ctx.stroke();
+    /* 破板缝 */
+    ctx.beginPath(); ctx.moveTo(-r * 0.5, r * 0.08); ctx.quadraticCurveTo(0, r * 0.44, r * 0.5, r * 0.02);
+    ctx.lineWidth = Math.max(1.2, r * 0.07); ctx.strokeStyle = "#8A6842"; ctx.stroke();
+    /* 裸露肋骨 */
+    ctx.lineWidth = Math.max(1.4, r * 0.085); ctx.strokeStyle = "#A8875A";
+    [-0.36, -0.12, 0.12, 0.36].forEach(function (k) {
+      ctx.beginPath(); ctx.moveTo(r * k, r * 0.10); ctx.quadraticCurveTo(r * (k + 0.08), -r * 0.34, r * k, -r * 0.54); ctx.stroke();
+    });
+    /* 折断的主桅 + 斜断副桅 */
+    ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-r * 0.08, -r * 0.05); ctx.lineTo(-r * 0.20, -r * 0.94); ctx.lineWidth = Math.max(2, r * 0.13); ctx.strokeStyle = "#5A3E27"; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r * 0.30, -r * 0.24); ctx.lineTo(r * 0.58, -r * 0.82); ctx.lineWidth = Math.max(1.6, r * 0.10); ctx.strokeStyle = "#5A3E27"; ctx.stroke();
+    /* 撕裂破帆（不规则四边形） */
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.17, -r * 0.90);
+    ctx.lineTo(r * 0.34, -r * 0.62);
+    ctx.lineTo(r * 0.16, -r * 0.54);
+    ctx.lineTo(r * 0.26, -r * 0.38);
+    ctx.lineTo(-r * 0.12, -r * 0.32);
+    ctx.closePath();
+    ctx.fillStyle = "#E8DFC8"; ctx.fill();
+    ctx.lineWidth = Math.max(1.2, r * 0.06); ctx.strokeStyle = "#8A6B48"; ctx.stroke();
+    ctx.restore();
+  }
   function drawPlayerMarker(ctx, cx, cy, mapR, W, mini) {
     var p = mapPoint(state ? state.px : 0, state ? state.pz : 0, cx, cy, mapR);
     var yaw = (playerObj && nearNum(playerObj.rotation.y)) ? playerObj.rotation.y : 0;
@@ -65994,7 +66831,7 @@
           ctx.fillStyle = isSel ? "rgba(255,240,190,.98)" : "rgba(255,250,238,.96)"; ctx.fill();
           ctx.lineWidth = isSel ? 5 : 3.4; ctx.strokeStyle = isSel ? "#e08a1e" : (isCur ? "#3f8a6a" : "#e0ae55"); ctx.stroke();
           ctx.font = Math.round(lrO * 1.14) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-          ctx.fillText(lm.icon || "✨", ip.x, ip.y + 1.5);
+          if (lm.id === "wreckcoast_wreck") { ctx.textBaseline = "middle"; drawWreckIcon(ctx, ip.x, ip.y + 1, lrO * 0.92); } else ctx.fillText(lm.icon || "✨", ip.x, ip.y + 1.5);
           if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
             var rbrO = Math.max(8, lrO * 0.32);
             ctx.beginPath(); ctx.arc(ip.x + lrO * 0.66, ip.y - lrO * 0.66, rbrO, 0, Math.PI * 2); ctx.fillStyle = "#e0ae55"; ctx.fill();
@@ -66308,7 +67145,7 @@
         ctx.fillStyle = isSel ? "rgba(255,240,190,.98)" : "rgba(255,250,238,.95)"; ctx.fill();
         ctx.lineWidth = isSel ? 5 : 3.4; ctx.strokeStyle = isSel ? "#e08a1e" : (isCur ? "#3f8a6a" : "#e0ae55"); ctx.stroke();
         ctx.font = Math.round(lr * 1.14) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(lm.icon || "✨", p[0], p[1] + 1.5);
+        if (lm.id === "wreckcoast_wreck") { drawWreckIcon(ctx, p[0], p[1] + 1, lr * 0.92); } else ctx.fillText(lm.icon || "✨", p[0], p[1] + 1.5);
         markIcon(p[0], p[1], lr + 1);
         if (state && state.seen && state.seen.realms && state.seen.realms[lm.id]) {
           var rbr = Math.max(8, lr * 0.32);
@@ -66696,7 +67533,7 @@
         '<div class="sb-map-legend-wrap">' +
           '<div class="sb-map-legend" id="sbMapLegend" aria-label="地图图层">' + legend + "</div>" +
         "</div>" +
-        '<div class="sb-map-note">拖动查看 · 双指或 ± 三档缩放（1× 看 17 区名与小图标，放大到 1.8× / 2.8× 看已探明细节与名称）· 点区域/地标可看名称与手册进度 · 可追踪目标但不传送<br>🌀 探索机关：风羽/暖灯解锁后，放大地图到 1.8× / 2.8× 才显示未解机关「?」与名称（1× 不显示、不剧透）；已解后自动隐藏；可在技能形态面板点「🎯 追踪」</div>' +
+        '<div class="sb-map-note">拖动查看 · 双指或 ± 三档缩放（1× 看 17 区名与小图标，放大到 1.8× / 2.8× 看已探明细节与名称）· 点区域/地标可看名称与手册进度 · 可追踪目标但不传送<br>图例：🔒灰石=未点亮风石，🪨=已点亮风石；⛵=渡口（免费乘船）；断桅破帆小船=沉船海岸「搁浅古船」地标<br>🌀 探索机关：风羽/暖灯解锁后，放大地图到 1.8× / 2.8× 才显示未解机关「?」与名称（1× 不显示、不剧透）；已解后自动隐藏；可在技能形态面板点「🎯 追踪」</div>' +
       "</div>";
     document.body.appendChild(el);
     var closeB = el.querySelector("#sbMapClose");
@@ -67359,7 +68196,10 @@
       humanSwim: avatar.humanSwim, sprinting: avatar.sprinting, sprintT: avatar.sprintT, moving: avatar.moving, speed: avatar.speed,
       yaw: avatar.yaw, inWater: !!(state && inWaterNow(Number(state.px) || 0, Number(state.pz) || 0)),
       heroMount: !!avatar._heroMount, rideFallback: !!avatar._rideFallback, seat: avatar.seat || null,
-      stateMount: state && state.mount ? { speciesId: state.mount.speciesId, mode: state.mount.mode, active: !!state.mount.active } : null
+      stateMount: state && state.mount ? { speciesId: state.mount.speciesId, mode: state.mount.mode, active: !!state.mount.active } : null,
+      /* v201a：按当前 px/pz 返回所在区 id / 中文名（与 _outerInfo().regionNow 同一口径） */
+      region: state ? regionOf(Number(state.px) || 0, Number(state.pz) || 0) : null,
+      regionName: (function () { try { var _rid = state ? regionOf(Number(state.px) || 0, Number(state.pz) || 0) : null; var _rg = _rid ? regionById(_rid) : null; return _rg ? _rg.name : null; } catch (eRgA) { return null; } })()
     };
   }
   function debugSetMount(id, mode) {
