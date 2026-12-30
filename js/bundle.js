@@ -31199,13 +31199,16 @@
       }
       skillMesh = partMesh(kb); body.add(skillMesh);
     }
-    /* v198 保守回退（QA P0）：6 头身比例重排使三角龙/剑龙骑手被遮挡，暂回 v197 已验收比例，保留 B 配色/护目镜/腰包/卷垫等配件；6 头身留 v199 重做 */
-    legL.scale.set(1, 1, 1); legR.scale.set(1, 1, 1);
-    legL.position.set(0.096, HIP, 0); legR.position.set(-0.096, HIP, 0);
-    body.position.set(0, HIP, 0);
-    head.scale.setScalar(1); head.position.set(0, 0.52, 0);
-    armL.scale.set(1, 1, 1); armR.scale.set(1, 1, 1);
-    armL.position.set(0.22, 0.37, 0); armR.position.set(-0.22, 0.37, 0);
+    /* v201c：在保持总 local 高≈1.3、HUMAN_SCALE 不变前提下重排约 5.5–6 头身童体：腿加长（髋 0.52）、躯干自然、头缩小上移、手臂略长；配件随 body/head 对位。
+       sandbox.humanHipBase 动态读取 legL.position.y，故站立/骑乘挂载会自动用新髋高 0.52。 */
+    var HIP_NEW = 0.52, LEG_STRETCH = HIP_NEW / HIP; /* 0.52/0.42≈1.238，脚仍落 y=0 */
+    legL.scale.set(0.96, LEG_STRETCH, 0.96); legR.scale.set(0.96, LEG_STRETCH, 0.96);
+    legL.position.set(0.10, HIP_NEW, 0); legR.position.set(-0.10, HIP_NEW, 0);
+    body.position.set(0, HIP_NEW, 0);
+    body.scale.set(1.04, 1.05, 1.02);
+    head.scale.setScalar(0.80); head.position.set(0, 0.56, 0);
+    armL.scale.set(0.92, 1.06, 0.92); armR.scale.set(0.92, 1.06, 0.92);
+    armL.position.set(0.235, 0.435, 0); armR.position.set(-0.235, 0.435, 0);
     root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2, cape: cape, skillMesh: skillMesh, look: look }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true, look: look };
     markNoCull(root);
     return root;
@@ -50197,6 +50200,10 @@
   /* v193：外环 2 样板区地形块 / 风石 / 风道 */
   var outerTerrainGroup = null, windStoneGroup = null, windStoneMeshes = {}, windCurrentGroup = null, windCurrentMeshes = [], windStonePanelEl = null;
   var outerBiomeGroup = null, outerBiomeStats = null;
+  /* v201c：远景渐隐/特效按档状态（外环 6 区场景按距离渐隐的材质列表；地标光柱材质；云层基准透明度） */
+  var outerBiomeSolidMats = [], beamFxList = [], cloudBase = { main: 0.88, high: 0.42 };
+  /* v201c：营地帐篷/营火视觉右移 1.5m（避开学院正门轴线，数据 CAMP_MARK/安全区半径不变） */
+  var V201C_CAMP_OFF = { x: 0.40, z: -1.50 };
   /* v193c：外环两区视觉加密（红杉巨林/冰封峡湾）——远景合批 + 区域天象层；不改坐标/水陆/玩法数据 */
   var outerFxGroup = null, outerScenicGlow = { redwood: null }, outerScenicStats = null;
   /* v195：全玩法入大世界——7 个世界入口点位（前端沙盒层；不改 sandbox-core 坐标/内容/存档字段） */
@@ -50239,7 +50246,52 @@
     perfState.dpr = want; perfState.frames = 0; perfState.accMs = 0; perfState.cooldown = 2;
     if (immediate !== false && view3d && view3d.view && view3d.view.setDpr) { try { perfState.dpr = view3d.view.setDpr(want); } catch (ePq3) {} }
     try { applyShadowQuality(q); } catch (eShQ) {}
+    /* v201c：天气/氛围/云/光柱按画质档立即缩放（不改天气判定/存档） */
+    try { applyFxQuality(); } catch (eFxQ) {}
     return perfState.dpr;
+  }
+  /* v201c：特效按画质档缩放——quality 全量、auto 约 8 成、smooth 约 5 成（粒子数量用 drawRange，透明度乘系数） */
+  var FX_TIER = {
+    quality: { part: 1, op: 1, beam: 1, cloud: 1, css: 1 },
+    auto: { part: 0.8, op: 0.9, beam: 0.85, cloud: 0.9, css: 0.88 },
+    smooth: { part: 0.5, op: 0.72, beam: 0.6, cloud: 0.62, css: 0.6 }
+  };
+  function fxTier() { var t = FX_TIER[perfState.quality]; return t || FX_TIER.auto; }
+  function applyFxQuality() {
+    var tier = fxTier();
+    try { var fx = $("sbEnvFx"); if (fx && fx.style) fx.style.opacity = String(tier.css); } catch (e1) {}
+    try {
+      if (outerFxGroup) {
+        outerFxGroup.children.forEach(function (o) {
+          var g = o && o.geometry, ud = (o && o.userData) || {};
+          if (!g || !g.attributes || !g.attributes.position || !g.setDrawRange) return;
+          var k = ud.fxKind;
+          if (k === "motes" || k === "dust" || k === "spores" || k === "steam" || k === "haze" || k === "rain" || k === "snow" || k === "fireflies") {
+            var n = g.attributes.position.count;
+            g.setDrawRange(0, Math.max(2, Math.floor(n * tier.part)));
+          }
+          if ((k === "rain" || k === "snow" || k === "fireflies") && ud.baseOp == null && o.material) ud.baseOp = (k === "fireflies") ? 0.8 : (o.material.opacity || 0.6);
+        });
+      }
+    } catch (e2) {}
+    try { for (var i = 0; i < beamFxList.length; i++) { var bm = beamFxList[i]; if (bm && bm.mat && bm.base != null) bm.mat.opacity = bm.base * tier.beam; } } catch (e3) {}
+    try {
+      if (view3d && view3d.cloudMat) view3d.cloudMat.opacity = (cloudBase.main != null ? cloudBase.main : 0.88) * tier.cloud;
+      if (view3d && view3d.cloudHighMat) view3d.cloudHighMat.opacity = (cloudBase.high != null ? cloudBase.high : 0.42) * tier.cloud;
+    } catch (e4) {}
+    try { lastLookKey = ""; applyLookAtmosphere(true); } catch (e5) {}
+    return { quality: perfState.quality, tier: tier };
+  }
+  function fxQualityInfoNow() {
+    var tier = fxTier(), cssOp = null, vis = 0, trimmed = 0, fxKids = 0;
+    try { var fx = $("sbEnvFx"); if (fx && fx.style) cssOp = fx.style.opacity; } catch (e1) {}
+    try {
+      if (outerFxGroup) outerFxGroup.children.forEach(function (o) {
+        fxKids++;
+        if (o.visible) { vis++; var g = o.geometry; if (g && g.drawRange && g.attributes && g.attributes.position && g.drawRange.count > 0 && g.drawRange.count < g.attributes.position.count) trimmed++; }
+      });
+    } catch (e2) {}
+    return { quality: perfState.quality, particleScale: tier.part, opacityScale: tier.op, beamScale: tier.beam, cloudScale: tier.cloud, cssOpacity: cssOp, fxChildren: fxKids, fxVisible: vis, particleTrimmed: trimmed, cloudLayers: ((view3d && view3d.clouds) ? 1 : 0) + ((view3d && view3d.cloudHigh) ? 1 : 0), beamsTracked: beamFxList.length };
   }
   var worldSiteGroup = null, worldSiteVisited = {}, wildHeroStats = { upgraded: 0, visible: 0, hiddenFar: 0 }, wildTriStats = { upgraded: 0, visible: 0, hiddenFar: 0 }, wildStegoStats = { upgraded: 0, visible: 0, hiddenFar: 0 };
   var WORLD_SITES = [
@@ -52021,20 +52073,24 @@
   }
   /* ---------- v189：天空/海面/云/日月星/岸沫/夜雾可读/暖光晕（只在时段/季节/天气切换时更新，不逐帧重建） ---------- */
   var LOOK_PAL = {
+    /* v201c：天空渐变加对比——白天（暖奶油地平线→天青→天蓝）、黄昏（橙金地平线→紫蓝天顶）、夜晚（深蓝紫星空+略亮地平线衬剪影） */
     sky: {
-      day: { zen: "#6FB8E0", mid: "#9FD3EC", hor: "#F1E7D2", low: "#D7E3E0" },
-      dusk: { zen: "#6A5C99", mid: "#B57A9B", hor: "#F2A46A", low: "#B98A7A" },
-      night: { zen: "#0E1A36", mid: "#172A4A", hor: "#2A3F63", low: "#101A2E" },
+      day: { zen: "#55ABE2", mid: "#98D0EE", hor: "#FAE9CC", low: "#DBE6DE" },
+      dusk: { zen: "#444A96", mid: "#AC6D9E", hor: "#FBA556", low: "#C98D73" },
+      night: { zen: "#0A1632", mid: "#15284F", hor: "#365480", low: "#142443" },
       rain: { zen: "#7C8F9F", mid: "#96A8B4", hor: "#C2CDD3", low: "#AAB8BE" },
       snow: { zen: "#A9BCCB", mid: "#C6D5DF", hor: "#E4ECF1", low: "#D2DEE5" },
       fog: { zen: "#A8B8BE", mid: "#C2CED4", hor: "#D5DEE2", low: "#CBD6DA" }
     },
-    cloud: { day: ["#FFFFFF", 0.88], dusk: ["#FFC09A", 0.78], night: ["#56668A", 0.52], rain: ["#A9B6BF", 0.75], snow: ["#E8EEF2", 0.82], fog: ["#D5DDE0", 0.80] },
+    cloud: { day: ["#FFFFFF", 0.9], dusk: ["#FFBC94", 0.8], night: ["#3E4E74", 0.34], rain: ["#A9B6BF", 0.75], snow: ["#E8EEF2", 0.82], fog: ["#D5DDE0", 0.80] },
+    /* v201c：第二/三层轻云（中空薄云+高空卷云）染色与透明度；夜晚压暗、雨雪雾转灰 */
+    cloudHigh: { day: ["#E9F3FF", 0.42], dusk: ["#FFB089", 0.52], night: ["#2E3D62", 0.2], rain: ["#97A6B2", 0.4], snow: ["#E0E9EF", 0.46], fog: ["#C4CFD5", 0.30] },
     sea: { day: "#3D9FB5", dusk: "#5F7896", night: "#17304F", rain: "#4F7E8E", snow: "#A9C4CC", fog: "#7C9AA0" },
     foam: { day: ["#F7F3E8", 0.62], dusk: ["#FFE2C4", 0.45], night: ["#B8CCE0", 0.28], rain: ["#DCE8EA", 0.42], snow: ["#FFFFFF", 0.50], fog: ["#E8EFEF", 0.48] },
     /* 夜/雾冷暗乘色：亮度约 0.6、偏 #8C9AB8（不改灯光/曝光/后处理；窗灯/灯笼/营火 glow 不降） */
-    dim: { day: [1, 1, 1], dusk: [0.80, 0.66, 0.58], night: [0.30, 0.34, 0.46], rain: [0.52, 0.56, 0.62], snow: [0.70, 0.74, 0.80], fog: [0.42, 0.47, 0.57] },
-    env: { day: [1, 1, 1], dusk: [0.86, 0.77, 0.70], night: [0.38, 0.42, 0.58], rain: [0.64, 0.67, 0.72], snow: [0.80, 0.83, 0.88], fog: [0.58, 0.63, 0.74] }
+    /* v201c：夜晚可读性——冷暗乘色提高（原 0.30/0.34/0.46、0.38/0.42/0.58 偏灰黑），配合月光补光让建筑/人物/恐龙/路径可辨 */
+    dim: { day: [1, 1, 1], dusk: [0.80, 0.66, 0.58], night: [0.42, 0.47, 0.62], rain: [0.52, 0.56, 0.62], snow: [0.70, 0.74, 0.80], fog: [0.42, 0.47, 0.57] },
+    env: { day: [1, 1, 1], dusk: [0.86, 0.77, 0.70], night: [0.54, 0.58, 0.74], rain: [0.64, 0.67, 0.72], snow: [0.80, 0.83, 0.88], fog: [0.58, 0.63, 0.74] }
   };
   function lookModeFor(night, dusk, wtype) {
     if (night) return "night";
@@ -52057,7 +52113,7 @@
       var gy = 0; try { gy = groundY(x, z); } catch (e) {}
       spots.push({ x: x, y: gy + (yOff == null ? 0.07 : yOff), z: z, r: r || 1.1, k: k || 1 });
     }
-    addSpot(CAMP_MARK.x, CAMP_MARK.z, 2.1, 0.06, 1.25);
+    addSpot(CAMP_MARK.x + V201C_CAMP_OFF.x, CAMP_MARK.z + V201C_CAMP_OFF.z, 2.1, 0.06, 1.25);
     try {
       worldBuildingsList().forEach(function (b) {
         var bx = Number(b.x) || 0, bz = Number(b.z) || 0, d = Math.hypot(bx, bz) || 1;
@@ -52217,10 +52273,21 @@
     if (view3d.skyDome) view3d.skyDome.userData.setGradient(skyZen, skyMid, skyHor, skyLow);
     var cc = LOOK_PAL.cloud[mode] || LOOK_PAL.cloud.day;
     if ((night || dusk) && wtype !== "sunny" && LOOK_PAL.cloud[wtype]) cc = LOOK_PAL.cloud[wtype];
+    var ftierC = fxTier();
     if (view3d.cloudMat) {
       var ccl = linCol(cc[0]);
       view3d.cloudMat.color.setRGB(ccl.r, ccl.g, ccl.b);
-      view3d.cloudMat.opacity = cc[1];
+      cloudBase.main = cc[1];
+      view3d.cloudMat.opacity = cc[1] * ftierC.cloud;
+    }
+    /* v201c：第二/三层轻云（中空薄云+高空卷云）随昼夜/天气染色；夜晚压暗，按画质档缩放透明度 */
+    var hc = LOOK_PAL.cloudHigh[mode] || LOOK_PAL.cloudHigh.day;
+    if ((night || dusk) && wtype !== "sunny" && LOOK_PAL.cloudHigh[wtype]) hc = LOOK_PAL.cloudHigh[wtype];
+    if (view3d.cloudHighMat) {
+      var hcl = linCol(hc[0]);
+      view3d.cloudHighMat.color.setRGB(hcl.r, hcl.g, hcl.b);
+      cloudBase.high = hc[1];
+      view3d.cloudHighMat.opacity = hc[1] * ftierC.cloud;
     }
     var seaHex = LOOK_PAL.sea[mode];
     if (view3d.seaMat) {
@@ -52237,7 +52304,8 @@
     /* 日月盘（复用同一 sunDisc）：夜→月，暮/昼→日，雨雪雾隐藏 */
     var celType = "hidden", celPos = [80, 110, 40], celCol = "#FFF3B0", celScale = 1.0;
     if (mode === "night") {
-      celType = "moon"; celPos = [-82, 42, -60]; celCol = "#DCE8FF"; celScale = 0.56;
+      /* v201c：月盘挪到营地默认北望视野内（原 [-82,42,-60] 在视野外）+ 放大到 0.72 */
+      celType = "moon"; celPos = [-34, 40, -158]; celCol = "#E4EDFF"; celScale = 0.74;
       if (wtype === "fog" || wtype === "rain" || wtype === "snow") celType = "hidden";
     } else if (mode === "dusk") {
       celType = wtype === "sunny" ? "sun" : "hidden"; celPos = [104, 32, 32]; celCol = "#FFB36B"; celScale = 1.06;
@@ -52253,7 +52321,11 @@
     }
     if (view3d.stars) {
       view3d.stars.visible = mode === "night";
-      if (view3d.stars.material) view3d.stars.material.opacity = wtype === "sunny" ? 0.92 : 0.36;
+      if (view3d.stars.material) {
+        /* v201c：星点略放大提亮（夜晚星空可读），坏天气压暗 */
+        view3d.stars.material.opacity = wtype === "sunny" ? 1.0 : 0.46;
+        if (view3d.stars.material.size != null) view3d.stars.material.size = wtype === "sunny" ? 9.5 : 7.5;
+      }
     }
     /* 夜/雾冷暗乘色：地形/植被/海面 → 冷暗；envClay 建筑略压暗；glow Basic 材质不降 */
     var dm = (LOOK_PAL.dim[mode] || LOOK_PAL.dim.day).slice();
@@ -52263,21 +52335,34 @@
     try { sbVcMat().color.setRGB(0.56 * dm[0], 0.56 * dm[1], 0.56 * dm[2]); } catch (eDm) {}
     try { if (view3d.terrainMat) view3d.terrainMat.color.setRGB(0.56 * dm[0] * seasonTint[0], 0.56 * dm[1] * seasonTint[1], 0.56 * dm[2] * seasonTint[2]); } catch (eTm) {}
     try { envClayMat().color.setRGB(0.68 * ed[0], 0.68 * ed[1], 0.68 * ed[2]); } catch (eEv) {}
+    /* v201c：外环 6 区场景独立材质（按距离渐隐用）同步昼夜乘色 */
+    try { for (var obm = 0; obm < outerBiomeSolidMats.length; obm++) { var bmm = outerBiomeSolidMats[obm]; if (bmm && bmm.setRGB) bmm.setRGB(0.56 * dm[0], 0.56 * dm[1], 0.56 * dm[2]); } } catch (eObm) {}
+    /* v201c：夜晚月光补光——压暖主光、提冷轮廓光/半球光（不改材质/不新增灯；白天恢复基准） */
+    try {
+      var Lts = view3d.lights;
+      if (Lts && Lts.key && Lts.rim && Lts.hemi) {
+        if (Lts.key.userData.baseI == null) { Lts.key.userData.baseI = Lts.key.intensity; Lts.rim.userData.baseI = Lts.rim.intensity; Lts.hemi.userData.baseI = Lts.hemi.intensity; }
+        var kbi = Lts.key.userData.baseI, rbi = Lts.rim.userData.baseI, hbi = Lts.hemi.userData.baseI;
+        if (night) { Lts.key.intensity = kbi * (wtype === "sunny" ? 0.60 : 0.50); Lts.rim.intensity = rbi * 1.60; Lts.hemi.intensity = hbi * 1.36; }
+        else if (dusk) { Lts.key.intensity = kbi * 0.92; Lts.rim.intensity = rbi * 1.14; Lts.hemi.intensity = hbi * 1.06; }
+        else { Lts.key.intensity = kbi; Lts.rim.intensity = rbi; Lts.hemi.intensity = hbi; }
+      }
+    } catch (eNL) {}
     var showWarm = night || wtype === "fog";
     if (view3d.warmGlow) {
       view3d.warmGlow.visible = showWarm;
-      if (view3d.warmGlow.material) view3d.warmGlow.material.opacity = night ? 0.86 : 0.62;
+      if (view3d.warmGlow.material) view3d.warmGlow.material.opacity = night ? 0.95 : 0.62;
     }
     /* 夜罩不再用 CSS 重压（改由 3D 冷暗乘色 + 暖光晕/glow 保亮）；day/dusk 恢复 CSS 默认 */
     var veil = $("sbDayVeil");
     if (veil && veil.style) {
-      if (night) veil.style.background = "linear-gradient(180deg, rgba(10,20,46,.13), rgba(16,28,56,.04))";
+      if (night) veil.style.background = "linear-gradient(180deg, rgba(10,20,46,.08), rgba(16,28,56,.02))";
       else veil.style.background = "";
     }
     lastLookInfo = {
       mode: mode, key: key, night: night, dusk: dusk, weather: wtype, season: (cl.seasonName || ""), seasonIndex: sIdx, seasonId: cl.seasonId || "",
-      sky: { dome: !!view3d.skyDome, gradient: { zenith: zenCss, mid: midCss, horizon: horCss, low: lowCss }, stars: { visible: mode === "night", count: (view3d.stars && view3d.stars.userData && view3d.stars.userData.starCount) || 70, opacity: wtype === "sunny" ? 0.92 : 0.36 }, celestial: { type: celType, pos: celPos, color: celCol, scale: celScale } },
-      cloud: { color: cc[0], opacity: cc[1] },
+      sky: { dome: !!view3d.skyDome, gradient: { zenith: zenCss, mid: midCss, horizon: horCss, low: lowCss }, stars: { visible: mode === "night", count: (view3d.stars && view3d.stars.userData && view3d.stars.userData.starCount) || 70, opacity: wtype === "sunny" ? 1.0 : 0.46, softDot: !!(view3d.stars && view3d.stars.material && view3d.stars.material.map) }, celestial: { type: celType, pos: celPos, color: celCol, scale: celScale } },
+      cloud: { color: cc[0], opacity: cloudBase.main != null ? cloudBase.main : cc[1], appliedOpacity: cloudBase.main != null ? cloudBase.main * ftierC.cloud : cc[1], high: { color: hc[0], opacity: cloudBase.high != null ? cloudBase.high : hc[1], appliedOpacity: cloudBase.high != null ? cloudBase.high * ftierC.cloud : hc[1] }, layers: ((view3d.clouds) ? 1 : 0) + ((view3d.cloudHigh) ? 1 : 0), tier: perfState.quality, cloudScale: ftierC.cloud },
       sea: { color: LOOK_PAL.sea[mode], mixed: seaHex, foam: { opacity: fc[1], color: fc[0], triangles: view3d.foamMesh && view3d.foamMesh.userData ? view3d.foamMesh.userData.triangles : 0 } },
       night: { terrainDim: dm.map(function (v) { return Math.round(v * 100) / 100; }), envDim: ed.map(function (v) { return Math.round(v * 100) / 100; }), warmGlow: { visible: showWarm, opacity: night ? 0.86 : 0.62, spots: view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.spots : 0, quads: view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.quadsEquiv : 0, triangles: view3d.warmGlow && view3d.warmGlow.userData ? view3d.warmGlow.userData.triangles : 0 }, pointLightAdded: false, veilOverride: night },
       decorSeason: decorSeason
@@ -52294,12 +52379,14 @@
     lastEcoAtmoKey = key;
     var fx = $("sbEnvFx"), veil = $("sbDayVeil");
     if (fx) fx.className = "sb3d-envfx w-" + w.type + (cl.seasonIndex === 3 ? " s-winter" : "");
+    if (fx && fx.style) fx.style.opacity = String(fxTier().css); /* v201c：CSS 雨雪/雾/晴光晕按画质档缩放 */
     if (veil) veil.className = "sb3d-dayveil p-" + (night ? "night" : (dusk ? "dusk" : "day"));
     if (view3d && view3d.view && view3d.view.scene) {
       var scene = view3d.view.scene;
       var fogHex = 0x9fd3ea, near = 90, far = 390;
       if (night) {
-        fogHex = 0x1e2b46; near = 55; far = 290;
+        /* v201c：夜雾从 0x1e2b46 提到 0x23365c（略亮更通透，远景可读不灰黑） */
+        fogHex = 0x23365c; near = 58; far = 305;
         if (w.type === "fog") { fogHex = 0x33415a; near = 38; far = 190; }
         else if (w.type === "rain") { fogHex = 0x243149; near = 48; far = 235; }
         else if (w.type === "snow") { fogHex = 0x3a465c; near = 45; far = 220; }
@@ -52783,10 +52870,14 @@
       if (m.visible !== want) m.visible = want;
     });
   }
-  /* v201f：外环远景距离裁剪（只影响 3D 可见性，不改坐标/生态/地图/传送）——营地与邻区视角里不再出现"紫盘 UFO/石柱天际线"，
-     靠近后自动出现；同时让营地 calls/tris 更低。 */
-  var FAR_LM_HIDE = { mistmarsh_heart: 140, windkarst_arch: 140, glowgrove_cap: 140, wreckcoast_wreck: 140, hotspring_travertine: 140, saltflats_crystal: 140, redwood_giant: 140, icefjord_glacier: 140, snow_peak: 112, obsidian_volcano: 112, star_archipelago: 112 };
-  var FAR_REGION_HIDE_R = 118;
+  /* v201c：外环远景渐隐（只影响 3D 可见性，不改坐标/生态/地图/发现/传送/光柱数据）——
+     地标按"距离→缩放"平滑淡出（不突然弹出；近处/区内正常显形），外环 6 区场景/光效按到区域中心的距离→透明度渐隐；
+     营地与邻区视角里不再出现"紫盘 UFO/石柱天际线"，同时营地 calls/tris 更低。 */
+  var FAR_LM_FADE = {
+    mistmarsh_heart: [105, 162], windkarst_arch: [105, 162], glowgrove_cap: [105, 162], wreckcoast_wreck: [105, 162], hotspring_travertine: [105, 162], saltflats_crystal: [105, 162], redwood_giant: [105, 162], icefjord_glacier: [105, 162],
+    snow_peak: [68, 114], obsidian_volcano: [68, 114], star_archipelago: [68, 114]
+  };
+  var FAR_REGION_FADE = [100, 160];
   var _farRegionCenters = null;
   function farRegionCenters() {
     if (_farRegionCenters) return _farRegionCenters;
@@ -52798,24 +52889,37 @@
     });
     _farRegionCenters = m; return m;
   }
-  function cullFarOuter(px, pz) {
+  function smoothFade01(x) { x = x < 0 ? 0 : (x > 1 ? 1 : x); return x * x * (3 - 2 * x); }
+  function fadeFarOuter(px, pz) {
     if (!window.THREE) return;
     try {
       if (outerBiomeGroup) {
         var rc = farRegionCenters();
         outerBiomeGroup.children.forEach(function (m) {
-          var rid = m && m.userData && m.userData.outerBiome; if (!rid) return;
+          var ud = (m && m.userData) || {}, rid = ud.outerBiome; if (!rid) return;
+          var fm = ud.fadeMat;
+          if (!fm) { if (!m.visible) m.visible = true; return; }
           var c = rc[rid]; if (!c) { if (!m.visible) m.visible = true; return; }
-          var dx = c.x - px, dz = c.z - pz, want = dx * dx + dz * dz <= FAR_REGION_HIDE_R * FAR_REGION_HIDE_R;
+          var dx = c.x - px, dz = c.z - pz, d = Math.sqrt(dx * dx + dz * dz);
+          var f = smoothFade01((FAR_REGION_FADE[1] - d) / (FAR_REGION_FADE[1] - FAR_REGION_FADE[0]));
+          var want = f > 0.015;
           if (m.visible !== want) m.visible = want;
+          if (!want) return;
+          fm.opacity = (ud.fadeBase != null ? ud.fadeBase : 1) * f;
+          var tr = f < 0.995;
+          if (fm.transparent !== tr) { fm.transparent = tr; fm.needsUpdate = true; }
         });
       }
       if (landmarkGroup) {
         landmarkGroup.children.forEach(function (g) {
           var lid = g && g.userData && g.userData.landmarkId; if (!lid) return;
-          var lim = FAR_LM_HIDE[lid]; if (!lim) { if (!g.visible) g.visible = true; return; }
-          var dx = g.position.x - px, dz = g.position.z - pz, want = dx * dx + dz * dz <= lim * lim;
+          var rfg = FAR_LM_FADE[lid];
+          if (!rfg) { if (!g.visible) g.visible = true; if (g.scale.x !== 1) g.scale.setScalar(1); return; }
+          var dx = g.position.x - px, dz = g.position.z - pz, d = Math.sqrt(dx * dx + dz * dz);
+          var f = smoothFade01((rfg[1] - d) / (rfg[1] - rfg[0]));
+          var want = f > 0.035;
           if (g.visible !== want) g.visible = want;
+          if (want) { var sc = Math.max(0.02, f); if (Math.abs(g.scale.x - sc) > 0.004) g.scale.setScalar(sc); }
         });
       }
     } catch (e) {}
@@ -55366,6 +55470,33 @@
     var st = (seed >>> 0) || 1;
     return function () { st = (st * 1664525 + 1013904223) >>> 0; return st / 4294967296; };
   }
+  /* v201c：木牌 2–3 字短标签——极小 CanvasTexture（128×40，无外部资源/无大贴图；无 canvas 2D 的测试环境返回 null 自动跳过） */
+  function signLabelTexture(text) {
+    try {
+      if (typeof document === "undefined" || !document.createElement) return null;
+      var Tr = window.THREE; if (!Tr || !Tr.CanvasTexture) return null;
+      var cv = document.createElement("canvas"); cv.width = 128; cv.height = 40;
+      var g = cv.getContext && cv.getContext("2d"); if (!g || !g.fillText) return null;
+      g.clearRect(0, 0, 128, 40);
+      g.fillStyle = "#4A3624"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = 'bold 27px "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      g.fillText(String(text || ""), 64, 21);
+      var tex = new Tr.CanvasTexture(cv); tex.__owned = true; tex.needsUpdate = true;
+      if (Tr.LinearFilter) { tex.minFilter = Tr.LinearFilter; }
+      return tex;
+    } catch (e) { return null; }
+  }
+  function signLabelPlane(text, w, h) {
+    try {
+      var T = window.THREE; if (!T || !T.PlaneGeometry || !T.MeshBasicMaterial) return null;
+      var tex = signLabelTexture(text); if (!tex) return null;
+      var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+      mat.__owned = true;
+      var mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
+      mesh.userData.signLabel = String(text || "");
+      return mesh;
+    } catch (e) { return null; }
+  }
   function makeGlowMesh(batch) {
     var T = window.THREE;
     var mat = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
@@ -55383,18 +55514,21 @@
       var hl = (height || 30) * 0.98 + 3, rl = (radius || 1.0) * 0.56;
       var matL = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.085, depthWrite: false, fog: false });
       matL.__owned = true;
+      try { beamFxList.push({ mat: matL, base: 0.085 }); } catch (eBf0) {}
       var beamL = new T.Mesh(G3D.prim.cyl(rl * 0.5, rl * 1.35, hl, 8), matL);
       beamL.position.set(x, yBase + hl / 2, z);
       beamL.renderOrder = 1;
       group.add(beamL);
       var matCL = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.17, depthWrite: false, fog: false });
       matCL.__owned = true;
+      try { beamFxList.push({ mat: matCL, base: 0.17 }); } catch (eBf1) {}
       var coreL = new T.Mesh(G3D.prim.cyl(rl * 0.16, rl * 0.3, hl * 1.02, 6), matCL);
       coreL.position.set(x, yBase + hl * 0.51, z);
       coreL.renderOrder = 1;
       group.add(coreL);
       var mat2L = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.34 + 0.28 * k, fog: false });
       mat2L.__owned = true;
+      try { beamFxList.push({ mat: mat2L, base: 0.34 + 0.28 * k }); } catch (eBf2) {}
       var orbL = new T.Mesh(G3D.prim.sph(rl * 0.8 * k, 8, 6), mat2L);
       orbL.position.set(x, yBase, z);
       orbL.renderOrder = 1;
@@ -55408,18 +55542,21 @@
     var h = (height || 30) * 1.9 + 8, r = radius || 1.0;
     var mat = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.24, depthWrite: false, fog: false });
     mat.__owned = true;
+    try { beamFxList.push({ mat: mat, base: 0.24 }); } catch (eBf3) {}
     var beam = new T.Mesh(G3D.prim.cyl(r * 0.55, r * 1.6, h, 8), mat);
     beam.position.set(x, yBase + h / 2, z);
     beam.renderOrder = 1;
     group.add(beam);
     var matCore = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.46, depthWrite: false, fog: false });
     matCore.__owned = true;
+    try { beamFxList.push({ mat: matCore, base: 0.46 }); } catch (eBf4) {}
     var core = new T.Mesh(G3D.prim.cyl(r * 0.18, r * 0.32, h * 1.08, 6), matCore);
     core.position.set(x, yBase + h * 0.54, z);
     core.renderOrder = 1;
     group.add(core);
     var mat2 = new T.MeshBasicMaterial({ color: color, transparent: true, opacity: k < 1 ? (0.42 + 0.48 * k) : 0.9, fog: false });
     mat2.__owned = true;
+    try { beamFxList.push({ mat: mat2, base: k < 1 ? (0.42 + 0.48 * k) : 0.9 }); } catch (eBf5) {}
     var orb = new T.Mesh(G3D.prim.sph(r * 0.95 * k, 8, 6), mat2);
     orb.position.set(x, yBase, z);
     orb.renderOrder = 1;
@@ -55633,21 +55770,21 @@
     } else if (id === "star_lake") {
       /* v160c：湖水改用更深的青蓝并提高不透明度，白沫/涟漪/小鱼才看得清
          v201f：池面 8.6→5.0、晶簇环 6.8–7.9→3.7–4.25、光点与信标收小压暗——原池/光柱/冰晶把 15m 外的远航码头栈桥和小船压住；
-         位置/数据/发现/奖励不变 */
-      var w1 = new T.Mesh(G3D.prim.circle(5.0, 24), new T.MeshBasicMaterial({ color: 0x0c6a90, transparent: true, opacity: 0.88, depthWrite: false, side: T.DoubleSide }));
+         v201c：再收一档（池 4.3、晶环 3.15–3.63、光柱 height 18 / radius 0.60 / soft 0.42）且视觉组沿离码头方向后移 1.8m；位置/数据/发现/奖励不变 */
+      var w1 = new T.Mesh(G3D.prim.circle(4.3, 24), new T.MeshBasicMaterial({ color: 0x0c6a90, transparent: true, opacity: 0.86, depthWrite: false, side: T.DoubleSide }));
       w1.material.__owned = true; w1.rotation.x = -Math.PI / 2; w1.position.y = 0.5; w1.renderOrder = 1; group.add(w1);
-      var w2 = new T.Mesh(G3D.prim.circle(3.0, 20), new T.MeshBasicMaterial({ color: 0x1f8fb8, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
+      var w2 = new T.Mesh(G3D.prim.circle(2.5, 20), new T.MeshBasicMaterial({ color: 0x1f8fb8, transparent: true, opacity: 0.46, depthWrite: false, side: T.DoubleSide }));
       w2.material.__owned = true; w2.rotation.x = -Math.PI / 2; w2.position.y = 0.56; w2.renderOrder = 2; group.add(w2);
       for (var ci = 0; ci < 7; ci++) {
-        var ca = ci * Math.PI * 2 / 7 + 0.4, cr2 = 3.7 + (ci % 2) * 0.55;
-        glow.add(G3D.prim.oct(0.55), ci % 2 ? 0xbdf6ff : 0x8fe8ff, [Math.cos(ca) * cr2, 0.86 + (ci % 3) * 0.12, Math.sin(ca) * cr2], [0, ca, 0.1], [0.6, 1.35 + (ci % 2) * 0.3, 0.6]);
+        var ca = ci * Math.PI * 2 / 7 + 0.4, cr2 = 3.15 + (ci % 2) * 0.48;
+        glow.add(G3D.prim.oct(0.46), ci % 2 ? 0xbdf6ff : 0x8fe8ff, [Math.cos(ca) * cr2, 0.80 + (ci % 3) * 0.10, Math.sin(ca) * cr2], [0, ca, 0.1], [0.55, 1.15 + (ci % 2) * 0.26, 0.55]);
       }
       for (var pi2 = 0; pi2 < 9; pi2++) {
-        var pa = pi2 * 0.83, pr = 1.2 + (pi2 % 4) * 0.75;
+        var pa = pi2 * 0.83, pr = 1.0 + (pi2 % 4) * 0.62;
         glow.add(G3D.prim.sph(0.085, 5, 4), pi2 % 2 ? 0xfff2a8 : 0xe8fdff, [Math.cos(pa) * pr, 1.25 + (pi2 % 3) * 0.5, Math.sin(pa) * pr]);
       }
       /* v160c：信标光球抬到游泳者头顶上方；v201f：height 30→20、radius 1.05→0.72、soft 0.5 收小光球不再压码头 */
-      addBeam(group, 0, 2.4, 0, 0x9fefff, 20, 0.72, 0.5);
+      addBeam(group, 0, 2.3, 0, 0x9fefff, 18, 0.60, 0.42);
     } else if (id === "snow_peak") {
       /* v188b：云顶雪峰——不对称圆润岩体山脊（主峰+右前副峰+左前小峰+岩棱/岩刺），雪帽只盖山脊上坡并贴岩（非锥帽/层叠蛋糕），去顶金球，保留天青冰晶/冰川舌/浮冰/小旗 */
       var SN = { rock: 0x6E8392, rockDark: 0x596E7E, rockWarm: 0x837973, rockLight: 0x869BA8, snow: 0xC6D9E1, snowHi: 0xD8E6EA, snowShade: 0xA8C3D1, cream: 0xF1E5CD, creamShade: 0xE3D1B3, ice: 0x5FB7DA, iceDeep: 0x469BC4, iceLight: 0x94D4EA, wood: 0xA47446 };
@@ -56246,6 +56383,8 @@
       var g = makeLandmark(lm);
       if (!g) return;
       var lx = Number(lm.x) || 0, lz = Number(lm.z) || 0;
+      /* v201c：星光湖视觉池沿离码头方向再后移 1.8m（池面/光环/冰晶不再压 15m 外的远航码头栈桥与船；地标数据坐标/发现/奖励不变） */
+      if (lm.id === "star_lake") { lx -= 1.53; lz -= 0.94; }
       g.position.set(lx, groundY(lx, lz), lz);
       g.userData.landmarkId = lm.id;
       if (lm.id === "giant_tree") giantTreeObj = g;
@@ -56315,6 +56454,14 @@
         bx(0.16, 0.05, 0.04, ENV_C.coral, sx + 0.10, iy - 0.04, iz + 0.03);
         sp(0.09, 6, 4, ENV_C.creamShade, sx - 0.17, iy - 0.14, iz, [1.2, 0.45, 0.5]);
       }
+    }
+    /* v201c：木招牌下方加 2 字短标签（木框+奶油底合批，文字面片为极小 CanvasTexture；无 canvas 时自动跳过） */
+    function addSignLabel(text, sx, sy, sz) {
+      var lbl = signLabelPlane(text, 0.62, 0.185); if (!lbl) return;
+      bx(0.70, 0.225, 0.05, ENV_C.woodDark, sx, sy, sz + 0.02);
+      bx(0.62, 0.17, 0.04, ENV_C.creamLight, sx, sy, sz + 0.048);
+      lbl.position.set(sx, sy, sz + 0.085);
+      group.add(lbl);
     }
     if (id === "academy") {
       /* 学院：奶油墙 + 暖木梁柱/门廊 + 圆润天青瓦顶 + 高塔小旗 + 暖窗/灯笼 + 花箱 */
@@ -56410,7 +56557,7 @@
       bx(0.07, 0.09, 3.24, ENV_C.wood, -2.02, 1.36, 0);
       bx(0.38, 0.10, 0.30, ENV_C.stone, -0.95, 0.10, 2.18);
       bx(0.38, 0.10, 0.30, ENV_C.stone, 0.95, 0.10, 2.18);
-      signBoard("book", -2.42, 2.34, ENV_C.sky);
+      signBoard("book", -2.42, 2.34, ENV_C.sky); addSignLabel("学院", -2.42, 1.57, 2.34);
     } else if (id === "training") {
       /* 训练场：奶油沙地 + 暖木围栏/小亭 + 圆润草靶/木桩 + 珊瑚小旗 */
       envAO(m, 3.22, 3.02, 0, 0);
@@ -56506,7 +56653,7 @@
       bx(0.50, 0.07, 0.50, ENV_C.woodDark, -2.75, 0.48, 1.55, [0, 0.3, 0]);
       cy(0.20, 0.23, 0.42, 8, ENV_C.woodMid, -2.15, 0.22, 1.85);
       cy(0.21, 0.21, 0.05, 10, ENV_C.woodDark, -2.15, 0.44, 1.85);
-      signBoard("target", -3.05, 2.18, ENV_C.coral);
+      signBoard("target", -3.05, 2.18, ENV_C.coral); addSignLabel("训练", -3.05, 1.57, 2.18);
     } else if (id === "hatchery") {
       /* 孵化园：奶油圆孵化屋 + 暖陶圆顶瓦/奶油瓦带 + 拱门圆窗 + 大草窝彩蛋 + 顶灯 */
       envAO(m, 2.78, 2.66, 0.15, 0.55);
@@ -56580,7 +56727,7 @@
         cy(0.045, 0.055, 0.30, 5, ENV_C.wood, hui * 0.95, 0.18, 2.62);
         sp(0.07, 6, 4, ENV_C.gold, hui * 0.95, 0.36, 2.62);
       }
-      signBoard("egg", -2.02, 2.58, ENV_C.terracotta);
+      signBoard("egg", -2.02, 2.58, ENV_C.terracotta); addSignLabel("孵化", -2.02, 1.57, 2.58);
     } else if (id === "theater") {
       /* v187b：故事剧场幕布重做——深靛蓝夜空幕布 + 大金色月牙/清晰星星 + 放大双面具 + 整片圆润紫侧幕/紫垂幔（不遮入口）；舞台/坐标/尺寸/交互不变 */
       var TP = { indigo: 0x241B4A, night: 0x2C2058, purple: 0x58408F, purpleHi: 0x7258AE, purpleDeep: 0x3F2C70, gold: 0xE8A01C, goldHi: 0xFFBE2E, goldLo: 0xC07C14, cream: 0xFFF3DE, moon: 0xFFD24A, coral: 0xF04A20, dark: 0x26160A };
@@ -56689,7 +56836,7 @@
         bx(0.72, 0.14, 0.46, ENV_C.woodMid, tcr * 2.40, 0.07, 1.78);
         bx(0.54, 0.12, 0.30, ENV_C.creamShade, tcr * 2.40, 0.18, 1.62);
       }
-      signBoard("masks", -2.72, 2.02, TP.purple);
+      signBoard("masks", -2.72, 2.02, TP.purple); addSignLabel("剧场", -2.72, 1.57, 2.02);
     } else if (id === "plaza") {
       /* 玩法广场：奶油圆亭 + 天青绿圆瓦 + 金饰 + 暖木门 + 双小摊 + 三面小旗 + 灯笼 */
       envAO(m, 3.22, 3.0, 0, 0.34);
@@ -56797,7 +56944,7 @@
       cy(0.23, 0.26, 0.54, 9, ENV_C.woodMid, -3.62, 0.27, 1.05);
       bx(0.52, 0.42, 0.52, ENV_C.woodMid, 3.20, 0.22, 1.20, [0, 0.4, 0]);
       bx(0.56, 0.07, 0.56, ENV_C.woodDark, 3.20, 0.45, 1.20, [0, 0.4, 0]);
-      signBoard("tent", -3.08, 2.52, ENV_C.roofTeal);
+      signBoard("tent", -3.08, 2.52, ENV_C.roofTeal); addSignLabel("广场", -3.08, 1.57, 2.52);
     } else {
       /* 兜底小屋（未识别建筑 id）：奶油墙 + 暖陶圆顶 + 木门 */
       envAO(m, 2.0, 1.85, 0, 0);
@@ -57524,13 +57671,64 @@
         return null;
       };
     }
+    /* v201c：6 区地表层次——合并贴地色斑/湿边/浅水过渡/盐壳亮片/干湿沙带（同一 sb 批，0 新增 draw call；不改 groundY/水陆/坐标/节点） */
+    var V201C_GROUND = {
+      mistmarsh: { n: 44, cols: [0x3B4F37, 0x465A3A, 0x52684A, 0x2F4333, 0x5E7550], rx: [2.0, 4.2], wet: 0x4A7A80, rim: 0x6E9C96, wetN: 14 },
+      windkarst: { n: 44, cols: [0xB08A5A, 0xA07C50, 0xC2A074, 0x8C6A44, 0xCBB086], rx: [2.0, 4.4], wet: 0xA8946E, rim: 0xC2AE86, wetN: 0 },
+      glowgrove: { n: 46, cols: [0x39466A, 0x2E3A5C, 0x3F5A72, 0x44507A, 0x354562], rx: [2.0, 4.2], wet: 0x3F86A8, rim: 0x5FB8B8, wetN: 8 },
+      wreckcoast: { n: 44, cols: [0xC4A576, 0xB8966A, 0xD2B688, 0xA88860, 0xDDC79C], rx: [2.2, 4.6], wet: 0x9E8A66, rim: 0xCBB894, wetN: 16 },
+      hotspring: { n: 46, cols: [0xE8DCC6, 0xD8C6A8, 0xC9A879, 0xD9A879, 0xE2D2B4, 0x8FA58C], rx: [2.0, 4.4], wet: 0x7FB8B0, rim: 0xCFE2D8, wetN: 8 },
+      saltflats: { n: 46, cols: [0xF4F1E6, 0xE9E4D2, 0xDCD6C4, 0xFFFDF5, 0xCFC8B2], rx: [2.2, 4.8], wet: 0xCFC8B2, rim: 0xF7F3E6, wetN: 6 }
+    };
+    function v201cGround(rid, B, sp, rng) {
+      var cfg = V201C_GROUND[rid]; if (!cfg || !B || !sp) return;
+      for (var i = 0; i < cfg.n; i++) {
+        var pt = sp(1.3, 166, 262, 0.8); if (!pt) continue;
+        var rx = cfg.rx[0] + rng() * (cfg.rx[1] - cfg.rx[0]), rz = rx * (0.62 + rng() * 0.36);
+        B.add(prim.sph(1, 8, 3), cfg.cols[i % cfg.cols.length], [pt.x, pt.gy + 0.028 + (i % 3) * 0.004, pt.z], [0, rng() * 6.28, 0], [rx, 0.026, rz]);
+        if (i % 4 === 0) B.add(prim.sph(1, 7, 3), cfg.cols[(i + 2) % cfg.cols.length], [pt.x + (rng() - 0.5) * rx * 0.6, pt.gy + 0.05, pt.z + (rng() - 0.5) * rz * 0.6], [0, rng() * 6.28, 0], [rx * 0.52, 0.028, rz * 0.5]);
+      }
+      if (cfg.wetN > 0) {
+        var tries = 0, made = 0;
+        while (made < cfg.wetN && tries < 90) {
+          tries++;
+          var q = sp(1.5, 165, 258, 1.0); if (!q) continue;
+          var nearW = false;
+          try { for (var a = 0; a < 4; a++) { var aa = a * 1.5708 + 0.4; if (inWaterNow(q.x + Math.cos(aa) * 3.2, q.z + Math.sin(aa) * 3.2)) { nearW = true; break; } } } catch (eW) {}
+          if (!nearW) continue;
+          var wr = 1.5 + rng() * 1.6, wrot = rng() * 6.28;
+          B.add(prim.sph(1, 9, 3), cfg.wet, [q.x, q.gy + 0.036, q.z], [0, wrot, 0], [wr, 0.024, wr * 0.62]);
+          B.add(prim.sph(1, 8, 3), cfg.rim, [q.x + (rng() - 0.5) * 1.2, q.gy + 0.05, q.z + (rng() - 0.5) * 1.2], [0, wrot + 0.3, 0], [wr * 0.55, 0.022, wr * 0.36]);
+          made++;
+        }
+      }
+      if (rid === "saltflats") {
+        for (var k = 0; k < 26; k++) { var p2 = sp(0.9, 166, 260, 1.0); if (!p2) continue; var lr = 0.7 + rng() * 0.9; B.add(prim.sph(1, 6, 3), (k % 2 ? 0xFBF9F0 : 0xE4DECD), [p2.x, p2.gy + 0.042, p2.z], [0, rng() * 6.28, 0], [lr * 1.8, 0.03, lr * 0.5]); }
+      } else if (rid === "hotspring") {
+        for (var k2 = 0; k2 < 20; k2++) { var p3 = sp(1.2, 166, 260, 1.2); if (!p3) continue; var hr = 0.9 + rng() * 1.1; B.add(prim.sph(1, 8, 4), (k2 % 3 === 0 ? 0x7FB8B0 : (k2 % 3 === 1 ? 0xE8DCC6 : 0xC9A879)), [p3.x, p3.gy + 0.036, p3.z], [0, rng() * 6.28, 0], [hr, 0.032, hr * 0.7]); }
+      } else if (rid === "wreckcoast") {
+        for (var k3 = 0; k3 < 18; k3++) { var p4 = sp(1.0, 166, 260, 1.0); if (!p4 || inWaterNow(p4.x, p4.z)) continue; B.add(prim.sph(1, 7, 3), 0xA88A62, [p4.x, p4.gy + 0.035, p4.z], [0, rng() * 6.28, 0], [1.6 + rng() * 1.4, 0.03, 0.5 + rng() * 0.4]); }
+      } else if (rid === "mistmarsh") {
+        for (var k4 = 0; k4 < 18; k4++) { var p5 = sp(1.0, 166, 260, 1.0); if (!p5) continue; B.add(prim.sph(1, 8, 3), (k4 % 2 ? 0x3F6F5A : 0x5B8A6E), [p5.x, p5.gy + 0.04, p5.z], [0, rng() * 6.28, 0], [1.1 + rng() * 1.3, 0.028, 0.8 + rng() * 0.8]); }
+      } else if (rid === "glowgrove") {
+        for (var k5 = 0; k5 < 16; k5++) { var p6 = sp(1.0, 166, 260, 1.0); if (!p6) continue; B.add(prim.sph(1, 8, 3), (k5 % 2 ? 0x2F6A78 : 0x3E5A86), [p6.x, p6.gy + 0.038, p6.z], [0, rng() * 6.28, 0], [1.2 + rng() * 1.4, 0.028, 0.8 + rng() * 0.8]); }
+      } else if (rid === "windkarst") {
+        for (var k6 = 0; k6 < 18; k6++) { var p7 = sp(1.0, 166, 260, 1.0); if (!p7) continue; B.add(prim.sph(1, 8, 3), (k6 % 2 ? 0xD2B688 : 0x8C6A44), [p7.x, p7.gy + 0.036, p7.z], [0, 0.6 + rng() * 2.0, 0], [1.8 + rng() * 1.6, 0.028, 0.7 + rng() * 0.6]); }
+      }
+    }
     function finishRegion(rid, sb, gb, st) {
       if (sb && sb.parts && sb.parts.length) {
-        var m = new T.Mesh(sb.geometry(), sbVcMat());
-        m.name = "biome_" + rid; m.userData.outerBiome = rid; grp.add(m);
+        /* v201c：每区场景用独立克隆材质（顶点色/光源参数同 sbVcMat，颜色在 applyLookAtmosphere 同步）以便按距离渐隐透明度 */
+        var bm = null; try { bm = sbVcMat().clone(); bm.__owned = true; bm.transparent = false; bm.opacity = 1; outerBiomeSolidMats.push(bm.color); } catch (eBm) { bm = null; }
+        var m = new T.Mesh(sb.geometry(), bm || sbVcMat());
+        m.name = "biome_" + rid; m.userData.outerBiome = rid;
+        if (bm) { m.userData.fadeMat = bm; m.userData.fadeBase = 1; }
+        grp.add(m);
       }
       if (gb && gb.parts && gb.parts.length) {
-        var g = makeGlowMesh(gb); g.name = "biomeGlow_" + rid; g.userData.outerBiome = rid; grp.add(g);
+        var g = makeGlowMesh(gb); g.name = "biomeGlow_" + rid; g.userData.outerBiome = rid;
+        if (g.material) { g.material.transparent = true; g.material.opacity = 1; g.userData.fadeMat = g.material; g.userData.fadeBase = 1; }
+        grp.add(g);
       }
       stats[rid] = st || {};
     }
@@ -57670,6 +57868,7 @@
           sbM.add(prim.sph(1, 7, 4), (vA_m % 2 ? 0x7A887A : 0x667468), [vA_mp.x, vA_mp.gy + 0.32, vA_mp.z], [0.1, vA_rng() * 6.28, 0.1], [1.2 + vA_rng() * 0.5, 0.8, 1.0 + vA_rng() * 0.35]);
           sbM.add(prim.sph(1, 6, 3), 0x5E7E4E, [vA_mp.x + 0.2, vA_mp.gy + 0.68, vA_mp.z], null, [0.8, 0.22, 0.7]);
         }
+        v201cGround("mistmarsh", sbM, vA_sp, vA_rng);
         finishRegion("mistmarsh", sbM, gbM, stM);
       } catch (eM) {}
     }
@@ -57795,6 +57994,7 @@
           for (var vB_gk = 0; vB_gk < 3; vB_gk++) sbW.add(prim.sph(0.35, 5, 3), (vB_gk % 2 ? 0x9A744C : 0xB89A70), [vB_gp.x + (vB_rng() - 0.5) * 1.6, vB_gp.gy + 0.18, vB_gp.z + (vB_rng() - 0.5) * 1.6], null, [1.2, 0.6, 0.95]);
         }
         for (var vB_b = 0; vB_b < 9; vB_b++) { var vB_bp = vB_sp(1.2, 168, 262, 1.5); if (!vB_bp) continue; addBushP(sbW, vB_bp.x, vB_bp.gy, vB_bp.z, 0.55 + vB_rng() * 0.3, 1 + ((vB_rng() * 997) | 0), palW); stW.bushes++; }
+        v201cGround("windkarst", sbW, vB_sp, vB_rng);
         finishRegion("windkarst", sbW, gbW, stW);
       } catch (eW) {}
     }
@@ -57896,6 +58096,7 @@
           gbG.add(prim.sph(0.06 + vC_rng() * 0.06, 5, 4), (vC_l % 2 ? 0x7FE8D0 : 0xC9A8FF), [vC_lp.x, vC_lp.gy + 0.5 + vC_rng() * 1.8, vC_lp.z]);
           stG.glow++;
         }
+        v201cGround("glowgrove", sbG, vC_sp, vC_rng);
         finishRegion("glowgrove", sbG, gbG, stG);
       } catch (eG) {}
     }
@@ -58029,6 +58230,7 @@
           sbC.add(prim.sph(1, 5, 3), vD_sc, [vD_shp.x, vD_shp.gy + 0.06, vD_shp.z], [0, vD_rng() * 6.28, 0], [vD_ss * 1.4, 0.05, vD_ss]);
         }
         for (var vD_b = 0; vD_b < 8; vD_b++) { var vD_bp = vD_sp(1.2, 168, 262, 1.5); if (!vD_bp) continue; addBushP(sbC, vD_bp.x, vD_bp.gy, vD_bp.z, 0.55 + vD_rng() * 0.3, 1 + ((vD_rng() * 997) | 0), palC); stC.bushes++; }
+        v201cGround("wreckcoast", sbC, vD_sp, vD_rng);
         finishRegion("wreckcoast", sbC, gbC, stC);
       } catch (eC) {}
     }
@@ -58118,6 +58320,7 @@
           if (vE_b % 2 === 0) addBushP(sbH, vE_bp.x, vE_bp.gy, vE_bp.z, 0.55 + vE_rng() * 0.3, 1 + ((vE_rng() * 997) | 0), palH);
           else addGrass(sbH, vE_bp.x, vE_bp.gy, vE_bp.z, 0.7 + vE_rng() * 0.3, 1 + ((vE_rng() * 997) | 0), palH);
         }
+        v201cGround("hotspring", sbH, vE_sp, vE_rng);
         finishRegion("hotspring", sbH, gbH, stH);
       } catch (eH) {}
     }
@@ -58213,6 +58416,7 @@
           var vF_rr = 0.6 + vF_rng() * 0.8;
           sbS.add(prim.sph(1, 6, 4), (vF_r % 2 ? 0xD9D2BD : 0xC9C2AE), [vF_rp.x, vF_rp.gy + vF_rr * 0.42, vF_rp.z], [0.1, vF_rng() * 6.28, 0.08], [vF_rr * 1.7, vF_rr * 0.9, vF_rr * 1.2]);
         }
+        v201cGround("saltflats", sbS, vF_sp, vF_rng);
         finishRegion("saltflats", sbS, gbS, stS);
       } catch (eS) {}
     }
@@ -58613,7 +58817,7 @@
     zones.forEach(function (z) { if (z.kind === "camp" && !camp) camp = z; });
     if (camp) {
       campMarker = makeCampMarker();
-      campMarker.position.set(CAMP_MARK.x, groundY(CAMP_MARK.x, CAMP_MARK.z) + 0.02, CAMP_MARK.z);
+      campMarker.position.set(CAMP_MARK.x + V201C_CAMP_OFF.x, groundY(CAMP_MARK.x + V201C_CAMP_OFF.x, CAMP_MARK.z + V201C_CAMP_OFF.z) + 0.02, CAMP_MARK.z + V201C_CAMP_OFF.z);
       campMarker.rotation.y = 0.1;
       campMarker.scale.setScalar(0.95);
       view3d.scene.add(campMarker);
@@ -59392,6 +59596,7 @@
     var rid = "forest"; try { rid = regionOf(px, pz); } catch (eR0) {}
     var gy = 0; try { gy = groundY(px, pz); } catch (eG) {}
     var dtn = dt || 0.016;
+    var fop = fxTier().op; /* v201c：氛围/粒子透明度按画质档缩放 */
     var ch = outerFxGroup.children;
     for (var i = 0; i < ch.length; i++) {
       var o = ch[i], ud = o.userData || {}, reg = ud.fxRegion;
@@ -59399,9 +59604,9 @@
       var vis = (reg === rid);
       if (o.visible !== vis) o.visible = vis;
       if (!vis) continue;
-      if (ud.fxKind === "mist" || ud.fxKind === "mistlow" || ud.fxKind === "shafts") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.3 + ud.baseOp * 60) * 0.012; }
-      else if (ud.fxKind === "aurora") { if (o.material) o.material.opacity = ud.baseOp + Math.sin(t * 0.33) * 0.06; o.rotation.y = Math.sin(t * 0.08) * 0.05; }
-      else if (ud.fxKind === "fireflies") { o.rotation.y = t * 0.012; if (o.material) o.material.opacity = 0.64 + 0.2 * Math.sin(t * 1.4); }
+      if (ud.fxKind === "mist" || ud.fxKind === "mistlow" || ud.fxKind === "shafts") { if (o.material) o.material.opacity = (ud.baseOp + Math.sin(t * 0.3 + ud.baseOp * 60) * 0.012) * fop; }
+      else if (ud.fxKind === "aurora") { if (o.material) o.material.opacity = (ud.baseOp + Math.sin(t * 0.33) * 0.06) * fop; o.rotation.y = Math.sin(t * 0.08) * 0.05; }
+      else if (ud.fxKind === "fireflies") { o.rotation.y = t * 0.012; if (o.material) o.material.opacity = (0.64 + 0.2 * Math.sin(t * 1.4)) * fop; }
       else if (ud.fxKind === "motes" || ud.fxKind === "dust" || ud.fxKind === "spores" || ud.fxKind === "steam" || ud.fxKind === "haze") {
         /* v200d：6 新区局部氛围粒子（跟随玩家，在区域内循环飘动/上升） */
         o.position.set(px, gy, pz);
@@ -59439,7 +59644,8 @@
         attrN.needsUpdate = true;
         if (o.material) {
           var bOp = (ud.baseOp != null) ? ud.baseOp : (o.material.opacity || 0.3);
-          o.material.opacity = (ud.fxKind === "motes" || ud.fxKind === "spores") ? (bOp * 0.88 + 0.10 * Math.sin(t * 1.2 + (ud.fxKind === "spores" ? 1.3 : 0))) : bOp;
+          if (ud.baseOp == null) ud.baseOp = bOp;
+          o.material.opacity = ((ud.fxKind === "motes" || ud.fxKind === "spores") ? (bOp * 0.88 + 0.10 * Math.sin(t * 1.2 + (ud.fxKind === "spores" ? 1.3 : 0))) : bOp) * fop;
         }
       }
       else if (ud.fxKind === "rain" || ud.fxKind === "snow") {
@@ -59452,6 +59658,10 @@
           if (arr[k + 1] < 0) { arr[k + 1] += H; arr[k] = ((k * 73) % 997) / 997 * R * 2 - R; arr[k + 2] = ((k * 37) % 991) / 991 * R * 2 - R; }
         }
         attr.needsUpdate = true;
+        if (o.material) {
+          if (ud.baseOp == null) ud.baseOp = o.material.opacity || 0.6;
+          o.material.opacity = ud.baseOp * fop;
+        }
       }
     }
   }
@@ -59469,7 +59679,7 @@
       var dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 0.01;
       b.add(prim.cyl(r, r, len, 5), c, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [Math.atan2(dz, dy), 0, Math.atan2(-dx, Math.sqrt(dy * dy + dz * dz))]);
     }
-    function siteSign(kind, sx, sz, gy0, col, yaw, sc) {
+    function siteSign(kind, sx, sz, gy0, col, yaw, sc, labelText) {
       yaw = yaw || 0; sc = sc || 1;
       function W(lx, lz) { var c = Math.cos(yaw), sn = Math.sin(yaw); return [sx + lx * sc * c + lz * sc * sn, sz - lx * sc * sn + lz * sc * c]; }
       function PB(w, h, d, c, lx, ly, lz) { var q = W(lx, lz); sbx(w * sc, h * sc, d * sc, c, q[0], gy0 + ly * sc, q[1], [0, yaw, 0]); }
@@ -59503,6 +59713,13 @@
         PS(0.065, 6, 4, 0xE8A01C, -0.38, 1.60, iz + 0.035, [1, 1, 0.5]);
         PS(0.065, 6, 4, 0xB8653F, -0.20, 1.60, iz + 0.035, [1, 1, 0.5]);
         PS(0.065, 6, 4, 0x6FA7C4, -0.02, 1.60, iz + 0.035, [1, 1, 0.5]);
+      }
+      /* v201c：牌下 2 字短标签（木框+奶油条合批进本批；文字为极小 CanvasTexture 面片） */
+      if (labelText) {
+        PB(0.96, 0.25, 0.05, 0x735739, 0, 1.18, 0.035);
+        PB(0.88, 0.19, 0.04, 0xF1E8D6, 0, 1.18, 0.065);
+        var lblM = signLabelPlane(labelText, 0.80 * sc, 0.17 * sc);
+        if (lblM) { var lblQ = W(0, 0.10); lblM.position.set(lblQ[0], gy0 + 1.18 * sc, lblQ[1]); lblM.rotation.y = yaw; grp.add(lblM); }
       }
     }
     worldSitesList().forEach(function (s) {
@@ -59569,8 +59786,45 @@
         scy(0.05, 0.065, 2.9, 6, 0x6B4E34, lampP[0], gy + 1.45, lampP[1]);
         sbx(0.28, 0.07, 0.28, 0x5A432C, lampP[0], gy + 2.95, lampP[1]);
         sbx(0.20, 0.24, 0.20, 0xFFE2A0, lampP[0], gy + 2.80, lampP[1]);
+        /* v201c：码头岸线——湿沙/浅水过渡色块 + 礁石卵石 + 芦苇丛 + 浅水老木桩（缆绳相连）+ 细浪贴片；全部合入本批（0 新增 draw call），不挡栈桥/小船/交互 */
+        try {
+          var shRng = makeRng(0x201cd0c4);
+          var shP = function (aDeg, r) { var a = aDeg * Math.PI / 180; return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r]; };
+          for (var sa = -174; sa <= -108; sa += 12) {
+            var sp1 = shP(sa, 5.9 + (sa % 24 === 0 ? 0.5 : 0)), gy1 = groundY(sp1[0], sp1[1]);
+            sbx(1.5, 0.06, 0.9, (sa % 24 === 0 ? 0xC9B48E : 0xD6C4A2), sp1[0], Math.max(gy1, -0.5) + 0.05, sp1[1], [0, sa * Math.PI / 180 + 1.2, 0]);
+            var sp2 = shP(sa + 4.5, 8.5), gy2 = groundY(sp2[0], sp2[1]);
+            ssp(1, 9, 3, (sa % 24 === 0 ? 0x6FB8B4 : 0x5FA8AE), sp2[0], Math.max(gy2, -0.54) + 0.05, sp2[1], [1.5, 0.03, 0.85], [0, sa * Math.PI / 180 + 1.0, 0]);
+            var sp3 = shP(sa + 2.0, 9.8), gy3 = groundY(sp3[0], sp3[1]);
+            ssp(1, 8, 3, 0x8CC8C4, sp3[0], Math.max(gy3, -0.55) + 0.045, sp3[1], [0.9, 0.025, 0.42], [0, sa * Math.PI / 180 + 0.6, 0]);
+          }
+          /* 礁石/卵石只在栈桥右侧岸线（-138°..-98°，避开左舷小船视线） */
+          [[-138, 6.2, 0.5], [-132, 6.8, 0.85], [-126, 6.0, 0.6], [-119, 7.0, 0.95], [-113, 5.8, 0.5], [-106, 6.4, 0.7], [-98, 6.6, 0.55], [-176, 4.6, 0.4]].forEach(function (rk, ri) {
+            var rp = shP(rk[0], rk[1]), rg = groundY(rp[0], rp[1]);
+            if (inWaterNow(rp[0], rp[1])) return;
+            ssp(1, 8, 5, (ri % 2 ? 0x8E948E : 0x7C8480), rp[0], rg + rk[2] * 0.35, rp[1], [rk[2], rk[2] * 0.62, rk[2] * 0.85], [0, ri * 1.3, 0.1]);
+          });
+          /* 芦苇丛（岸线两侧远一点，不贴栈桥/小船） */
+          [[-137, 8.4], [-133, 9.0], [-128, 8.6], [-123, 9.0], [-117, 8.4], [-110, 8.8], [-176, 7.8]].forEach(function (rd) {
+            var rq = shP(rd[0], rd[1]), rgy = Math.max(groundY(rq[0], rq[1]), -0.5);
+            for (var rr = 0; rr < 6; rr++) {
+              var rox = (shRng() - 0.5) * 1.2, roz = (shRng() - 0.5) * 1.2, rhh = 0.6 + shRng() * 0.55;
+              scy(0.03, 0.048, rhh, 5, (rr % 2 ? 0x6E8F4E : 0x88A65C), rq[0] + rox, rgy + rhh * 0.5, rq[1] + roz, [(shRng() - 0.5) * 0.2, 0, (shRng() - 0.5) * 0.2]);
+              if (rr % 2 === 0) ssp(0.06, 6, 4, 0xC9A66E, rq[0] + rox, rgy + rhh + 0.05, rq[1] + roz, [1, 2.0, 1]);
+            }
+          });
+          var pileA = null, pileB = null;
+          [[5.4, 3.0, 1.15], [7.4, 3.5, 0.9], [9.3, 3.0, 1.05], [10.9, 3.4, 0.75]].forEach(function (pl, pi) {
+            var pp = DL(pl[0], pl[1]);
+            scy(0.10, 0.14, pl[2] * 1.6, 6, (pi % 2 ? 0x6B4E34 : 0x5E4329), pp[0], deckY - 0.12 + pl[2] * 0.15, pp[1], [(pi % 2 ? 0.08 : -0.07), 0, 0.05]);
+            ssp(0.15, 7, 4, 0x7C5E3E, pp[0], deckY - 0.12 + pl[2] * 0.15 + pl[2] * 0.8 + 0.04, pp[1], [1, 0.75, 1]);
+            if (pi === 0) pileA = [pp[0], deckY + 0.52, pp[1]];
+            if (pi === 1) pileB = [pp[0], deckY + 0.34, pp[1]];
+          });
+          if (pileA && pileB) ropeBetween(pileA[0], pileA[1], pileA[2], pileB[0], pileB[1], pileB[2], 0.022, 0xE0D2AA);
+        } catch (eShore) {}
         var sgp = DL(0.9, -2.05);
-        siteSign("dock", sgp[0], sgp[1], gy, 0x2F78A8, 0.55, 1.08);
+        siteSign("dock", sgp[0], sgp[1], gy, 0x2F78A8, 0.55, 1.08, "码头");
         glow.add(prim.sph(0.22, 6, 4), col, [s.x + 0.75, gy + 3.12, s.z - 0.55]);
         return;
       }
@@ -59616,7 +59870,7 @@
         ssp(0.13, 7, 5, 0xB8653F, cx + 0.35, gy + 1.62, cz + 0.18);
         ssp(0.12, 7, 5, 0x6FA7C4, cx + 0.58, gy + 1.60, cz - 0.10);
         ssp(0.11, 7, 5, 0xE8A01C, cx + 0.16, gy + 1.61, cz - 0.25);
-        siteSign("tour", cx - 1.55, cz + 0.95, gy, 0xE08A3A, 0.25, 1.0);
+        siteSign("tour", cx - 1.55, cz + 0.95, gy, 0xE08A3A, 0.25, 1.0, "游园");
         for (var bi2 = -2; bi2 <= 2; bi2++) ssp(0.055, 6, 4, [0xE8A01C, 0xB8653F, 0x6FA7C4, 0x7FA65C, 0xE8A01C][bi2 + 2], cx + 0.38 + bi2 * 0.36, gy + 2.30, cz + 0.64, [1, 1.25, 0.5]);
         scy(0.032, 0.04, 2.55, 6, 0x735739, cx + 0.38, gy + 2.48, cz + 0.66);
         ssp(0.07, 7, 5, 0xE8A01C, cx + 0.38, gy + 3.82, cz + 0.66);
@@ -59702,7 +59956,10 @@
     /* v189：低模渐变天穹 + 夜间星点 + 岸线泡沫 + 夜雾暖光晕（海面/天穹只换色，不逐帧重建） */
     var skyDome = G3D.skyDome({ radius: 420, widthSegments: 12, heightSegments: 8 });
     scene.add(skyDome);
-    var stars = G3D.stars({ n: 70, radius: 400, size: 3.8 });
+    /* v201c：星点 70→480（仍 1 批 Points/1 draw call；手机窄视野里也能看到多颗星） */
+    var stars = G3D.stars({ n: worldR > 100 ? 480 : 70, radius: 400, size: 3.8 });
+    /* v201c：星点改用圆软光点贴图（去掉方块点）+ 加法混合，象柔和小星点 */
+    try { var sdot = softDotTexture(); if (sdot && stars.material) { stars.material.map = sdot; stars.material.alphaTest = 0.02; stars.material.blending = T.AdditiveBlending; stars.material.size = 9.5; stars.material.needsUpdate = true; } } catch (eSt) {}
     scene.add(stars);
     /* v189：地形单独一份 Lambert 顶点色材质（同底色 0.56），用于夜/雾冷暗与四季地表微调，不影响建筑/植被 */
     decorSeason = decorSeasonNow();
@@ -59740,6 +59997,24 @@
     var clouds = G3D.clouds({ n: worldR > 100 ? 18 : 12, radius: Math.max(160, worldR * 2.6), y: 34 });
     scene.add(clouds);
     var cloudMat = (clouds && clouds.children && clouds.children[0]) ? clouds.children[0].material : null;
+    /* v201c：第二/三层轻云——中空薄椭球云片 + 高空拉长卷云片，合并 1 mesh/1 draw call；材质随昼夜/天气染色、夜晚压暗 */
+    var cloudHigh = null, cloudHighMat = null;
+    try {
+      var chParts = [], Rch = Math.max(180, worldR * 2.6);
+      for (var chI = 0; chI < 15; chI++) {
+        var chA = chI * 2.399 + 0.7, chR = Rch * (0.20 + 0.60 * ((chI * 0.618) % 1));
+        var chY = 56 + ((chI * 0.37) % 1) * 26, chS = 1.5 + ((chI * 0.53) % 1) * 2.4;
+        var chX = Math.cos(chA) * chR, chZ = Math.sin(chA) * chR;
+        chParts.push({ g: G3D.prim.sph(1, 6, 4), c: (chI % 2 ? 0xffffff : 0xf1f7ff), p: [chX, chY, chZ], s: [11 * chS, 0.55 * chS, 3.4 * chS] });
+        chParts.push({ g: G3D.prim.sph(1, 6, 4), c: 0xffffff, p: [chX + 5.5 * chS, chY + 0.45, chZ + 2.2 * chS], s: [7.5 * chS, 0.42 * chS, 2.6 * chS] });
+        if (chI % 3 === 0) chParts.push({ g: G3D.prim.sph(1, 6, 3), c: 0xf6faff, p: [chX - 6 * chS, chY - 0.3, chZ - 2.4 * chS], s: [9 * chS, 0.34 * chS, 2.0 * chS] });
+      }
+      cloudHighMat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, fog: false });
+      cloudHighMat.__owned = true;
+      cloudHigh = new T.Mesh(G3D.merge(chParts), cloudHighMat);
+      cloudHigh.frustumCulled = false; cloudHigh.renderOrder = -5;
+      scene.add(cloudHigh);
+    } catch (eCH) { cloudHigh = null; cloudHighMat = null; }
     var celestial = G3D.sunDisc([80, 110, 40]);
     try { celestial.material = celestial.material.clone(); celestial.material.__owned = true; celestial.material.fog = false; } catch (eCel) {}
     scene.add(celestial);
@@ -59764,7 +60039,7 @@
     threatRing.rotation.x = -Math.PI / 2; threatRing.visible = false; threatRing.renderOrder = 3; scene.add(threatRing);
     threatSprite = makeThreatSprite();
     if (threatSprite) scene.add(threatSprite);
-    view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, cloudMat: cloudMat, celestial: celestial, stars: stars, skyDome: skyDome, seaMat: seaMat, foamMesh: foamMesh, warmGlow: warmGlow, terrainMat: terrainMat, terrainMesh: terrainMesh, outerTerrainGroup: outerTerrainGroup, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300, lights: v.lights || null, clay: true };
+    view3d = { view: v, canvas: canvas, scene: scene, rig: rig, clouds: clouds, cloudMat: cloudMat, cloudHigh: cloudHigh, cloudHighMat: cloudHighMat, celestial: celestial, stars: stars, skyDome: skyDome, seaMat: seaMat, foamMesh: foamMesh, warmGlow: warmGlow, terrainMat: terrainMat, terrainMesh: terrainMesh, outerTerrainGroup: outerTerrainGroup, t: 0, w: 0, h: 0, canvasW: canvas.clientWidth || 360, canvasH: canvas.clientHeight || 300, lights: v.lights || null, clay: true };
     v.resize(view3d.canvasW, view3d.canvasH);
     try { waterFx = buildWaterWorldFx(scene, T, G3D); } catch (eW) { waterFx = null; }
     try { applyEcoAtmosphere(true); } catch (eAtm0) {}
@@ -59785,6 +60060,7 @@
     outerBiomeGroup = null; outerBiomeStats = null;
     try { if (outerFxGroup) disposeObj(outerFxGroup); } catch (eFxD) {}
     outerFxGroup = null; outerScenicStats = null;
+    try { if (view3d && view3d.cloudHigh) { if (view3d.scene) view3d.scene.remove(view3d.cloudHigh); disposeObj(view3d.cloudHigh); } } catch (eChD) {}
     try { if (worldSiteGroup) disposeObj(worldSiteGroup); } catch (eWsD) {}
     worldSiteGroup = null;
   }
@@ -60885,13 +61161,16 @@
     if (!view3d || !view3d.view || !window.G3D) return;
     view3d.t += dt;
     var t = view3d.t;
+    /* v201c：云层缓慢漂移（主云层/高空薄云各自速度） */
+    if (view3d.clouds && view3d.clouds.rotation) view3d.clouds.rotation.y = t * 0.0032;
+    if (view3d.cloudHigh && view3d.cloudHigh.rotation) view3d.cloudHigh.rotation.y = t * 0.0052 + 1.3;
     var px = Number(state.px) || 0, pz = Number(state.pz) || 0;
     /* v200f：远处野龙裁剪（只影响可见性，不影响生态/追踪/小地图）。当前 6 新区的 calls 大头是 68 只野龙 ~300 draws。 */
     var trkW = null; try { trkW = trackedNow(); } catch (eTrkW) {}
     var trkWildId = (trkW && trkW.kind === "wild" && trkW.id != null) ? String(trkW.id) : "";
     var threatIdV = (typeof crisisThreat !== "undefined" && crisisThreat) ? String(crisisThreat.wildId != null ? crisisThreat.wildId : crisisThreat.id) : "";
     cullNodesNear(px, pz);
-    cullFarOuter(px, pz);
+    fadeFarOuter(px, pz);
     wildHeroStats.upgraded = 0; wildHeroStats.visible = 0; wildHeroStats.hiddenFar = 0; wildTriStats.upgraded = 0; wildTriStats.visible = 0; wildTriStats.hiddenFar = 0; wildStegoStats.upgraded = 0; wildStegoStats.visible = 0; wildStegoStats.hiddenFar = 0;
     wildAnim.forEach(function (o) {
       var w = wildById(o.wildId);
@@ -69994,7 +70273,7 @@
     _focusWorldTarget: function (key) { return focusWorldTarget(key, true); },
     _tourCartGame: function () { return tourCartGame(); },
     _wildHeroInfo: function () { return { upgraded: wildHeroStats.upgraded, visible: wildHeroStats.visible, hiddenFar: wildHeroStats.hiddenFar }; },
-    _perfInfo: function () { var v = view3d && view3d.view; var cv = v && v.renderer && v.renderer.domElement; return { quality: perfState.quality, dpr: perfState.dpr, canvasW: cv ? cv.width : 0, canvasH: cv ? cv.height : 0, pixels: cv ? cv.width * cv.height : 0, avgMs: perfState.avgMs, adjusts: perfState.adjusts, minDpr: perfState.minDpr, maxDpr: perfState.maxDpr, render: v && v.renderer ? { calls: v.renderer.info.render.calls, triangles: v.renderer.info.render.triangles } : null, models: (window.G3D && window.G3D.modelStats) ? window.G3D.modelStats() : null, shadow: { enabled: shadowState.enabled, size: shadowState.size, mode: shadowState.mode }, ctxLost: !!perfState.ctxLost }; },
+    _perfInfo: function () { var v = view3d && view3d.view; var cv = v && v.renderer && v.renderer.domElement; return { quality: perfState.quality, dpr: perfState.dpr, canvasW: cv ? cv.width : 0, canvasH: cv ? cv.height : 0, pixels: cv ? cv.width * cv.height : 0, avgMs: perfState.avgMs, adjusts: perfState.adjusts, minDpr: perfState.minDpr, maxDpr: perfState.maxDpr, render: v && v.renderer ? { calls: v.renderer.info.render.calls, triangles: v.renderer.info.render.triangles } : null, models: (window.G3D && window.G3D.modelStats) ? window.G3D.modelStats() : null, shadow: { enabled: shadowState.enabled, size: shadowState.size, mode: shadowState.mode }, ctxLost: !!perfState.ctxLost, fx: (function () { try { return fxQualityInfoNow(); } catch (eFxI) { return null; } })() }; },
     _setQuality: function (mode) { return { ok: true, quality: perfState.quality, dpr: perfApplyQuality(mode, true) }; },
     _wildTriceraInfo: function () { return { upgraded: wildTriStats.upgraded, visible: wildTriStats.visible, hiddenFar: wildTriStats.hiddenFar }; },
     _wildStegoInfo: function () { return { upgraded: wildStegoStats.upgraded, visible: wildStegoStats.visible, hiddenFar: wildStegoStats.hiddenFar }; },

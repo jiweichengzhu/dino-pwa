@@ -5707,13 +5707,16 @@
       }
       skillMesh = partMesh(kb); body.add(skillMesh);
     }
-    /* v198 保守回退（QA P0）：6 头身比例重排使三角龙/剑龙骑手被遮挡，暂回 v197 已验收比例，保留 B 配色/护目镜/腰包/卷垫等配件；6 头身留 v199 重做 */
-    legL.scale.set(1, 1, 1); legR.scale.set(1, 1, 1);
-    legL.position.set(0.096, HIP, 0); legR.position.set(-0.096, HIP, 0);
-    body.position.set(0, HIP, 0);
-    head.scale.setScalar(1); head.position.set(0, 0.52, 0);
-    armL.scale.set(1, 1, 1); armR.scale.set(1, 1, 1);
-    armL.position.set(0.22, 0.37, 0); armR.position.set(-0.22, 0.37, 0);
+    /* v201c：在保持总 local 高≈1.3、HUMAN_SCALE 不变前提下重排约 5.5–6 头身童体：腿加长（髋 0.52）、躯干自然、头缩小上移、手臂略长；配件随 body/head 对位。
+       sandbox.humanHipBase 动态读取 legL.position.y，故站立/骑乘挂载会自动用新髋高 0.52。 */
+    var HIP_NEW = 0.52, LEG_STRETCH = HIP_NEW / HIP; /* 0.52/0.42≈1.238，脚仍落 y=0 */
+    legL.scale.set(0.96, LEG_STRETCH, 0.96); legR.scale.set(0.96, LEG_STRETCH, 0.96);
+    legL.position.set(0.10, HIP_NEW, 0); legR.position.set(-0.10, HIP_NEW, 0);
+    body.position.set(0, HIP_NEW, 0);
+    body.scale.set(1.04, 1.05, 1.02);
+    head.scale.setScalar(0.80); head.position.set(0, 0.56, 0);
+    armL.scale.set(0.92, 1.06, 0.92); armR.scale.set(0.92, 1.06, 0.92);
+    armL.position.set(0.235, 0.435, 0); armR.position.set(-0.235, 0.435, 0);
     root.userData = { rig: { rig: rig, body: body, head: head, armL: armL, armR: armR, legL: legL, legR: legR, scarfTail1: scarfTail1, scarfTail2: scarfTail2, cape: cape, skillMesh: skillMesh, look: look }, height: 1.3, renderScale: 1.2, worldHeight: 1.56, clay: true, look: look };
     markNoCull(root);
     return root;
